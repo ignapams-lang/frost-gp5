@@ -22,4 +22,17 @@ FROST_VOICE_INLINE float frost_reverb_send(float *z,float x)
  * about half the main decay time, with unity shelf gain at high frequency. */
 FROST_VOICE_INLINE float frost_reverb_bass(float *z,float x,float amount)
 {return x-amount*frost_lp(z,x,frost_onepole(300.0f));}
+/* Jot/Moorer: a comb length L_i with feedback g decays 20*log10(g)/L_i dB/sample,
+ * so equal gains make short combs die first and the longest ring alone (metallic).
+ * g_i=decay^(L_i/Lmean) (Lmean=1218.5) gives all combs the same decay rate. */
+FROST_VOICE_INLINE void frost_reverb_comb_gains(float *z,float decay)
+{float step=decay-z[0];if(step<0.0f)step=-step;
+if(step<=0.001f)return; /* settled, or still gliding within one step: keep the last gains, so a knob turn does not pay log2+exp2 per sample (the cached decay is not updated, so the step stays anchored) */
+z[0]=decay;
+if(decay<=0.0f){z[1]=z[2]=z[3]=z[4]=0.0f;return;}
+float lg=frost_log2(decay);
+z[1]=frost_exp2(lg*0.8280673f);if(z[1]>0.999f)z[1]=0.999f;
+z[2]=frost_exp2(lg*0.9462454f);if(z[2]>0.999f)z[2]=0.999f;
+z[3]=frost_exp2(lg*1.057858f);if(z[3]>0.999f)z[3]=0.999f;
+z[4]=frost_exp2(lg*1.167829f);if(z[4]>0.999f)z[4]=0.999f;}
 #endif

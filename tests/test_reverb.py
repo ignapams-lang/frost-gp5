@@ -59,6 +59,7 @@ class ReverbTests(unittest.TestCase):
         history=[[] for _ in LENGTHS];filtered=[0.]*4;bass=[0.]*4;expected=[]
         send_z=[0.,0.];ah=2*math.pi*180/44100;ah/=1+ah
         ab=2*math.pi*300/44100;ab/=1+ab
+        gains=[.85**(length/1218.5) for length in LENGTHS[:4]] # per-comb equal-decay gains (voicing.h)
         x=[math.sin(i*.071)*.3 for i in range(45000)]
         for n,v in enumerate(x):
             wet=0.;dry=f32(v);v=dry
@@ -67,7 +68,7 @@ class ReverbTests(unittest.TestCase):
                 delayed=history[i][n-length] if n>=length else 0.
                 filtered[i]+=(1-.95*.6)*(delayed-filtered[i])
                 bass[i]+=ab*(filtered[i]-bass[i])
-                history[i].append(.25*v+.85*(filtered[i]-.15*bass[i]));wet+=delayed*.25
+                history[i].append(.25*v+gains[i]*(filtered[i]-(1-gains[i])*bass[i]));wet+=delayed*.25
             for i in (4,5):
                 delayed=history[i][n-LENGTHS[i]] if n>=LENGTHS[i] else 0.
                 out=delayed-.5*wet;history[i].append(wet+.5*out);wet=out

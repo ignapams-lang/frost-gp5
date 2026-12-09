@@ -36,6 +36,7 @@ void frost_reverb16_reset(FrostReverb16 *s)
     for(i=0;i<FROST_REVERB_LINES;++i)s->position[i]=s->valid[i]=0;
     for(i=0;i<FROST_REVERB_COMBS;++i)s->damped[i]=0.0f;
     for(i=0;i<12;++i)s->error[i]=0.0f;
+    s->model.z[6]=-1.0f;
 }
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA float reverb16_read(const FrostReverb16 *s,unsigned line,unsigned offset)
 {return s->valid[line]<frost_reverb_lengths[line]?0.0f:frost_rv16f_get(s->samples[offset+s->position[line]]);}
@@ -57,14 +58,16 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA float frost_reverb16_sample(FrostReverb16
 {
     unsigned i,offset=0;float dry=input,wet=0.0f,a=1.0f-0.95f*p[1];
     /* Reset spare voicing state on first use; keep boot reset code frozen. */
-    if(!s->valid[0])for(i=0;i<6;++i)s->model.z[i]=0.0f;
+    if(!s->valid[0]){for(i=0;i<6;++i)s->model.z[i]=0.0f;s->model.z[6]=-1.0f;}
     input=frost_reverb_send(s->model.z,input);
+    /* per-comb equal-decay gains (voicing.h) */
+    frost_reverb_comb_gains(&s->model.z[6],p[0]);
     for(i=0;i<FROST_REVERB_COMBS;++i){
         float delayed=reverb16_read(s,i,offset);
         s->damped[i]+=a*(delayed-s->damped[i]);
         float feedback=s->damped[i];
-        feedback=frost_reverb_bass(&s->model.z[2+i],feedback,1.0f-p[0]);
-        reverb16_write(s,i,offset,0.25f*input+p[0]*feedback);
+        feedback=frost_reverb_bass(&s->model.z[2+i],feedback,1.0f-s->model.z[7+i]);
+        reverb16_write(s,i,offset,0.25f*input+s->model.z[7+i]*feedback);
         wet+=delayed;offset+=frost_reverb_lengths[i];
     }
     wet*=0.25f;
@@ -93,8 +96,8 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA int reverb16_steady(const FrostReverb16 *
  * RV-6's, whose loop measured ~30% faster from RAM on the pedal (30a). */
 FROST_HOT FROST_DSP_RAM_NOFMA FROST_COLD void reverb16_block_steady(FrostReverb16 *s,const float *in,float *out,unsigned n,const float (*p)[3])
 {
-    float wet[FROST_REVERB_CHUNK],send[FROST_REVERB_CHUNK];unsigned i,k,offset=0;
-    for(k=0;k<n;++k){wet[k]=0.0f;send[k]=frost_reverb_send(s->model.z,in[k]);}
+    float wet[FROST_REVERB_CHUNK],send[FROST_REVERB_CHUNK],g[FROST_REVERB_CHUNK][4];unsigned i,k,offset=0;
+    for(k=0;k<n;++k){wet[k]=0.0f;send[k]=frost_reverb_send(s->model.z,in[k]);frost_reverb_comb_gains(&s->model.z[6],p[k][0]);g[k][0]=s->model.z[7];g[k][1]=s->model.z[8];g[k][2]=s->model.z[9];g[k][3]=s->model.z[10];}
     for(i=0;i<FROST_REVERB_COMBS;++i){
         const unsigned length=frost_reverb_lengths[i];
         int16_t *line=s->samples+offset;float damped=s->damped[i];
@@ -107,8 +110,8 @@ FROST_HOT FROST_DSP_RAM_NOFMA FROST_COLD void reverb16_block_steady(FrostReverb1
                 float a=1.0f-0.95f*p[k][1],delayed=frost_rv16f_get(*q);
                 damped+=a*(delayed-damped);
                 float feedback=damped;
-                feedback=frost_reverb_bass(&s->model.z[2+i],feedback,1.0f-p[k][0]);
-                *q=frost_rv16f_put(reverb16_limit(0.25f*send[k]+p[k][0]*feedback),&s->error[i]);
+                feedback=frost_reverb_bass(&s->model.z[2+i],feedback,1.0f-g[k][i]);
+                *q=frost_rv16f_put(reverb16_limit(0.25f*send[k]+g[k][i]*feedback),&s->error[i]);
                 wet[k]+=delayed;
             }
             if(position==length)position=0;
@@ -136,11 +139,11 @@ FROST_HOT FROST_DSP_RAM_NOFMA FROST_COLD void reverb16_block_steady(FrostReverb1
 }
 FROST_HOT FROST_AUDIO_RAM_NOFMA FROST_COLD void frost_reverb16_block(FrostReverb16 *s,const float *in,float *out,unsigned n,const float (*p)[3])
 {
-    float wet[FROST_REVERB_CHUNK],send[FROST_REVERB_CHUNK];unsigned i,k,offset=0;
+    float wet[FROST_REVERB_CHUNK],send[FROST_REVERB_CHUNK],g[FROST_REVERB_CHUNK][4];unsigned i,k,offset=0;
     /* Reset spare voicing state on first use; keep boot reset code frozen. */
-    if(!s->valid[0])for(i=0;i<6;++i)s->model.z[i]=0.0f;
+    if(!s->valid[0]){for(i=0;i<6;++i)s->model.z[i]=0.0f;s->model.z[6]=-1.0f;}
     if(reverb16_steady(s)){reverb16_block_steady(s,in,out,n,p);return;}
-    for(k=0;k<n;++k){wet[k]=0.0f;send[k]=frost_reverb_send(s->model.z,in[k]);}
+    for(k=0;k<n;++k){wet[k]=0.0f;send[k]=frost_reverb_send(s->model.z,in[k]);frost_reverb_comb_gains(&s->model.z[6],p[k][0]);g[k][0]=s->model.z[7];g[k][1]=s->model.z[8];g[k][2]=s->model.z[9];g[k][3]=s->model.z[10];}
     for(i=0;i<FROST_REVERB_COMBS;++i){
         const unsigned length=frost_reverb_lengths[i];
         int16_t *line=s->samples+offset;float damped=s->damped[i];
@@ -149,8 +152,8 @@ FROST_HOT FROST_AUDIO_RAM_NOFMA FROST_COLD void frost_reverb16_block(FrostReverb
             float a=1.0f-0.95f*p[k][1],delayed=valid<length?0.0f:frost_rv16f_get(line[position]);
             damped+=a*(delayed-damped);
             float feedback=damped;
-                feedback=frost_reverb_bass(&s->model.z[2+i],feedback,1.0f-p[k][0]);
-            line[position]=frost_rv16f_put(reverb16_limit(0.25f*send[k]+p[k][0]*feedback),&s->error[i]);
+                feedback=frost_reverb_bass(&s->model.z[2+i],feedback,1.0f-g[k][i]);
+            line[position]=frost_rv16f_put(reverb16_limit(0.25f*send[k]+g[k][i]*feedback),&s->error[i]);
             if(++position==length)position=0;
             if(valid<length)++valid;
             wet[k]+=delayed;
