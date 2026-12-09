@@ -35,4 +35,24 @@ z[1]=frost_exp2(lg*0.8280673f);if(z[1]>0.999f)z[1]=0.999f;
 z[2]=frost_exp2(lg*0.9462454f);if(z[2]>0.999f)z[2]=0.999f;
 z[3]=frost_exp2(lg*1.057858f);if(z[3]>0.999f)z[3]=0.999f;
 z[4]=frost_exp2(lg*1.167829f);if(z[4]>0.999f)z[4]=0.999f;}
+/* 4x4 Walsh/Hadamard feedback matrix (0.5 scale: strictly orthogonal, so the
+ * mix preserves the feedback energy the per-line gains then decay). f holds
+ * the scaled feedbacks g_i*fb_i on entry and the line inputs on exit, with
+ * the diffused excitation s_in added to every line. */
+FROST_VOICE_INLINE void frost_reverb_hadamard(float *f,float s_in)
+{float a=f[0]+f[1],b=f[0]-f[1],c=f[2]+f[3],d=f[2]-f[3];
+f[0]=s_in+0.5f*(a+c);f[1]=s_in+0.5f*(b+d);f[2]=s_in+0.5f*(a-c);f[3]=s_in+0.5f*(b-d);}
+/* Slow triangle LFO for the FDN modulated taps: z[0] phase in [-1,1], z[1] dir.
+ * Returns the parabolic shaping l*(1.5-0.5*l*l) (smooth at the turnarounds,
+ * no sin()) and advances one sample at 4*0.6/44100 per step (~0.6 Hz full
+ * cycle). State is sanitized on entry so a stale or poisoned slot can never
+ * push a read tap out of its line. */
+FROST_VOICE_INLINE float frost_reverb_mod(float *z)
+{float l=z[0],dir=z[1];
+if(!(dir==1.0f||dir==-1.0f))dir=1.0f;
+if(l>1.0f)l=1.0f;else if(l<-1.0f)l=-1.0f;
+{float shaped=l*(1.5f-0.5f*l*l);
+l+=dir*5.4421769e-05f;
+if(l>1.0f){l=2.0f-l;dir=-1.0f;}else if(l<-1.0f){l=-2.0f-l;dir=1.0f;}
+z[0]=l;z[1]=dir;return shaped;}}
 #endif

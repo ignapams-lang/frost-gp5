@@ -9,10 +9,8 @@ void frost_reverb_reset(FrostReverb *s)
     unsigned i;
     for(i=0;i<FROST_REVERB_LINES;++i)s->position[i]=s->valid[i]=0;
     for(i=0;i<FROST_REVERB_COMBS;++i)s->damped[i]=0.0f;
-    if(FROST_REVERB_VOICING){for(i=0;i<6;++i)s->model.z[i]=0.0f;s->model.z[6]=-1.0f;}
+    if(FROST_REVERB_VOICING){for(i=0;i<6;++i)s->model.z[i]=0.0f;s->model.z[6]=-1.0f;s->model.z[11]=0.0f;s->model.z[12]=1.0f;}
 }
-FROST_HOT static float reverb_read(const FrostReverb *s,unsigned line,unsigned offset)
-{return s->valid[line]<frost_reverb_lengths[line]?0.0f:s->samples[offset+s->position[line]];}
 FROST_HOT static void reverb_write(FrostReverb *s,unsigned line,unsigned offset,float value)
 {
     unsigned length=frost_reverb_lengths[line];
@@ -20,6 +18,16 @@ FROST_HOT static void reverb_write(FrostReverb *s,unsigned line,unsigned offset,
     if(++s->position[line]==length)s->position[line]=0;
     if(s->valid[line]<length)++s->valid[line];
 }
+/* Fractional-delay reads for the modulated FDN taps: delay is in samples
+ * (1..length-1), position is the next-write slot, and validity is the count
+ * of samples written since reset, so unwritten (poisoned) slots never read. */
+FROST_VOICE_INLINE float reverb_read_delay(const float *line,unsigned length,unsigned position,unsigned valid,unsigned delay)
+{if(!delay||valid<delay)return 0.0f;return line[position>=delay?position-delay:position+length-delay];}
+FROST_VOICE_INLINE float reverb_read_frac(const float *line,unsigned length,unsigned position,unsigned valid,float delay)
+{unsigned d=(unsigned)delay;float frac=delay-(float)d;
+float a=reverb_read_delay(line,length,position,valid,d);
+float b=reverb_read_delay(line,length,position,valid,d+1u);
+return a+frac*(b-a);}
 #if defined(__arm__) && defined(GP5_FIRMWARE)
 /* 27b target: the block form is bitwise equal to this function for every
  * chunk size, including 1 (host test rv_block_matches_sample against the
@@ -27,29 +35,93 @@ FROST_HOT static void reverb_write(FrostReverb *s,unsigned line,unsigned offset,
 FROST_HOT float frost_reverb_sample(FrostReverb *s,float input,const float *p)
 {float y;frost_reverb_block(s,&input,&y,1u,(const float (*)[3])p);return y;}
 #else
+/* Host form of the Hadamard FDN (see the block form below; this body only
+ * compiles in voicing builds, as the ARM form above delegates to the
+ * block): input diffusers first, then the coupled lines. The two former
+ * output allpasses now smear the excitation with alternating gains, tabs 0
+ * and 2 read through the gentle modulation, and the output taps alternate
+ * in sign, each line's decay being its equal-rate gain g_i. */
 FROST_HOT float frost_reverb_sample(FrostReverb *s,float input,const float *p)
 {
-    unsigned i,offset=0;float dry=input,wet=0.0f,a=1.0f-0.95f*p[1];
-    if(FROST_REVERB_VOICING){input=frost_reverb_send(s->model.z,input);frost_reverb_comb_gains(&s->model.z[6],p[0]);}
+    unsigned i,off[FROST_REVERB_LINES],offset=0;
+    float dry=input,a=1.0f-0.95f*p[1],fb[4],f[4],wet;
+    for(i=0;i<FROST_REVERB_LINES;++i){off[i]=offset;offset+=frost_reverb_lengths[i];}
+    input=frost_reverb_send(s->model.z,input);
+    frost_reverb_comb_gains(&s->model.z[6],p[0]);
+    {const float ap_gain[2]={0.6f,-0.6f};unsigned j;
+    for(j=0;j<2;++j){unsigned ap=4u+j,length=frost_reverb_lengths[ap];
+        float d=reverb_read_delay(s->samples+off[ap],length,s->position[ap],s->valid[ap],length);
+        float o=d-ap_gain[j]*input;
+        reverb_write(s,ap,off[ap],input+ap_gain[j]*o);
+        input=o;}}
+    {float mod=frost_reverb_mod(&s->model.z[11])*10.0f;
     for(i=0;i<FROST_REVERB_COMBS;++i){
-        float delayed=reverb_read(s,i,offset);
-        s->damped[i]+=a*(delayed-s->damped[i]);
-        float feedback=s->damped[i];
-        float gain=FROST_REVERB_VOICING?s->model.z[7+i]:p[0];
-        if(FROST_REVERB_VOICING)feedback=frost_reverb_bass(&s->model.z[2+i],feedback,1.0f-gain);
-        reverb_write(s,i,offset,0.25f*input+gain*feedback);
-        wet+=delayed;offset+=frost_reverb_lengths[i];
-    }
-    wet*=0.25f;
-    for(;i<FROST_REVERB_LINES;++i){
-        float delayed=reverb_read(s,i,offset),output=delayed-0.5f*wet;
-        reverb_write(s,i,offset,wet+0.5f*output);
-        wet=output;offset+=frost_reverb_lengths[i];
-    }
+        unsigned length=frost_reverb_lengths[i];float d;
+        if(i==0)d=reverb_read_frac(s->samples+off[0],length,s->position[0],s->valid[0],(float)length-12.0f+mod);
+        else if(i==2)d=reverb_read_frac(s->samples+off[2],length,s->position[2],s->valid[2],(float)length-12.0f-mod);
+        else d=reverb_read_delay(s->samples+off[i],length,s->position[i],s->valid[i],length);
+        s->damped[i]+=a*(d-s->damped[i]);
+        fb[i]=frost_reverb_bass(&s->model.z[2+i],s->damped[i],1.0f-s->model.z[7+i]);
+        f[i]=s->model.z[7+i]*fb[i];
+    }}
+    frost_reverb_hadamard(f,0.25f*input);
+    for(i=0;i<FROST_REVERB_COMBS;++i)reverb_write(s,i,off[i],f[i]);
+    wet=0.25f*(fb[0]-fb[1]+fb[2]-fb[3]);
     wet=reverb_limit(wet);
     return dry+p[2]*(wet-dry);
 }
 #endif
+#if FROST_REVERB_VOICING
+/* FDN block form: one per-sample loop over the whole network, because the
+ * Hadamard mix couples the four lines every sample (the Schroeder
+ * line-major loops below no longer apply). Line pointers, positions,
+ * validity counts and damping states stay in locals and are written back
+ * at block end; per-sample arithmetic and order match frost_reverb_sample
+ * exactly, so outputs and written-back state are bit-identical. */
+FROST_HOT FROST_REVERB_FLOAT_AUDIO void frost_reverb_block(FrostReverb *s,const float *in,float *out,unsigned n,const float (*p)[3])
+{
+    float *line[FROST_REVERB_LINES],damped[FROST_REVERB_COMBS];
+    unsigned position[FROST_REVERB_LINES],valid[FROST_REVERB_LINES],i,k,offset=0;
+    for(i=0;i<FROST_REVERB_LINES;++i){line[i]=s->samples+offset;offset+=frost_reverb_lengths[i];position[i]=s->position[i];valid[i]=s->valid[i];}
+    for(i=0;i<FROST_REVERB_COMBS;++i)damped[i]=s->damped[i];
+    for(k=0;k<n;++k){
+        float dry=in[k],input=dry,wet,fb[4],f[4];
+        float a=1.0f-0.95f*p[k][1];
+        input=frost_reverb_send(s->model.z,input);
+        frost_reverb_comb_gains(&s->model.z[6],p[k][0]);
+        {const float ap_gain[2]={0.6f,-0.6f};unsigned j;
+        for(j=0;j<2;++j){unsigned ap=4u+j,length=frost_reverb_lengths[ap];
+            float d=reverb_read_delay(line[ap],length,position[ap],valid[ap],length);
+            float o=d-ap_gain[j]*input;
+            line[ap][position[ap]]=reverb_limit(input+ap_gain[j]*o);
+            if(++position[ap]==length)position[ap]=0;
+            if(valid[ap]<length)++valid[ap];
+            input=o;}}
+        {float mod=frost_reverb_mod(&s->model.z[11])*10.0f;
+        for(i=0;i<FROST_REVERB_COMBS;++i){
+            unsigned length=frost_reverb_lengths[i];float d;
+            if(i==0)d=reverb_read_frac(line[0],length,position[0],valid[0],(float)length-12.0f+mod);
+            else if(i==2)d=reverb_read_frac(line[2],length,position[2],valid[2],(float)length-12.0f-mod);
+            else d=reverb_read_delay(line[i],length,position[i],valid[i],length);
+            damped[i]+=a*(d-damped[i]);
+            fb[i]=frost_reverb_bass(&s->model.z[2+i],damped[i],1.0f-s->model.z[7+i]);
+            f[i]=s->model.z[7+i]*fb[i];
+        }}
+        frost_reverb_hadamard(f,0.25f*input);
+        for(i=0;i<FROST_REVERB_COMBS;++i){
+            unsigned length=frost_reverb_lengths[i];
+            line[i][position[i]]=reverb_limit(f[i]);
+            if(++position[i]==length)position[i]=0;
+            if(valid[i]<length)++valid[i];
+        }
+        wet=0.25f*(fb[0]-fb[1]+fb[2]-fb[3]);
+        wet=reverb_limit(wet);
+        out[k]=dry+p[k][2]*(wet-dry);
+    }
+    for(i=0;i<FROST_REVERB_LINES;++i){s->position[i]=position[i];s->valid[i]=valid[i];}
+    for(i=0;i<FROST_REVERB_COMBS;++i)s->damped[i]=damped[i];
+}
+#else
 /* 26a steady state: once every line has filled (valid==length, which then
  * never changes), the per-sample warm-up branches are dead and the ring wrap
  * happens at most once per chunk per line. Same per-sample arithmetic in the
@@ -145,3 +217,4 @@ FROST_HOT FROST_REVERB_FLOAT_AUDIO void frost_reverb_block(FrostReverb *s,const 
     }
     for(k=0;k<n;++k){float w=reverb_limit(wet[k]);out[k]=in[k]+p[k][2]*(w-in[k]);}
 }
+#endif

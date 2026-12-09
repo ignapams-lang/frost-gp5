@@ -39,40 +39,60 @@ class ReverbTests(unittest.TestCase):
         if inplace:self.lib.fx_inplace(c,a,len(x));return list(a)
         self.lib.fx_process(c,a,b,len(x));return list(b)
     def direct(self,x,decay=.75,damp=.5,mix=1.,c=0):return [self.lib.rv_sample(c,v,decay,damp,mix) for v in x]
-    def test_analytic_first_arrivals_and_allpass_energy(self):
-        y=self.direct([1.]+[0.]*50000,decay=0.,damp=0.)
-        self.assertEqual(y[:1009],[0.]*1009)
-        a=2*math.pi*180/44100;a/=1+a
-        self.assertAlmostEqual(y[1009],(1-a)**2/64,places=8)
-        # Independently construct the filtered excitation and feedforward comb
-        # bank; the following allpass cascade must preserve its energy.
-        z0=z1=0.;send=[];comb=[]
-        for i in range(len(y)):
-            x=1. if i==0 else 0.
-            z0+=a*(x-z0);hp=x-z0;z1+=a*(hp-z1);send.append(hp-z1)
-            comb.append(sum(send[i-L] for L in LENGTHS[:4] if i>=L)/16)
-        self.assertAlmostEqual(sum(v*v for v in y),sum(v*v for v in comb),places=8)
+    def reference(self,x,decay,damp,mix):
+        # Double-precision mirror of the voicing FDN in reverb.c: send HP,
+        # input diffusers (+0.6/-0.6), modulated taps on lines 0/2, damping
+        # and bass shelf per line, Hadamard mix, alternating output taps.
+        gains=[decay**(length/1218.5) if decay>0 else 0. for length in LENGTHS[:4]]
+        history=[[] for _ in LENGTHS];filtered=[0.]*4;bass=[0.]*4;send_z=[0.,0.]
+        ah=2*math.pi*180/44100;ah/=1+ah
+        ab=2*math.pi*300/44100;ab/=1+ab
+        lfo=0.;direction=1.
+        def read(line,delay):
+            h=history[line];return h[-delay] if len(h)>=delay else 0.
+        def read_frac(line,delay):
+            d=int(delay);frac=delay-d;a=read(line,d);b=read(line,d+1);return a+frac*(b-a)
+        expected=[]
+        for v0 in x:
+            dry=f32(v0);v=dry
+            for i in range(2):send_z[i]+=ah*(v-send_z[i]);v-=send_z[i]
+            for ap,gain in ((4,.6),(5,-.6)):
+                o=read(ap,LENGTHS[ap])-gain*v;history[ap].append(v+gain*o);v=o
+            mod=lfo*(1.5-.5*lfo*lfo)*10.
+            lfo+=direction*5.4421769e-05
+            if lfo>1:lfo=2-lfo;direction=-1.
+            elif lfo<-1:lfo=-2-lfo;direction=1.
+            fb=[];f=[]
+            for i,length in enumerate(LENGTHS[:4]):
+                if i==0:d=read_frac(0,length-12+mod)
+                elif i==2:d=read_frac(2,length-12-mod)
+                else:d=read(i,length)
+                filtered[i]+=(1-.95*damp)*(d-filtered[i])
+                bass[i]+=ab*(filtered[i]-bass[i])
+                fb.append(filtered[i]-(1-gains[i])*bass[i]);f.append(gains[i]*fb[-1])
+            a=f[0]+f[1];b=f[0]-f[1];c=f[2]+f[3];dd=f[2]-f[3];s=.25*v
+            for i,line_in in enumerate((s+.5*(a+c),s+.5*(b+dd),s+.5*(a-c),s+.5*(b-dd))):history[i].append(line_in)
+            wet=.25*(fb[0]-fb[1]+fb[2]-fb[3])
+            expected.append(dry+mix*(wet-dry))
+        return expected
+    def test_analytic_first_arrival_and_fdn_reference(self):
+        # Earliest possible wet sample: the input diffusers pass their direct
+        # term immediately, so the bound is the shortest comb tap alone --
+        # line 0 modulated at delay >= 1009-12 while the LFO rises from 0 --
+        # giving silence below 997 and a first arrival exactly there. At
+        # decay 0 the network is feedforward only and the double reference
+        # must match it sample for sample.
+        x=[1.]+[0.]*50000;y=self.direct(x,decay=0.,damp=0.)
+        self.assertEqual(y[:997],[0.]*997)
+        self.assertNotEqual(y[997],0.)
+        expected=self.reference(x,0.,0.,1.)
+        self.assertLess(max(abs(a-b) for a,b in zip(y,expected)),3e-6) # float-vs-double bound, as in the feedback reference below
     def test_block_equals_sample_bitwise_through_warmup_and_steady_wraps(self):
         self.lib.rv_block_matches_sample.restype=ct.c_int
         for seed in (1,7,2501):self.assertEqual(self.lib.rv_block_matches_sample(12000,seed),-1)
     def test_independent_unbounded_double_reference_and_wraps(self):
-        history=[[] for _ in LENGTHS];filtered=[0.]*4;bass=[0.]*4;expected=[]
-        send_z=[0.,0.];ah=2*math.pi*180/44100;ah/=1+ah
-        ab=2*math.pi*300/44100;ab/=1+ab
-        gains=[.85**(length/1218.5) for length in LENGTHS[:4]] # per-comb equal-decay gains (voicing.h)
         x=[math.sin(i*.071)*.3 for i in range(45000)]
-        for n,v in enumerate(x):
-            wet=0.;dry=f32(v);v=dry
-            for i in range(2):send_z[i]+=ah*(v-send_z[i]);v-=send_z[i]
-            for i,length in enumerate(LENGTHS[:4]):
-                delayed=history[i][n-length] if n>=length else 0.
-                filtered[i]+=(1-.95*.6)*(delayed-filtered[i])
-                bass[i]+=ab*(filtered[i]-bass[i])
-                history[i].append(.25*v+gains[i]*(filtered[i]-(1-gains[i])*bass[i]));wet+=delayed*.25
-            for i in (4,5):
-                delayed=history[i][n-LENGTHS[i]] if n>=LENGTHS[i] else 0.
-                out=delayed-.5*wet;history[i].append(wet+.5*out);wet=out
-            expected.append(dry*.6+.4*wet)
+        expected=self.reference(x,.85,.6,.4)
         y=self.direct(x,.85,.6,.4)
         self.assertLess(max(abs(a-b) for a,b in zip(y,expected)),3e-6)
         self.assertEqual([self.lib.rv_valid(0,i) for i in range(6)],list(LENGTHS))

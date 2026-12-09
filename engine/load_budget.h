@@ -57,11 +57,16 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      /* 6 CHORUS, 9 TS, 17 DIGI: block entries (B4, 2026-12-01). Pedal, no-limit test image, quiet
       * block total with the block removed from GATE BOOST TS EQ IR CHORUS DIGI SPACE (base 183.5k,
       * two runs): TS 22,200 (was 33,300), CHORUS 17,000 (22,600), DIGI 20,000 (35,400); +100. */
-     17100, 22500, 66900, 22300, 41200, 39300,   /*  6..11 */
+     17100, 22500, 111700, 22300, 41200, 39300,   /*  6..11 */
      /* 17 DIGI, 19 SPACE (HALL), 42 TAPE, 60 PING: half-rate echo/reverb paths (B1/B2, 2026-12-01),
       * pedal quiet block total with the block removed from the target chain (GATE BOOST TS EQ IR
       * CHORUS DIGI SPACE, no-limit test image): DIGI 35,400 (was costed 32,000, 9k under before
       * B2), SPACE HALL 42,300 (55,800 before B1), TAPE 32,200 and PING 28,300 swapped in for DIGI. */
+     /* 8 REVERB: 2026-12-09 Hadamard FDN kernel (tools/reverb_arm_bench.py,
+      * Unicorn Cortex-M4 emulator, settled 64-sample blocks): 22,605 -> 37,732
+      * instructions/block max, 1.669x the previous Schroeder block loops.
+      * NOT yet measured on the pedal: the old entry 66,900 scaled by that
+      * ratio, rounded up. Re-measure while playing before release. */
      /* 9-slot round 2 (2026-12-02): block entries, and the line/USB output in LARGE. Pedal,
       * no-limit test image, quiet totals with one block swapped into GATE BOOST TS EQ NAM-LITE IR
       * CHORUS DIGI SPACE (199.7k): cost = swapped-out block + difference, +100. OBSESS 38,800,
