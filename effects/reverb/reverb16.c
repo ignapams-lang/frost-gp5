@@ -137,17 +137,17 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_COLD static void reverb16_block_hal
     if(fast){for(k=0;k<n>>1;++k){xd[k]=0.25f*x1+0.5f*in[2u*k]+0.25f*in[2u*k+1u];x1=in[2u*k+1u];}x2=n>=2u?in[n-2u]:x2;m=n>>1;}
     else{for(i=0;i<n;++i){if(ph)xd[m++]=0.25f*x2+0.5f*x1+0.25f*in[i];x2=x1;x1=in[i];ph^=1u;}}
     if(m){
-        /* comb and half gains cached once per block (see header note) */
-        float gfull[4],gh[4];
-        frost_reverb_comb_gains(&s->model.z[6],p[0][0]);
-        for(i=0;i<FROST_REVERB_COMBS;++i)gfull[i]=s->model.z[7u+i];
-        frost_reverb_half_gains(&s->model.z[13],p[0][0],gfull);
-        for(i=0;i<FROST_REVERB_COMBS;++i)gh[i]=s->model.z[14u+i];
+        /* Gain caches are refreshed per decimated sample below (same call
+         * sequence as the per-sample form), so block == sample even while
+         * DECAY glides across the anchored 0.001 steps. */
+        float gh[4];unsigned ci;
+        for(ci=0;ci<FROST_REVERB_COMBS;++ci)gh[ci]=s->model.z[14u+ci];
         if(fast){
             for(k=0;k<m;++k){
                 float dry=xd[k],input=dry,wet,fb[4],f[4];
                 float a0=1.0f-0.95f*p[2u*k+1u][1];
                 float a=1.0f-(1.0f-a0)*(1.0f-a0); /* two full-rate steps per half-rate sample: same corner in Hz */
+                {float gf[4];unsigned ci;frost_reverb_comb_gains(&s->model.z[6],p[2u*k+1u][0]);for(ci=0;ci<FROST_REVERB_COMBS;++ci)gf[ci]=s->model.z[7u+ci];frost_reverb_half_gains(&s->model.z[13],p[2u*k+1u][0],gf);for(ci=0;ci<FROST_REVERB_COMBS;++ci)gh[ci]=s->model.z[14u+ci];}
                 float snd=frost_reverb_half_coeff(180.0f);
             input=frost_reverb_send_a(s->model.z,input,snd);
                 {const float ap_gain[2]={0.6f,-0.6f};unsigned j;
@@ -185,6 +185,7 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_COLD static void reverb16_block_hal
                 float dry=xd[k],input=dry,wet,fb[4],f[4];
                 float a0=1.0f-0.95f*p[pi][1];
                 float a=1.0f-(1.0f-a0)*(1.0f-a0); /* two full-rate steps per half-rate sample */
+                {float gf[4];unsigned ci;frost_reverb_comb_gains(&s->model.z[6],p[pi][0]);for(ci=0;ci<FROST_REVERB_COMBS;++ci)gf[ci]=s->model.z[7u+ci];frost_reverb_half_gains(&s->model.z[13],p[pi][0],gf);for(ci=0;ci<FROST_REVERB_COMBS;++ci)gh[ci]=s->model.z[14u+ci];}
                 float snd=frost_reverb_half_coeff(180.0f);
             input=frost_reverb_send_a(s->model.z,input,snd);
                 {const float ap_gain[2]={0.6f,-0.6f};unsigned j;

@@ -78,7 +78,7 @@ class PresetBankTests(unittest.TestCase):
                 (['ir','ir'],True),(['ir','ir','ir'],False)):
             names=types+['empty']*(6-len(types));w=[1,44100,6]+[TYPES[t] for t in names]+list(range(6))+[int(t!='empty') for t in names]+[0]*6
             for t in names:
-                values=[bits(bounds[2]) for bounds in meta[t].values()];w+=values+[0]*(3-len(values))
+                values=[bits(bounds[2]) for bounds in meta[t].values()][:3];w+=values+[0]*(3-len(values)) # v1 body: 3 words/slot (REVERB defaults QUALITY=STD)
             n=names.count('ir');w += [1 if i<n else 0 for i in range(2)]
             for i in range(2):w += ([bits(1.)]+[0]*511 if i<n else [0]*512)
             self.lib.protocol_init()
