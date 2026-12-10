@@ -45,7 +45,7 @@ class GlobalSettingsTests(unittest.TestCase):
                 settings_nav.turn_to(c,pos);rows[top].append(c.ge_settings_row())
         N=settings_nav
         self.assertEqual(rows[0][:4]+rows[0][5:],[N.IN_GAIN,N.OUT_LEVEL,N.OUT_MODE,N.CAB]+([N.DIRECT_MONITOR] if hasattr(c,"ge_monitor_now") else [])+[N.BACK])
-        self.assertEqual(rows[1],[N.HOME,N.LIST,N.CHAIN,N.BRIGHT,N.HOLD,N.FOOTSWITCH,N.LED_ON,N.LED_OFF,N.BACK])
+        self.assertEqual(rows[1],[N.HOME,N.CHAIN,N.LIST,N.BRIGHT,N.HOLD,N.FOOTSWITCH,N.LED_ON,N.LED_OFF,N.BACK])
         self.assertEqual(rows[2],[N.TAP_TEMPO,N.TAP_NOTE,N.TAP_TARGET,N.TEMPO_LIGHT,N.BACK])
         self.assertEqual(rows[3],[N.FIRMWARE,N.VERSION]+([N.BLUETOOTH] if hasattr(c,"ge_bluetooth_now") else [])+[N.RESET,N.FACTORY,N.BACK])
         c.ge_press();self.assertEqual((c.ge_settings_menu(),c.ge_settings_pos()),(0,3))   # BACK -> top, on SYSTEM
@@ -106,6 +106,19 @@ class GlobalSettingsTests(unittest.TestCase):
         for s in range(6):c.ge_select(s);c.ge_paint()                                       # every block selected once
         self.open_settings();self.go_row(RESET);c.ge_press();c.ge_turn(1);c.ge_press();self.settle()
         self.assertEqual(c.ge_chain_size(),1)
+    def test_stomp_home_hides_signal_chain(self):
+        """2026-12-10: HOME = STOMP drops SIGNAL CHAIN (the chain grid size) from DISPLAY; CHAIN brings it back."""
+        c=self.lib;N=settings_nav
+        def display():
+            N.top(c);N.turn_to(c,N.TOP_DISPLAY);c.ge_press()
+            return [(N.turn_to(c,p),c.ge_settings_row())[1] for p in range(c.ge_settings_count())]
+        self.open_settings();self.assertEqual(display()[:4],[N.HOME,N.CHAIN,N.LIST,N.BRIGHT])
+        self.go_row(N.HOME);c.ge_press();c.ge_turn(1);c.ge_press()
+        self.assertEqual(c.ge_settings_row(),N.HOME)
+        self.assertEqual(display(),[N.HOME,N.LIST,N.BRIGHT,N.HOLD,N.FOOTSWITCH,N.LED_ON,N.LED_OFF,N.BACK])
+        self.go_row(N.BRIGHT);self.assertEqual(c.ge_settings_row(),N.BRIGHT);c.ge_paint()
+        self.go_row(N.HOME);c.ge_press();c.ge_turn(1);c.ge_press()
+        self.assertEqual(display()[:3],[N.HOME,N.CHAIN,N.LIST]);self.leave()
     def test_long_press_opens_settings_short_press_still_edits(self):
         c=self.lib;c.ge_press();self.assertEqual(c.ge_view(),PARAMS)
         c.ge_turn(c.ge_row_total()-1);c.ge_press();self.assertEqual(c.ge_view(),CHAIN)    # BACK row (the last) returns home

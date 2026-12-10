@@ -99,7 +99,7 @@ static const uint8_t settings_menus[SM_MENUS][9]={
 #else
     {SET_IN_GAIN,SET_OUT_LEVEL,SET_OUT_MODE,SET_CAB,SE_EQ,SET_BACK,255,255,255},
 #endif
-    {SET_HOME,SET_LIST,SET_CHAIN,SET_BRIGHT,SET_HOLD,SET_FOOTSWITCH,SET_LED_ON,SET_LED_OFF,SET_BACK},
+    {SET_HOME,SET_CHAIN,SET_LIST,SET_BRIGHT,SET_HOLD,SET_FOOTSWITCH,SET_LED_ON,SET_LED_OFF,SET_BACK},
 #ifdef FROST_USB_AUDIO
     {SET_FIRMWARE,SET_VERSION,SET_BLUETOOTH,SET_RESET,SET_FACTORY,SET_BACK,255,255,255},
 #else
@@ -447,9 +447,12 @@ static void settings_value(unsigned row,char out[24])
     default:*q=0;
     }
 }
+/* Row i of a menu as shown: SIGNAL CHAIN (the chain grid size) is hidden while HOME is STOMP (2026-12-10). */
+static unsigned settings_at(unsigned menu,unsigned i)
+{unsigned k;for(k=0;k<9u && settings_menus[menu][k]!=255u;++k){if(settings_menus[menu][k]==SET_CHAIN && globals.home==HOME_STOMP)continue;if(!i--)return settings_menus[menu][k];}return 255u;}
 static unsigned settings_count(unsigned menu)
-{unsigned n=0;while(n<9u && settings_menus[menu][n]!=255u)++n;return n;}
-static unsigned settings_entry(void){return settings_menus[settings_menu][settings_pos];}
+{unsigned n=0;while(settings_at(menu,n)!=255u)++n;return n;}
+static unsigned settings_entry(void){return settings_at(settings_menu,settings_pos);}
 static void settings_select(unsigned menu,unsigned pos)
 {settings_menu=menu;settings_pos=pos;settings_row=settings_entry()<SET_ROWS?settings_entry():SET_BACK;}
 /* Lists (presets, effect picker): no hint line at the bottom; the title row, and an error message in its place. */
@@ -579,7 +582,7 @@ static void render_stage2b(const char *message)
         (void)labels;
         list_title(titles[settings_menu],message);
         for(i=first;i<count && i<first+3;++i){
-            unsigned e=settings_menus[settings_menu][i];
+            unsigned e=settings_at(settings_menu,i);
             if(e>=SE_AUDIO){setting_line(i-first,menus[e-SE_AUDIO],0,i==settings_pos,0,1);continue;}
             settings_value(e,value);
             setting_line(i-first,shorts[e],value,i==settings_pos,i==settings_pos && view==SETTINGS_VALUE,0);
@@ -1465,7 +1468,7 @@ static void settings_up(void)
 {
     unsigned parent=settings_menu==SM_EQ?SM_AUDIO:SM_TOP,i,want=settings_menu_entry(settings_menu);
     if(settings_menu==SM_TOP){settings_leave();return;}
-    for(i=0;i<settings_count(parent);++i)if(settings_menus[parent][i]==want)break;
+    for(i=0;i<settings_count(parent);++i)if(settings_at(parent,i)==want)break;
     settings_select(parent,i);
 }
 static void settings_leave(void)
