@@ -62,7 +62,7 @@ adds. The very top octave (above about 8 kHz) is a touch softer.
 | DELAY | Mono Delay | TIME, REPEAT, MIX | — |
 | DIGI | Digital Delay | E.LEVEL, F.BACK, TIME, HOLD, FOOT, TAIL | Boss DD-3 |
 | BBD | Bucket Brigade Delay | RATE, ECHO, INTENS, TAIL | Boss DM-2 |
-| TAPE | Tape Echo | TIME, REPEAT, MIX, WOW, AGE, DRIVE, TAIL | — |
+| TAPE | Tape Echo; QUALITY HQ (default) or STD, darker for about two thirds of the DSP | TIME, REPEAT, MIX, WOW, AGE, DRIVE, TAIL, QUALITY | — |
 | PING | Ping Pong Delay: stereo, echoes alternate left and right (WIDTH sets the spread); plays as a mono delay with OUTPUT MODE MONO or when an amp, drive, cab, pitch or dynamics block follows it | TIME, F.BACK, E.LEVEL, WIDTH, TAIL | — |
 
 **TAIL** (DIGI, BBD, TAPE, SPACE, SPRING; OFF by default): with TAIL ON the
@@ -93,7 +93,7 @@ including with TAIL ON.
 | SPRING | Tube Spring Reverb | DWELL, MIX, TONE, TAIL | Fender 6G15 reverb unit |
 | SHIMMER | Shimmer Reverb: a dense reverb whose tail climbs an octave each time round and blooms into a high pad (SHIMMER sets how much octave, 0 = a plain reverb); uses the delay memory, so it cannot share a chain with a delay; about 1.5 TAPEs of DSP (QUALITY HQ: a steadier, cleaner octave, about the same DSP) | DECAY, SHIMMER, MIX, TONE, SIZE, TAIL, QUALITY (STD / HQ) | — |
 | FREEZE | Freeze Pad: HOLD ON freezes 186 ms of the guitar and plays it as a smooth, sustained pad (random grains, a diffused and gently moving cloud, TONE low-pass, wider in stereo) while you keep playing over it at full level; RISE and FALL fade the pad in and out; STACK layers each new freeze on the one still sounding; uses the delay memory, so it cannot share a chain with a delay or SHIMMER | HOLD (OFF / ON), RISE, FALL, TONE, LEVEL, FOOT (BYPASS / LATCH / MOMENT), STACK (OFF / ON) | — |
-| REVERSE | Reverse Reverb: each note comes back as a wash that swells up over TIME (100–700 ms) and stops dead, the dream-pop / shoegaze sound; SHAPE goes from a gated reverb (0) to a steep reverse swell (100); no feedback; uses the delay memory, so it cannot share a chain with a delay, SHIMMER or FREEZE; about 1 TAPE of DSP | TIME (ms), SHAPE, MIX, TONE | — |
+| REVERSE | Reverse Reverb: each note comes back as a wash that swells up over TIME (100–700 ms) and stops dead, the dream-pop / shoegaze sound; SHAPE goes from a gated reverb (0) to a steep reverse swell (100); no feedback; QUALITY STD (default, about 0.6 TAPE of DSP) or HQ (denser, brighter, about 1.15 TAPE); uses the delay memory, so it cannot share a chain with a delay, SHIMMER or FREEZE | TIME (ms), SHAPE, MIX, TONE, QUALITY | — |
 | LOFI | Lo-Fi Tape Reverb: a dark, warm reverb on a worn tape; WEAR adds wow, flutter, saturation in the tail and (above 30) hiss that follows the tail; TONE from muffled cassette to warm tape; STEREO wide, mono compatible; uses the delay memory, so it cannot share a chain with a delay, SHIMMER, FREEZE or REVERSE; about 1.2 TAPE of DSP | DECAY, WEAR, TONE, MIX, SIZE, TAIL | — |
 
 ## Modulation

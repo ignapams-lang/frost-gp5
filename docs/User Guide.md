@@ -236,12 +236,16 @@ reverbs (REVERB about 24% in STD or 40% in HQ, SPRING 24%). SPACE depends on its
 about 15%, PLATE 19%, MOD 25% and SHIMMER 33%. Changing SPACE to a costlier
 MODE on a full chain is refused with DSP LIMIT and the old mode keeps
 playing. NAM's QUALITY and REVERB's QUALITY work the same way: STANDARD
-costs about 15%, REVERB STD (the default) about 24% against HQ's 40%, and
-switching back to the costlier setting on a full chain is refused. Both refusals appear as a popup for about 2.5 seconds.
+costs about 15%, REVERB STD (the default) about 24% against HQ's 40%,
+REVERSE STD (the default) about 6% against HQ's 12%, TAPE HQ (the default) about 10% against
+STD's 7%, and switching back to the costlier setting on a full chain is refused. Both refusals appear as a popup for about 2.5 seconds.
 
 ### Delay and reverb tails
 
-DIGI, BBD, TAPE, PING, SPACE and SPRING have a **TAIL** setting (OFF by default):
+DIGI, BBD, TAPE, PING, SPACE and SPRING have a **TAIL** setting (OFF by default).
+TAPE also has a **QUALITY** switch after TAIL: HQ (the default, the sound TAPE always had) or
+STD, a darker, vintage tape for about two thirds of the DSP; switching it restarts the tape
+empty.
 
 - **TAIL OFF:** switching the effect off fades it out within a few
   milliseconds. While it is off it uses no DSP, and when you switch it on
@@ -318,9 +322,11 @@ end, a true reverse sound; at 0 it stays at one level and then cuts off (a
 gated reverb). **MIX** is the balance between the guitar and the wash (100 =
 wash only) and **TONE** how bright the wash is. Turning TIME while you play
 bends the wash rather than clicking. It has no feedback, so it never rings on
-past TIME. It uses the delay memory, so it cannot share a chain with a delay,
-SHIMMER or FREEZE; it costs about as much DSP as TAPE. It starts about 23 ms
-after you switch it on (it clears its memory first).
+past TIME. **QUALITY** STD (the default) is a little darker and costs about
+60% of TAPE's DSP; HQ is denser and brighter and costs about 1.15 TAPE.
+Switching QUALITY clears the wash (23 ms of dry guitar). It uses the delay
+memory, so it cannot share a chain with a delay, SHIMMER or FREEZE. It starts
+about 23 ms after you switch it on (it clears its memory first).
 
 ### Lo-fi tape reverb
 

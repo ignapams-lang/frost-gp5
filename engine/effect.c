@@ -1001,7 +1001,8 @@ unsigned frost_tail_process(FrostInstance *s,float *x,unsigned count);
 FROST_AUDIO_RAM static unsigned frost_tail_on(const FrostInstance *s,const FrostEffect *d)
 {
     switch(s->type){
-    case FROST_DD3:case FROST_DM2:case FROST_TAPE:case FROST_RV6:case FROST_SPRING:case FROST_PINGPONG:case FROST_LOFI:
+    case FROST_TAPE:return s->target[6]>=0.5f;   /* TAIL, then QUALITY */
+    case FROST_DD3:case FROST_DM2:case FROST_RV6:case FROST_SPRING:case FROST_PINGPONG:case FROST_LOFI:
         return d->parameter_count && s->target[d->parameter_count-1u]>=0.5f;
     default:return 0;
     }

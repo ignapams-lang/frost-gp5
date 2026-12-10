@@ -29,9 +29,9 @@ class ReverseTests(unittest.TestCase):
         r=random.Random(7);x=[0.]*CLEAR+[.5*r.uniform(-1,1) for _ in range(ms(5))]+[0.]*ms(after)
         p={2:100.};p.update(params);return self.render(x,p)[CLEAR:]
     def test_registry(self):
-        c=self.c;self.assertEqual(c.lib_name(REVERSE),b'REVERSE');self.assertEqual(c.lib_parameter_count(REVERSE),4)
-        self.assertEqual([c.lib_parameter_name(REVERSE,p) for p in range(4)],[b'TIME',b'SHAPE',b'MIX',b'TONE'])
-        self.assertEqual([c.lib_bound(REVERSE,p,2) for p in range(4)],[400.,75.,50.,60.])
+        c=self.c;self.assertEqual(c.lib_name(REVERSE),b'REVERSE');self.assertEqual(c.lib_parameter_count(REVERSE),5)
+        self.assertEqual([c.lib_parameter_name(REVERSE,p) for p in range(5)],[b'TIME',b'SHAPE',b'MIX',b'TONE',b'QUALITY'])
+        self.assertEqual([c.lib_bound(REVERSE,p,2) for p in range(5)],[400.,75.,50.,60.,0.])   # QUALITY STD by default
         self.assertEqual((c.lib_bound(REVERSE,0,0),c.lib_bound(REVERSE,0,1)),(100.,700.))
         self.assertEqual(c.lib_workspace(REVERSE),c.lib_workspace(TAPE))      # the delay ring, one delay per chain
         self.assertEqual(c.lib_category(REVERSE),c.lib_category(RV6))         # REVERB
@@ -43,36 +43,62 @@ class ReverseTests(unittest.TestCase):
         y=self.render(x,{2:0.})
         self.assertLess(max(abs(u-v) for u,v in zip(x,y)),1e-6)                 # MIX 0 is the dry guitar
     def test_the_wash_swells_up_and_stops_dead(self):
-        y=self.burst({0:400.,1:100.})
-        early,late,after=rms(y[ms(20):ms(120)]),rms(y[ms(300):ms(400)]),rms(y[ms(520):ms(700)])
-        self.assertGreater(late,4*early)          # it grows towards TIME
-        self.assertLess(after,.05*late)           # and is gone soon after it
+        for q in (0.,1.):
+            y=self.burst({0:400.,1:100.,4:q})
+            early,late,after=rms(y[ms(20):ms(120)]),rms(y[ms(300):ms(400)]),rms(y[ms(560):ms(760)])
+            self.assertGreater(late,4*early,q)          # it grows towards TIME
+            self.assertLess(after,.05*late,q)           # and is gone soon after it
     def test_shape_zero_is_a_flat_gated_wash(self):
-        y=self.burst({0:400.,1:0.})
-        early,late,after=rms(y[ms(40):ms(140)]),rms(y[ms(280):ms(380)]),rms(y[ms(520):ms(700)])
-        self.assertLess(late/early,2.5);self.assertGreater(late/early,.4)
-        self.assertLess(after,.05*late)
+        for q in (0.,1.):
+            y=self.burst({0:400.,1:0.,4:q})
+            early,late,after=rms(y[ms(40):ms(140)]),rms(y[ms(280):ms(380)]),rms(y[ms(560):ms(760)])
+            self.assertLess(late/early,2.5,q);self.assertGreater(late/early,.4,q)
+            self.assertLess(after,.05*late,q)
     def test_time_sets_the_length(self):
-        short=self.burst({0:200.,1:100.});long=self.burst({0:600.,1:100.})
-        self.assertLess(rms(short[ms(320):ms(420)]),.05*rms(short[ms(120):ms(200)]))
-        self.assertGreater(rms(long[ms(480):ms(580)]),2*rms(long[ms(40):ms(140)]))
+        for q in (0.,1.):
+            short=self.burst({0:200.,1:100.,4:q});long=self.burst({0:600.,1:100.,4:q})
+            self.assertLess(rms(short[ms(360):ms(460)]),.05*rms(short[ms(120):ms(200)]),q)
+            self.assertGreater(rms(long[ms(480):ms(580)]),2*rms(long[ms(40):ms(140)]),q)
+    def test_the_swell_has_no_holes(self):
+        """HQ, a short burst, SHAPE 75: over the swell's second half the 10 ms level never drops
+        more than 6 dB below its neighbours (the taps and long allpasses overlap)."""
+        y=self.burst({0:600.,1:75.,4:1.},after=700)
+        e=[20*math.log10(rms(y[k:k+441])+1e-9) for k in range(ms(300),ms(590),441)]
+        for i in range(1,len(e)-1):self.assertGreater(e[i],min(e[i-1],e[i+1])-6.,i)
+    def test_quality_change_clears_and_restarts(self):
+        """QUALITY switched while the wash plays: 23 ms of dry only (the ring cleared for the
+        other layout), then the wash again; nothing loud in between."""
+        r=random.Random(9);x=[.3*r.uniform(-1,1) for _ in range(FS)]
+        c=self.c;c.ne_reset(REVERSE);c.ne_set(0,300.);c.ne_set(2,100.)
+        a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))()
+        h=FS//2;c.ne_render_reverse_block(a,b,h)
+        c.ne_set(4,1.)
+        c.ne_render_reverse_block(ct.cast(ct.byref(a,4*h),ct.POINTER(ct.c_float)),ct.cast(ct.byref(b,4*h),ct.POINTER(ct.c_float)),len(x)-h)
+        y=list(b)
+        self.assertLess(max(abs(v) for v in y[h+64:h+CLEAR]),1e-6)     # MIX 100: silent while clearing
+        self.assertGreater(rms(y[h+ms(300):]),.05)
+        self.assertLess(max(abs(v) for v in y),4.0)
     def test_wash_is_about_as_loud_as_the_guitar(self):
-        r=random.Random(3);x=[.2*r.uniform(-1,1) for _ in range(FS)]
-        for shape in (0.,100.):
-            y=self.render(x,{0:300.,1:shape,2:100.,3:100.})
+        """Guitar-like input (noise through one pole at 1.5 kHz): STD tops out near 5 kHz, so
+        white noise would only measure the missing top."""
+        r=random.Random(3);a=1-math.exp(-2*math.pi*1500/FS);z=0.;x=[]
+        for _ in range(FS):z+=a*(.4*r.uniform(-1,1)-z);x.append(z)
+        for shape,q in ((0.,0.),(100.,0.),(0.,1.),(100.,1.)):
+            y=self.render(x,{0:300.,1:shape,2:100.,3:100.,4:q})
             g=20*math.log10(rms(y[FS//2:])/rms(x[FS//2:]))
-            self.assertGreater(g,-6.,shape);self.assertLess(g,3.,shape)
+            self.assertGreater(g,-6.,(shape,q));self.assertLess(g,3.,(shape,q))
     def test_block_entry_matches_the_sample_entry(self):
         x=[.4*math.sin(2*math.pi*196*i/FS)*(1 if (i//9000)%2==0 else 0) for i in range(30000)]
-        p={0:250.,1:60.,3:30.}
-        a,b=self.render(x,p,True),self.render(x,p,False)
-        self.assertLess(max(abs(u-v) for u,v in zip(a,b)),1e-4)
+        for q in (0.,1.):
+            p={0:250.,1:60.,3:30.,4:q}
+            a,b=self.render(x,p,True),self.render(x,p,False)
+            self.assertLess(max(abs(u-v) for u,v in zip(a,b)),1e-4,q)
     def test_extremes_stay_bounded_and_go_silent(self):
         x=[.9 if (i//60)%2 else -.9 for i in range(20000)]+[0.]*(2*FS)
-        for t in (100.,700.):
-            y=self.render(x,{0:t,1:100.,2:100.,3:100.})
-            self.assertLess(max(abs(v) for v in y),4.0)
-            self.assertEqual(max(abs(v) for v in y[-FS//2:]),0.)               # no feedback: exact silence
+        for t,q in ((100.,0.),(700.,0.),(100.,1.),(700.,1.)):
+            y=self.render(x,{0:t,1:100.,2:100.,3:100.,4:q})
+            self.assertLess(max(abs(v) for v in y),6.0,(t,q))   # a periodic +/-0.9 square can line up with the taps (+13 dB)
+            self.assertEqual(max(abs(v) for v in y[-FS//2:]),0.,(t,q))               # no feedback: exact silence
     def test_turning_time_glides(self):
         """TIME moved while the wash plays: no sample-to-sample jump bigger than the wash makes."""
         r=random.Random(5);x=[.3*r.uniform(-1,1) for _ in range(FS)]

@@ -17,7 +17,8 @@ class TailTests(unittest.TestCase):
         c=self.c;c.chain_init();a=(ct.c_uint*1)(t);self.assertEqual(c.chain_configure(a,1),1)
         n=c.chain_parameter_count(t)
         if t not in (DELAY,REVERB):
-            self.assertEqual(c.chain_parameter_name(t,n-1),b'TAIL');self.assertEqual(c.chain_set(0,n-1,float(tail)),1)
+            k=[c.chain_parameter_name(t,i) for i in range(n)].index(b'TAIL')   # last, or before TAPE's QUALITY
+            self.assertEqual(c.chain_set(0,k,float(tail)),1)
         self.assertEqual(c.chain_enable(0,1),1)
     def run_blocks(self,blocks,signal=0.0):
         c=self.c;x=(ct.c_float*64)();y=(ct.c_float*64)();peak=0.0
