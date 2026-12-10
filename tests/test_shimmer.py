@@ -14,6 +14,13 @@ def tone(x,f):
     s=sum(v*cmath.exp(-2j*math.pi*f*i/FS) for i,v in enumerate(x));return 2*abs(s)/len(x)
 def band(x,f):           # energy around f (+/- 6%), robust to the grains' spreading
     return sum(tone(x,f*r) for r in (.94,.97,1.,1.03,1.06))
+HANN=[.5-.5*math.cos(2*math.pi*i/4096) for i in range(4096)]
+def late_bands(y,f0=330):  # 330, 660 and 1320 Hz over four Hann windows (4,096 samples) from 1.0 s:
+    out=[0.,0.,0.]         # one window alone swings by several dB in a dense tail, and without
+    for k in range(4):     # the taper the plain 330 Hz tail leaks into the octave's bands
+        seg=[v*w for v,w in zip(y[int(1.0*FS)+k*4096:int(1.0*FS)+(k+1)*4096],HANN)]
+        for j,m in enumerate((1,2,4)):out[j]+=band(seg,m*f0)
+    return tuple(out)
 def rms(x):return math.sqrt(sum(v*v for v in x)/max(1,len(x)))
 class ShimmerTests(unittest.TestCase):
     @classmethod
@@ -47,7 +54,7 @@ class ShimmerTests(unittest.TestCase):
         n=int(.3*FS);x=[0.]*CLEAR+[.3*math.sin(2*math.pi*330*i/FS) for i in range(n)]+[0.]*int(2.5*FS)
         def late(sh):
             y=self.render(x,{0:85.,1:sh,2:100.,3:100.,4:80.})
-            seg=y[int(1.0*FS):int(1.0*FS)+4096];return band(seg,330),band(seg,660),band(seg,1320)
+            return late_bands(y)
         a0,b0,c0=late(0.);a1,b1,c1=late(100.)
         self.assertGreater(a0,4*max(b0,c0))
         self.assertGreater(b1+c1,10*(b0+c0))
@@ -75,7 +82,7 @@ class ShimmerTests(unittest.TestCase):
         n=int(.3*FS);x=[0.]*CLEAR+[.3*math.sin(2*math.pi*330*i/FS) for i in range(n)]+[0.]*int(2.5*FS)
         def late(sh):
             y=self.render(x,{0:85.,1:sh,2:100.,3:100.,4:80.,6:1.})
-            seg=y[int(1.0*FS):int(1.0*FS)+4096];return band(seg,330),band(seg,660),band(seg,1320)
+            return late_bands(y)
         a0,b0,c0=late(0.);a1,b1,c1=late(100.)
         self.assertGreater(a0,4*max(b0,c0))
         self.assertGreater(b1+c1,10*(b0+c0))

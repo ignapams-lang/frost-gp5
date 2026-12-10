@@ -137,9 +137,9 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * 9,865 instructions in MONO against TAPE's 8,266 (1.193), 12,262 in STEREO (1.48). QUALITY
       * (2026-12-08): STD is the table value, HQ costs frost_load_shimmer_quality[1]; the runtime
       * switch costs STD 10,791 instructions (1.305, 36,900). 2026-12-08 less metallic (image filter on the
-      * tank output, parabolic LFOs, long HQ grains): STD 11,314 (1.369, 38,600). Until the slot-load
-      * meter says otherwise. */
-     38600,
+      * tank output, parabolic LFOs, long HQ grains): STD 11,314 (1.369, 38,600). 2026-12-09 denser: STD
+      * 12,225 (1.479, 41,800). Until the slot-load meter says otherwise. */
+     41800,
      /* 69 TAPESAT (effects/tape_sat): its own state, no delay ring. Block entry, record pre-emphasis,
       * saturation (ADAA1), treble lift, de-emphasis, 85 Hz TPT head bump, gap-loss one-pole, DC block.
       * NOT yet measured on the pedal: emulator block maximum 7,835 instructions against TAPE's
@@ -183,7 +183,7 @@ static const uint32_t frost_load_fcm_quality[2] FROST_XDATA={78000,40600};
  * long (372 ms). ARM emulator (tools/shimmer_arm_bench.py, 2026-12-08): block maximum STD
  * 11,314, HQ 11,570 (STEREO 14,200) against TAPE's 8,266 = 28,200 cycles, so HQ 28,200 x 1.400
  * = 39,500, rounded up. */
-static const uint32_t frost_load_shimmer_quality[2] FROST_XDATA={38600,39500};
+static const uint32_t frost_load_shimmer_quality[2] FROST_XDATA={41800,41900};
 /* REVERB (type 8) by QUALITY 0 = STD (half-rate FDN), 1 = HQ (full-rate
  * FDN, the flat table value). Emulator (tools/reverb_arm_bench.py, Unicorn
  * Cortex-M4, settled 64-sample blocks): STD max 22,565 vs HQ max 37,793

@@ -7,7 +7,7 @@
 
 /* The two LFOs start a quarter cycle apart (one rising from 0, one falling from the top). */
 void frost_shimmer_reset(FrostShimmer *s)
-{FrostDelay *r=s->ring;memset(s,0,sizeof(*s));s->ring=r;s->dir=1.0f;s->lfo2=1.0f;s->dir2=-1.0f;if(r){r->position=r->valid=0;frost_dr_reset(&r->rate);}}
+{FrostDelay *r=s->ring;memset(s,0,sizeof(*s));s->ring=r;s->dir=1.0f;s->lfo2=1.0f;s->dir2=-1.0f;s->jit[0]=0x9E3779B9u;if(r){r->position=r->valid=0;frost_dr_reset(&r->rate);}}
 
 /* Tank line lengths in quarter-rate samples (11,025 Hz): Dattorro's tank figures (29,761 Hz)
  * scaled a little short so the plate stays tight, each moved to a nearby prime; the two
@@ -57,6 +57,12 @@ void frost_shimmer_reset(FrostShimmer *s)
 #define D_OFF FROST_SHIMMER_WORDS
 #define SH_WORDS (D_OFF+D_M+1u)                 /* int16 words used, cleared after a reset */
 #define SH_GRAIN_HQ 8192u                       /* QUALITY HQ: 372 ms grains (STD: 186 ms) */
+/* STD grain restart jitter: 0..1023 half-rate samples (0..46 ms), the LCG's top 10 bits. HQ's
+ * grains already span the whole pitch ring, so they have none. */
+#ifndef SH_JITS
+#define SH_JITS 22u
+#endif
+typedef char ShimJitFits[(FROST_SHIMMER_GRAIN+(0xFFFFFFFFu>>SH_JITS)<SH_RING)?1:-1];
 typedef char ShimTankFits[(B_END<=SH_RING)?1:-1];
 typedef char ShimPitchFits[(SH_GRAIN_HQ<=SH_RING)?1:-1];
 typedef char ShimDiffFits[(D_END<=D_M+1u)?1:-1];
@@ -70,6 +76,9 @@ typedef char ShimClearCovers[(1024u*11u*2u)>=SH_WORDS?1:-1];
  * 4.5 kHz, octave back into the tank under 3.2 kHz, octave heard under 3..9 kHz (TONE), the
  * tank's output two poles under 4.5 kHz. */
 #define SH_TKO 0.25f
+#ifndef SH_TAPG
+#define SH_TAPG 0.36f    /* per output tap: the tail as loud as with the old two taps of 0.6 */
+#endif
 #define SH_AIR 0.2f
 #define SH_FB 0.55f
 #define SH_DCOMP 0.03f
@@ -80,6 +89,9 @@ typedef char ShimClearCovers[(1024u*11u*2u)>=SH_WORDS?1:-1];
 #define SH_HIA1 60.0f
 #define SH_IMG 4500.0f   /* the tank's interpolation images (11,025 Hz - f): */
 #define SH_IMGN 2u       /* two poles there */
+#ifndef SH_DCF
+#define SH_DCF 40.0f     /* the tank input's low cut */
+#endif
 #define SH_HPOLE(a) FROST_DR_POLE(a)                  /* a full-rate pole over two samples */
 #define SH_QPOLE(a) FROST_DR_POLE(FROST_DR_POLE(a))   /* a full-rate pole over four samples */
 #define SH_LFO1_STEP (4.0f*0.73f/11025.0f)  /* 0.73 and 0.51 Hz */
@@ -127,14 +139,26 @@ static inline __attribute__((always_inline)) float sh_tri(float *lfo,float *dir,
 {float l=*lfo+*dir*step;if(l>1.0f){l=2.0f-l;*dir=-*dir;}else if(l< -1.0f){l=-2.0f-l;*dir=-*dir;}*lfo=l;return sh_par(l);}
 
 /* Knob-derived, once per block. */
-typedef struct { float dec,sh,air,tko,damp,ain,lo,hit,hia,pre,img; unsigned la1,la2,lb1,lb2,ta1,ta2,tb1,tb2; } ShimK;
+/* Output taps, after Dattorro's (7 per channel over both branches, signs mixed), moved late:
+ * SH_NTAP per channel (4: +DB1 -AB +DB2 -DA1 on the left, +DA1 -AA +DA2 -DB1 on the right; 7
+ * adds +DB1 -AA -DA2 and +DA1 -AB -DB2), positions as fractions of each line (see the block).
+ * No tap of one channel sits near an opposite-signed tap of the other on the same line, so
+ * left + right (the mono output) does not cancel. Four give the tail about the density of
+ * seven (the grain jitter does most of it) for 725 fewer instructions a block. */
+#ifndef SH_NTAP
+#define SH_NTAP 4
+#endif
+typedef struct { float dec,sh,air,tko,damp,ain,lo,hit,hia,pre,img,dc; unsigned la1,la2,lb1,lb2,tp[14]; } ShimK;
+static inline __attribute__((always_inline)) float sh_tap(const int16_t *b,unsigned bd,unsigned t){return frost_unpcm16(b[(bd-t)&SH_M]);}
 /* One quarter-rate tank step. u: the dry input, up: the octave for the tank (already scaled).
  * z: input band limit, the two damping low-passes. *pn: the branch ends, for the pitch buffer. */
 static inline __attribute__((always_inline)) float shimmer_tank(int16_t *b,float *z,float *lfo,unsigned t,float u,float up,const ShimK *k,float *pn,float *ps)
 {
-    float l1,l2,in,da2,db2,fa,fb,va,vb,a1,b1,a2,b2;
+    float l1,l2,in,da2,db2,fa,fb,va,vb,a1,b1;
     l1=sh_tri(&lfo[0],&lfo[1],SH_LFO1_STEP);l2=sh_tri(&lfo[2],&lfo[3],SH_LFO2_STEP);
-    /* input: band-limited dry through two diffusers */
+    /* input: band-limited dry, low-cut at SH_DCF (no DC or rumble into the loop: the
+     * output taps' signs do not cancel it), through two diffusers */
+    u-=frost_lp(&z[3],u,k->dc);
     in=sh_ap(b,B_I1,t,SH_I1,u,0.7f);
     in=sh_ap(b,B_I2,t,SH_I2,in,0.625f);
     /* each branch is fed by the other's last delay, plus the octave */
@@ -152,14 +176,19 @@ static inline __attribute__((always_inline)) float shimmer_tank(int16_t *b,float
     /* output: late taps over both branches (the pad blooms rather than slaps). Mid: all
      * four; side: branch A minus branch B, so left = A, right = B and left + right is the
      * mono mix exactly. tko: how much of the plain (untransposed) tank is heard. */
-    a1=sh_rd(b,B_DA1,t,k->ta1);b1=sh_rd(b,B_DB1,t,k->tb1);a2=sh_rd(b,B_DA2,t,k->ta2);b2=sh_rd(b,B_DB2,t,k->tb2);
-    a1-=a2;b1-=b2;*ps=k->tko*(a1-b1);
+    a1=sh_tap(b,k->tp[0],t)-sh_tap(b,k->tp[1],t)+sh_tap(b,k->tp[2],t)-sh_tap(b,k->tp[3],t);
+    b1=sh_tap(b,k->tp[7],t)-sh_tap(b,k->tp[8],t)+sh_tap(b,k->tp[9],t)-sh_tap(b,k->tp[10],t);
+#if SH_NTAP>4
+    a1+=sh_tap(b,k->tp[4],t)-sh_tap(b,k->tp[5],t)-sh_tap(b,k->tp[6],t);
+    b1+=sh_tap(b,k->tp[11],t)-sh_tap(b,k->tp[12],t)-sh_tap(b,k->tp[13],t);
+#endif
+    *ps=k->tko*(a1-b1);
     return k->tko*(a1+b1);
 }
 /* One half-rate octave step. pin: the tank's branch ends (interpolated to half rate).
  * Writes the pitch buffer, reads it an octave up, returns the air for the output and adds
  * the tank's share to *os. z: pre-filter, low cut, tank and air low-passes. */
-static inline __attribute__((always_inline)) float shimmer_oct(int16_t *h,int16_t *hd,unsigned hq,float *z,unsigned t2,float pin,const ShimK *k,float *os,unsigned st,float *sa,float l)
+static inline __attribute__((always_inline)) float shimmer_oct(int16_t *h,int16_t *hd,unsigned hq,float *z,unsigned t2,float pin,const ShimK *k,float *os,unsigned st,float *sa,float l,unsigned *jt)
 {
     float x,wa,wb,g,pa,pb;unsigned ga,gb;
     /* the octave: two grains reading the pitch buffer at double speed, equal-power windows
@@ -170,9 +199,13 @@ static inline __attribute__((always_inline)) float shimmer_oct(int16_t *h,int16_
     if(hq)sh_hq_grains(h,t2,&pa,&pb);
     else{
         ga=t2&(FROST_SHIMMER_GRAIN-1u);gb=(ga+FROST_SHIMMER_GRAIN/2u)&(FROST_SHIMMER_GRAIN-1u);
+        /* each grain restarts SH_JIT * (0..1) further back, drawn when its window is at zero
+         * (a cheap LCG): the two heads no longer stay a fixed 93 ms apart, so their overlap's
+         * comb moves instead of repeating every 186 ms. jt: LCG state, offsets of a and b. */
+        if(!(ga&(FROST_SHIMMER_GRAIN/2u-1u))){jt[0]=jt[0]*1664525u+1013904223u;jt[ga?2:1]=jt[0]>>SH_JITS;}
         x=(float)(ga<FROST_SHIMMER_GRAIN/2u?ga:FROST_SHIMMER_GRAIN-ga)*(2.0f/(float)FROST_SHIMMER_GRAIN);
         wa=x*(1.8284f-0.8284f*x);wb=(1.0f-x)*(1.0f+0.8284f*x);
-        pa=wa*sh_rd(h,H_P,t2,FROST_SHIMMER_GRAIN-ga);pb=wb*sh_rd(h,H_P,t2,FROST_SHIMMER_GRAIN-gb);
+        pa=wa*sh_rd(h,H_P,t2,FROST_SHIMMER_GRAIN-ga+jt[1]);pb=wb*sh_rd(h,H_P,t2,FROST_SHIMMER_GRAIN-gb+jt[2]);
     }
     g=pa+pb;
     g-=frost_lp(&z[1],g,k->lo);
@@ -206,17 +239,32 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(void *state
     k.dec=(0.45f+p[0]*(0.009045f-0.00003945f*p[0]))*(1.0f-SH_DCOMP*shr);
     k.sh=0.5f*SH_FB*shr;            /* the sum of two half-rate octave steps per tank step */
     k.air=SH_AIR*shr;
-    k.tko=0.6f*(1.0f-SH_TKO*shr);   /* with the taps' 0.6 */
+    k.tko=SH_TAPG*(1.0f-SH_TKO*shr);   /* per-tap gain */
     k.damp=SH_QPOLE(frost_onepole(1200.0f+40.0f*p[3]));
     k.ain=SH_HPOLE(frost_onepole(SH_AIN));
     k.pre=SH_HPOLE(frost_onepole(SH_PRE));
     k.img=SH_HPOLE(frost_onepole(SH_IMG));
+    k.dc=SH_QPOLE(frost_onepole(SH_DCF));
     k.lo=SH_HPOLE(frost_onepole(300.0f));
     k.hit=SH_HPOLE(frost_onepole(SH_HIT));
     k.hia=SH_HPOLE(frost_onepole(SH_HIA0+SH_HIA1*p[3]));
     k.la1=(unsigned)(size*(float)SH_DA1);k.la2=(unsigned)(size*(float)SH_DA2);
     k.lb1=(unsigned)(size*(float)SH_DB1);k.lb2=(unsigned)(size*(float)SH_DB2);
-    k.ta1=(k.la1*11u)>>4;k.tb1=(k.lb1*3u)>>2;k.ta2=(k.la2*13u)>>4;k.tb2=(k.lb2*11u)>>4;
+    /* output taps as base + delay (one subtract and one mask each per step), in 1/64ths */
+    k.tp[0]=B_DB1+((k.lb1*45u)>>6);   /* left:  +DB1 .70  -AB .72  +DB2 .63  -DA1 .55 */
+    k.tp[1]=B_AB+((SH_AB*46u)>>6);
+    k.tp[2]=B_DB2+((k.lb2*40u)>>6);
+    k.tp[3]=B_DA1+((k.la1*35u)>>6);
+    k.tp[4]=B_DB1+((k.lb1*29u)>>6);   /*        +DB1 .45  -AA .30  -DA2 .30 */
+    k.tp[5]=B_AA+((SH_AA*19u)>>6);
+    k.tp[6]=B_DA2+((k.la2*19u)>>6);
+    k.tp[7]=B_DA1+((k.la1*52u)>>6);   /* right: +DA1 .81  -AA .69  +DA2 .72  -DB1 .58 */
+    k.tp[8]=B_AA+((SH_AA*44u)>>6);
+    k.tp[9]=B_DA2+((k.la2*46u)>>6);
+    k.tp[10]=B_DB1+((k.lb1*37u)>>6);
+    k.tp[11]=B_DA1+((k.la1*26u)>>6);  /*        +DA1 .41  -AB .30  -DB2 .25 */
+    k.tp[12]=B_AB+((SH_AB*19u)>>6);
+    k.tp[13]=B_DB2+((k.lb2*16u)>>6);
     /* After a reset the ring holds another effect's words: clear both rings in pieces over
      * the first 1,024 samples (16 blocks, 23 ms; 11 32-bit words per sample, so the block
      * and sample entries finish together), silent wet meanwhile. */
@@ -232,13 +280,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(void *state
     }
     /* Half rate (22,050 Hz, frost_dr_*): the octave runs every step; the tank every second
      * step on the pair's mean, its output and branch ends interpolated linearly back. */
-    {float z[3],zo[6],zi[6],za0=s->lp[9],za1=s->lp[10],lfo[4],uh=s->uh,ol=s->ol,pl=s->pl,os=s->os,sl=s->sl,sw=s->sw,sv=s->sv;unsigned t=s->n,t2=s->n2,ph=s->ph,j;
+    {float z[4],zo[6],zi[6],za0=s->lp[9],za1=s->lp[10],lfo[4],uh=s->uh,ol=s->ol,pl=s->pl,os=s->os,sl=s->sl,sw=s->sw,sv=s->sv;unsigned t=s->n,t2=s->n2,ph=s->ph,j,jt[3];
      int16_t *b=m->line.pcm,*h=m->line.pcm+SH_RING,*hd=m->line.pcm+D_OFF;FrostDelayRate rt=m->rate;
      float *sd=frost_side,sp=rt.b[0];unsigned sq=frost_side_pos;
     for(j=0;j<3u;++j)z[j]=s->lp[j];
+    z[3]=s->lp[17];
     for(j=0;j<6u;++j)zo[j]=s->lp[3u+j];
     for(j=0;j<6u;++j)zi[j]=s->lp[11u+j];
     lfo[0]=s->lfo;lfo[1]=s->dir;lfo[2]=s->lfo2;lfo[3]=s->dir2;
+    jt[0]=s->jit[0];jt[1]=s->jit[1];jt[2]=s->jit[2];
     for(i=0;i<n;++i){
         float u=0.0f,wet=0.0f,xi=x[i];unsigned odd=frost_dr_in(&rt,xi,&u);
         if(odd){
@@ -255,7 +305,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(void *state
              * poles at SH_IMG hold them down (the tank has little above 4 kHz anyway). */
             for(j=0;j<SH_IMGN;++j)wet=frost_lp(&zi[j],wet,k.img);
             if(st)for(j=0;j<SH_IMGN;++j)sw=frost_lp(&zi[3u+j],sw,k.img);
-            wet+=shimmer_oct(h,hd,hq,zo,t2,pin,&k,&os,st,&sv,sh_par(lfo[2]));
+            wet+=shimmer_oct(h,hd,hq,zo,t2,pin,&k,&os,st,&sv,sh_par(lfo[2]),jt);
             sv+=sw;
             ++t2;
         }
@@ -267,8 +317,9 @@ FROST_HOT FROST_NOINLINE FROST_OVL(shimmer) void frost_shimmer_block(void *state
     }
     if(st){frost_side_pos=sq;frost_side_used=1;}rt.b[0]=sp;
     m->rate=rt;s->n=t;s->n2=t2;s->ph=ph;s->uh=uh;s->ol=ol;s->pl=pl;s->os=os;s->sl=sl;s->sw=sw;s->sv=sv;
-    s->lfo=lfo[0];s->dir=lfo[1];s->lfo2=lfo[2];s->dir2=lfo[3];
+    s->lfo=lfo[0];s->dir=lfo[1];s->lfo2=lfo[2];s->dir2=lfo[3];s->jit[0]=jt[0];s->jit[1]=jt[1];s->jit[2]=jt[2];
     for(j=0;j<3u;++j)s->lp[j]=z[j];
+    s->lp[17]=z[3];
     for(j=0;j<6u;++j)s->lp[3u+j]=zo[j];
     for(j=0;j<6u;++j)s->lp[11u+j]=zi[j];
     s->lp[9]=za0;s->lp[10]=za1;}
