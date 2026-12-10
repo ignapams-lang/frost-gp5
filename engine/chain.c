@@ -399,7 +399,9 @@ void frost_side_follow(const FrostInstance *s,float w0,unsigned count);
 FROST_XCODE void frost_side_follow(const FrostInstance *s,float w0,unsigned count)
 {
     const FrostEffect *d=frost_effect_find(s->type);unsigned n;float w1=s->wet,step;
-    if(!d || !d->parameter_count || s->target[d->parameter_count-1u]>=0.5f)return;   /* TAIL ON */
+    if(!d)return;
+    /* TAIL ON (TAPE and VERBITY2 carry QUALITY after TAIL, so read TAIL by index) */
+    if(s->type==FROST_TAPE?s->target[6]>=0.5f:s->type==FROST_VERBITY2?s->target[4]>=0.5f:(d->parameter_count && s->target[d->parameter_count-1u]>=0.5f))return;
     if(count>FROST_SIDE_BLOCK)count=FROST_SIDE_BLOCK;
     step=count?(w1-w0)/(float)count:0.0f;
     for(n=0;n<count;++n){w0+=step;frost_side[n]*=w0;}

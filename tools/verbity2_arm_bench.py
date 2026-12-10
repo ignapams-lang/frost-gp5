@@ -16,8 +16,9 @@ sys.path.insert(0,str(ROOT/'tools'))
 import pitch_arm_bench as pab
 
 SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.)),('TAPE long, full',0,(800.,100.,100.,100.,100.,100.,0.)),
-          ('VERBITY2 default',1,(50.,50.,50.,35.,0.)),('VERBITY2 full',1,(100.,100.,100.,100.,0.)),('VERBITY2 stereo',2,(50.,50.,50.,35.,0.)),
-          ('VERBITY2 small dark',1,(0.,0.,0.,100.,0.)),('VERBITY2 max',1,(100.,100.,100.,100.,1.))]
+          ('VERBITY2 HQ default',1,(50.,50.,50.,35.,0.,0.)),('VERBITY2 HQ full',1,(100.,100.,100.,100.,0.,0.)),('VERBITY2 HQ stereo',2,(50.,50.,50.,35.,0.,0.)),
+          ('VERBITY2 HQ small dark',1,(0.,0.,0.,100.,0.,0.)),('VERBITY2 HQ max',1,(100.,100.,100.,100.,0.,0.)),
+          ('VERBITY2 STD default',1,(50.,50.,50.,35.,0.,1.)),('VERBITY2 STD full',1,(100.,100.,100.,100.,0.,1.)),('VERBITY2 STD stereo',2,(50.,50.,50.,35.,0.,1.))]
 def compile_tree(tc,out):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD)
     bench=pab.wsl_path(ROOT/'tools/verbity2_arm_bench.c');inc=pab.wsl_path(ROOT)
@@ -41,8 +42,9 @@ def main():
     a.add_argument('--toolchain',required=True);a.add_argument('--json');o=a.parse_args()
     elf,sizes=compile_tree(o.toolchain,ROOT/'build/verbity2/arm');r=measure(elf)
     for name,_,_ in SETTINGS:print('%-20s instructions/block mean %6d  p99 %6d  max %6d'%(name,r[name]['mean'],r[name]['p99'],r[name]['max']))
-    t,s=r['TAPE default']['max'],r['VERBITY2 default']['max']
-    print('VERBITY2/TAPE max ratio %.3f'%(s/t))
+    t=r['TAPE default']['max']
+    print('VERBITY2 HQ/TAPE max ratio %.3f'%(r['VERBITY2 HQ default']['max']/t))
+    print('VERBITY2 STD/HQ max ratio %.3f'%(r['VERBITY2 STD default']['max']/r['VERBITY2 HQ default']['max']))
     for m in sorted(sizes):print('overlay %-8s %5d bytes'%(m,sizes[m]))
     if o.json:Path(o.json).write_text(json.dumps(dict(blocks=r,overlay_bytes=sizes),indent=1))
 if __name__=='__main__':main()

@@ -346,6 +346,22 @@ the delay memory, so it cannot share a chain with a delay, SHIMMER, FREEZE or
 REVERSE; it costs about as much DSP as TAPE (a little more in STEREO). It
 starts about 23 ms after you switch it on (it clears its memory first).
 
+### Verbity2
+
+**VERBITY2** (REVERB) is a port of Chris Johnson's Airwindows Verbity2 (MIT): five
+groups of feedback delays cross-coupled by Householder matrices, mixing the
+input's repeats into a dense, coloured tail. **SIZE** sets the room size,
+**DECAY** how long the tail rings, **TONE** how bright the tail stays (0 dark,
+100 bright) and **MIX** the dry/wet balance (100 = reverb only). With **TAIL**
+on, the tail rings out when you switch it off. **QUALITY** HQ (the default)
+runs the tank at 22,050 Hz; STD runs the same reverb at 11,025 Hz with a
+darker top for about 55% of HQ's DSP (about 2.1 TAPE; HQ costs about 3.8
+TAPE). Switching QUALITY clears the tail (23 ms of dry guitar). With a
+STEREO output it spreads left and right while staying exactly mono when
+summed. It uses the delay memory, so it cannot share a chain with a delay,
+SHIMMER, FREEZE, REVERSE or LOFI. It starts about 23 ms after you switch it
+on (it clears its memory first).
+
 ### Tape saturator
 
 **TAPESAT** (OVERDRIVE) is the sound of a tape recorder, not an echo:
