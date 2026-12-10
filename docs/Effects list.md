@@ -76,11 +76,12 @@ untouched), so the tail stays clear. SPRING has a short tank (about 1.8 s);
 DWELL drives the tank rather than lengthening it.
 
 SPACE has five MODEs: ROOM, HALL, PLATE, MOD and SHIMMER. SHIMMER is a long hall
-(about 2 to 10 seconds with TIME) whose tail blooms with octave-up overtones
-that build as the sound sustains; TIME also sets how much octave is fed back
-and TONE the brightness. The modes cost different amounts of DSP (ROOM and HALL
-least, SHIMMER most), so a heavy chain may refuse a costlier mode with
-DSP LIMIT.
+(about 2 to 10 seconds with TIME) voiced like the SHIMMER pedal: the octave
+climbs from inside the reverb as the sound sustains, rather than sitting in
+front of it as a pitch-shifted copy, and stops around the second octave; TIME
+also sets how much octave climbs and TONE the brightness. The modes cost
+different amounts of DSP (ROOM and HALL least, MOD and SHIMMER most), so a
+heavy chain may refuse a costlier mode with DSP LIMIT.
 
 A MODE change or chain reconfiguration restarts SPACE's reverb history,
 including with TAIL ON.

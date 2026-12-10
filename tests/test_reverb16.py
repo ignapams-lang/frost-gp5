@@ -86,6 +86,11 @@ class Reverb16Tests(unittest.TestCase):
         # 220 Hz) and the median over three input levels. Low notes' octave
         # moves with level (110 Hz: -60..+51 cents over 0.2..0.4 input, before
         # and after the beta.11 tail codec); a single level measured luck.
+        # 2026-12-09: SHIMMER is voiced like the SHIMMER effect (long equal-power grains, no
+        # splice search). Its octave is a cluster of lines 5.4 Hz apart (one per grain
+        # restart, 186 ms) around 2 f0, and the network's own resonances pick the strongest;
+        # the SHIMMER effect's STD grains measure the same (82 Hz: +42 cents = 4 Hz). So the
+        # bound is in Hz, one grain line: still far from 32a's ~150 cents (15..20 Hz).
         fs,n=44100,32768
         hann=[.5-.5*math.cos(2*math.pi*i/n) for i in range(n)]
         def power(s,f):
@@ -98,8 +103,9 @@ class Reverb16Tests(unittest.TestCase):
                 for level in (.25,.3,.35):
                     x=[level*math.sin(2*math.pi*f0*i/fs) for i in range(int(fs*4.0))]
                     y=self.render(1,1,4,x,(100,50,60));s=[a-b for a,b in zip(y,x)][int(2.8*fs):int(2.8*fs)+n]
-                    found.append(abs(max(range(-150,151,3),key=lambda c:power(s,2*f0*2**(c/1200)))))
-                self.assertLessEqual(sorted(found)[1],25,found)
+                    c=max(range(-150,151,3),key=lambda c:power(s,2*f0*2**(c/1200)))
+                    found.append(round(abs(2*f0*(2**(c/1200)-1)),2))
+                self.assertLessEqual(sorted(found)[1],6.5,found)
     def test_high_input_stays_bounded_for_every_network(self):
         x=[16. if i%2 else -16. for i in range(20000)]
         for kind,mode,p in [(0,0,(.95,0,1)),(0,1,(.95,0,1)),*[(1,m,(100,100,100)) for m in range(5)],(2,0,(100,100,100))]:

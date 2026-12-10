@@ -46,15 +46,15 @@ API int ph_process(unsigned k,const float *x,float *y,unsigned n,const float *p)
     }
     if(k==PH_SHIFTER){
         /* SHIMMER's octave shifter alone (open loop): the RV-6 pitch line
-         * (1414 samples, same storage) and the same grain functions as the
-         * reverb uses, without the tank. */
-        static int16_t line[1414];static float err;unsigned st[3]={0,0,0},v[3]={0,0,0},pos=0,L=1414u;
-        memset(line,0,sizeof line);err=0.0f;
+         * (R16_SHIM_GRAIN samples, same storage) and the same grain read as the
+         * reverb uses, without the tank (here at the full rate; the reverb runs it
+         * at 22,050 Hz). */
+        static int16_t line[R16_SHIM_GRAIN];static float err,held;unsigned pos=0;
+        memset(line,0,sizeof line);err=held=0.0f;
         for(i=0;i<n;++i){
-            y[i]=r16_shim_out(line,st);
-            line[pos]=frost_reverb16_quantize_fast(frost_rail(x[i],8.0f),4096.0f,&err);
-            if(++pos==L)pos=0;
-            r16_shim_advance(line,L,pos,st,v);
+            if(pos&1u)line[pos>>1]=frost_reverb16_quantize_fast(frost_rail(0.5f*(held+x[i]),8.0f),4096.0f,&err);else held=x[i];
+            y[i]=r16_shim_grains(line,pos);
+            if(++pos==2u*R16_SHIM_GRAIN)pos=0;
         }
         return 1;
     }

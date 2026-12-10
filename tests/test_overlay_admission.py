@@ -95,7 +95,7 @@ class OverlayAdmissionTest(unittest.TestCase):
         cases += [(rng.choices(choices, k=9), rng.choices([0, 1, 2, 3, 4, 5, 255], k=9))
                   for _ in range(1000)]
         costs = struct.unpack("<" + "I" * len(sizes), bytes(uc.mem_read(symbols["frost_load_cost"]["address"], 4 * len(sizes))))
-        rv6 = (40800, 42300, 53200, 68300, 91800)
+        rv6 = (40800, 42300, 53200, 68300, 56000)
         fcm = (78000, 40600)
         for route, modes in cases:
             expected = 19000 + sum(rv6[m] if t == 19 and m < 5 else fcm[m] if t == 33 and m < 2 else costs[t]

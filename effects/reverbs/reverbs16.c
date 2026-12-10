@@ -11,30 +11,66 @@
  * (g = 10^(-3 L / (fs RT))), preceded by Schroeder allpass diffusers.
  * ROOM: short lines, 0.3..2 s. HALL: longest lines, 1..8 s. PLATE: four
  * dense diffusers, brighter damping, 0.7..5 s. MOD: hall lines with two
- * slowly modulated read taps (chorused tail). SHIMMER: an octave-up
- * octave-up pitch shifter on the reverb output is fed back into the network
- * and mixed into the wet path, so the tail blooms with rising overtones.
- * 32b SHIMMER: two integer grains read the pitch line at twice the write rate
- * (exact octave, no interpolation), crossfaded with complementary windows.
- * Each grain restarts where its waveform best matches the grain still
- * playing (phase-aligned splices stay in tune); that search is spread over
- * the samples just before each restart, one candidate every fourth sample.
- * SHIMMER runs in the steady block loop. The float legacy copy is unchanged.
+ * slowly modulated read taps (chorused tail). SHIMMER (2026-12-09, voiced like
+ * the SHIMMER effect, effects/shimmer): the hall network at half rate with an
+ * octave inside it. The network's output goes into a 93 ms pitch line read by
+ * two grains at twice the write rate (an exact octave) with equal-power
+ * windows; the octave is low-cut at 300 Hz, smeared by two allpass diffusers,
+ * fed back into the network under 1.1 kHz (so the tail climbs octave by
+ * octave from inside the reverb, and stops around the second octave) and heard
+ * directly only as a quiet halo (TONE sets its top, 3..9 kHz); the plain tail
+ * stays the body. TIME sets the decay and how much octave climbs. The float
+ * legacy copy is unchanged.
  * E.LEVEL is the effect level (direct sound stays at unity); TONE damping
  * 1.5..12 kHz, higher = brighter; TIME sets RT60 within the mode range. */
+/* SHIMMER octave: the pitch line (words at 11,025 Hz, power of two: every index is one mask),
+ * then two allpass diffusers (half-rate samples, primes). */
+#define R16_SHIM_GRAIN 2048u
+#define R16_SHIM_D1 211u
+#define R16_SHIM_D2 331u
+/* Voicing, tuned 2026-12-09 against the SHIMMER effect on the same guitar chord (host
+ * renders, local-build/space-shimmer-20261209): shr = the shimmer amount, MIN at TIME 0 up to 1
+ * at TIME 100; the octave fed back FB*shr under FEED_HZ (two poles), heard directly AIR*shr,
+ * the plain tail turned down by BODY*shr; TONE_F scales the network's damping (TONE). Octave
+ * share of the tail (energy above 400 Hz) at 1/2/4 s, TIME 60: 39/66/67 % (old mode 84/95/90 %,
+ * the SHIMMER effect at SHIMMER 100 8/34/83 %); centroid about 0.8 kHz (old 1.1..1.4 kHz).
+ * The 4-line network is too sparse to let the octave build as slowly as the SHIMMER effect's
+ * plate does. Loudness while playing within 1 dB of the old mode at TONE 50; TIME 100 TONE 100
+ * is about 4 dB louder and still decays about 7 dB/s. Darker damping (TONE_F 0.5..0.6) stops the
+ * climb altogether; a higher FEED_HZ or FB climbs on past 2 kHz (glassy, thin). */
+#ifndef R16_SHIM_TONE
+#define R16_SHIM_TONE 1.0f
+#endif
+#ifndef R16_SHIM_FEED_HZ
+#define R16_SHIM_FEED_HZ 1100.0f
+#endif
+#ifndef R16_SHIM_MIN
+#define R16_SHIM_MIN 0.6f
+#endif
+#ifndef R16_SHIM_FB
+#define R16_SHIM_FB 0.7f
+#endif
+#ifndef R16_SHIM_AIR
+#define R16_SHIM_AIR 0.05f
+#endif
+#ifndef R16_SHIM_BODY
+#define R16_SHIM_BODY 0.25f
+#endif
+#define R16_HPOLE(a) (1.0f-(1.0f-(a))*(1.0f-(a)))   /* a full-rate pole over two samples */
 typedef struct { unsigned short fdn[4],ap[4],pitch; float rt_min,rt_log2,ap_gain,tone,mod; } Rv6Mode16;
 const Rv6Mode16 rv6_modes16[FROST_RV6_MODES]={
     {{293,401,499,587},{113,157,0,0},0,0.3f,2.737f,0.6f,0.8f,0.0f},
     {{1009,1151,1291,1373},{149,211,0,0},0,1.0f,3.0f,0.6f,1.0f,0.0f},
     {{659,773,887,1013},{89,127,163,211},0,0.7f,2.837f,0.7f,1.5f,0.0f},
     {{1009,1151,1291,1373},{149,211,0,0},0,1.0f,3.0f,0.6f,1.0f,6.0f},
-    {{701,809,937,1061},{131,181,0,0},1414,2.0f,2.322f,0.6f,1.2f,0.0f}};
+    {{503,577,647,683},{73,107,0,0},R16_SHIM_GRAIN,2.0f,2.322f,0.6f,R16_SHIM_TONE,0.0f}};   /* SHIMMER: the half-rate lines are its partition, then the pitch line and two diffusers */
 /* Nine slots (2026-12-01): ROOM, HALL, PLATE and MOD run the wet network at 22,050 Hz
  * (frost_16_rv6_block -> r16_rv6_half): the input is low-passed (0.25/0.5/0.25) and
  * halved, every line is about half as long (primes near fdn/2, ap/2: same delay in
  * seconds), every coefficient is set for the half rate, and the wet output is linearly
  * interpolated back to 44,100 Hz and mixed with the untouched dry signal. About half the
- * cost; the tail loses the octave above ~10 kHz. SHIMMER (pitch line) stays at full rate. */
+ * cost; the tail loses the octave above ~10 kHz. SHIMMER (2026-12-09) runs at half rate too:
+ * its table entry already holds the half-rate lines, so the partition has room for the octave. */
 #ifndef FROST_RV6_PLATE_HALF_TONE
 #define FROST_RV6_PLATE_HALF_TONE 1.0f   /* 0.7 and 0.5 tried: the whole tail decayed faster (2026-12-01) */
 #endif
@@ -44,31 +80,14 @@ const Rv6Half16 rv6_half16[FROST_RV6_MODES]={
     {{503,577,647,683},{73,107,0,0},1.0f,1.0f},
     {{331,389,443,509},{43,61,83,107},FROST_RV6_PLATE_HALF_TONE,1.04f},   /* rt: half rate decays lows ~8% faster, mids right; 1.04 splits it */
     {{503,577,647,683},{73,107,0,0},1.0f,1.0f},
-    {{0,0,0,0},{0,0,0,0},1.0f,1.0f}};
-/* 32b: R16_ names (reverbs.c in the same translation unit has SHIMMER_*).
- * Grain W samples; restart delay 2+W+r, r in 0..SEARCH: pitch line 1414 >=
- * 2+W+SEARCH+1. The mode partition fills FROST_REVERB_SAMPLES exactly. */
-#define R16_SHIMMER_WINDOW 870u
-#define R16_SHIMMER_SEARCH 540u
-#define R16_SHIMMER_COARSE 16u
-#define R16_SHIMMER_SEGMENT 256u
-#define R16_SHIMMER_STRIDE 8u
-#define R16_SHIMMER_NCOARSE (R16_SHIMMER_SEARCH/R16_SHIMMER_COARSE+1u)
-#define R16_SHIMMER_STEPS (R16_SHIMMER_NCOARSE+10u)   /* coarse, 5 medium (step 4), 5 fine (step 1) */
-#define R16_SHIMMER_LP 5000.0f     /* octave-path low-pass, Hz */
-#define R16_SHIMMER_EVERY 4u        /* one candidate every EVERY samples (power of 2) */
-#define R16_SHIMMER_LEAD (R16_SHIMMER_EVERY*R16_SHIMMER_STEPS)
-#if R16_SHIMMER_LEAD+R16_SHIMMER_SEGMENT+2u>R16_SHIMMER_WINDOW/2u || 2u+R16_SHIMMER_WINDOW+R16_SHIMMER_SEARCH+1u>1414u
-#error SHIMMER grain/search constants do not fit the pitch line
-#endif
-#if R16_SHIMMER_SEGMENT/R16_SHIMMER_STRIDE>32u
-#error SHIMMER cost would overflow 32 bits
-#endif
+    {{503,577,647,683},{73,107,0,0},1.0f,1.0f}};
+typedef char R16ShimFits[(503u+577u+647u+683u+73u+107u+R16_SHIM_GRAIN+R16_SHIM_D1+R16_SHIM_D2<=FROST_REVERB_SAMPLES)?1:-1];
+typedef char R16ShimGrainPow2[(R16_SHIM_GRAIN&(R16_SHIM_GRAIN-1u))?-1:1];
 unsigned frost_16_rv6_mode_samples(unsigned mode)
 {
     unsigned i,n=0;if(mode>=FROST_RV6_MODES)return 0;
     for(i=0;i<4;++i)n+=rv6_modes16[mode].fdn[i]+rv6_modes16[mode].ap[i];
-    return n+rv6_modes16[mode].pitch;
+    return n+(rv6_modes16[mode].pitch?rv6_modes16[mode].pitch+R16_SHIM_D1+R16_SHIM_D2:0u);
 }
 void r16_model_clear(FrostReverbModelState *m)
 {/* Reverse traversal also prevents GCC from merging this helper with the
@@ -92,128 +111,24 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE void r16_line_write(FrostR
     if(m->valid[line]<length)++m->valid[line];
 }
 #endif
-#if !(defined(__arm__) && defined(GP5_FIRMWARE))   /* 32b: only the host reference reads fractionally */
-FROST_HOT FROST_LARGE_ONLY FROST_NOFMA float r16_line_read_frac(const FrostReverb16 *w,unsigned line,unsigned offset,unsigned length,float delay)
-{
-    unsigned d=(unsigned)delay;float f=delay-(float)d,a=r16_line_read(w,line,offset,length,d);
-    return a+f*(r16_line_read(w,line,offset,length,d+1u)-a);
-}
-#endif
-/* 32b SHIMMER grains. State (cleared with the model): position[9]/[10] =
- * grain A/B read index, position[11] = window count c (A restarts at c=0, B
- * at c=W/2), valid[9]/[10]/[11] = coarse/final restart offset and running
- * best cost, z[23] = octave low-pass. Memory is zero-filled on clear, so every slot reads as written.
- * Squared difference of R16_SHIMMER_SEGMENT history samples from index i
- * (the other grain's position at the restart) and k (a candidate). */
-#define R16_SHIMMER_XCODE FROST_XCODE FROST_NOFMA FROST_NOINLINE
 /* Always inlined (never emitted out of line: no new boot-region code). */
 #define R16_FINLINE static inline __attribute__((always_inline))
-/* Integer: 64-bit sum of |difference|^2 (each < 2^32), returned scaled by
- * 2^-5: at most 32 terms (SEGMENT/STRIDE), so the result fits 32 bits. */
-R16_SHIMMER_XCODE unsigned r16_shimmer_cost(const int16_t *b,unsigned L,unsigned i,unsigned k,unsigned step)
+/* SHIMMER's octave. The pitch line is written at a quarter of the rate (one pair mean every
+ * second network sample, index k>>1) and read at the network rate, one word per sample: played
+ * back twice as fast, an exact octave with no interpolation, and band-limited by the line
+ * (under 5.5 kHz in, so the octave stays under 11 kHz). k = 0..2 GRAIN-1 counts network
+ * samples. Grain A reads word k and grain B word k + GRAIN/2 (masked): each lasts 2 GRAIN
+ * network samples (186 ms, the SHIMMER effect's grain) and jumps back a whole line exactly
+ * where its window is zero. Equal-power parabolic windows (wa^2 + wb^2 ~ 1: the two grains
+ * are mostly uncorrelated), as the SHIMMER effect's. The octave lands on 2 f0 to within
+ * +/- 2.7 Hz (the restarts' phase steps; the SHIMMER effect's STD grains the same). The
+ * line holds linear Q12. */
+R16_FINLINE float r16_shim_grains(const int16_t *b,unsigned k)
 {
-    unsigned j;uint64_t c=0;
-    if(i+R16_SHIMMER_SEGMENT<=L && k+R16_SHIMMER_SEGMENT<=L){
-        const int16_t *x=b+i,*y=b+k;
-        for(j=0;j<R16_SHIMMER_SEGMENT;j+=step){int32_t t=(int32_t)x[j]-(int32_t)y[j];uint32_t u=(uint32_t)(t<0?-t:t);c+=(uint64_t)u*u;}
-    }else for(j=0;j<R16_SHIMMER_SEGMENT;j+=step){
-        int32_t t=(int32_t)b[i]-(int32_t)b[k];uint32_t u=(uint32_t)(t<0?-t:t);c+=(uint64_t)u*u;
-        i+=step;if(i>=L)i-=L;k+=step;if(k>=L)k-=L;
-    }
-    return (unsigned)(c>>5);
+    const unsigned G=R16_SHIM_GRAIN;unsigned ra=k&(G-1u),rb=(k+G/2u)&(G-1u);
+    float x=(float)(k<G?k:2u*G-k)*(1.0f/(float)G);
+    return x*(1.8284f-0.8284f*x)*frost_reverb16_load(b[ra],1.0f/4096.0f)+(1.0f-x)*(1.0f+0.8284f*x)*frost_reverb16_load(b[rb],1.0f/4096.0f);
 }
-/* Candidate n of the search for a restart R <= R16_SHIMMER_LEAD samples ahead
- * (< W/2-SEGMENT+2, so the compared history is already written). Three
- * passes, each keeping its first best: coarse offsets r=COARSE*n at twice the
- * stride; then winner-8..+8 in steps of 4; then that winner-2..+2. Offsets
- * outside 0..SEARCH are skipped (the centre of each pass is always inside).
- * pos = next write index, other = the other grain's read index (both after
- * this sample). v[0] = pass centre/winner, v[1] = final offset, v[2] = best
- * cost of the pass. Runs from flash (FROST_XCODE). */
-R16_SHIMMER_XCODE void r16_shimmer_step(const int16_t *b,unsigned L,unsigned pos,unsigned other,unsigned R,unsigned n,unsigned *v)
-{
-    const unsigned C=R16_SHIMMER_NCOARSE;unsigned i,k,c,step=R16_SHIMMER_STRIDE,slot=1u;int r;
-    if(n==0u || n==C || n==C+5u){v[2]=0xffffffffu;if(n==C+5u)v[0]=v[1];}
-    if(n<C){r=(int)(R16_SHIMMER_COARSE*n);step=2u*R16_SHIMMER_STRIDE;slot=0u;}
-    else if(n<C+5u)r=(int)v[0]+4*(int)(n-C)-8;
-    else r=(int)v[0]+(int)(n-C-5u)-2;
-    if(r<0 || r>(int)R16_SHIMMER_SEARCH)return;
-    i=other+2u*R;if(i>=L)i-=L;
-    k=pos+R+2u*L-(2u+R16_SHIMMER_WINDOW+(unsigned)r);while(k>=L)k-=L;
-    c=r16_shimmer_cost(b,L,i,k,step);
-    if(c<v[2]){v[2]=c;v[slot]=(unsigned)r;}
-}
-/* The two grains' output at count c: weights g=(4t(1-t))^2 and 1-g. */
-R16_FINLINE float r16_shim_out(const int16_t *b,const unsigned *st)
-{
-    float t=(float)st[2]*(1.0f/(float)R16_SHIMMER_WINDOW),s=4.0f*t*(1.0f-t),g=s*s;
-    return g*frost_reverb16_load(b[st[0]],1.0f/4096.0f)+(1.0f-g)*frost_reverb16_load(b[st[1]],1.0f/4096.0f);
-}
-/* Restart (c = 0: grain A, c = W/2: grain B) or one search candidate, R
- * samples before the next restart. Out of line, from flash (FROST_XCODE). */
-R16_SHIMMER_XCODE void r16_shimmer_event(const int16_t *b,unsigned L,unsigned pos,unsigned *st,unsigned *v,unsigned R)
-{
-    const unsigned W=R16_SHIMMER_WINDOW,H=R16_SHIMMER_WINDOW/2u;unsigned c=st[2],u;
-    if(c==0u || c==H){u=pos+2u*L-(2u+W+v[1]);while(u>=L)u-=L;st[c?1:0]=u;}
-    else r16_shimmer_step(b,L,pos,st[c<H?0:1],R,(R16_SHIMMER_LEAD-R)/R16_SHIMMER_EVERY,v);
-}
-/* After this sample's pitch-line write (pos = next write index): advance both
- * grains by two and count; restarts and search candidates call out. */
-R16_FINLINE void r16_shim_advance(const int16_t *b,unsigned L,unsigned pos,unsigned *st,unsigned *v)
-{
-    const unsigned W=R16_SHIMMER_WINDOW,H=R16_SHIMMER_WINDOW/2u;unsigned c,R;
-    st[0]+=2u;if(st[0]>=L)st[0]-=L;st[1]+=2u;if(st[1]>=L)st[1]-=L;
-    c=st[2]+1u;if(c==W)c=0;st[2]=c;
-    R=(c<H?H:W)-c;   /* 1..H samples to the next restart; H exactly at a restart */
-    if(R==H || (R<=R16_SHIMMER_LEAD && !((R16_SHIMMER_LEAD-R)&(R16_SHIMMER_EVERY-1u))))r16_shimmer_event(b,L,pos,st,v,R);
-}
-#if !(defined(__arm__) && defined(GP5_FIRMWARE))
-/* Host-only: the independent per-sample reference with the current wet voicing, as the
- * bitwise reference for the unified 27a body. */
-float frost_16_rv6_sample_reference(FrostReverbModel16 *s,float x,const float *p)
-{
-    FrostReverb16 *w=s->ws;FrostReverbModelState *m=&w->model;
-    unsigned mode=(unsigned)(p[3]+0.5f),i,off=0,offs[4];const Rv6Mode16 *c;
-    float in,r[4],sum,wet,a,tone;
-    if(mode>=FROST_RV6_MODES)mode=FROST_RV6_HALL;
-    /* 32b: the grains read raw memory, zero-filled like the block body. */
-    if(mode!=m->mode){r16_model_clear(m);m->mode=mode;m->z[8]=-1.0f;for(i=0;i<FROST_REVERB_SAMPLES;++i)w->samples[i]=0;}
-    c=&rv6_modes16[mode];
-    if(p[2]!=m->z[8]){float rt=c->rt_min*frost_exp2(c->rt_log2*p[2]*0.01f);m->z[8]=p[2];
-        for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)c->fdn[i]/(44100.0f*rt));}
-    tone=p[1]*0.01f;a=frost_onepole(frost_clampf(1500.0f*frost_exp2(3.0f*tone)*c->tone,500.0f,15000.0f));
-    in=0.35f*x+m->z[12];
-    in=frost_reverb_send(&m->z[16],in);
-    for(i=0;i<4;++i){offs[i]=off;off+=c->fdn[i];}
-    for(i=0;i<4 && c->ap[i];++i){
-        unsigned L=c->ap[i],line=4u+i;float d=r16_line_read(w,line,off,L,L),y=d-c->ap_gain*in;
-        r16_line_write(w,line,off,L,in+c->ap_gain*y);in=y;off+=L;
-    }
-    for(;i<4;++i)off+=c->ap[i];
-    for(i=0;i<4;++i){
-        float rd=c->mod!=0.0f && !(i&1u)?
-            r16_line_read_frac(w,i,offs[i],c->fdn[i],(float)c->fdn[i]-1.0f-c->mod*(1.0f+frost_sin01(m->z[10+(i>>1)]))):
-            r16_line_read(w,i,offs[i],c->fdn[i],c->fdn[i]);
-        r[i]=frost_lp(&m->z[i],rd,a)*m->z[4+i];
-        r[i]=frost_reverb_bass(&m->z[18+i],r[i],1.0f-m->z[4+i]);
-    }
-    if(c->mod!=0.0f){m->z[10]=frost_phase_advance(m->z[10],0.7f);m->z[11]=frost_phase_advance(m->z[11],0.93f);}
-    sum=0.5f*(r[0]+r[1]+r[2]+r[3]);
-    for(i=0;i<4;++i)r16_line_write(w,i,offs[i],c->fdn[i],r[i]-sum+in);
-    wet=0.6f*(r[0]-r[1]+r[2]-r[3]);
-    m->z[12]=0.0f;
-    if(c->pitch){
-        unsigned L=c->pitch,line=8u;const int16_t *pb=w->samples+off;float shift=r16_shim_out(pb,m->position+9);
-        r16_line_write(w,line,off,L,wet);
-        r16_shim_advance(pb,L,m->position[line],m->position+9,m->valid+9);
-        shift=frost_hp(&m->z[14],shift,frost_onepole(250.0f));
-        shift=frost_lp(&m->z[23],shift,frost_onepole(R16_SHIMMER_LP));
-        m->z[12]=(0.25f+0.2f*p[2]*0.01f)*shift;wet+=0.7f*shift;
-    }
-    wet=frost_hp(&m->z[15],wet,frost_onepole(60.0f));
-    return frost_rail(x+1.4f*p[0]*0.01f*wet,8.0f);
-}
-#endif
 /* 27b: no fused multiply-add contraction in the target RV-6 code, so the
  * target evaluates exactly the IEEE single-precision operations written here
  * (as the host does). The host test proves the block/steady paths bitwise
@@ -260,16 +175,16 @@ R16_FINLINE float r16_rv6_rail(float v)
 {Rv6Bits16 w;w.f=v;w.u=r16_rv6_rail_bits(w.u);return w.f;}
 FROST_HOT FROST_CORE FROST_NOINLINE FROST_DSP_RAM_NOFMA FROST_COLD void r16_rv6_steady(int16_t *samples,const unsigned *offs,const unsigned *len,unsigned lines,
                                                unsigned *pos,float *z,float *error,float a,float ap_gain,float hp60,float lvl,
-                                               const float *x,float *out,unsigned count,FrostReverbModelState *shim,float hp250,float shim_fb,float shim_lp,float mod,
+                                               const float *x,float *out,unsigned count,const float *sk,float mod,
                                                float send_a,float bass_a,float rate)
 {
     float l0=z[0],l1=z[1],l2=z[2],l3=z[3],g0=z[4],g1=z[5],g2=z[6],g3=z[7],h=z[15],fb=z[12];
     int16_t *ap[4];unsigned base,n,i,k,nap=lines-4u;
     for(base=0;base<count;base+=n){
-        int16_t *f0,*f1,*f2,*f3;const float *xs=x+base;float *os=out+base;
+        int16_t *f0,*f1,*f2,*f3,*d1=samples+offs[9]+pos[9],*d2=samples+offs[10]+pos[10];const float *xs=x+base;float *os=out+base;
         n=count-base;
         for(i=0;i<lines;++i)if(len[i]-pos[i]<n)n=len[i]-pos[i];   /* >=1: pos<len */
-        if(shim && len[8]-pos[8]<n)n=len[8]-pos[8];
+        if(sk)for(i=8u;i<11u;++i)if(len[i]-pos[i]<n)n=len[i]-pos[i];   /* SHIMMER: pitch line, diffusers */
         f0=samples+offs[0]+pos[0];f1=samples+offs[1]+pos[1];
         f2=samples+offs[2]+pos[2];f3=samples+offs[3]+pos[3];
         for(i=0;i<nap;++i)ap[i]=samples+offs[4+i]+pos[4+i];
@@ -294,21 +209,22 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_DSP_RAM_NOFMA FROST_COLD void r16_rv6_
             f2[k]=frost_rv16f_put(r16_rv6_rail(r2-sum+in),&error[2]);f3[k]=frost_rv16f_put(r16_rv6_rail(r3-sum+in),&error[3]);
             wet=0.6f*(r0-r1+r2-r3);
             fb=0.0f;
-            if(shim){   /* 32b SHIMMER: same operations as the reference */
-                int16_t *pb=samples+offs[8];unsigned p1=pos[8]+k+1u;
-                float shift=r16_shim_out(pb,shim->position+9);
-                pb[pos[8]+k]=frost_reverb16_quantize_fast(r16_rv6_rail(wet),4096.0f,&error[8]);
-                if(p1==len[8])p1=0;
-                r16_shim_advance(pb,len[8],p1,shim->position+9,shim->valid+9);
-                shift=frost_hp(&z[14],shift,hp250);
-                shift=frost_lp(&z[23],shift,shim_lp);
-                fb=shim_fb*shift;wet+=0.7f*shift;
+            if(sk){   /* SHIMMER (half rate): sk = pre, low cut, feed, halo low-passes; feed, halo, body gains */
+                int16_t *pb=samples+offs[8];unsigned w=pos[8]+k;float g,y,d,v=frost_lp(&z[23],frost_lp(&z[9],wet,sk[0]),sk[0]);
+                if(w&1u)pb[w>>1]=frost_reverb16_quantize_fast(r16_rv6_rail(0.5f*(z[10]+v)),4096.0f,&error[8]);   /* pair mean, quarter rate */
+                else z[10]=v;
+                g=frost_hp(&z[14],r16_shim_grains(pb,w),sk[1]);
+                d=frost_rv16f_get(d1[k]);y=d-0.6f*g;d1[k]=frost_rv16f_put(r16_rv6_rail(g+0.6f*y),&error[9]);g=y;
+                d=frost_rv16f_get(d2[k]);y=d-0.55f*g;d2[k]=frost_rv16f_put(r16_rv6_rail(g+0.55f*y),&error[10]);g=y;
+                g=frost_lp(&z[13],g,sk[3]);
+                fb=sk[4]*frost_lp(&z[11],frost_lp(&z[22],g,sk[2]),sk[2]);   /* two poles: the climb stops around the second octave */
+                wet=sk[6]*wet+sk[5]*g;
             }
             wet=frost_hp(&h,wet,hp60);
             os[k]=r16_rv6_rail(xs[k]+lvl*wet);   /* 31o: == frost_rail(v,8.0f) */
         }
         for(i=0;i<lines;++i){pos[i]+=n;if(pos[i]==len[i])pos[i]=0;}
-        if(shim){pos[8]+=n;if(pos[8]==len[8])pos[8]=0;}
+        if(sk)for(i=8u;i<11u;++i){pos[i]+=n;if(pos[i]==len[i])pos[i]=0;}
     }
     z[0]=l0;z[1]=l1;z[2]=l2;z[3]=l3;z[15]=h;z[12]=fb;
 }
@@ -319,9 +235,9 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_DSP_RAM_NOFMA FROST_COLD void r16_rv6_
  * (9 (h2 + h1) - (h3 + h0)) / 16 of the newest four; on even phases it is h1. Any chunking
  * gives the same result. External linkage (boot layout rule). */
 void r16_rv6_half(FrostReverbModelState *m,int16_t *samples,const unsigned *offs,const unsigned *len,unsigned lines,
-                  unsigned *pos,float *z,float *error,float a,float ap_gain,float lvl,const float *x,float *out,unsigned count,float mod);
+                  unsigned *pos,float *z,float *error,float a,float ap_gain,float lvl,const float *x,float *out,unsigned count,float mod,const float *sk);
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void r16_rv6_half(FrostReverbModelState *m,int16_t *samples,const unsigned *offs,const unsigned *len,unsigned lines,
-                  unsigned *pos,float *z,float *error,float a,float ap_gain,float lvl,const float *x,float *out,unsigned count,float mod)
+                  unsigned *pos,float *z,float *error,float a,float ap_gain,float lvl,const float *x,float *out,unsigned count,float mod,const float *sk)
 {
     float xd[33],od[33],x1=m->z[25],x2=m->z[26],h1=m->z[27],h2=m->z[28],h3=m->z[29];
     unsigned i,k=0,ph=m->z[24]!=0.0f,fast=!ph && !(count&1u);
@@ -331,7 +247,7 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
     /* One-pole coefficients as two full-rate steps (a' = 1 - (1-a)^2): the same decay per
      * second as the full-rate filters. a arrives already mapped (frost_16_rv6_block). */
     if(k){float h60=1.0f-frost_onepole(60.0f),snd=1.0f-frost_onepole(180.0f),bas=1.0f-frost_onepole(300.0f);
-        r16_rv6_steady(samples,offs,len,lines,pos,z,error,a,ap_gain,1.0f-h60*h60,1.0f,xd,od,k,0,0.0f,0.0f,0.0f,mod,
+        r16_rv6_steady(samples,offs,len,lines,pos,z,error,a,ap_gain,1.0f-h60*h60,1.0f,xd,od,k,sk,mod,
                        1.0f-snd*snd,1.0f-bas*bas,2.0f);}
     if(fast){
         for(k=0;k<count>>1;++k){
@@ -362,9 +278,9 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void frost_16_rv6_block(FrostReverbModel16 *s,const float *x,float *out,unsigned count,const float *p)
 {
     FrostReverb16 *w=s->ws;FrostReverbModelState *m=&w->model;
-    unsigned mode=(unsigned)(p[3]+0.5f),i,off=0,nap,fresh=0,offs[9],len[9],pos[9],half;const Rv6Mode16 *c;
+    unsigned mode=(unsigned)(p[3]+0.5f),i,off=0,nap,fresh=0,offs[11],len[11],pos[11],total;const Rv6Mode16 *c;const Rv6Half16 *hv;
     const unsigned short *fdn,*apl;
-    float a,z[24u],ap_gain,hp250,hp60,lvl,mod,tone,fs;   /* 32b: z[23] SHIMMER octave low-pass */
+    float a,z[24u],sk[7],ap_gain,lvl,mod,tone;   /* SHIMMER: z[9], z[23] pre, z[10] pair, z[13] halo, z[14] low cut, z[22], z[11] feed */
     if(!count)return;
     if(mode>=FROST_RV6_MODES)mode=FROST_RV6_HALL;
     if(mode!=m->mode){
@@ -378,21 +294,23 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
         r16_model_clear(m);
 #endif
         m->mode=mode;m->z[8]=-1.0f;fresh=1;}
-    c=&rv6_modes16[mode];half=!c->pitch;
-    fdn=half?rv6_half16[mode].fdn:c->fdn;apl=half?rv6_half16[mode].ap:c->ap;fs=half?22050.0f:44100.0f;
-    if(p[2]!=m->z[8]){float rt=c->rt_min*frost_exp2(c->rt_log2*p[2]*0.01f)*(half?rv6_half16[mode].rt:1.0f);m->z[8]=p[2];
-        for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)fdn[i]/(fs*rt));}
-    tone=p[1]*0.01f;a=frost_onepole(frost_clampf(1500.0f*frost_exp2(3.0f*tone)*c->tone*(half?rv6_half16[mode].tone:1.0f),500.0f,15000.0f));
-    if(half)a=1.0f-(1.0f-a)*(1.0f-a);   /* two full-rate steps per half-rate sample */
+    /* Every mode runs its wet network at half rate (2026-12-09: SHIMMER too). */
+    c=&rv6_modes16[mode];hv=&rv6_half16[mode];fdn=hv->fdn;apl=hv->ap;
+    if(p[2]!=m->z[8]){float rt=c->rt_min*frost_exp2(c->rt_log2*p[2]*0.01f)*hv->rt;m->z[8]=p[2];
+        for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)fdn[i]/(22050.0f*rt));}
+    tone=p[1]*0.01f;a=frost_onepole(frost_clampf(1500.0f*frost_exp2(3.0f*tone)*c->tone*hv->tone,500.0f,15000.0f));
+    a=1.0f-(1.0f-a)*(1.0f-a);   /* two full-rate steps per half-rate sample */
     for(i=0;i<4;++i){offs[i]=off;len[i]=fdn[i];off+=c->fdn[i];}
     for(nap=0;nap<4 && apl[nap];++nap){offs[4+nap]=off;len[4+nap]=apl[nap];off+=c->ap[nap];}
     for(i=nap;i<4;++i){offs[4+i]=off;len[4+i]=1u;off+=c->ap[i];}
-    offs[8]=off;len[8]=c->pitch;
-    /* off+pitch == frost_16_rv6_mode_samples(mode): the whole mode partition (half-rate lines use
-     * the start of each full-length line's area). */
+    /* SHIMMER: the pitch line and the two diffusers follow; total == frost_16_rv6_mode_samples(mode),
+     * the whole mode partition (the other modes' half-rate lines use the start of each
+     * full-length line's area). */
+    offs[8]=off;len[8]=c->pitch?2u*c->pitch:1u;offs[9]=off+c->pitch;len[9]=R16_SHIM_D1;offs[10]=offs[9]+R16_SHIM_D1;len[10]=R16_SHIM_D2;
+    total=c->pitch?offs[10]+R16_SHIM_D2:off;
     /* Clear exactly the active partition, two int16 samples per word. The
      * target clears four words per iteration inline; the host retains the original loop. */
-    if(fresh){typedef uint32_t __attribute__((may_alias)) w32;w32 *q=(w32 *)(void *)w->samples;unsigned nw=(off+len[8])>>1;
+    if(fresh){typedef uint32_t __attribute__((may_alias)) w32;w32 *q=(w32 *)(void *)w->samples;unsigned nw=total>>1;
 #ifdef FROST_RV6_BATCH_CLEAR
         register uint32_t *clear_p __asm__("r0")=q;
         register unsigned clear_n __asm__("r1")=nw;
@@ -409,20 +327,24 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
 #else
         for(i=0;i<nw;++i)q[i]=0;
 #endif
-        if((off+len[8])&1u)w->samples[off+len[8]-1u]=0;
+        if(total&1u)w->samples[total-1u]=0;
 #ifndef FROST_RV6_BATCH_CLEAR
         for(i=0;i<12;++i)w->error[i]=0.0f;
 #endif
     }
-    for(i=0;i<9;++i)pos[i]=m->position[i];
+    for(i=0;i<11u;++i){pos[i]=m->position[i];R16_RV6_KEEP_LOOP();}
     for(i=0;i<24u;++i){z[i]=m->z[i];R16_RV6_KEEP_LOOP();}
-    ap_gain=c->ap_gain;hp250=frost_onepole(250.0f);hp60=frost_onepole(60.0f);lvl=1.4f*p[0]*0.01f;mod=c->mod;
-    /* 32f: every mode runs the steady body (MOD's chorused taps included). */
-    if(half)for(i=0;i<count;i+=64u)r16_rv6_half(m,w->samples,offs,len,4u+nap,pos,z,w->error,a,ap_gain,lvl,x+i,out+i,count-i<64u?count-i:64u,0.5f*mod);
-    else r16_rv6_steady(w->samples,offs,len,4u+nap,pos,z,w->error,a,ap_gain,hp60,lvl,x,out,count,
-                   c->pitch?m:0,hp250,0.25f+0.2f*p[2]*0.01f,frost_onepole(R16_SHIMMER_LP),mod,
-                   frost_onepole(180.0f),frost_onepole(300.0f),1.0f);
-    for(i=0;i<9;++i)m->position[i]=pos[i];
+    ap_gain=c->ap_gain;lvl=1.4f*p[0]*0.01f;mod=c->mod;
+    if(c->pitch){   /* SHIMMER voicing (the SHIMMER effect's balance): TIME also sets the amount */
+        float t=p[2]*0.01f,shr=R16_SHIM_MIN+(1.0f-R16_SHIM_MIN)*t;
+        sk[0]=R16_HPOLE(frost_onepole(4500.0f));                 /* two poles before the pitch line's pair mean */
+        sk[1]=R16_HPOLE(frost_onepole(300.0f));                  /* octave low cut */
+        sk[2]=R16_HPOLE(frost_onepole(R16_SHIM_FEED_HZ));        /* octave fed back under FEED_HZ (two poles) */
+        sk[3]=R16_HPOLE(frost_onepole(3000.0f+60.0f*p[1]));      /* octave heard under TONE (3..9 kHz) */
+        sk[4]=R16_SHIM_FB*shr;sk[5]=R16_SHIM_AIR*shr;sk[6]=1.0f-R16_SHIM_BODY*shr;
+    }
+    for(i=0;i<count;i+=64u)r16_rv6_half(m,w->samples,offs,len,4u+nap,pos,z,w->error,a,ap_gain,lvl,x+i,out+i,count-i<64u?count-i:64u,0.5f*mod,c->pitch?sk:0);
+    for(i=0;i<11u;++i){m->position[i]=pos[i];R16_RV6_KEEP_LOOP();}
     for(i=0;i<24u;++i){m->z[i]=z[i];R16_RV6_KEEP_LOOP();}
 }
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE float frost_16_rv6_sample(FrostReverbModel16 *s,float x,const float *p)

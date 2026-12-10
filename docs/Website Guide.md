@@ -109,7 +109,7 @@ STANDARD uses less DSP; ENHANCED uses 2× oversampling. The selected button also
 updates when the setting changes on the pedal. This does not make the converted
 capture identical to its source NAM.
 
-<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor: preset arrows and 01 GLASSY CLEAN at top left, a nine-block chain with three empty blocks, the NAM block selected with its model selector, knobs and QUALITY buttons, and Replace effect at right" width="760"><br><sub>Editor: preset selector, chain, and the selected NAM block with its model and controls (simulated pedal, made-up names)</sub></p>
+<p align="center"><img src="../assets/docs/website-live-editor.webp" alt="Editor: preset arrows and 01 GLASSY CLEAN at top left, a six-effect chain followed by an Add effect card, the NAM block selected with its model selector, knobs and QUALITY buttons, and the Effects list with search and family filters on the right" width="760"><br><sub>Editor: preset selector, free chain, the selected NAM block with its controls, and the Effects list to drag from (simulated pedal, made-up names)</sub></p>
 
 The preset selector is the main control at the top left of the Editor, above
 the signal chain. Its **◀ ▶** arrows load the previous or next
@@ -126,6 +126,28 @@ the arrows and the list ask first when you have unsaved changes from this page.
 The chain strip shows the pedal's blocks (nine; six with older firmware) in input-to-output order. Click a block
 to select it; the inspector below shows its controls. Left/right keyboard
 arrows also move the selection between blocks.
+
+In the default Frost skin the chain is free: it shows only the loaded effects,
+closed up in signal order, followed by one **Add effect** card while a block is
+still free. An empty block passes the sound through, so where the pedal keeps
+it changes nothing. The **Effects** list on the right of the chain and panel
+(below the chain in narrower windows) shows every effect by family, with a
+search box, family filters and a **used / total blocks** counter.
+
+- **Insert anywhere:** drag an effect from the list into the chain. A glowing
+  line shows where it goes: before the first block, between any two blocks or
+  after the last one. The blocks after it move one place later.
+- **Replace:** drop the effect on the middle of a block; the block is outlined
+  and marked **Replace**.
+- **Click** an effect in the list to add it right after the selected block.
+
+The chain holds at most nine effects. When every block is in use the counter
+turns amber and an effect can only replace a block; remove one to insert
+another. Inserting loads the effect into a free block and then moves that
+block into place, so it needs Frost 32p or later, like reordering. **Undo**
+removes an inserted effect again in one step. Removing an effect closes the
+gap. After an insert or a move, the pedal's screen lists the effects in the
+same order, followed by the free blocks.
 
 In the Frost skin, each loaded effect card has a small **CTL** button at its
 top left. Click it to include or remove that block from the preset's footswitch
@@ -146,9 +168,10 @@ a preset.
    **ON/OFF** switch affects only that block; **CTL** includes it in the preset's
    footswitch CTL group (requires firmware support). Use the panel's **← →**
    buttons to move it earlier or later, or **Remove** to clear it after confirmation.
-   **Replace effect** opens the Effects library; clicking an empty card opens it
-   to add an effect. In the other skins, controls remain on the drawn gear and
-   in its **⋯** popover.
+   **Replace effect** opens the Effects library. To add an effect, use the
+   **Effects** list beside the chain (the **Add effect** card takes you to its
+   search box). In the other skins, controls remain on the drawn gear and
+   in its **⋯** popover, and clicking an empty block opens the library.
 2. In the **Effects library** dialog, search or pick a category, then
    click an effect to load it into the selected block. You can also **drag an
    effect** from the library onto any block.

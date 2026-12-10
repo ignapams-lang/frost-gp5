@@ -2,11 +2,11 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.0';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS } from './color.js?v=1.14.0';
-import { keepName } from './i18n.js?v=1.14.0';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
-import { ICONS } from './color_icons.js?v=1.14.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.15.0';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS } from './color.js?v=1.15.0';
+import { keepName } from './i18n.js?v=1.15.0';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.15.0';
+import { ICONS } from './color_icons.js?v=1.15.0';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -179,9 +179,83 @@ export class LiveView extends EventTarget {
     on('fx-next', () => { this.fxPage++; this.renderLibrary(); });
     // The chain is sized to the space it has: every block fits, whatever the window.
     if (typeof ResizeObserver === 'function' && strip.parentElement) new ResizeObserver(() => { this.layoutChain(); if (this.fxDialog?.open) this.renderLibrary(); }).observe(strip.parentElement);
+    // Skin · Frost: the effects palette beside the chain; its effects are dragged into the chain (free chain, up to N blocks).
+    this.palette = document.getElementById('fx-palette'); this.fxpCategory = -1;
+    this.fxpSearch = document.getElementById('fxp-search');
+    this.fxpSearch?.addEventListener('input', () => this.renderPalette());
+    // Insert, move or replace: where a drag over the chain lands is worked out from the pointer across the whole row (the gaps
+    // between the blocks included), so an effect can go before the first block, between any two, or after the last one.
+    const row = strip.parentElement;
+    if (row?.addEventListener) {
+      row.addEventListener('dragover', e => {
+        if (!workbench() || (this.dragEffect == null && this.dragging == null) || !this.chainState?.editable) return;
+        const t = this.dropTarget(e.clientX);
+        this.showDrop(t);
+        if (!t) return;
+        e.preventDefault(); e.dataTransfer.dropEffect = this.dragEffect != null ? 'copy' : 'move';
+      });
+      row.addEventListener('dragleave', e => { if (workbench() && !row.contains(e.relatedTarget)) this.showDrop(null); });
+      row.addEventListener('drop', e => {
+        if (!workbench()) return;
+        const t = this.dropTarget(e.clientX), from = this.dragging, fx = this.dragEffect;
+        e.preventDefault(); this.clearDrag();
+        if (!t) return;
+        if (fx != null) { if (t.replace != null) this.loadInto(t.replace, fx); else this.insertAt(fx, t.k); }
+        else if (from != null) this.placeAt(from, t.k);
+      });
+    }
+  }
+  /** The blocks the player sees, in signal order: the loaded effects (an empty block passes the sound through, so where
+   *  it sits changes nothing). */
+  filledOrder(c = this.chainState) { return (c?.order || []).filter(s => c.types[s] !== EMPTY && !!catalog?.effects[c.types[s]]); }
+  /** Where a drag at screen x lands: {k} the gap before the k-th loaded block (k = count: after the last), or {replace: slot}
+   *  for an effect over the middle of a block (or anywhere on one when every block is in use). null: nowhere. */
+  dropTarget(x) {
+    const c = this.chainState; if (!c) return null;
+    const cards = [...this.strip.children].filter(b => !b.hidden && !b.classList.contains('tail') && !b.classList.contains('empty'));
+    const fx = this.dragEffect != null, full = this.filledOrder(c).length >= c.order.length;
+    let t = { k: cards.length };
+    for (let i = 0; i < cards.length; i++) {
+      const r = cards[i].getBoundingClientRect(), slot = Number(cards[i].dataset.slot);
+      if (x < r.left) { t = { k: i }; break; }
+      if (x > r.right) continue;
+      const f = (x - r.left) / (r.width || 1);
+      if (fx && (full || (f > .28 && f < .72))) return slot === this.dragging ? null : { replace: slot };
+      t = { k: f < .5 ? i : i + 1 }; break;
+    }
+    if (fx && full) return null;   // every block in use: an effect can only replace one
+    if (!fx) {   // moving a block: dropping it next to itself changes nothing
+      const at = cards.findIndex(b => Number(b.dataset.slot) === this.dragging);
+      if (at < 0 || t.k === at || t.k === at + 1) return null;
+    }
+    return t;
+  }
+  /** The insertion line between two blocks, or the outline of the block an effect would replace. */
+  showDrop(t) {
+    const row = this.strip.parentElement; if (!row) return;
+    for (const b of this.strip.children) b.classList.remove('dropinto', 'dropbefore', 'dropafter');
+    let caret = row.querySelector(':scope > .drop-caret');
+    if (!t || t.replace != null) {
+      caret?.remove();
+      if (t) this.strip.querySelector(`[data-slot="${t.replace}"]`)?.classList.add('dropinto');
+      return;
+    }
+    const cards = [...this.strip.children].filter(b => !b.hidden && !b.classList.contains('empty'));
+    const tail = this.strip.querySelector('.block.tail'), rr = row.getBoundingClientRect();
+    const prev = cards[t.k - 1]?.getBoundingClientRect(), next = (cards[t.k] || tail)?.getBoundingClientRect();
+    const x = prev && next ? (prev.right + next.left) / 2 : prev ? prev.right + 9 : next ? next.left - 9 : rr.left + rr.width / 2;
+    const ref = next || prev;
+    if (!caret) { caret = el('div', 'drop-caret'); caret.setAttribute('aria-hidden', 'true'); row.append(caret); }
+    caret.style.left = `${Math.round(x - rr.left + row.scrollLeft)}px`;
+    if (ref) { caret.style.top = `${Math.round(ref.top - rr.top + row.scrollTop)}px`; caret.style.height = `${Math.round(ref.height)}px`; }
   }
   /** `chooseCategory`: start on the categories (an empty block); else on the category of the block's effect. */
   openLibrary(chooseCategory = false) {
+    if (chooseCategory && this.paletteShown()) {   // adding: the palette beside the chain is the library
+      this.fxpSearch?.focus({ preventScroll: true });
+      this.palette.classList.remove('flash'); void this.palette.offsetWidth; this.palette.classList.add('flash');
+      return;
+    }
     if (!this.fxDialog) { this.fxSearch.focus(); return; }
     const eff = catalog?.effects[this.chainState?.types[this.selected]];
     this.fxCategory = chooseCategory ? -3 : eff && this.chainState.types[this.selected] !== EMPTY ? eff.category : this.fxCategory === -3 ? -1 : this.fxCategory;
@@ -190,6 +264,54 @@ export class LiveView extends EventTarget {
     this.fxPage = 0; this.renderLibrary(); this.fxSearch.focus();
   }
   closeLibrary() { if (this.fxDialog?.open) this.fxDialog.close(); }
+  paletteShown() { return workbench() && !!this.palette && (typeof this.palette.getClientRects !== 'function' || this.palette.getClientRects().length > 0); }
+  /** Skin · Frost: the effects beside the chain, by family, each dragged into the chain or clicked to follow the selected block. */
+  renderPalette() {
+    const list = document.getElementById('fxp-list'), filters = document.getElementById('fxp-filters');
+    if (!catalog || !this.chainState || !list || !filters || !workbench()) return;
+    const c = this.chainState, used = this.filledOrder(c).length, total = c.order.length, full = used >= total;
+    const count = document.getElementById('fxp-count'), hint = document.getElementById('fxp-hint');
+    if (count) { count.textContent = `${used} / ${total} blocks`; count.classList.toggle('full', full); }
+    if (hint) hint.textContent = !c.editable ? 'The pedal is busy. Adding effects resumes when it is idle.'
+      : full ? `All ${total} blocks are in use. Drop an effect onto a block to replace it, or remove one first.`
+      : 'Drag an effect between blocks to insert it, or onto a block to replace it. Click to add it after the selected block.';
+    if (!filters.children.length) ['All', ...WORKBENCH_FAMILY].forEach((name, i) => {
+      const b = el('button', 'fxp-filter', i ? name : 'All'); b.type = 'button'; b.dataset.category = i - 1;
+      if (i) { b.title = catalog.categories[i - 1] || name; const d = el('span', 'fx-dot'); d.style.background = effectColor(catalog, i - 1); b.prepend(d); }
+      b.onclick = () => { this.fxpCategory = i - 1; this.renderPalette(); };
+      filters.append(b);
+    });
+    for (const b of filters.children) b.setAttribute('aria-pressed', Number(b.dataset.category) === this.fxpCategory);
+    const q = (this.fxpSearch?.value || '').trim().toLowerCase();
+    const ids = [...new Set(catalog.picker.flat())].filter(t => { const e = catalog.effects[t]; return e && t !== EMPTY && (this.fxpCategory < 0 || e.category === this.fxpCategory) && `${e.name} ${e.short} ${catalog.categories[e.category]}`.toLowerCase().includes(q); });
+    ids.sort((a, b) => catalog.effects[a].category - catalog.effects[b].category);
+    const scroll = list.scrollTop; list.replaceChildren();
+    let group = null;
+    for (const t of ids) {
+      const e = catalog.effects[t];
+      if (this.fxpCategory < 0 && e.category !== group) {   // "All": a heading per family
+        group = e.category; const h = el('div', 'fxp-group', catalog.categories[group]); h.setAttribute('role', 'presentation');
+        h.style.setProperty('--effect-color', effectColor(catalog, group)); list.append(h);
+      }
+      const b = el('button', 'fxp-item'); b.type = 'button'; b.dataset.effect = t; b.setAttribute('role', 'listitem');
+      b.style.setProperty('--effect-color', effectColor(catalog, e.category));
+      b.disabled = !c.editable; b.draggable = c.editable;
+      const icon = el('span', 'fxp-icon'); icon.innerHTML = workbenchIcon(e);
+      const info = el('span', 'fxp-info'); info.append(el('strong', '', niceName(e.name)), el('small', '', catalog.categories[e.category]));
+      b.append(el('span', 'fxp-grip'), icon, info, el('span', 'fxp-add', '+'));
+      b.title = full ? `${niceName(e.name)}: drag onto a block to replace it` : `${niceName(e.name)}: drag into the chain, or click to add it after the selected block`;
+      b.setAttribute('aria-label', `Add ${e.name}`);
+      b.ondragstart = ev => { this.dragEffect = t; this.dragging = null; b.classList.add('dragging'); ev.dataTransfer.effectAllowed = 'copy'; ev.dataTransfer.setData('text/plain', e.name); };
+      b.ondragend = () => this.clearDrag();
+      b.onclick = () => {
+        const f = this.filledOrder(), at = f.indexOf(this.selected);
+        this.insertAt(t, at < 0 ? f.length : at + 1);
+      };
+      list.append(b);
+    }
+    if (!ids.length) list.append(el('p', 'fx-no-results', 'No matching effects. Try another search or family.'));
+    list.scrollTop = scroll;
+  }
   /** The rig board: INPUT, the blocks in signal order and OUTPUT in one row. */
   buildStage() {
     const strip = this.strip, signal = strip.parentElement;
@@ -530,8 +652,12 @@ export class LiveView extends EventTarget {
    *  the pedal, so the knob values are read now instead of showing the old ones until the next poll. */
   /** Empty a block, once the player says yes. */
   async removeBlock(c, s, eff) {
-    const pos = c.order.indexOf(s), yes = this.ui.confirm ? await this.ui.confirm(`Remove ${eff.name}?`, `Block ${pos + 1} becomes empty. Like every live edit, this is not saved until you save a preset on the pedal.`) : confirm(`Remove ${eff.name}?`);
-    if (yes) this.loadInto(s, EMPTY);
+    const pos = c.order.indexOf(s), what = workbench() ? 'It leaves the chain and the blocks after it close up.' : `Block ${pos + 1} becomes empty.`;
+    const yes = this.ui.confirm ? await this.ui.confirm(`Remove ${eff.name}?`, `${what} Like every live edit, this is not saved until you save a preset on the pedal.`) : confirm(`Remove ${eff.name}?`);
+    if (!yes) return;
+    const f = this.filledOrder(c), i = f.indexOf(s), next = f[i + 1] ?? f[i - 1];
+    await this.loadInto(s, EMPTY);
+    if (workbench() && next != null && this.chainState?.types[s] === EMPTY && this.selected === s) await this.select(next);   // keep an effect selected
   }
   async renderOwned(c) { this.owned = true; try { return await this.render(c); } finally { this.owned = false; } }
   async render(c, detect = false) {
@@ -549,12 +675,18 @@ export class LiveView extends EventTarget {
     const spare = isPoster() ? c.order.filter(s => !catalog.effects[c.types[s]]).slice(1) : [];
     // and that free place is always the last one on the board, wherever a pedal was removed (an empty block passes the
     // sound through, so its place in the chain changes nothing); the pedals keep their order and their chain numbers
-    const shown = isPoster() ? [...c.order.filter(s => catalog.effects[c.types[s]]), ...c.order.filter(s => !catalog.effects[c.types[s]])] : c.order;
+    // Skin · Frost (free chain): the loaded effects close up in signal order, then one "Add effect" card while a block is free.
+    // Effects are inserted anywhere from the palette (insertAt); empty blocks stay hidden wherever they sit in the pedal's order.
+    const filled = this.filledOrder(c), tail = c.order.find(s => !filled.includes(s));
+    const shown = workbench() ? [...filled, ...(tail != null ? [tail] : [])]
+      : isPoster() ? [...c.order.filter(s => catalog.effects[c.types[s]]), ...c.order.filter(s => !catalog.effects[c.types[s]])] : c.order;
+    if (workbench() && !shown.includes(this.selected)) this.selected = shown[0];
+    this.shownOrder = shown;
     shown.forEach(s => {
-      const pos = c.order.indexOf(s);
+      const pos = workbench() ? shown.indexOf(s) : c.order.indexOf(s);
       const type = c.types[s], eff = catalog.effects[type], empty = !eff, on = !!c.enabled[s], kind = gearKind(type, eff);
       // A group, not a button: it holds the switch, the model name and the knobs, which are buttons and inputs themselves.
-      const b = el('div', 'block' + (empty ? ' empty' : on ? '' : ' off') + (s === this.selected ? ' active' : ''));
+      const b = el('div', 'block' + (empty ? ' empty' : on ? '' : ' off') + (empty && workbench() ? ' tail' : '') + (s === this.selected ? ' active' : ''));
       b.setAttribute('role', 'group'); b.tabIndex = 0; b.dataset.slot = s; b.dataset.kind = kind; if (!empty) b.dataset.cat = eff.category;
       if (!empty && isColor()) b.dataset.size = pedalLayout(eff).size;
       if (s === this.selected) b.setAttribute('aria-current', 'true');
@@ -571,12 +703,13 @@ export class LiveView extends EventTarget {
           ctl.setAttribute('aria-label', `${eff.name} in the CTL group`); this.paintCtl(ctl, c);
           ctl.onclick = e => { e.stopPropagation(); this.toggleCtl(s); };
           meta.append(ctl);
-        } else meta.append(el('span', '', String(pos + 1).padStart(2, '0')));
+        } else meta.append(el('span', '', `${filled.length} / ${c.order.length}`));
         meta.append(el('span', '', family));
         const name = el('strong', 'workbench-name', empty ? 'Add effect' : niceName(eff.name));
         if (!empty) keepName(name);
-        b.title = empty ? `Block ${pos + 1}: add an effect` : eff.name;
+        b.title = empty ? 'Add an effect at the end of the chain (or drag one here from the effects list)' : eff.name;
         b.append(meta, name);
+        if (empty) b.append(el('span', 'workbench-drophint', 'or drop one here'));
         if (eff) { const icon = el('span', 'workbench-icon'); icon.innerHTML = workbenchIcon(eff); b.insertBefore(icon, name); }
       }
       if (empty && isPoster()) { if (spare.includes(s)) b.hidden = true; }   // the grey pedal (knob, footswitch, "empty slot") is all picture: a click opens the effects
@@ -654,13 +787,18 @@ export class LiveView extends EventTarget {
         if (empty && c.editable) this.openLibrary(true);
       };
       // Drag a block onto another position to reorder the chain (7E 1F).
-      b.draggable = c.editable;
+      b.draggable = c.editable && !(empty && workbench());
       // An effect card dragged from the library onto a block loads it there (7E 15).
       b.ondragstart = e => {
         if (e.target !== b) { e.preventDefault(); return; }
         this.dragging = s; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(s));
       };
       b.ondragend = () => this.clearDrag();
+      if (workbench()) {   // the row works out insert / move / replace for the whole chain (constructor, dropTarget)
+        if (empty) b.setAttribute('aria-label', `Add an effect at the end of the chain (${filled.length} of ${c.order.length} blocks in use)`);
+        b.onclick = async () => { await this.select(s); if (empty && c.editable) this.openLibrary(true); };
+        this.strip.appendChild(b); return;
+      }
       b.ondragover = e => {
         if (this.dragEffect != null) {
           if (!this.chainState?.editable) return;
@@ -682,7 +820,7 @@ export class LiveView extends EventTarget {
     this.moreSlot = null;
     this.layoutChain();
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.layoutChain());   // once the page has laid the board out
-    this.renderLibrary();
+    this.renderLibrary(); this.renderPalette();
     if (back) { const blk = this.strip.querySelector(`[data-slot="${back.slot}"]`); (back.sw ? blk?.querySelector('.block-sw') : blk)?.focus?.({ preventScroll: true }); }
     await this.renderInspector();
     try { this.dispatchEvent(new CustomEvent('render')); } catch { /* no event target */ }
@@ -691,6 +829,42 @@ export class LiveView extends EventTarget {
     this.dragging = null; this.dragEffect = null;
     for (const x of this.strip.children) x.classList.remove('dragging', 'dropbefore', 'dropafter', 'dropinto');
     for (const x of this.fxResults.children) x.classList.remove('dragging');
+    for (const x of document.getElementById('fxp-list')?.children || []) x.classList.remove('dragging');
+    this.strip.parentElement?.querySelector?.(':scope > .drop-caret')?.remove();
+  }
+  /** Skin · Frost: put effect `t` into the chain at gap `k` of the loaded blocks (0: first, count: last). It goes into a free
+   *  block (7E 17), which then moves to that place (7E 1F); the loaded blocks close up and the free ones follow them. */
+  async insertAt(t, k) {
+    if (this.locked) { this.ui.refused?.('Press Compare to go back to your edits before changing the effect.'); return false; }
+    if (this.busy || this.paused || this.pending.size || !this.chainState?.editable) { this.ui.refused?.('The pedal is busy; try again in a moment.'); return false; }
+    const c = this.chainState, filled = this.filledOrder(c), free = c.order.filter(s => !filled.includes(s));
+    if (!free.length) { this.ui.refused?.(`All ${c.order.length} blocks are in use. Drop the effect onto a block to replace it, or remove one first.`); return false; }
+    const s = free[0], was = [...c.order], to = [...filled];
+    to.splice(Math.max(0, Math.min(filled.length, k)), 0, s); to.push(...free.slice(1));
+    this.selected = s;
+    let placed = true;
+    const ok = await this.act(async () => {
+      if (!await this.live.setType(s, t)) return false;
+      if (to.join() !== was.join()) placed = await this.live.setOrder(to);
+      return true;
+    }, 'effect', true);
+    if (!ok) return false;
+    if (placed) this.record({ kind: 'insert', s, p: 0, from: was, to, type: t });
+    else { this.record({ kind: 'type', s, p: 0, from: EMPTY, to: t, before: null }); this.ui.refused?.('The effect was added, but the pedal did not move it into place. Drag it where you want it.'); }
+    return true;
+  }
+  /** Skin · Frost: move loaded block `slot` to gap `k` of the loaded blocks (as dropTarget counts them). */
+  placeAt(slot, k) {
+    const c = this.chainState, filled = this.filledOrder(c), from = filled.indexOf(slot);
+    if (from < 0) return;
+    const rest = filled.filter(s => s !== slot); rest.splice(Math.max(0, Math.min(rest.length, k > from ? k - 1 : k)), 0, slot);
+    return this.sendOrder(slot, [...rest, ...c.order.filter(s => !filled.includes(s))]);
+  }
+  /** Move block `slot` one place earlier (-1) or later (+1) among the blocks shown: past the neighbouring effect, not a hidden empty block. */
+  nudge(slot, dir) {
+    const c = this.chainState, list = workbench() ? this.filledOrder(c) : c.order, i = list.indexOf(slot), n = list[i + dir];
+    if (i < 0 || n == null) return;
+    return this.moveTo(slot, c.order.indexOf(n));
   }
   /** Load effect type `t` into block `s` (library click or drop); the block becomes selected. */
   async loadInto(s, t) {
@@ -716,6 +890,11 @@ export class LiveView extends EventTarget {
   moveTo(slot, pos) {
     const was = this.chainState.order, last = was.length - 1, order = was.filter(x => x !== slot);
     order.splice(Math.max(0, Math.min(last, pos)), 0, slot);
+    return this.sendOrder(slot, order);
+  }
+  /** Send a new block order (moving `slot`, which becomes selected) and remember it for undo. */
+  sendOrder(slot, order) {
+    const was = this.chainState.order;
     if (order.join() === was.join()) return;
     this.selected = slot;
     const done = this.act(() => this.live.setOrder(order), 'order', true);
@@ -822,7 +1001,12 @@ export class LiveView extends EventTarget {
     const e = src.pop(), v = dir === 'undo' ? e.from : e.to; let ok = true;
     try {
       if (e.kind === 'order') ok = await this.act(() => this.live.setOrder(v), 'order', true);
-      else {
+      else if (e.kind === 'insert') {   // an effect put into a free block, then moved into place: both steps, in reverse to undo
+        if (dir === 'redo') this.selected = e.s;
+        ok = await this.act(async () => dir === 'undo'
+          ? await this.live.setType(e.s, EMPTY) && await this.live.setOrder(e.from)
+          : await this.live.setType(e.s, e.type) && await this.live.setOrder(e.to), 'effect', true);
+      } else {
         if (this.selected !== e.s) await this.select(e.s);
         if (e.kind === 'param') this.queue(e.s, e.p, v, false);
         else if (e.kind === 'switch') ok = (await this.toggle(e.s, v, { record: false })) !== false;
@@ -862,12 +1046,12 @@ export class LiveView extends EventTarget {
       e.preventDefault(); this.select(slot).then(() => this.openLibrary(!catalog.effects[this.chainState.types[slot]])); return;
     }
     if (e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && this.chainState?.editable) {   // Alt+arrow moves the block
-      e.preventDefault(); const pos = this.chainState.order.indexOf(this.selected);
-      this.moveTo(this.selected, pos + (e.key === 'ArrowLeft' ? -1 : 1))?.then(() => this.strip.querySelector(`[data-slot="${this.selected}"]`)?.focus());
+      e.preventDefault();
+      this.nudge(this.selected, e.key === 'ArrowLeft' ? -1 : 1)?.then(() => this.strip.querySelector(`[data-slot="${this.selected}"]`)?.focus());
       return;
     }
     if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key) || !this.chainState) return;
-    const order = this.chainState.order, from = e.target.closest?.('.block')?.dataset.slot;
+    const order = workbench() && this.shownOrder ? this.shownOrder : this.chainState.order, from = e.target.closest?.('.block')?.dataset.slot;
     const pos = order.indexOf(from != null ? Number(from) : this.selected);
     const last = order.length - 1, next = e.key === 'Home' ? 0 : e.key === 'End' ? last : Math.max(0, Math.min(last, pos + (e.key === 'ArrowLeft' ? -1 : 1)));
     e.preventDefault();
@@ -1055,10 +1239,10 @@ export class LiveView extends EventTarget {
     this.stripShown = s; this.inspType = d?.type ?? null; this.switchEl = null; this.switchText = null; this.cabSync = null;
     if (!d) { this.inspector.append(el('p', 'noparams', 'Could not read this block from the pedal.')); return; }
     (this.vals ??= {})[s] = d;
-    const eff = catalog.effects[d.type], pos = c.order.indexOf(s), color = eff ? catalog.colors[eff.category] : '#56606b';
+    const eff = catalog.effects[d.type], list = eff ? this.filledOrder(c) : [], pos = list.indexOf(s), color = eff ? catalog.colors[eff.category] : '#56606b';
     this.inspector.style.setProperty('--effect-color', color);
     const head = el('div', 'inspectorhead'), title = el('div', 'workbench-title'), actions = el('div', 'headbtns');
-    title.append(el('div', 'eyebrow', `Block ${pos + 1}${eff ? ' · ' + catalog.categories[eff.category] : ''}`), keepName(el('h2', '', eff ? niceName(eff.name) : 'Empty slot'), !!eff));
+    title.append(el('div', 'eyebrow', eff ? `Block ${pos + 1} of ${list.length} · ${catalog.categories[eff.category]}` : `Free block · ${this.filledOrder(c).length} of ${c.order.length} in use`), keepName(el('h2', '', eff ? niceName(eff.name) : 'Empty slot'), !!eff));
     if (eff) {
       const icon = el('span', 'workbench-badge'); icon.innerHTML = workbenchIcon(eff); title.prepend(icon);
       if (d.type === 33) title.append(el('p', 'workbench-description', 'Plays a converted capture approximation.'));
@@ -1066,8 +1250,8 @@ export class LiveView extends EventTarget {
     const action = (text, label, fn, disabled = false, className = 'btn ghost small') => {
       const b = el('button', className, text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.disabled = !c.editable || disabled; b.onclick = fn; actions.append(b); return b;
     };
-    const moveEarlier = action('', 'Move block earlier', () => this.moveTo(s, pos - 1), pos === 0, 'btn ghost small move-block');
-    const moveLater = action('', 'Move block later', () => this.moveTo(s, pos + 1), pos === c.order.length - 1, 'btn ghost small move-block');
+    const moveEarlier = action('', 'Move block earlier', () => this.nudge(s, -1), pos <= 0, 'btn ghost small move-block');
+    const moveLater = action('', 'Move block later', () => this.nudge(s, 1), pos < 0 || pos === list.length - 1, 'btn ghost small move-block');
     const arrow = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
     moveEarlier.innerHTML = arrow('m10 6-6 6 6 6M4 12h16'); moveLater.innerHTML = arrow('m14 6 6 6-6 6M4 12h16');
     if (eff) {
