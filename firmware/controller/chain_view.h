@@ -103,17 +103,19 @@ static void chain_grid_block(const FrostChainShow *v,unsigned slot,int x,int y,i
     unsigned type=v->types[slot],empty=type==FROST_EMPTY,on=!empty && v->enabled[slot];
     uint16_t color=empty?WIRE:effect_color(type),ink=on?effect_ink(type):empty?MUTED:INK;const char *name=chain_tag(type);   /* off: white tag in the outline */
     int n=(int)length(name);
-    if(slot==v->selected){round_fill(x-3,y-3,w+6,h+6,5,FOCUS);round_fill(x-1,y-1,w+2,h+2,4,BG);}
+    if(slot==v->selected){round_fill(x-3,y-3,w+6,h+6,5,effect_focus(type));round_fill(x-1,y-1,w+2,h+2,4,BG);}
     round_box(x,y,w,h,3,on?color:BG,color);
     if(h>=22){   /* SMALL and MEDIUM: the heavy double font (thicker strokes, as STOMP's); four letters 1 px closer to fit */
         /* MEDIUM: up to three letters two and a half times the font (18 px tall, 14 px a letter); else twice it */
         /* four letters (GATE, RING, DROP, BASS): strokes 2 px wide instead of 3, 11 px a letter, so the word is 43 px
          * and sits in the middle of the 48 px block with a margin on both sides (2026-12-05: GATE touched the edges) */
-        int big=n<=3 && h>=28,narrow=!big && n*13-1>44,adv=big?14:narrow?11:13,lh=big?18:15;const char *s=name;
+        /* 2026-12-10: in MEDIUM the four-letter tags take the big font's rows too (18 px tall, like VOL / EQ / IR), only
+         * their columns stay narrow, so GATE no longer looks smaller and lighter than its neighbours */
+        int big=n<=3 && h>=28,narrow=!big && n*13-1>44,tall=big || (narrow && h>=28),adv=big?14:narrow?11:13,lh=tall?18:15;const char *s=name;
         int gw=big?13:narrow?10:11,tx=x+(w-((n-1)*adv+gw))/2,ty=y+(h-lh)/2;
         for(;*s;++s,tx+=adv){unsigned c=(unsigned char)*s,col,row;if(c<32 || c>90)continue;
             for(col=0;col<5;++col)for(row=0;row<7;++row)if(frost_font[c-32][col]&(1u<<row)){
-                int x0=big?(int)col*5/2:(int)col*2,x1=big?((int)col+1)*5/2:(int)col*2+2,y0=big?(int)row*5/2:(int)row*2,y1=big?((int)row+1)*5/2:(int)row*2+2;
+                int x0=big?(int)col*5/2:(int)col*2,x1=big?((int)col+1)*5/2:(int)col*2+2,y0=tall?(int)row*5/2:(int)row*2,y1=tall?((int)row+1)*5/2:(int)row*2+2;
                 rect(tx+x0,ty+y0,x1-x0+(narrow?0:1),y1-y0+1,ink);}}
     }
     else if(h>=18)   /* the double-size font, as wide as it is tall (the lists use it too), centred in the block */
@@ -178,7 +180,7 @@ static void fx_icon_sized(int x,int y,unsigned type,uint16_t color,unsigned size
 }
 /* The three-across screens (LARGE home chain, effect picker): 50 x 74 blocks at x 2, 55 and 108, y 3..76. */
 static const int big_xs[3]={2,55,108};
-static void big_ring(int x){round_fill(x-2,1,54,78,6,FOCUS);round_fill(x,3,50,74,4,BG);}
+static void big_ring(int x,uint16_t ring){round_fill(x-2,1,54,78,6,ring);round_fill(x,3,50,74,4,BG);}
 /* A word as a block (the effect picker's categories): big heavy letters in the middle. */
 static void big_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t ink)
 {
@@ -224,7 +226,7 @@ static void fit_name(int cx,int cy,const char *name,uint16_t c,int w,int big,int
 }
 /* Two across (the effect picker): 76 x 74 blocks at x 2 and 82. */
 static const int two_xs[2]={2,82};
-static void two_ring(int x){round_fill(x-2,1,80,78,6,FOCUS);round_fill(x,3,76,74,4,BG);}
+static void two_ring(int x,uint16_t ring){round_fill(x-2,1,80,78,6,ring);round_fill(x,3,76,74,4,BG);}
 /* The effect picker's names (2026-12-05): one bold font and one size for every effect of every category, heavy like
  * text_heavy (strokes about 3 px) but 9 px a letter and 1 px apart, so the longest lines (7 letters: CRUSHER,
  * FLANGER...) fit the 72 px. Letters 15 px tall. */
@@ -249,7 +251,7 @@ static void two_word(int x,const char *word,uint16_t fill,uint16_t edge,uint16_t
 static void wide_pedal(unsigned type,unsigned lit,unsigned ringed)
 {
     uint16_t color=effect_color(type),ink=lit?effect_ink(type):INK;
-    if(ringed){round_fill(0,1,160,78,6,FOCUS);round_fill(2,3,156,74,4,BG);}
+    if(ringed){round_fill(0,1,160,78,6,effect_focus(type));round_fill(2,3,156,74,4,BG);}
     round_box(2,3,156,74,4,lit?color:BG,color);
     fx_icon_sized(8,16,type,ink,48u);
     fit_name(108,40,screen_name(type),ink,92,0,0);
@@ -287,13 +289,13 @@ static void chain_large(const FrostChainShow *v)
     for(i=0;i<v->count && total<FROST_CHAIN_VIEW_MAX;++i)if(!v->only || (v->only>>v->order[i])&1u){if(v->order[i]==v->selected)pos=total;list[total++]=v->order[i];}
     if(v->only && total==1u){wide_pedal(v->types[list[0]],v->enabled[list[0]],list[0]==v->selected);return;}   /* CTL: one block, full screen */
     if(v->only && total==2u){                                                                                   /* two: half and half */
-        for(i=0;i<2u;++i){if(list[i]==v->selected)two_ring(two_xs[i]);two_pedal(two_xs[i],v->types[list[i]],v->enabled[list[i]]);}
+        for(i=0;i<2u;++i){if(list[i]==v->selected)two_ring(two_xs[i],effect_focus(v->types[list[i]]));two_pedal(two_xs[i],v->types[list[i]],v->enabled[list[i]]);}
         return;
     }
     first=big_first(pos,total);
     for(i=0;i<3u && first+i<total;++i){
         unsigned at=first+i,slot=list[at];int x=big_xs[i];
-        if(slot==v->selected)big_ring(x);
+        if(slot==v->selected)big_ring(x,effect_focus(v->types[slot]));
         tag_pedal(x,v->types[slot],v->types[slot]!=FROST_EMPTY && v->enabled[slot]);
     }
 }

@@ -63,6 +63,10 @@ static uint16_t effect_color(unsigned type){return category_color(frost_type_cat
 /* The letters on a lit block: white on the deep cobalt (DYNAMICS) and red (AMP), dark on the light colours. */
 static uint16_t category_ink(unsigned c){return c==5u || c==7u?INK:BG;}
 static uint16_t effect_ink(unsigned type){return category_ink(frost_type_category(type));}
+/* The selection ring: FOCUS blue, but white around the cobalt DYNAMICS/EQ blocks, where the blue ring vanished
+ * (2026-12-10, a tester's photo of the EQ picker). */
+static uint16_t category_focus(unsigned c){return c==5u?INK:FOCUS;}
+static uint16_t effect_focus(unsigned type){return type==FROST_EMPTY?FOCUS:category_focus(frost_type_category(type));}
 typedef FrostControlParameter Parameter;
 enum { CHAIN, PARAMETERS, VALUE, PRESETS, PRESET_CONFIRM, VIEW_RETIRED_5, VIEW_RETIRED_6 /* IR SOURCE picker, removed; numbers kept */, TYPE_CATEGORY, TYPE_MODEL,
        SETTINGS, SETTINGS_VALUE, SETTINGS_CONFIRM, PRESET_HOME, STOMP, TUNER, SETLIST_HOME,
@@ -797,7 +801,7 @@ static void render(void)
         unsigned n=FROST_CATEGORIES+1u,k;
         for(k=0;k<3u;++k){
             unsigned c=(pick_category+n+k-1u)%n,back=c==FROST_CATEGORIES;int x=big_xs[k];
-            if(k==1u)big_ring(x);
+            if(k==1u)big_ring(x,back?FOCUS:category_focus(c));
             if(back)big_word(x,"BACK",BG,WIRE,INK);else big_word(x,pick_tags[c],category_color(c),category_color(c),category_ink(c));
         }
         if(message){rect(0,0,160,11,BG);text(80-(int)(length(message)*6u-1u)/2,2,message,LIST_ALERT);}
@@ -807,7 +811,7 @@ static void render(void)
         unsigned count=picker_count(pick_category),total=count+1u,first=two_first(pick_model,total),k;
         for(k=0;k<2u && first+k<total;++k){
             unsigned at=first+k;int x=two_xs[k];
-            if(at==pick_model)two_ring(x);
+            if(at==pick_model)two_ring(x,at==count?FOCUS:effect_focus(picker_type(pick_category,at)));
             if(at==count)two_word(x,"BACK",BG,WIRE,INK);
             else {unsigned t=picker_type(pick_category,at);two_pedal(x,t,1u);
                   if(t==editor.types[selected])round_fill(x+67,6,5,5,2,effect_ink(t));}   /* the block's current effect: a dot in the corner */
@@ -859,7 +863,7 @@ static void render(void)
             if(vrow==0u){   /* the effect: its block, outlined when off, a blue ring when selected */
                 unsigned t=editor.types[selected],empty=t==FROST_EMPTY,on=!empty && editor.desired_enabled[selected];
                 uint16_t ink=on?effect_ink(t):empty?MUTED:INK;
-                if(param_head && view==PARAMETERS){round_fill(1,1,104,78,6,FOCUS);round_fill(3,3,100,74,4,BG);}
+                if(param_head && view==PARAMETERS){round_fill(1,1,104,78,6,effect_focus(t));round_fill(3,3,100,74,4,BG);}
                 round_box(5,5,96,70,4,on?color:BG,color);
                 if(empty)fit_word(53,29,"+",ink,88,1);else fit_name(53,40,screen_name(t),ink,88,0,0);
                 continue;
