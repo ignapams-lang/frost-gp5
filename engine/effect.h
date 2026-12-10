@@ -33,6 +33,7 @@
 #include "../effects/freeze/freeze.h"
 #include "../effects/reverse/reverse.h"
 #include "../effects/lofi/lofi.h"
+#include "../effects/verbity2/verbity2.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -101,6 +102,7 @@ typedef union {
     FrostFreeze freeze;       /* effects/freeze (rings in the delay workspace) */
     FrostReverse reverse;     /* effects/reverse (ring in the delay workspace) */
     FrostLofi lofi;           /* effects/lofi (ring in the delay workspace) */
+    FrostVerbity2 verbity2;   /* effects/verbity2 (ring in the delay workspace) */
 
 } FrostEffectState;
 typedef struct {

@@ -479,6 +479,13 @@
       "folder": "effects/lofi",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "verbity2",
+      "type_id": 73,
+      "folder": "effects/verbity2",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

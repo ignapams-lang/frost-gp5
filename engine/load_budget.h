@@ -158,7 +158,14 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * (tools/shimmer_arm_bench.py, 2026-12-10) block maximum 8,546 instructions in MONO (1.034 x
       * TAPE), 9,530 in STEREO (1.153) against TAPE's 8,266 = 28,200 cycles; the STEREO figure is
       * kept (as SHIMMER's). Not yet measured on the pedal. */
-     32600
+     32600,
+     /* 73 VERBITY2 (effects/verbity2): Airwindows Verbity2 port, five serial
+      * 5x5 Householder groups at half rate on the delay ring. NOT yet
+      * measured on the pedal. ARM emulator (tools/verbity2_arm_bench.py):
+      * block maximum 24,609 instructions (25,164 in STEREO) against TAPE's
+      * 8,266 (2.977x), so 28,200 x 2.977 = 83,951, rounded up. Replace with
+      * the slot-load meter while playing. */
+     84000
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500

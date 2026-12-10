@@ -29,7 +29,7 @@ extern unsigned frost_side_pos,frost_side_used;
 extern unsigned frost_stereo_output;     /* OUTPUT MODE: 1 stereo (global setting bit 0) */
 extern unsigned frost_side_route_ok;     /* 0: a block after the stereo effect needs mono */
 extern unsigned frost_side_slot;         /* slot index of the stereo block, >= FROST_SLOTS if none */
-static inline unsigned frost_type_is_stereo(unsigned type){return type==FROST_PINGPONG || type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_LOFI;}
+static inline unsigned frost_type_is_stereo(unsigned type){return type==FROST_PINGPONG || type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_LOFI || type==FROST_VERBITY2;}
 static inline unsigned frost_side_on(void){return frost_stereo_output && frost_side_route_ok;}
 static inline void frost_side_begin(void){frost_side_pos=0;frost_side_used=0;}
 static inline void frost_side_write(float v)
