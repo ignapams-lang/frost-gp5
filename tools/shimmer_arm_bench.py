@@ -1,4 +1,4 @@
-"""ARM emulator cost of SHIMMER against TAPE (same tree), per 64-sample block.
+"""ARM emulator cost of SHIMMER, REVERSE and LOFI against TAPE (same tree), per 64-sample block.
 
 Compiles tools/shimmer_arm_bench.c with the firmware's arm-none-eabi-gcc flags, runs
 both settled block entries in the Unicorn Cortex-M4 emulator (as tools/pitch_arm_bench.py)
@@ -16,7 +16,9 @@ import pitch_arm_bench as pab
 
 SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.)),('TAPE long, full',0,(800.,100.,100.,100.,100.,100.,0.)),
           ('SHIMMER default',1,(60.,50.,35.,50.,80.,0.)),('SHIMMER full',1,(100.,100.,100.,100.,100.,0.)),('SHIMMER stereo',2,(60.,50.,35.,50.,80.,0.)),
-          ('SHIMMER HQ',1,(60.,50.,35.,50.,80.,0.,1.)),('SHIMMER HQ full',1,(100.,100.,100.,100.,100.,0.,1.)),('SHIMMER HQ stereo',2,(60.,50.,35.,50.,80.,0.,1.))]
+          ('SHIMMER HQ',1,(60.,50.,35.,50.,80.,0.,1.)),('SHIMMER HQ full',1,(100.,100.,100.,100.,100.,0.,1.)),('SHIMMER HQ stereo',2,(60.,50.,35.,50.,80.,0.,1.)),
+          ('REVERSE default',3,(400.,75.,50.,60.)),('REVERSE long, full',3,(700.,100.,100.,100.)),
+          ('LOFI default',4,(55.,45.,45.,35.,70.,0.)),('LOFI full',4,(100.,100.,100.,100.,100.,0.)),('LOFI stereo',5,(55.,45.,45.,35.,70.,0.)),('LOFI stereo full',5,(100.,100.,100.,100.,100.,0.))]
 def compile_tree(tc,out):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD)
     bench=pab.wsl_path(ROOT/'tools/shimmer_arm_bench.c');inc=pab.wsl_path(ROOT)
@@ -42,6 +44,8 @@ def main():
     for name,_,_ in SETTINGS:print('%-20s instructions/block mean %6d  p99 %6d  max %6d'%(name,r[name]['mean'],r[name]['p99'],r[name]['max']))
     t,s=r['TAPE default']['max'],r['SHIMMER default']['max']
     print('SHIMMER/TAPE max ratio %.3f'%(s/t))
+    print('REVERSE/TAPE max ratio %.3f'%(max(r['REVERSE default']['max'],r['REVERSE long, full']['max'])/t))
+    print('LOFI/TAPE max ratio %.3f mono, %.3f stereo'%(max(r['LOFI default']['max'],r['LOFI full']['max'])/t,max(r['LOFI stereo']['max'],r['LOFI stereo full']['max'])/t))
     for m in sorted(sizes):print('overlay %-8s %5d bytes'%(m,sizes[m]))
     if o.json:Path(o.json).write_text(json.dumps(dict(blocks=r,overlay_bytes=sizes),indent=1))
 if __name__=='__main__':main()

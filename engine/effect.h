@@ -31,6 +31,8 @@
 #include "../effects/shimmer/shimmer.h"
 #include "../effects/tape_sat/tape_sat.h"
 #include "../effects/freeze/freeze.h"
+#include "../effects/reverse/reverse.h"
+#include "../effects/lofi/lofi.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -97,6 +99,8 @@ typedef union {
     FrostShimmer shimmer; /* effects/shimmer (ring in the delay workspace) */
     FrostTapeSat tapesat;     /* effects/tape_sat */
     FrostFreeze freeze;       /* effects/freeze (rings in the delay workspace) */
+    FrostReverse reverse;     /* effects/reverse (ring in the delay workspace) */
+    FrostLofi lofi;           /* effects/lofi (ring in the delay workspace) */
 
 } FrostEffectState;
 typedef struct {

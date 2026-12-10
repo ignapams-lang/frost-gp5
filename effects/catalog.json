@@ -465,6 +465,20 @@
       "folder": "effects/freeze",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "reverse",
+      "type_id": 71,
+      "folder": "effects/reverse",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "lofi",
+      "type_id": 72,
+      "folder": "effects/lofi",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

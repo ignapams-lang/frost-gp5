@@ -40,6 +40,8 @@ add_library(frost_dsp STATIC
   effects/shimmer/shimmer.c
   effects/tape_sat/tape_sat.c
   effects/freeze/freeze.c
+  effects/reverse/reverse.c
+  effects/lofi/lofi.c
   effects/foxx/foxx.c
   effects/tape/tape.c
   effects/vintage_fuzz/vintage_fuzz.c

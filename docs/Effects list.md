@@ -92,6 +92,8 @@ including with TAIL ON.
 | SPRING | Tube Spring Reverb | DWELL, MIX, TONE, TAIL | Fender 6G15 reverb unit |
 | SHIMMER | Shimmer Reverb: a dense reverb whose tail climbs an octave each time round and blooms into a high pad (SHIMMER sets how much octave, 0 = a plain reverb); uses the delay memory, so it cannot share a chain with a delay; about 1.5 TAPEs of DSP (QUALITY HQ: a steadier, cleaner octave, about the same DSP) | DECAY, SHIMMER, MIX, TONE, SIZE, TAIL, QUALITY (STD / HQ) | — |
 | FREEZE | Freeze Pad: HOLD ON freezes 186 ms of the guitar and plays it as a smooth, sustained pad (random grains, a diffused and gently moving cloud, TONE low-pass, wider in stereo) while you keep playing over it at full level; RISE and FALL fade the pad in and out; STACK layers each new freeze on the one still sounding; uses the delay memory, so it cannot share a chain with a delay or SHIMMER | HOLD (OFF / ON), RISE, FALL, TONE, LEVEL, FOOT (BYPASS / LATCH / MOMENT), STACK (OFF / ON) | — |
+| REVERSE | Reverse Reverb: each note comes back as a wash that swells up over TIME (100–700 ms) and stops dead, the dream-pop / shoegaze sound; SHAPE goes from a gated reverb (0) to a steep reverse swell (100); no feedback; uses the delay memory, so it cannot share a chain with a delay, SHIMMER or FREEZE; about 1 TAPE of DSP | TIME (ms), SHAPE, MIX, TONE | — |
+| LOFI | Lo-Fi Tape Reverb: a dark, warm reverb on a worn tape; WEAR adds wow, flutter, saturation in the tail and (above 30) hiss that follows the tail; TONE from muffled cassette to warm tape; STEREO wide, mono compatible; uses the delay memory, so it cannot share a chain with a delay, SHIMMER, FREEZE or REVERSE; about 1.2 TAPE of DSP | DECAY, WEAR, TONE, MIX, SIZE, TAIL | — |
 
 ## Modulation
 

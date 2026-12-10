@@ -308,6 +308,38 @@ SETTINGS → DISPLAY → FOOTSWITCH = CTL) takes priority on the CHAIN screen.
 FREEZE uses the delay memory, so it cannot share a chain with a delay or
 SHIMMER.
 
+### Reverse
+
+**REVERSE** (REVERB) is a reverse reverb, the dream-pop and shoegaze sound:
+each note comes back as a wash that swells up and then stops dead, instead of
+fading away. **TIME** is how long the swell lasts (100 to 700 ms). **SHAPE**
+sets how it grows: at 100 it starts almost silent and rises steeply to the
+end, a true reverse sound; at 0 it stays at one level and then cuts off (a
+gated reverb). **MIX** is the balance between the guitar and the wash (100 =
+wash only) and **TONE** how bright the wash is. Turning TIME while you play
+bends the wash rather than clicking. It has no feedback, so it never rings on
+past TIME. It uses the delay memory, so it cannot share a chain with a delay,
+SHIMMER or FREEZE; it costs about as much DSP as TAPE. It starts about 23 ms
+after you switch it on (it clears its memory first).
+
+### Lo-fi tape reverb
+
+**LOFI** (REVERB) is a dark, warm reverb that sounds as if it had been played
+back from a worn cassette or VHS tape: its tail wobbles in pitch and melts
+into soft tape saturation as it fades. **DECAY** is how long the tail rings
+(from a short room to several seconds). **WEAR** is how worn the tape is: it
+adds the slow wow and the faster flutter, pushes the tail harder into
+saturation, and above 30 adds a little tape hiss that rides on the tail (it
+stops with the tail, so the pedal stays silent when you are not playing).
+**TONE** goes from a muffled cassette (0) to warm tape (100); the reverb never
+gets bright, that is the point. **MIX** is the balance between the guitar and
+the reverb (100 = reverb only) and **SIZE** how big the room is. With **TAIL**
+ON the reverb rings out when you switch the slot off. With a STEREO output the
+reverb is wide, and left plus right still adds up to the mono sound. It uses
+the delay memory, so it cannot share a chain with a delay, SHIMMER, FREEZE or
+REVERSE; it costs about as much DSP as TAPE (a little more in STEREO). It
+starts about 23 ms after you switch it on (it clears its memory first).
+
 ### Tape saturator
 
 **TAPESAT** (OVERDRIVE) is the sound of a tape recorder, not an echo:

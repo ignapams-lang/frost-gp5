@@ -45,6 +45,8 @@
 #include "../effects/tape/tape.c"
 #include "../effects/tape_sat/tape_sat.c"
 #include "../effects/freeze/freeze.c"
+#include "../effects/reverse/reverse.c"
+#include "../effects/lofi/lofi.c"
 #include "../effects/vintage_fuzz/vintage_fuzz.c"
 #include "../effects/acoustic/acoustic.c"
 #include "../effects/amp_heads/amp_heads.c"

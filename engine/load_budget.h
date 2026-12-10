@@ -147,7 +147,17 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      26800,
      /* 70 FREEZE (effects/freeze): ARM emulator (2026-12-09) block maximum 18,264 instructions
       * (STEREO crossfade) against TAPE's 8,266 = 28,200 cycles. Not yet measured on the pedal. */
-     63000
+     63000,
+     /* 71 REVERSE (effects/reverse): delay workspace ring, half rate, no feedback: five allpasses
+      * and twelve taps per half-rate sample. ARM emulator (tools/shimmer_arm_bench.py, 2026-12-10)
+      * block maximum 8,490 instructions against TAPE's 8,266 = 28,200 cycles (1.027). Not yet
+      * measured on the pedal. */
+     29000,
+     /* 72 LOFI (effects/lofi): delay workspace ring, four-line FDN at quarter rate. ARM emulator
+      * (tools/shimmer_arm_bench.py, 2026-12-10) block maximum 8,546 instructions in MONO (1.034 x
+      * TAPE), 9,530 in STEREO (1.153) against TAPE's 8,266 = 28,200 cycles; the STEREO figure is
+      * kept (as SHIMMER's). Not yet measured on the pedal. */
+     32600
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500

@@ -50,7 +50,7 @@ class FreezeTests(unittest.TestCase):
 
     def test_registry_workspace_and_catalog(self):
         c = self.c
-        self.assertEqual(c.lib_effect_count(), 71)
+        self.assertGreater(c.lib_effect_count(), FREEZE)   # registered (later effects come after it)
         self.assertEqual(c.lib_parameter_count(FREEZE), 7)
         self.assertEqual(c.lib_workspace(FREEZE), 2)      # the delay workspace, as SHIMMER
         self.assertEqual(c.lib_category(FREEZE), 3)       # REVERB
