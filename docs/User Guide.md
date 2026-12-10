@@ -279,13 +279,19 @@ fit the chain is refused like a costlier SPACE MODE.
 ### Freeze
 
 **FREEZE** (REVERB) holds a moment of your playing as a pad. Play a chord and
-set **HOLD** to ON: the last 186 ms are frozen and loop as a smooth, sustained
-sound, and you keep playing over it (your guitar always passes at full level).
+set **HOLD** to ON: a tenth of a second later (so the pick attack is left out)
+the sound is frozen as a smooth, sustained pad, and you keep playing over it
+(your guitar always passes at full level).
 Set **HOLD** to OFF to let the pad go. **RISE** is how fast the pad comes in
 (10 ms to 2 s) and **FALL** how fast it goes when you release it (20 ms to
 4 s). **TONE** darkens the pad so it sits under a clean guitar (higher is
 brighter), and **LEVEL** sets the pad's volume. If you set HOLD to ON again
-while the last pad is still fading, the old pad fades out under the new one.
+while the last pad is still fading, the new pad takes its place. With the
+STEREO output the pad spreads left and right.
+
+**STACK** ON keeps the pad that is still sounding inside the next freeze, so
+you can build a chord a note at a time: freeze a note, play the next one and
+freeze again while the first is still heard (a high FALL gives you time).
 
 **FOOT** sets what the footswitch does while FREEZE is the selected block on
 the CHAIN or STOMP screen:

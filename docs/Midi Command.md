@@ -566,7 +566,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | SPACE | **1 E.LEVEL** (0–100); **2 TONE** (0–100); **3 TIME** (0–100); **4 MODE** (ROOM / HALL / PLATE / MOD / SHIMMER); **5 TAIL** (OFF / ON) |
 | SPRING | **1 DWELL** (0–100); **2 MIX** (0–100); **3 TONE** (0–100); **4 TAIL** (OFF / ON) |
 | REVERB | **1 DECAY** (0–100); **2 TONE** (0–100); **3 MIX** (0–100); **4 QUALITY** (STD / HQ) |
-| FREEZE | **1 HOLD** (OFF / ON); **2 RISE** (0–100); **3 FALL** (0–100); **4 TONE** (0–100); **5 LEVEL** (0–100); **6 FOOT** (BYPASS / LATCH / MOMENT) |
+| FREEZE | **1 HOLD** (OFF / ON); **2 RISE** (0–100); **3 FALL** (0–100); **4 TONE** (0–100); **5 LEVEL** (0–100); **6 FOOT** (BYPASS / LATCH / MOMENT); **7 STACK** (OFF / ON) |
 
 ### Modulation
 

@@ -145,12 +145,9 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * NOT yet measured on the pedal: emulator block maximum 7,835 instructions against TAPE's
       * 8,256 (0.95x), scaled from TAPE's 28,200. */
      26800,
-     /* 70 FREEZE (effects/freeze): delay workspace rings. Per sample: one int16 write, two windowed
-      * head reads (four during a crossfade), two short allpasses, a one-pole and the envelope; only
-      * the write and the dry copy while no pad sounds. NOT yet measured on the pedal: a
-      * conservative estimate from the operation count (about TAPESAT's, plus the crossfade's
-      * second pair of heads), to be replaced with the slot-load meter. */
-     16000
+     /* 70 FREEZE (effects/freeze): ARM emulator (2026-12-09) block maximum 18,264 instructions
+      * (STEREO crossfade) against TAPE's 8,266 = 28,200 cycles. Not yet measured on the pedal. */
+     63000
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500
