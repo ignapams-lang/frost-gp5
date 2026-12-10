@@ -129,6 +129,9 @@ export function colorFace(lay) {
   if (t === 1 && d && !lay.model && !low && levers.length) sw[0] = { x: W * .8, y: sw[0].y };
   // one switch under two rows of knobs: on the left, on the pictogram's line (the levers' side)
   if (t === 1 && !d && !st && !lay.model && n > 3 && !lay.choices?.length) sw[0] = { x: W * .25, y: CTOP + 71 };
+  // two switches and a lever, no screen (FREEZE: HOLD, STACK and the Footswitch lever): the lever has the left side, both
+  // switches go right of the pictogram, side by side on its line, clear of the knob names
+  if (t === 2 && !d && !st && !lay.model && levers.length) { const r = W / 2 + 7.5 + 1, g = (W - 2 - r) / 2; sw.forEach((s, i) => { s.x = r + g * (i + .5); s.y = CTOP + 73; }); }
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
   return { W, swH: 10, knobs, switches: sw, levers, slider: lay.sliders.length ? (wideOn ? { top: 10.5, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : { x: cx - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
