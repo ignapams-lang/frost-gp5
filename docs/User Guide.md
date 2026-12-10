@@ -232,11 +232,12 @@ about 83% of the DSP is refused with **DSP LIMIT**, so it does not overload,
 crackle or mute. The rest is kept for the work around the effects and for
 knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are OCTAVE (about 52% on its own), NAM
 capture (about 28% at ENHANCED), the UK-800, CALI and BROWN heads (about 29%) and the
-reverbs (REVERB 25%, SPRING 24%). SPACE depends on its MODE: ROOM and HALL
+reverbs (REVERB about 24% in STD or 40% in HQ, SPRING 24%). SPACE depends on its MODE: ROOM and HALL
 about 15%, PLATE 19%, MOD 25% and SHIMMER 33%. Changing SPACE to a costlier
 MODE on a full chain is refused with DSP LIMIT and the old mode keeps
-playing. NAM's QUALITY works the same way: STANDARD costs about 15%, and
-switching back to ENHANCED on a full chain is refused. Both refusals appear as a popup for about 2.5 seconds.
+playing. NAM's QUALITY and REVERB's QUALITY work the same way: STANDARD
+costs about 15%, REVERB STD (the default) about 24% against HQ's 40%, and
+switching back to the costlier setting on a full chain is refused. Both refusals appear as a popup for about 2.5 seconds.
 
 ### Delay and reverb tails
 

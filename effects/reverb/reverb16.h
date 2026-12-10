@@ -99,5 +99,5 @@ static inline __attribute__((always_inline)) int16_t frost_rv16f_put(float value
 }
 void frost_reverb16_reset(FrostReverb16 *s);
 float frost_reverb16_sample(FrostReverb16 *s,float input,const float *p);
-void frost_reverb16_block(FrostReverb16 *s,const float *in,float *out,unsigned n,const float (*p)[3]);
+void frost_reverb16_block(FrostReverb16 *s,const float *in,float *out,unsigned n,const float (*p)[4]);
 #endif

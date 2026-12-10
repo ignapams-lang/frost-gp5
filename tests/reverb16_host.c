@@ -77,16 +77,16 @@ API int rv16_block_sample(unsigned kind,unsigned mode,unsigned count)
 {
     static FrostReverb16 a,b;FrostReverbModel16 am={&a},bm={&b};
     unsigned k,base;uint32_t rng=1979;float p[4]={50,50,85,(float)mode};
-    if(!kind){p[0]=.95f;p[1]=.7f;p[2]=.7f;frost_reverb16_reset(&a);frost_reverb16_reset(&b);}
+    if(!kind){p[0]=.95f;p[1]=.7f;p[2]=.7f;p[3]=1.0f;frost_reverb16_reset(&a);frost_reverb16_reset(&b);}
     else{frost_16_rv6_reset(&am);frost_16_rv6_reset(&bm);}
     for(base=0;base<count;){
-        float x[16],y[16],z[16],params[16][3];unsigned n=1+(base%16);if(n>count-base)n=count-base;
+        float x[16],y[16],z[16],params[16][4];unsigned n=1+(base%16);if(n>count-base)n=count-base;
         for(k=0;k<n;++k){rng=rng*1664525u+1013904223u;x[k]=((int)(rng>>16)-32768)*(1.0f/32768.0f);
-            params[k][0]=p[0];params[k][1]=p[1];params[k][2]=p[2];
+            params[k][0]=p[0];params[k][1]=p[1];params[k][2]=p[2];params[k][3]=1.0f;
             /* ROOM..MOD run at half rate (2026-12-01): their reference is the same code fed one sample
              * at a time (chunking independence); SHIMMER keeps the independent per-sample reference. */
             y[k]=kind?(mode<4u?frost_16_rv6_sample(&am,x[k],p):frost_16_rv6_sample_reference(&am,x[k],p)):frost_reverb16_sample(&a,x[k],p);}
-        if(kind)frost_16_rv6_block(&bm,x,z,n,p);else frost_reverb16_block(&b,x,z,n,(const float (*)[3])params);
+        if(kind)frost_16_rv6_block(&bm,x,z,n,p);else frost_reverb16_block(&b,x,z,n,(const float (*)[4])params);
         if(memcmp(y,z,n*sizeof(float)))return (int)base;
         base+=n;
     }

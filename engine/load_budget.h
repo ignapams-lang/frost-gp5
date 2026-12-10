@@ -184,10 +184,17 @@ static const uint32_t frost_load_fcm_quality[2] FROST_XDATA={78000,40600};
  * 11,314, HQ 11,570 (STEREO 14,200) against TAPE's 8,266 = 28,200 cycles, so HQ 28,200 x 1.400
  * = 39,500, rounded up. */
 static const uint32_t frost_load_shimmer_quality[2] FROST_XDATA={38600,39500};
+/* REVERB (type 8) by QUALITY 0 = STD (half-rate FDN), 1 = HQ (full-rate
+ * FDN, the flat table value). Emulator (tools/reverb_arm_bench.py, Unicorn
+ * Cortex-M4, settled 64-sample blocks): STD max 22,565 vs HQ max 37,793
+ * instructions/block (0.597x), so STD = 111,700 x 0.597 rounded up: the
+ * pre-FDN cost, as it happens. NOT yet measured on the pedal. */
+static const uint32_t frost_load_reverb_quality[2] FROST_XDATA={66700,111700};
 #define FROST_LOAD_MODE_UNKNOWN 255u
-/* The parameter whose value changes a block's cost: SPACE MODE (3), NAM QUALITY (6), SHIMMER QUALITY (6). */
+/* The parameter whose value changes a block's cost: SPACE MODE (3), NAM
+ * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3). */
 static inline unsigned frost_load_mode_param(unsigned type)
-{ return type==FROST_RV6?3u:type==FROST_FCM || type==FROST_SHIMMER?6u:FROST_LOAD_MODE_UNKNOWN; }
+{ return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_FCM || type==FROST_SHIMMER?6u:FROST_LOAD_MODE_UNKNOWN; }
 /* The overlay firmware fills these once in fw_init. Keep the original flash
  * tables and estimator placement intact; only the command-path reads move. */
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
@@ -195,6 +202,7 @@ static uint32_t frost_load_cost_ram[FROST_EFFECTS] FROST_RAM_TAIL;
 static uint32_t frost_load_rv6_ram[5] FROST_RAM_TAIL;
 static uint32_t frost_load_fcm_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_shimmer_ram[2] FROST_RAM_TAIL;
+static uint32_t frost_load_reverb_ram[2] FROST_RAM_TAIL;
 #endif
 /* Cost of type at mode (FROST_LOAD_MODE_UNKNOWN or out of range = the table's default). In
  * the estimator's section (LARGE, with the route-write path): outlining in DSP
@@ -202,9 +210,9 @@ static uint32_t frost_load_shimmer_ram[2] FROST_RAM_TAIL;
 FROST_LARGE_ONLY static inline uint32_t frost_load_mode_cost(unsigned type,unsigned mode)
 {
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
-    return type==FROST_RV6 && mode<5u?frost_load_rv6_ram[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_ram[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_ram[mode]:frost_load_cost_ram[type];
+    return type==FROST_RV6 && mode<5u?frost_load_rv6_ram[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_ram[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_ram[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_ram[mode]:frost_load_cost_ram[type];
 #else
-    return type==FROST_RV6 && mode<5u?frost_load_rv6_mode[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_quality[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_quality[mode]:frost_load_cost[type];
+    return type==FROST_RV6 && mode<5u?frost_load_rv6_mode[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_quality[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_quality[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_quality[mode]:frost_load_cost[type];
 #endif
 }
 /* modes[i]: SPACE MODE / NAM or SHIMMER QUALITY of slot i (FROST_LOAD_MODE_UNKNOWN = the default cost); may be NULL. */

@@ -68,7 +68,7 @@ class LibraryTests(unittest.TestCase):
     # ---------------- registry/controls ----------------
     def test_registry_appends_ids_and_keeps_original_nine(self):
         c=self.c;self.assertEqual(c.lib_effect_count(),71)
-        self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[1,1,3,3,3,3,3,3,3])
+        self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[1,1,3,3,3,3,3,3,4])
         counts={TS:4,BD2:3,KLON:3,BB:3,OCD:4,DS1:3,RAT:3,DISTPLUS:2,DD3:6,DM2:4,RV6:5,SPRING:4,   # beta.10: +TAIL on delays/reverbs
                 PH90:2,CE2:2,
                 MISTRESS:4,M117:4,VIBE:4,VB2:4,TR2:3,POG:3,DYNA:2,COMPPLUS:5,GE7:8,NS2:3,FCM:7}   # 9-slot work: NAM +QUALITY
@@ -388,6 +388,10 @@ class LibraryTests(unittest.TestCase):
         self.chain([0,1,2,3,EMPTY,EMPTY],c=1);self.assertEqual(c.lib_recall(1),1);self.run_([0.]*512,c=1)
         self.assertEqual([c.lib_type(1,i) for i in range(4)],[GE7,DD3,VB2,TS]);self.assertEqual(c.lib_target(1,0,6),-7.5)
         c.lib_snapshot_set_version(1);self.assertEqual(c.lib_recall(1),0) # new types need version 2
+        # REVERB (type 8) reached four parameters with QUALITY: HQ (parameter 3
+        # nonzero) needs version 2 or it reads back as STD; STD stays version 1.
+        self.chain([8,EMPTY,EMPTY,EMPTY,EMPTY,EMPTY],params={0:{3:1.}});self.assertEqual(c.lib_capture(0),1);self.assertEqual(c.lib_snapshot_version(),2);self.assertEqual(c.lib_snapshot_parameter(0,3),1.)
+        self.chain([8,EMPTY,EMPTY,EMPTY,EMPTY,EMPTY],params={0:{3:0.}});self.assertEqual(c.lib_capture(0),1);self.assertEqual(c.lib_snapshot_version(),1)
         c.lib_snapshot_set_version(2);c.lib_snapshot_set_parameter(3,3,.5);self.assertEqual(c.lib_recall(1),0) # stepped
         c.lib_snapshot_set_parameter(3,3,1.);c.lib_snapshot_set_parameter(1,6,1.);self.assertEqual(c.lib_recall(1),0) # unused (DD3 has 6 since beta.10 TAIL)
     def word_exchange(self,fn,c,fmt,*v):

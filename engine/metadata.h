@@ -122,6 +122,13 @@ typedef struct {
 #define FROST_PARAM_REVERB_DECAY(X) X("DECAY","DECAY","",0,950,25,750,1000,0.0f,0.95f,0.75f)
 #define FROST_PARAM_REVERB_DAMP(X) X("DAMP","DAMP","",0,1000,25,500,1000,0.0f,1.0f,0.5f)
 #define FROST_PARAM_REVERB_MIX(X) X("MIX","MIX","",0,1000,25,250,1000,0.0f,1.0f,0.25f)
+/* QUALITY: 0 = STD (half-rate FDN, about half the DSP), 1 = HQ (full-rate
+ * FDN). Stepped, stored in the slot's fourth parameter float; presets
+ * written before this parameter existed store 0 there, so they load STD
+ * with DECAY/DAMP/MIX untouched. The named-macro plumbing below gives it
+ * the STEPPED DSP flag and the STD/HQ control labels like library
+ * switches (FROST_SWITCH in engine/library.h). */
+#define FROST_PARAM_REVERB_QUALITY(X) X("QUALITY","QUALITY","",0,1,1,0,1,0.0f,1.0f,0.0f)
 /* Diagnostic asset control: not an IR DSP parameter or a cabinet selector. */
 #define FROST_DIAGNOSTIC_TAPS(X) X("TAPS","TAPS","",16,512,16,128,1,16.0f,512.0f,128.0f)
 #define FROST_PARAM_ENABLE(X) X("ENABLE","ENABLE","",0,1,1,1,1,0.0f,1.0f,1.0f)
@@ -134,7 +141,7 @@ typedef struct {
 #define FROST_DELAY_PARAMETERS(X) FROST_PARAM_DELAY_TIME(X),FROST_PARAM_DELAY_FEEDBACK(X),FROST_PARAM_DELAY_MIX(X)
 #define FROST_CHORUS_PARAMETERS(X) FROST_PARAM_CHORUS_RATE(X),FROST_PARAM_MOD_DEPTH(X),FROST_PARAM_CHORUS_MIX(X)
 #define FROST_FLANGER_PARAMETERS(X) FROST_PARAM_FLANGER_RATE(X),FROST_PARAM_MOD_DEPTH(X),FROST_PARAM_FLANGER_REGEN(X)
-#define FROST_REVERB_PARAMETERS(X) FROST_PARAM_REVERB_DECAY(X),FROST_PARAM_REVERB_DAMP(X),FROST_PARAM_REVERB_MIX(X)
+#define FROST_REVERB_PARAMETERS(X) FROST_PARAM_REVERB_DECAY(X),FROST_PARAM_REVERB_DAMP(X),FROST_PARAM_REVERB_MIX(X),FROST_PARAM_REVERB_QUALITY(X)
 #define FROST_PARAMETER_DSP(name,label,unit,lo,hi,step,initial,scale,dlo,dhi,dinitial) \
     {name,dlo,dhi,dinitial,0u}
 #define FROST_PARAMETER_CONTROL(name,label,unit,lo,hi,step,initial,scale,dlo,dhi,dinitial) \
@@ -157,6 +164,7 @@ typedef struct {
 #define FROST_CHORUS_TITLE "MONO CHORUS"
 #define FROST_FLANGER_TITLE "MONO FLANGER"
 #define FROST_REVERB_TITLE "MONO REVERB"
+static const char *const frost_labels_reverb_quality[]={"STD","HQ"};
 #define FROST_GAIN_PARAMETER_COUNT 1u
 #define FROST_GATE_PARAMETER_COUNT 1u
 #define FROST_EQ_PARAMETER_COUNT 3u
@@ -165,5 +173,5 @@ typedef struct {
 #define FROST_DELAY_PARAMETER_COUNT 3u
 #define FROST_CHORUS_PARAMETER_COUNT 3u
 #define FROST_FLANGER_PARAMETER_COUNT 3u
-#define FROST_REVERB_PARAMETER_COUNT 3u
+#define FROST_REVERB_PARAMETER_COUNT 4u
 #endif

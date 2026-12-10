@@ -15,7 +15,7 @@ LIBRARY_TYPES={'ts':9,'bd2':10,'klon':11,'bluesbreaker':12,'ocd':13,'ds1':14,'ra
     'drop':34,'ns1x':35,'multiband':36,'highpass':37,'lowpass':38,'autowah':39,'treble_boost':40,'foxx':41,'tape':42,'vintage_fuzz':43,'acoustic':44,'deluxe':45,'twin':46,'ac30':47,'jc120':48,'jcm800':49,'rectifier':50,'5150':51,'rotary':52,'ringmod':53,'crusher':54,'harmtrem':55,'muff':56,'boost':57,'swell':58,'cali_eq':59,'pingpong':60,'sl100':61,'sd1':62,'mt2':63,'hm2':64,'fz2':65,'bass':66,'wah':67,'shimmer':68,'tapesat':69,'freeze':70}  # 34: stage 5 drop tune
 ALL_TYPES={**EFFECT_TYPES,**LIBRARY_TYPES}
 
-def run(source,destination,gain=1.,threshold=.001,eq=(1.,1.,1.),ir=None,effects=None,bypass_policy='keep',overdrive=(4.,.5,.5),delay=(250.,.35,.3),tail_seconds=0.,chorus=(.8,.5,.3),flanger=(.3,.5,.5),reverb=(.75,.5,.25)):
+def run(source,destination,gain=1.,threshold=.001,eq=(1.,1.,1.),ir=None,effects=None,bypass_policy='keep',overdrive=(4.,.5,.5),delay=(250.,.35,.3),tail_seconds=0.,chorus=(.8,.5,.3),flanger=(.3,.5,.5),reverb=(.75,.5,.25),reverb_quality=0.):
     if Path(source).resolve()==Path(destination).resolve():raise ValueError('input and output must differ')
     names=list(effects) if effects is not None else ['gain','gate','eq','ir']
     if len(names)>6 or any(name not in ALL_TYPES for name in names):raise ValueError('requires at most six registered effects')
@@ -34,7 +34,7 @@ def run(source,destination,gain=1.,threshold=.001,eq=(1.,1.,1.),ir=None,effects=
             values=coefficients(ir)
         for slot,name in enumerate(names):
             c.bypass_policy(slot,int(bypass_policy=='cut'))
-            parameters={'gain':(gain,),'gate':(threshold,),'eq':eq,'ir':(1.,),'overdrive':overdrive,'delay':delay,'chorus':chorus,'flanger':flanger,'reverb':reverb}.get(name,())
+            parameters={'gain':(gain,),'gate':(threshold,),'eq':eq,'ir':(1.,),'overdrive':overdrive,'delay':delay,'chorus':chorus,'flanger':flanger,'reverb':(*reverb,reverb_quality)}.get(name,())
             for p,v in enumerate(parameters):
                 if not c.lib.chain_set(slot,p,v):raise ValueError('parameter out of range')
             if name=='ir' and values is not None:
@@ -60,8 +60,9 @@ if __name__=='__main__':
     p.add_argument('--chorus',type=float,nargs=3,default=(.8,.5,.3),metavar=('RATE_HZ','DEPTH','MIX'))
     p.add_argument('--flanger',type=float,nargs=3,default=(.3,.5,.5),metavar=('RATE_HZ','DEPTH','FEEDBACK'))
     p.add_argument('--reverb',type=float,nargs=3,default=(.75,.5,.25),metavar=('DECAY','DAMP','MIX'))
+    p.add_argument('--reverb-quality',type=float,default=0.,choices=(0.,1.),help='0=STD (default), 1=HQ')
     p.add_argument('--tail-seconds',type=float,default=0.,help='append 0..30 seconds of silence to render recursive tails')
     p.add_argument('--effects',nargs='*',choices=ALL_TYPES,help='ordered cold route, max six; repeated effects have separate state')
     p.add_argument('--bypass-policy',choices=('keep','cut'),default='keep',help='keep histories (default) or fade/cut/suspend')
     a=p.parse_args()
-    run(a.input,a.output,a.gain,a.threshold,a.eq,a.ir,a.effects,a.bypass_policy,a.overdrive,a.delay,a.tail_seconds,a.chorus,a.flanger,a.reverb)
+    run(a.input,a.output,a.gain,a.threshold,a.eq,a.ir,a.effects,a.bypass_policy,a.overdrive,a.delay,a.tail_seconds,a.chorus,a.flanger,a.reverb,a.reverb_quality)

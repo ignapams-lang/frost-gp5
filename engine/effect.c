@@ -404,6 +404,9 @@ return frost_amphead_sample(&s->amphead,x,p);
 #define FROST_DSP_NAME(s) s
 #endif
 #define FROST_PARAMETER_DSP_NAMED(name,label,unit,lo,hi,step,initial,scale,dlo,dhi,dinitial) {FROST_DSP_NAME(name),dlo,dhi,dinitial,0u}
+/* REVERB's QUALITY switch is stepped (like a library switch): same named
+ * entry, with the STEPPED flag the plain macro never sets. */
+#define FROST_PARAMETER_DSP_NAMED_STEPPED(name,label,unit,lo,hi,step,initial,scale,dlo,dhi,dinitial) {FROST_DSP_NAME(name),dlo,dhi,dinitial,FROST_PARAM_STEPPED}
 #define FROST_LIB_DSP_NAMED(label,unit,lo,hi,step,initial,scale,flags,labels)     {FROST_DSP_NAME(label),(float)(lo)/(float)(scale),(float)(hi)/(float)(scale),(float)(initial)/(float)(scale),flags}
 #define FROST_LIB_ENTRY(id,short_name,title,LIST,category,stem,bytes,ws)     {FROST_DSP_NAME(short_name),FROST_LIB_COUNT(LIST),frost_params_##id,bytes,ws,stem##_reset,stem##_sample}
 
@@ -415,7 +418,7 @@ static const FrostParameter frost_params_overdrive[]={FROST_OVERDRIVE_PARAMETERS
 static const FrostParameter frost_params_delay[]={FROST_DELAY_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
 static const FrostParameter frost_params_chorus[]={FROST_CHORUS_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
 static const FrostParameter frost_params_flanger[]={FROST_FLANGER_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
-static const FrostParameter frost_params_reverb[]={FROST_REVERB_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
+static const FrostParameter frost_params_reverb[]={FROST_PARAM_REVERB_DECAY(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_REVERB_DAMP(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_REVERB_MIX(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_REVERB_QUALITY(FROST_PARAMETER_DSP_NAMED_STEPPED)};
 #define FROST_LIB_PARAMS(id,short_name,title,LIST,category) static const FrostParameter frost_params_##id[]={LIST(FROST_LIB_DSP_NAMED)};
 FROST_LIBRARY_MODELS(FROST_LIB_PARAMS)
 #undef FROST_LIB_PARAMS
@@ -608,19 +611,19 @@ FROST_NOINLINE float frost_instance_sample(FrostInstance *s,float input)
 FROST_HOT FROST_CORE static int instance_settled(const FrostInstance *s,const FrostEffect *d);
 FROST_HOT static unsigned reverb_process(FrostInstance *s,const FrostEffect *d,float *x,unsigned count)
 {
-    float p[FROST_REVERB_CHUNK][3],w[FROST_REVERB_CHUNK],y[FROST_REVERB_CHUNK];unsigned base,k,j,n;
+    float p[FROST_REVERB_CHUNK][4],w[FROST_REVERB_CHUNK],y[FROST_REVERB_CHUNK];unsigned base,k,j,n;
     /* 26a: settled (fixed point at block start) -> stage constants; exact. */
     int settled=instance_settled(s,d);
     for(base=0;base<count;base+=n){
         n=count-base;if(n>FROST_REVERB_CHUNK)n=FROST_REVERB_CHUNK;
-        if(settled)for(k=0;k<n;++k){p[k][0]=s->current[0];p[k][1]=s->current[1];p[k][2]=s->current[2];w[k]=s->wet;}
+        if(settled)for(k=0;k<n;++k){p[k][0]=s->current[0];p[k][1]=s->current[1];p[k][2]=s->current[2];p[k][3]=s->current[3];w[k]=s->wet;}
         else for(k=0;k<n;++k){
             s->wet=effect_smooth(s->wet,s->wet_target);
             for(j=0;j<d->parameter_count;++j)s->current[j]=effect_smooth(s->current[j],s->target[j]);
-            p[k][0]=s->current[0];p[k][1]=s->current[1];p[k][2]=s->current[2];w[k]=s->wet;
+            p[k][0]=s->current[0];p[k][1]=s->current[1];p[k][2]=s->current[2];p[k][3]=s->current[3];w[k]=s->wet;
         }
         s->suspended=0;
-        frost_active_reverb_block(s->state.reverb,x+base,y,n,(const float (*)[3])p);
+        frost_active_reverb_block(s->state.reverb,x+base,y,n,(const float (*)[4])p);
         for(k=0;k<n;++k){float in=x[base+k];x[base+k]=in+w[k]*(y[k]-in);if(!frost_signal_valid(x[base+k]))return base+k;}
     }
     return count;
@@ -1069,7 +1072,7 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstan
         return instance_ir_process_pairs(s,d,x,count);
 #endif
     }
-    if(s->type==FROST_REVERB && s->bypass_policy==FROST_BYPASS_KEEP_HISTORY && d->parameter_count==3)
+    if(s->type==FROST_REVERB && s->bypass_policy==FROST_BYPASS_KEEP_HISTORY && d->parameter_count==4)
         return reverb_process(s,d,x,count);
     if(count && instance_settled(s,d)){
         float (*sample)(FrostEffectState *,float,const float *)=d->sample;float wet=s->wet;

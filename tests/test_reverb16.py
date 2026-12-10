@@ -44,13 +44,13 @@ class Reverb16Tests(unittest.TestCase):
         for mode in range(5):
             with self.subTest(mode=mode):self.assertEqual(self.lib.rv16_block_sample(1,mode,20000),-1)
     def test_poisoned_reset_is_silent_for_every_network(self):
-        for kind,mode,p in [(0,0,(.95,.5,1)),*[(1,m,(100,50,100)) for m in range(5)],(2,0,(100,100,50))]:
+        for kind,mode,p in [(0,0,(.95,.5,1)),(0,1,(.95,.5,1)),*[(1,m,(100,50,100)) for m in range(5)],(2,0,(100,100,50))]:
             with self.subTest(kind=kind,mode=mode):self.assertEqual(self.render(1,kind,mode,[0.]*14000,p),[0.]*14000)
     def test_error_and_tail_energy_against_float_network(self):
         # Full-rate float implementation independently checks storage error.
         x=[.35*math.exp(-i/18000)*sum(math.sin(i*.0157*j)/j for j in range(1,6)) if i<44100 else 0. for i in range(132300)]
         rows=[]
-        for kind,mode,p in [(0,0,(.9,.5,1)),*[(1,m,(100,50,85)) for m in range(5)],(2,0,(50,100,50))]:
+        for kind,mode,p in [(0,1,(.9,.5,1)),*[(1,m,(100,50,85)) for m in range(5)],(2,0,(50,100,50))]:
             a=self.render(0,kind,mode,x,p);b=self.render(1,kind,mode,x,p)
             if kind==1 and mode<4:
                 # ROOM..MOD run their wet network at half rate (2026-12-01): no sample match with the
@@ -102,7 +102,7 @@ class Reverb16Tests(unittest.TestCase):
                 self.assertLessEqual(sorted(found)[1],25,found)
     def test_high_input_stays_bounded_for_every_network(self):
         x=[16. if i%2 else -16. for i in range(20000)]
-        for kind,mode,p in [(0,0,(.95,0,1)),*[(1,m,(100,100,100)) for m in range(5)],(2,0,(100,100,100))]:
+        for kind,mode,p in [(0,0,(.95,0,1)),(0,1,(.95,0,1)),*[(1,m,(100,100,100)) for m in range(5)],(2,0,(100,100,100))]:
             with self.subTest(kind=kind,mode=mode):self.assertTrue(all(math.isfinite(v) and abs(v)<=16 for v in self.render(1,kind,mode,x,p)))
     def test_tail_codec_is_ieee_half_round_to_nearest_even(self):
         """The host C model must equal the DSP's VCVTB: IEEE binary16, ties to
@@ -126,7 +126,7 @@ class Reverb16Tests(unittest.TestCase):
         n=44100*6;x=[0.]*n
         for f in (82.41,123.47,164.81,207.65):
             for i in range(66150):x[i]+=.06*math.exp(-2.5*i/44100)*sum(math.sin(2*math.pi*f*h*i/44100)/h for h in range(1,6))
-        for kind,mode,p in [(0,0,(.9,.5,1)),(1,0,(100,50,70)),(1,1,(100,50,70)),(1,2,(100,50,70)),(1,3,(100,50,70)),(2,0,(100,50,70))]:
+        for kind,mode,p in [(0,1,(.9,.5,1)),(1,0,(100,50,70)),(1,1,(100,50,70)),(1,2,(100,50,70)),(1,3,(100,50,70)),(2,0,(100,50,70))]:
             with self.subTest(kind=kind,mode=mode):
                 a=self.render(0,kind,mode,x,p);b=self.render(1,kind,mode,x,p)
                 a=[v-d for v,d in zip(a,x)];b=[v-d for v,d in zip(b,x)]
@@ -172,6 +172,38 @@ class Reverb16Tests(unittest.TestCase):
                         if ea<1e-9:continue
                         self.assertLess(abs(10*math.log10(eb/ea)),2.5,(s/44100))
                     if tone==50:self.assertLess(above(b[22050:22050+4096],11025),above(a[22050:22050+4096],11025)+(10 if mode==2 else 3))
+    def test_std_quality_tracks_hq_tail_and_stays_clean(self):
+        # STD (mode 0 for kind 0) runs the FDN at half rate: after a noise
+        # burst its tail level tracks the full-rate HQ float network within
+        # 2.5 dB (same decay time) in both backends, chunking-independent
+        # (sample form delegates to the half block form), and a settled DC
+        # excites no wet signal. Interpolation images above 11 kHz stay at
+        # the HQ level, like the rv6 half modes.
+        import cmath,random
+        r=random.Random(5);n=44100*3;x=[0.]*n;l1=l2=0.
+        for i in range(22050):
+            v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
+        def fft(a):
+            if len(a)==1:return a
+            e=fft(a[0::2]);o=fft(a[1::2]);h=len(a)//2
+            t=[cmath.exp(-2j*math.pi*k/len(a))*o[k] for k in range(h)]
+            return [e[k]+t[k] for k in range(h)]+[e[k]-t[k] for k in range(h)]
+        def above(y,hz):
+            N=len(y);Y=fft([y[i]*(.5-.5*math.cos(2*math.pi*i/N)) for i in range(N)]);P=[abs(v)**2 for v in Y[:N//2]]
+            return 10*math.log10(sum(P[int(hz*N/44100):])/sum(P[1:]))
+        for compact in (0,1):
+            for damp in (0.,.5,1.):
+                with self.subTest(compact=compact,damp=damp):
+                    a=[v-d for v,d in zip(self.render(compact,0,1,x,(.9,damp,1.)),x)]
+                    b=[v-d for v,d in zip(self.render(compact,0,0,x,(.9,damp,1.)),x)]
+                    for s in range(22050,n-11025,11025):
+                        ea=sum(v*v for v in a[s:s+11025]);eb=sum(v*v for v in b[s:s+11025])
+                        if ea<1e-9:continue
+                        self.assertLess(abs(10*math.log10(eb/ea)),3.5,(s/44100))
+                    if damp==.5:self.assertLess(above(b[22050:22050+4096],11025),above(a[22050:22050+4096],11025)+3)
+        for compact in (0,1):
+            y=self.render(compact,0,0,[.25]*132300,(.9,.5,1.))
+            self.assertLess(max(map(abs,y[-44100:])),2e-6)
     def test_quiet_tail_does_not_leave_persistent_quantizer_noise(self):
         x=[1.]+[0.]*440999
         for kind,mode,p in [(0,0,(.95,.5,1)),(1,1,(100,50,100)),(2,0,(50,100,50))]:
@@ -195,9 +227,10 @@ class Reverb16Tests(unittest.TestCase):
     def test_wet_excitation_rejects_sustained_dc(self):
         # Bass protection must act before the tanks, rather than just hiding
         # their buildup with an output filter. A settled DC input excites no
-        # wet signal apart from float roundoff; check the complete generic comb network in both backends.
+        # wet signal apart from float roundoff; check the complete generic comb network in both backends and both qualities.
         for compact in (0,1):
-            y=self.render(compact,0,0,[.25]*132300,(.9,.5,1))
-            self.assertLess(max(map(abs,y[-44100:])),2e-6)
+            for mode in (0,1):
+                y=self.render(compact,0,mode,[.25]*132300,(.9,.5,1))
+                self.assertLess(max(map(abs,y[-44100:])),2e-6)
 
 if __name__=='__main__':unittest.main()

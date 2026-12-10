@@ -54,7 +54,10 @@ int frost_chain_capture_preset(const FrostChain *s,FrostPreset *out)
     if(!out || s->transition)return 0;
     for(i=0;i<sizeof(*out);++i)bytes[i]=0;
     out->version=FROST_PRESET_VERSION;out->sample_rate=44100;out->pre_count=s->pre_count;
-    for(i=0;i<FROST_SLOTS;++i)if(s->slots[i].type!=FROST_EMPTY && s->slots[i].type>=FROST_LEGACY_EFFECTS)
+    for(i=0;i<FROST_SLOTS;++i)if(s->slots[i].type!=FROST_EMPTY && (s->slots[i].type>=FROST_LEGACY_EFFECTS ||
+        /* REVERB QUALITY (parameter 3) lives in the extended words: an HQ
+         * reverb alone still needs version 2, or it would read back STD. */
+        (s->slots[i].type==FROST_REVERB && s->slots[i].target[3]!=0.0f)))
         out->version=FROST_PRESET_VERSION_EXTENDED;
     for(i=0;i<FROST_SLOTS;++i){
         const FrostInstance *slot=&s->slots[i];

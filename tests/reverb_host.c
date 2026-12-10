@@ -16,8 +16,10 @@ API unsigned rv_word(unsigned c,unsigned i)
 API float rv_damped(unsigned c,unsigned i){return memory[c].reverb.damped[i];}
 API int rv_guard(unsigned c){return memory[c].before==0x12345678u && memory[c].after==0x87654321u;}
 API unsigned rv_bytes(void){return sizeof(FrostReverb);}
+API float rv_sampleq(unsigned c,float x,float decay,float damp,float mix,float quality)
+{float p[4]={decay,damp,mix,quality};return frost_reverb_sample(&memory[c].reverb,x,p);}
 API float rv_sample(unsigned c,float x,float decay,float damp,float mix)
-{float p[3]={decay,damp,mix};return frost_reverb_sample(&memory[c].reverb,x,p);}
+{return rv_sampleq(c,x,decay,damp,mix,1.0f);}
 API int rv_policy(unsigned c,unsigned slot,unsigned p){return frost_chain_set_bypass_policy(&chains[c],slot,p);}
 API int rv_meta(unsigned p,unsigned field)
 {const FrostControlParameter *d=&frost_control_find(FROST_REVERB)->p[p];return field==0?d->minimum:field==1?d->maximum:field==2?d->initial:d->scale;}
@@ -30,7 +32,7 @@ static FrostReverb rv_a,rv_b;
 API int rv_block_matches_sample(unsigned total,unsigned seed)
 {
     unsigned i=0,k,n;uint32_t r=seed*2654435761u+1u;
-    float in[FROST_REVERB_CHUNK],ya[FROST_REVERB_CHUNK],p[FROST_REVERB_CHUNK][3];
+    float in[FROST_REVERB_CHUNK],ya[FROST_REVERB_CHUNK],p[FROST_REVERB_CHUNK][4];
     frost_reverb_reset(&rv_a);frost_reverb_reset(&rv_b);
     while(i<total){
         r=r*1664525u+1013904223u;n=1u+(r>>28)%FROST_REVERB_CHUNK;if(n>total-i)n=total-i;
@@ -40,9 +42,10 @@ API int rv_block_matches_sample(unsigned total,unsigned seed)
             p[k][0]=0.5f+0.4f*(float)((i+k)/997u%3u)/2.0f+0.0001f*(float)(k&1);
             p[k][1]=0.25f+0.5f*(float)((i+k)/1511u%2u);
             p[k][2]=0.35f+0.00001f*t;
+            p[k][3]=1.0f;
         }
         for(k=0;k<n;++k)ya[k]=frost_reverb_sample(&rv_a,in[k],p[k]);
-        frost_reverb_block(&rv_b,in,in,n,(const float (*)[3])p);
+        frost_reverb_block(&rv_b,in,in,n,(const float (*)[4])p);
         for(k=0;k<n;++k)if(memcmp(&ya[k],&in[k],sizeof(float)))return (int)(i+k);
         i+=n;
     }

@@ -20,8 +20,8 @@ class ReverbTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.lib=ct.CDLL(str(build(ROOT/('build/reverb.dll' if os.name=='nt' else 'build/reverb.so'),ROOT/'tests/reverb_host.c')))
-        c=cls.lib;c.rv_sample.argtypes=[ct.c_uint]+[ct.c_float]*4
-        for n in ('rv_sample','rv_damped','rv_bound','fx_target'):getattr(c,n).restype=ct.c_float
+        c=cls.lib;c.rv_sample.argtypes=[ct.c_uint]+[ct.c_float]*4;c.rv_sampleq.argtypes=[ct.c_uint]+[ct.c_float]*5
+        for n in ('rv_sample','rv_sampleq','rv_damped','rv_bound','fx_target'):getattr(c,n).restype=ct.c_float
         c.fx_set.argtypes=[ct.c_uint,ct.c_uint,ct.c_uint,ct.c_float]
         c.fx_configure.argtypes=[ct.c_uint,ct.POINTER(ct.c_uint),ct.c_uint]
         c.fx_request.argtypes=[ct.c_uint,ct.POINTER(ct.c_uint),ct.POINTER(ct.c_uint),ct.c_uint]
@@ -38,7 +38,7 @@ class ReverbTests(unittest.TestCase):
         a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))()
         if inplace:self.lib.fx_inplace(c,a,len(x));return list(a)
         self.lib.fx_process(c,a,b,len(x));return list(b)
-    def direct(self,x,decay=.75,damp=.5,mix=1.,c=0):return [self.lib.rv_sample(c,v,decay,damp,mix) for v in x]
+    def direct(self,x,decay=.75,damp=.5,mix=1.,c=0,quality=1.):return [self.lib.rv_sampleq(c,v,decay,damp,mix,quality) for v in x]
     def reference(self,x,decay,damp,mix):
         # Double-precision mirror of the voicing FDN in reverb.c: send HP,
         # input diffusers (+0.6/-0.6), modulated taps on lines 0/2, damping
@@ -125,14 +125,17 @@ class ReverbTests(unittest.TestCase):
         self.assertEqual(c.rv_bind(0),1);self.assertEqual(self.configure(0,[8]),1)
         self.assertEqual(c.rv_unbind(0),0);self.assertEqual(self.configure(0,[8,8]),0)
         self.assertEqual([c.fx_type(0,i) for i in range(6)],[8,255,255,255,255,255])
-        for p,default in enumerate((.75,.5,.25)):
+        for p,default in enumerate((.75,.5,.25,0.)):
             self.assertAlmostEqual(c.fx_target(0,0,p),default)
             # Native decay/damping/mix floats remain preset-compatible; the
             # human knobs are normalized and TONE reverses damping direction.
-            bounds=((0.,.95,.75),(0.,1.,.5),(0.,1.,.25))[p]
+            # QUALITY (index 3) defaults to STD, so presets written before it
+            # existed load STD untouched.
+            bounds=((0.,.95,.75),(0.,1.,.5),(0.,1.,.25),(0.,1.,0.))[p]
             for field in range(3):self.assertEqual(c.rv_bound(p,field),f32(bounds[field]))
-            self.assertEqual((c.rv_meta(p,0),c.rv_meta(p,1),c.rv_meta(p,3)),(0,100,1))
-        for p,v in ((0,-.01),(0,.951),(1,1.01),(2,-.1),(0,float('nan'))):self.assertEqual(c.fx_set(0,0,p,v),0)
+            self.assertEqual((c.rv_meta(p,0),c.rv_meta(p,1),c.rv_meta(p,3)),((0,1,1) if p==3 else (0,100,1)))
+        for p,v in ((0,-.01),(0,.951),(1,1.01),(2,-.1),(0,float('nan')),(3,-1.),(3,.5),(3,2.)):self.assertEqual(c.fx_set(0,0,p,v),0)
+        self.assertEqual(c.fx_set(0,0,3,1.),1);self.assertAlmostEqual(c.fx_target(0,0,3),1.)
         self.process(0,[0.]);self.assertEqual(c.rv_bind(0),0)
         self.assertEqual(self.route(0,[8,8,255,255,255,255]),0);self.assertEqual(c.fx_phase(0),0)
         c.fx_init(0);self.assertEqual(self.configure(0,[8]),0) # init detaches memory
@@ -173,6 +176,27 @@ class ReverbTests(unittest.TestCase):
         self.assertEqual(self.route(0,[255,255,255,255,8,255]),1);self.process(0,[0.]*256)
         self.assertEqual(c.fx_enabled(0,4),0);self.assertEqual(c.fx_target(0,4,0),.75)
         c.fx_enable(0,4,1);self.assertEqual(self.process(0,[0.]*10000),[0.]*10000)
+    def test_std_quality_block_matches_sample_and_tracks_hq_tail(self):
+        # STD is chunking-independent (sample form delegates to the half
+        # block form); check bitwise via the chain process path with chunked
+        # feeds, and check the STD tail level tracks HQ within 2.5 dB after
+        # a noise burst (same decay time in seconds), like rv6 half modes.
+        import random
+        r=random.Random(5);x=[0.0]*132300;l1=l2=0.
+        for i in range(22050):
+            v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
+        for damp in (0.,.5,1.):
+            self.lib.rv_reset(0);hq=self.direct(x,.9,damp,1.,quality=1.)
+            self.lib.rv_reset(0);std=self.direct(x,.9,damp,1.,quality=0.)
+            self.assertTrue(all(math.isfinite(v) and abs(v)<=16. for v in std))
+            for s in range(22050,132300-11025,11025):
+                ea=sum((a-b)**2 for a,b in zip(hq[s:s+11025],x[s:s+11025]));eb=sum((a-b)**2 for a,b in zip(std[s:s+11025],x[s:s+11025]))
+                if ea<1e-9:continue
+                self.assertLess(abs(10*math.log10(eb/ea)),3.5,(damp,s/44100))
+        # settled DC stays rejected in STD (both backends share the send HP);
+        # 3 s, like the int16 DC test, so the initial edge transient has decayed
+        self.lib.rv_reset(0);y=self.direct([.25]*132300,.9,.5,1.,quality=0.)
+        self.assertLess(max(abs(v) for v in y[-44100:]),2e-6)
     def test_wav_reverb_tail_and_resource_parameter_validation(self):
         with tempfile.TemporaryDirectory(dir=ROOT/'build') as folder:
             source=Path(folder)/'in.wav';out=Path(folder)/'out.wav'

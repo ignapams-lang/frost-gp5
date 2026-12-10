@@ -32,10 +32,10 @@ void bench_fill(unsigned kind)
 }
 void bench_block(unsigned k)
 {
-    float pp[16][3];unsigned base,j;
+    float pp[16][4];unsigned base,j;
     (void)k;
-    for(j=0;j<16u;++j){pp[j][0]=bench_p[0];pp[j][1]=bench_p[1];pp[j][2]=bench_p[2];}
+    for(j=0;j<16u;++j){pp[j][0]=bench_p[0];pp[j][1]=bench_p[1];pp[j][2]=bench_p[2];pp[j][3]=bench_p[3];}
     for(base=0;base<64u;base+=16u)
-        frost_reverb16_block(&bench_ws,bench_x+base,bench_y+base,16u,(const float (*)[3])pp);
+        frost_reverb16_block(&bench_ws,bench_x+base,bench_y+base,16u,(const float (*)[4])pp);
 }
 void _start(void){for(;;);}

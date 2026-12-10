@@ -181,7 +181,7 @@ static inline const char *frost_control_hint(unsigned type,unsigned p)
     if(type==FROST_DELAY)return p==0?"DELAY TIME IN MS":"HIGHER = MORE REPEATS";
     if((type==FROST_CHORUS || type==FROST_FLANGER) && p==0)return "MODULATION SPEED IN HZ";
     if(type==FROST_FLANGER && p==2)return "SIGNED RESONANCE";
-    if(type==FROST_REVERB)return p==0?"HIGHER = LONGER TAIL":"HIGHER = BRIGHTER";
+    if(type==FROST_REVERB)return p==3?"STD: LIGHTER DSP / HQ: FULL RATE":p==0?"HIGHER = LONGER TAIL":"HIGHER = BRIGHTER";
     return "HIGHER = DEEPER SWEEP";
 }
 #endif

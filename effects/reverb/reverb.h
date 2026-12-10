@@ -30,5 +30,8 @@ float frost_reverb_sample(FrostReverb *s,float input,const float *parameters);
 /* The 64-sample target experiment saved only about 1.2k cycles while using
  * 1152 extra stack bytes. Retain the smaller qualified scratch size. */
 #define FROST_REVERB_CHUNK 16u
-void frost_reverb_block(FrostReverb *s,const float *in,float *out,unsigned n,const float (*p)[3]);
+/* p: [decay, damp, mix, quality] per sample (quality stepped; block form
+ * reads it from the first sample only). Block/sample equivalence is within
+ * each quality. */
+void frost_reverb_block(FrostReverb *s,const float *in,float *out,unsigned n,const float (*p)[4]);
 #endif

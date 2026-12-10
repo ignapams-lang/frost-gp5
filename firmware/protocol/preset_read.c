@@ -22,7 +22,8 @@ static const FrostIR *read_ir(const FrostChain *chain,unsigned bank)
 __attribute__((noinline)) static uint32_t read_version(const FrostChain *chain)
 {
     unsigned i;
-    for(i=0;i<FROST_SLOTS;++i)if(chain->slots[i].type!=FROST_EMPTY && chain->slots[i].type>=FROST_LEGACY_EFFECTS)
+    for(i=0;i<FROST_SLOTS;++i)if(chain->slots[i].type!=FROST_EMPTY && (chain->slots[i].type>=FROST_LEGACY_EFFECTS ||
+        (chain->slots[i].type==FROST_REVERB && chain->slots[i].target[3]!=0.0f)))
         return FROST_PRESET_VERSION_EXTENDED;
     return FROST_PRESET_VERSION;
 }
