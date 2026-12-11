@@ -24,7 +24,8 @@ SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.,0.)),('TAPE long, full'
           ('LOFI HQ',4,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ full',4,(100.,100.,100.,100.,100.,0.,1.)),('LOFI HQ stereo',5,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ stereo full',5,(100.,100.,100.,100.,100.,0.,1.)),
           ('DUCKVERB default',6,(60.,50.,70.,40.,40.,0.)),('DUCKVERB full',6,(100.,100.,100.,0.,100.,0.)),('DUCKVERB stereo',7,(60.,50.,70.,40.,40.,0.)),('DUCKVERB stereo full',7,(100.,100.,100.,0.,100.,0.)),
           ('CLEARCOAT sel 8',8,(8.,35.,0.)),('CLEARCOAT sel 16',8,(16.,100.,0.)),('CLEARCOAT sel 0',8,(0.,100.,0.)),
-          ('CLEARCOAT stereo sel 8',9,(8.,35.,0.)),('CLEARCOAT stereo sel 16',9,(16.,100.,0.)),('CLEARCOAT stereo sel 0',9,(0.,100.,0.))]
+          ('CLEARCOAT stereo sel 8',9,(8.,35.,0.)),('CLEARCOAT stereo sel 16',9,(16.,100.,0.)),('CLEARCOAT stereo sel 0',9,(0.,100.,0.)),
+          ('CLIPPER tanh',10,(80.,60.,50.,0.)),('CLIPPER clip',10,(80.,60.,50.,1.)),('CLIPPER heavy',10,(100.,60.,50.,2.))]
 def compile_tree(tc,out,defs=()):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD);defs=['-D'+d for d in defs]
     bench=pab.wsl_path(ROOT/'tools/shimmer_arm_bench.c');inc=pab.wsl_path(ROOT)

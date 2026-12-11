@@ -6,7 +6,7 @@ import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, peda
 import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS } from './color.js?v=1.15.0';
 import { keepName } from './i18n.js?v=1.15.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.15.0';
-import { ICONS } from './color_icons.js?v=1.15.0';
+import { ICONS } from './color_icons.js?v=1.15.0-1';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;

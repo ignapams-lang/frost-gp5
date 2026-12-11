@@ -45,6 +45,7 @@ add_library(frost_dsp STATIC
   effects/verbity2/verbity2.c
   effects/duckverb/duckverb.c
   effects/clearcoat/clearcoat.c
+  effects/clipper/clipper.c
   effects/foxx/foxx.c
   effects/tape/tape.c
   effects/vintage_fuzz/vintage_fuzz.c

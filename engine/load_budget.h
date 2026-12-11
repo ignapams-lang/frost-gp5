@@ -180,7 +180,12 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * 2026-12-11) block maximum 24,844 instructions in MONO (3.00 x TAPE), 25,686 in STEREO
       * (3.11 x) against TAPE's 8,266 = 28,200 cycles; the STEREO figure is kept:
       * 28,200 x 25,686 / 8,266 = 87,630, rounded up. Replace with the slot-load meter. */
-     87700
+     87700,
+     /* 76 CLIPPER (effects/clipper): three ADAA1 clippers, no workspace. NOT pedal-measured:
+      * ARM emulator (tools/shimmer_arm_bench.py, 2026-12-11) block maximum TANH 6,642 (its
+      * log2 slow path on big jumps), CLIP 3,633, HEAVY 4,797 against TAPE's 8,322 in the same
+      * run: 28,200 x 6,642 / 8,322 = 22,507, rounded up. */
+     22600
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500

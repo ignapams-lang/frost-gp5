@@ -360,6 +360,15 @@ FROST_XCODE float frost_x_clearcoat_sample(FrostEffectState *s,float x,const flo
 #else
 FROST_XCODE float frost_x_clearcoat_sample(FrostEffectState *s,float x,const float *p){return frost_clearcoat_sample(&s->clearcoat,x,p);}
 #endif
+/* effects/clipper: its own overlay module, the same wrapper pattern (no workspace). */
+FROST_XCODE void frost_x_clipper_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_clipper_reset(FrostEffectState *s){frost_clipper_reset(&s->clipper);}
+FROST_XCODE float frost_x_clipper_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_clipper_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->clipper,x,p,FROST_CLIPPER);}
+#else
+FROST_XCODE float frost_x_clipper_sample(FrostEffectState *s,float x,const float *p){return frost_clipper_sample(&s->clipper,x,p);}
+#endif
 /* beta.14: PING ping-pong delay (stereo), same wrapper pattern as the extras. */
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s){frost_pingpong_reset(&s->pingpong);}
@@ -552,7 +561,8 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_LOFI,"LOFI",0,FROST_LIB_LOFI,0,frost_x_lofi,sizeof(FrostLofi),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_VERBITY2,"VERBITY2",0,FROST_LIB_VERBITY2,0,frost_x_verbity2,sizeof(FrostVerbity2),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_DUCKVERB,"DUCKVERB",0,FROST_LIB_DUCKVERB,0,frost_x_duckverb,sizeof(FrostDuckverb),sizeof(FrostDelay)),
-    FROST_LIB_ENTRY(FROST_CLEARCOAT,"CLEARCOAT",0,FROST_LIB_CLEARCOAT,0,frost_x_clearcoat,sizeof(FrostClearcoat),sizeof(FrostDelay))
+    FROST_LIB_ENTRY(FROST_CLEARCOAT,"CLEARCOAT",0,FROST_LIB_CLEARCOAT,0,frost_x_clearcoat,sizeof(FrostClearcoat),sizeof(FrostDelay)),
+    FROST_LIB_ENTRY(FROST_CLIPPER,"CLIPPER",0,FROST_LIB_CLIPPER,0,frost_x_clipper,sizeof(FrostClipper),0)
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 { return type<FROST_EFFECTS?&frost_effects[type]:0; }

@@ -49,6 +49,7 @@ its own DSP and are not exact reproductions.
 | FACE | Round Face Fuzz | FUZZ, VOL, BIAS | Dallas Arbiter Fuzz Face |
 | BIG PI | Big Pi Fuzz: two clipping stages; TONE in the middle scoops the mids | SUSTAIN, TONE, VOLUME | Electro-Harmonix Big Muff Pi |
 | BLAST | Blast Fuzz, three MODEs: BOOST (clean-ish 0 to +20 dB boost), I (classic fuzz) and II (more gain, scooped mids); BASS and TREBLE are ±12 dB with 50 flat | GAIN, BASS, TREBLE, LEVEL, MODE | Boss FZ-2 Hyper Fuzz |
+| CLIPPER | Clipper Dist: three plain clippers with anti-aliasing, picked by TYPE: TANH (soft, odd and even harmonics), CLIP (symmetric hard clip, a flat top) and HEAVY (tight low end, two hard-clip stages, the most compressed); DRIVE up to +36 dB (HEAVY +48), TONE a low-pass from 1.5 to 12 kHz, LEVEL 50 = unity; about 0.8 TAPE of DSP | DRIVE, TONE, LEVEL, TYPE (TANH / CLIP / HEAVY) | — |
 | CRUSH | Bit Crusher: fewer BITS and a lower RATE (kHz) sound harsher | BITS, RATE, MIX | — |
 
 The overdrive, distortion and fuzz models use anti-aliased clipping, so high

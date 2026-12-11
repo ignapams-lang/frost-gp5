@@ -67,7 +67,7 @@ class LibraryTests(unittest.TestCase):
         return self.run_(x)[warm:]
     # ---------------- registry/controls ----------------
     def test_registry_appends_ids_and_keeps_original_nine(self):
-        c=self.c;self.assertEqual(c.lib_effect_count(),76)
+        c=self.c;self.assertEqual(c.lib_effect_count(),77)
         self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[1,1,3,3,3,3,3,3,4])
         counts={TS:4,BD2:3,KLON:3,BB:3,OCD:4,DS1:3,RAT:3,DISTPLUS:2,DD3:6,DM2:4,RV6:5,SPRING:4,   # beta.10: +TAIL on delays/reverbs
                 PH90:2,CE2:3,   # CE2 +MIX (2026-12-11)
@@ -80,7 +80,7 @@ class LibraryTests(unittest.TestCase):
                 lo,hi,init,flags=(c.lib_bound(t,p,i) for i in range(4))
                 self.assertTrue(lo<=init<=hi,(t,p))
                 if flags:self.assertEqual(init,int(init))
-        self.assertEqual(c.lib_parameter_count(76),0)
+        self.assertEqual(c.lib_parameter_count(77),0)
     def test_workspace_classes_and_categories(self):
         c=self.c
         self.assertEqual({t for t in range(52) if c.lib_workspace(t)==2},{5,DD3,DM2,42})
@@ -486,7 +486,7 @@ class LibraryEditorTests(unittest.TestCase):
         self.assertEqual(c.ge_type(4),RAT);self.assertEqual(c.ge_enabled(4),0)
         c.ge_turn(-1);c.ge_press() # the title bar (no TYPE row): straight into the block's category (2026-12-04)
         self.assertEqual((c.ge_view(),c.ge_pick_category(),c.ge_pick_model()),(8,1,1)) # opens on current model
-        c.ge_turn(8);self.assertEqual(c.ge_pick_model(),9) # BACK entry after CRUSH (32l: MUFF, CRUSH; drives2: MEGA, SAW, BLAST)
+        c.ge_turn(9);self.assertEqual(c.ge_pick_model(),10) # BACK entry after CLIPPER (32l: MUFF, CRUSH; drives2: MEGA, SAW, BLAST; CLIPPER)
         c.ge_press();self.assertEqual(c.ge_view(),7);c.ge_turn(8);c.ge_press() # category BACK (after PITCH) -> PARAMETERS
         self.assertEqual(c.ge_view(),1);self.assertEqual(c.ge_type(4),RAT)
         self.assertEqual(c.ge_paint(),0) # full frame drawn, no out-of-range blits

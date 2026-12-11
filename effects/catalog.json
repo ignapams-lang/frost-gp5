@@ -500,6 +500,13 @@
       "folder": "effects/clearcoat",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "clipper",
+      "type_id": 76,
+      "folder": "effects/clipper",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

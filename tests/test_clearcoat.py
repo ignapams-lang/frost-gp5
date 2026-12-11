@@ -59,7 +59,7 @@ class ClearcoatTests(unittest.TestCase):
         self.assertEqual([c.lib_bound(CLEARCOAT,p,1) for p in range(3)],[16.,100.,1.])
         self.assertEqual(c.lib_workspace(CLEARCOAT),c.lib_workspace(TAPE))      # the delay ring, one delay per chain
         self.assertEqual(c.lib_category(CLEARCOAT),c.lib_category(RV6))         # REVERB
-        self.assertEqual(c.lib_effect_count(),76)
+        self.assertEqual(c.lib_effect_count(),77)
     def test_catalog(self):
         d=json.loads((ROOT/'web/effects.json').read_text());e=d['effects'][str(CLEARCOAT)]
         self.assertEqual(e['short'],'CLEARCOAT');self.assertEqual(e['name'],'CLEARCOAT ROOM')

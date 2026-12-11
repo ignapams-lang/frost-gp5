@@ -6,7 +6,7 @@ const web = new URL('../../web/', import.meta.url);
 const { isGraphicEq } = await import('../../web/gear.js?v=1.15.0');
 const { effects, colors } = JSON.parse(readFileSync(new URL('effects.json', web), 'utf8'));
 const pictures = new Set();
-const C = await import('../../web/color.js?v=1.15.0'), { ICONS } = await import('../../web/color_icons.js?v=1.15.0');
+const C = await import('../../web/color.js?v=1.15.0'), { ICONS } = await import('../../web/color_icons.js?v=1.15.0-1');
 for (const [t, eff] of Object.entries(effects)) {
   const lay = C.colorLayout(eff, isGraphicEq(eff)), F = C.colorFace(lay), name = `color ${t} ${eff.short} (${lay.size})`;
   assert.ok(ICONS[eff.short], `${name}: no pictogram`);

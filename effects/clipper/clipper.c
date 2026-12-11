@@ -1,0 +1,43 @@
+#include "clipper.h"
+#include "../common/frost_dsp.h"
+#include "../../engine/hot_code.h"
+#include "../../engine/overlay_far_on.h"
+
+/* tiny filter states to exact zero, so silence stays silence */
+static inline __attribute__((always_inline)) float cl_flush(float v){return (v<1e-20f && v>-1e-20f)?0.0f:v;}
+
+void frost_clipper_reset(FrostClipper *s)
+{
+    s->hp=s->tone=s->dcx=s->dcy=0.0f;s->aa[0]=s->aa[1]=s->aa2[0]=s->aa2[1]=0.0f;s->type=0.0f;
+}
+/* One block: the knob-derived values are computed once. The per-sample entry
+ * is a one-sample block, so both paths use the same arithmetic. */
+FROST_HOT FROST_NOINLINE FROST_OVL(clipper) void frost_clipper_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
+{
+    FrostClipper *s=(FrostClipper *)state;unsigned i;
+    const unsigned type=p[3]>1.5f?2u:p[3]>0.5f?1u:0u;        /* TYPE: 0 TANH, 1 CLIP, 2 HEAVY */
+    const float drive=frost_exp2(p[0]*0.06f)*(type==2u?4.0f:1.0f),   /* 1..64 (HEAVY 4..256) */
+        knee=type==0u?1.0f:0.66666667f,                       /* the cubic knee's small-signal slope is 1.5 */
+        makeup=0.5f+0.5f/drive,                               /* unity when clean, -6 dB fully clipped */
+        bias=type==0u?0.25f:0.0f,                             /* TANH: offset and a softer negative half: even harmonics */
+        a_hp=frost_onepole(type==2u?180.0f:30.0f),            /* HEAVY: tight low end before the gain */
+        a_tone=frost_onepole(frost_clampf(1500.0f*frost_exp2(p[1]*0.03f),1500.0f,12000.0f)),
+        level=frost_level(p[2]);
+    float hp=s->hp,aa[2]={s->aa[0],s->aa[1]},aa2[2]={s->aa2[0],s->aa2[1]},tone=s->tone,dcx=s->dcx,dcy=s->dcy;
+    (void)p_start;
+    if((float)type!=s->type){aa[0]=aa[1]=aa2[0]=aa2[1]=0.0f;s->type=(float)type;}   /* another curve: no stale ADAA history */
+    for(i=0;i<n;++i){
+        float xin=x[i],u,c,d;
+        hp+=a_hp*(xin-hp);u=knee*drive*(xin-hp)+bias;
+        if(type==0u){if(u<0.0f)u*=0.6f;c=frost_soft_clip_aa(aa,u);}   /* the negative half 4.4 dB softer: even harmonics at any drive */
+        else if(type==1u)c=frost_hard_clip_aa(aa,u);
+        else c=frost_hard_clip_aa(aa2,2.5f*frost_hard_clip_aa(aa,u));
+        tone+=a_tone*(c-tone);
+        d=tone-dcx+0.997f*dcy;dcx=tone;dcy=d;                  /* DC blocker (TANH's offset) */
+        y[i]=makeup*d*level;
+    }
+    s->hp=cl_flush(hp);s->tone=cl_flush(tone);s->dcx=cl_flush(dcx);s->dcy=cl_flush(dcy);s->aa[0]=aa[0];s->aa[1]=aa[1];s->aa2[0]=aa2[0];s->aa2[1]=aa2[1];
+}
+FROST_HOT FROST_NOINLINE FROST_OVL(clipper) float frost_clipper_sample(FrostClipper *s,float x,const float *p)
+{float y;frost_clipper_block(s,&x,&y,1u,p,0);return y;}
+#include "../../engine/overlay_far_off.h"

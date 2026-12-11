@@ -50,6 +50,7 @@
 #include "../effects/verbity2/verbity2.c"
 #include "../effects/duckverb/duckverb.c"
 #include "../effects/clearcoat/clearcoat.c"
+#include "../effects/clipper/clipper.c"
 #include "../effects/vintage_fuzz/vintage_fuzz.c"
 #include "../effects/acoustic/acoustic.c"
 #include "../effects/amp_heads/amp_heads.c"

@@ -36,6 +36,7 @@
 #include "../effects/verbity2/verbity2.h"
 #include "../effects/duckverb/duckverb.h"
 #include "../effects/clearcoat/clearcoat.h"
+#include "../effects/clipper/clipper.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -107,6 +108,7 @@ typedef union {
     FrostVerbity2 verbity2;   /* effects/verbity2 (ring in the delay workspace) */
     FrostDuckverb duckverb;   /* effects/duckverb (ring in the delay workspace) */
     FrostClearcoat clearcoat; /* effects/clearcoat (ring in the delay workspace) */
+    FrostClipper clipper;     /* effects/clipper */
 
 } FrostEffectState;
 typedef struct {
