@@ -7,18 +7,15 @@
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
 import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.14.0';
 import { detectPitch, noteOf } from './tuner.js?v=1.14.0';
+import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.14.0';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
 const LED_STATE = { count: 5, arm: 5, rec: 2, dub: 3, play: 4 };
 const TEMPO_KEY = 'frost.looper.tempo';
 const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false };
-const GP5 = /GP-5|Open FW|OpenGP5/i;
-/** What to do when the audio does not start, in words (the browser's own messages say little). */
-const audioError = e => e?.name === 'NotAllowedError' ? 'The browser blocked the audio input. Allow the microphone for this page (the icon at the left of the address bar, and Windows Settings → Privacy → Microphone), then choose Start audio again.'
-  : e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError' ? 'The chosen audio input is not there. Plug the GP-5 in by USB, choose it in AUDIO, then Start audio again.'
-  : e?.name === 'NotReadableError' ? 'Another program is using the audio input. Close it (DAW, Valeton Suite), then Start audio again.'
-  : e?.message || String(e);
+// The GP-5 as a USB audio device (its label pattern, the raw stream, the device lists and the start-failure words)
+// live in web/audio_input.js, shared with the standalone Tuner page; what is said here stays exactly as it was.
 const OFFSET_KEY = 'frost.looper.offset';
 const RING = 2 * Math.PI * 42;
 const SECTION_NAMES = ['A', 'B', 'C'];
@@ -278,22 +275,16 @@ export class LooperView {
 
   // ---- audio: the GP-5 USB input in, the GP-5 USB output out, nothing monitored here (the pedal already plays the guitar)
   async devices() {
-    const all = await navigator.mediaDevices.enumerateDevices();
-    const fill = (sel, kind) => {
-      const list = all.filter(d => d.kind === kind), keep = sel.value;
-      sel.replaceChildren(...list.map(d => new Option(d.label || d.deviceId, d.deviceId)));
-      sel.value = keep && list.some(d => d.deviceId === keep) ? keep : (list.find(d => GP5.test(d.label))?.deviceId || list[0]?.deviceId || '');
-    };
-    fill(this.q('in'), 'audioinput'); fill(this.q('out'), 'audiooutput');
+    const all = await listAudioDevices();
+    fillDeviceSelect(this.q('in'), all, 'audioinput'); fillDeviceSelect(this.q('out'), all, 'audiooutput');
   }
   async startAudio() {
     try {
       await this.stopAudio(true);
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new Error('This browser cannot run the looper. Use Chrome or Edge on a computer.');
-      const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 };
-      if (!this.q('in').value) { const s = await navigator.mediaDevices.getUserMedia({ audio: raw }); s.getTracks().forEach(t => t.stop()); await this.devices(); }
+      if (!this.q('in').value) { await probeAudioInput(); await this.devices(); }
       const inId = this.q('in').value, outId = this.q('out').value;
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...raw, deviceId: inId ? { exact: inId } : undefined } });
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...RAW_AUDIO, deviceId: inId ? { exact: inId } : undefined } });
       // The context runs at the input's own rate: Chrome cannot connect an input to a context at another rate (the GP-5 is
       // 44.1 kHz, many interfaces 48 kHz). The engine and the worklet take whatever rate they get.
       const rate = this.stream.getAudioTracks()[0]?.getSettings?.().sampleRate || 44100;
@@ -307,7 +298,7 @@ export class LooperView {
       await ctx.resume();
       this.ctx = ctx; this.node = node;
       const inLabel = this.q('in').selectedOptions[0]?.textContent || '', outLabel = this.q('out').selectedOptions[0]?.textContent || '';
-      this.warn = GP5.test(inLabel) && GP5.test(outLabel) ? '' : 'Choose the GP-5 for both input and output.';
+      this.warn = GP5_AUDIO.test(inLabel) && GP5_AUDIO.test(outLabel) ? '' : 'Choose the GP-5 for both input and output.';
       this.send({ cmd: 'tempo', ...this.tempo });
       this.sendLatency(); setTimeout(() => this.sendLatency(), 1000);   // Chrome reports the output latency once it runs
       this.render();
