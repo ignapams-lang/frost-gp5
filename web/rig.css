@@ -536,6 +536,28 @@
 .lptwo label { display: grid; gap: 4px; font-size: 11px; font-weight: 700; }
 .lptwo input[type="range"] { accent-color: var(--blue); height: auto; }
 .lpgridpages .btn[aria-pressed="true"] { border-color: var(--blue); color: var(--txt); }
+/* ---- Metronome page (metronome_view.js): the beat dots and the big tempo beside the settings panel ---- */
+.mt { display: grid; gap: 12px; }
+.mtstage { display: grid; gap: 14px; align-content: start; }
+.mttop { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; }
+.mtbpm { display: flex; align-items: baseline; gap: 10px; font: 700 13px var(--head); letter-spacing: .08em; color: var(--muted); }
+.mtbpmbig { font: 800 clamp(56px, 10vw, 96px) / .95 var(--head); letter-spacing: -.04em; color: var(--txt); }
+.mtbeats { display: flex; flex-wrap: wrap; gap: 8px; }
+.mtbeat { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--rig-line); background: #ffffff14; color: var(--muted); font: 800 14px var(--head); }
+.mtbeat.first { box-shadow: inset 0 0 0 2px var(--blue); color: var(--txt); }
+.mtbeat.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+.mtbeatlabel { min-height: 18px; font: 700 13px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mtactions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mtactions .btn { min-height: 38px; padding: 0 22px; }
+.mttap { min-width: 96px; font-weight: 800; letter-spacing: .08em; }
+.mtsettings label[hidden] { display: none; }
+.mtsettings > label:not(.lpcheck):not(.mtvol) { display: grid; gap: 4px; margin: 0 0 8px; font-size: 11px; font-weight: 700; }
+.mtsettings .mtvol { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 11px; font-weight: 700; }
+.mtsettings .mtvol input { flex: 1; }
+.mtsettings .mtvol output { min-width: 42px; font: 700 12px var(--head); }
+.mtbpmrange { flex: 1 1 180px; }
+.mtbpmrange input { width: 100%; }
+@media (min-width: 901px) { .mt { grid-template-columns: minmax(0, 1fr) minmax(320px, 31%); } }
 /* Narrow screens (tablets, phones): the chain scrolls sideways instead of squeezing the pedals until their tags
    overlap or cutting the input and output off (live.js layoutChain keeps a minimum pedal size there), and the save
    bar and the inspector wrap onto more lines instead of running off the right edge. */
