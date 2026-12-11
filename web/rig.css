@@ -424,6 +424,15 @@
 .lptinfo { display: flex; gap: 16px; font: 700 15px var(--head); color: var(--muted); }
 .lptinfo [data-role="tcents"] { color: var(--tc); }
 .lpbar [data-role="tuner"][aria-pressed="true"] { box-shadow: inset 0 0 0 2px #3cf0b4; color: #fff; }
+/* The standalone Tuner page (tuner_view.js): the same tuner box (.lptuner above) on its own stage, the GP-5 input
+   chosen in the bar over it like the Looper's Audio tab chooses it. */
+.tuner { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+.tunerbar { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
+.tunerbar label { display: grid; gap: 4px; font-size: 11px; font-weight: 700; }
+.tunerbar select { height: 32px; max-width: min(420px, 80vw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tunerbar .btn { height: 32px; }
+.tstatus { flex: 1 1 0; min-width: 150px; font-size: 12px; line-height: 1.3; color: var(--muted); }
+.tstage { position: relative; min-height: clamp(280px, 52dvh, 520px); overflow: hidden; container-type: size; border: 1px solid var(--rig-line); border-radius: 14px; background: radial-gradient(ellipse at 50% 60%, var(--rig-floor), var(--rig-bg) 72%); }
 .lpstatus { flex: 1 1 0; min-width: 150px; font-size: 12px; line-height: 1.3; color: var(--muted); }   /* wraps inside its room, so the bar stays one line */
 .lpstage { border: 1px solid var(--rig-line); border-radius: 14px; background: radial-gradient(ellipse at 50% 60%, var(--rig-floor), var(--rig-bg) 72%); padding: 16px; display: grid; gap: 14px; }
 .lpmaster { display: flex; align-items: center; gap: 12px; font: 700 13px var(--head); color: var(--ctl-ink, var(--txt)); }

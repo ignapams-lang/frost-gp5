@@ -18,6 +18,7 @@ import { startSkins } from './skin.js?v=1.14.0';
 import { startPoster } from './poster.js?v=1.14.0';
 import { ControllerView } from './controller_view.js?v=1.14.0';
 import { LooperView } from './looper_view.js?v=1.14.0';
+import { TunerView } from './tuner_view.js?v=1.14.0';
 import { detectFrost } from './onboarding.js?v=1.14.0';
 import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.14.0';
 
@@ -112,7 +113,8 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 }
 
 // ---------- navigation ----------
-const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
+const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', tuner: 'TUNER', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
+let tunerView = null;   // the standalone Tuner page (built below, once its element is in reach of show())
 let libraryKind = 'amps';
 function show(view, focus = false) {
   const route = libraryRoute(view); view = route.view;
@@ -126,6 +128,7 @@ function show(view, focus = false) {
     endCompare(true);
   }
   if (route.kind) libraryKind = route.kind;
+  if (view !== 'tuner') tunerView?.stop();   // the tuner listens only while its page is shown (the Looper keeps playing elsewhere)
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'view-' + view;
   for (const a of document.querySelectorAll('[data-view]')) { const on = a.dataset.view === view; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   for (const kind of ['amps', 'cabs']) {
@@ -199,6 +202,7 @@ const looper = new LooperView($('looper'), {
   controllerReady: () => !!controller?.records,
   feet: () => controller?.feet() || null,
 });
+tunerView = new TunerView($('tuner'), { toast: (text, kind) => toast(text, kind) });
 controller = new ControllerView($('controller'), {
   loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
   presets: () => state.presets,
