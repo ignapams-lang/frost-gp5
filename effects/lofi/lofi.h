@@ -26,7 +26,8 @@
  *    full scale (the saturator keeps the tank under 0.8); after a reset it
  *    is cleared in pieces over the first 1,024 samples (23 ms, no wet meanwhile).
  * MIX is a full crossfade: 0 dry, 100 all wet. TAIL is handled by the engine (engine/effect.c).
- * Parameters (library human units): DECAY, WEAR, TONE, MIX, SIZE 0..100, TAIL OFF/ON.
+ * QUALITY STD (default) trims the tank (lofi.c, C1..C4) for less DSP; HQ is the full tank.
+ * Parameters (library human units): DECAY, WEAR, TONE, MIX, SIZE 0..100, TAIL OFF/ON, QUALITY STD/HQ.
  * No libm, no divide in the sample loop. Filter states under 1e-20 are zeroed once a block. */
 #include "../delay/delay.h"
 #define FROST_LOFI_WORDS 8192u                   /* ring words used (power of two) */
@@ -47,6 +48,7 @@ typedef struct {
     float zi[2];           /* image poles (mid, side) */
     float sp;              /* last half-rate side sample (full-rate interpolation) */
     float env,hz;          /* wet level follower, hiss low-pass */
+    float mw,mf,dmw,dmf;   /* wow and flutter now, and their ramps (QUALITY STD: LFOs every 16 steps) */
 } FrostLofi;
 void frost_lofi_reset(FrostLofi *s);
 float frost_lofi_sample(FrostLofi *s,float x,const float *p);

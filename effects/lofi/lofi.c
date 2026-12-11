@@ -46,6 +46,30 @@ typedef char LfModFits[(16u*6u/5u+3u<LF_MODX-2u)?1:-1];   /* LF_WOW x 1.2 + LF_F
 #define LF_DECR 0.56f              /* DECAY: 0.40 .. 0.96 */
 #define LF_HPF 70.0f               /* the loop's low cut */
 #define LF_DMUL 1.6f               /* the loop's damping sits this far above TONE (the output's low-pass) */
+/* QUALITY STD (2026-12-10): the same rate and ring as HQ (switching never cuts the tail), cuts
+ * one bit each (tools/shimmer_arm_bench.py --define LF_STD_CUTS=n measures them one by one;
+ * ARM emulator, mono block maximum against the full tank's 8,613: C1 about -470, C2 (alone)
+ * -138, C3 -874; all three 7,102 mono, 8,087 STEREO):
+ *  C1 wow and flutter move two lines, 1 (-wow -flutter) and 3 (-wow +flutter); lines 0 and 2
+ *     read whole samples. This pair keeps HQ's pitch wobble and STEREO width (0+3 halved the
+ *     width, 1+2 lost the wobble).
+ *  C2 symmetric saturation (no even part). Tried: the low cut in two lines instead of four
+ *     (or once on the input) saved ~100 more but left low notes ringing 4..8 dB louder.
+ *  C3 the LFOs and the wow's random walk once every 16 tank steps (once a 64-sample block),
+ *     ramped in between; counted on the tank pointer, so the sample entry matches the block's.
+ *     HQ uses it too (9 % less: 8,613 to 7,870 mono).
+ * Tried and dropped: the STEREO side held at the tank rate (no interpolation) saved under 50
+ * instructions and put the tank's images 25 dB up above 5.5 kHz (grainy). */
+#define LF_C1 1u
+#define LF_C2 2u
+#define LF_C3 4u
+#ifndef LF_STD_CUTS
+#define LF_STD_CUTS (LF_C1|LF_C2|LF_C3)
+#endif
+#ifndef LF_HQ_CUTS
+#define LF_HQ_CUTS LF_C3
+#endif
+#define LF_WALK16 0.0079715f       /* 1 - (1 - LF_WALK)^16: the walk's pole over 16 steps */
 #define LF_HPOLE(a) FROST_DR_POLE(a)                  /* a full-rate pole at half rate */
 #define LF_QPOLE(a) FROST_DR_POLE(FROST_DR_POLE(a))   /* a full-rate pole at quarter rate */
 
@@ -78,15 +102,20 @@ typedef struct { float dec,damp,tone,hpc,pre,post,asym,wow,flut,hiss,len[4]; } L
 /* The tape saturator: clipped cubic plus a little even part, back to unity for small signals. */
 static inline __attribute__((always_inline)) float lf_sat(float v,const LfK *k)
 {float s=k->pre*v;if(s>1.0f)s=1.0f;else if(s< -1.0f)s=-1.0f;return k->post*(s*(1.5f-0.5f*s*s)+k->asym*s*s);}
-/* One line's loop: DECAY, damping, low cut, saturation, then into its delay. */
-static inline __attribute__((always_inline)) void lf_line(int16_t *b,unsigned base,unsigned t,float v,float *lp,float *hp,const LfK *k)
-{*lp+=k->damp*(v-*lp);v=*lp;*hp+=k->hpc*(v-*hp);v-=*hp;lf_wr(b,base-t,lf_sat(v,k));}
+/* One line's loop: DECAY, damping, low cut, saturation, then into its delay. C2: no low cut
+ * here (it is on the input) and the symmetric saturator. */
+static inline __attribute__((always_inline)) void lf_line(int16_t *b,unsigned base,unsigned t,float v,float *lp,float *hp,const LfK *k,unsigned c2)
+{float q;*lp+=k->damp*(v-*lp);v=*lp;*hp+=k->hpc*(v-*hp);v-=*hp;
+ if(!c2){lf_wr(b,base-t,lf_sat(v,k));return;}
+ q=k->pre*v;if(q>1.0f)q=1.0f;else if(q< -1.0f)q=-1.0f;lf_wr(b,base-t,k->post*q*(1.5f-0.5f*q*q));}
 
 FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
     FrostLofi *s=(FrostLofi *)state;FrostDelay *m=s->ring;unsigned i;LfK k;
     const float q=p[0]*0.01f,wear=p[1]*0.01f,mix=p[3]*0.01f,size=0.55f+0.0045f*p[4];
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
+    const unsigned cut=p[6]>0.5f?LF_HQ_CUTS:LF_STD_CUTS;   /* QUALITY: 0 STD, 1 HQ */
+    const unsigned c1=cut&LF_C1,c2=cut&LF_C2,c3=cut&LF_C3;
     const float ain=LF_HPOLE(frost_onepole(3800.0f)),img=LF_HPOLE(frost_onepole(5000.0f)),hhz=LF_QPOLE(frost_onepole(3000.0f));
     (void)p_start;
     k.dec=0.40f+LF_DECR*q*(2.0f-q);                     /* 0.40 .. 0.96, most of the knob long */
@@ -97,6 +126,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(void *state,const
     k.wow=LF_WOW*wear;k.flut=LF_FLUT*wear;
     k.hiss=wear>0.3f?LF_HISS*(wear-0.3f)*(1.0f/0.7f):0.0f;
     k.len[0]=size*(float)LF_L0;k.len[1]=size*(float)LF_L1;k.len[2]=size*(float)LF_L2;k.len[3]=size*(float)LF_L3;
+    {const unsigned il0=(unsigned)(k.len[0]+0.5f),il2=(unsigned)(k.len[2]+0.5f);   /* C1: whole-sample reads */
     /* After a reset the ring holds another effect's words: clear it in pieces over the first
      * 1,024 samples (16 blocks, 23 ms), silent wet meanwhile. */
     if(s->clear<LF_CLEAR){
@@ -111,7 +141,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(void *state,const
     {int16_t *b=m->line.pcm;FrostDelayRate rt=m->rate;unsigned t=s->n,ph=s->ph,r=s->rng,sq=frost_side_pos;
      float tm=s->to[0],ts=s->to[1],za0=s->za[0],za1=s->za[1],uh=s->uh,ol=s->ol,sl=s->sl,zm=s->zi[0],zs=s->zi[1],sp=s->sp,env=s->env,hz=s->hz,walk=s->walk;
      float lp0=s->lp[0],lp1=s->lp[1],lp2=s->lp[2],lp3=s->lp[3],hp0=s->hp[0],hp1=s->hp[1],hp2=s->hp[2],hp3=s->hp[3];
-     float *sd=frost_side;
+     float *sd=frost_side,mw=s->mw,mf=s->mf,dmw=s->dmw,dmf=s->dmf;
     for(i=0;i<n;++i){
         float u=0.0f,wet=0.0f,xi=x[i],sv=sp;unsigned odd=frost_dr_in(&rt,xi,&u);
         if(odd){
@@ -120,20 +150,32 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(void *state,const
             if(ph){
                 float in,w,f,d0,d1,d2,d3,a,bb,c,e,o,os;
                 /* wow (wandering) and flutter */
-                w=lf_tri(&s->lfo[0],&s->lfo[1],LF_WOW_STEP);f=lf_tri(&s->lfo[2],&s->lfo[3],LF_FLUT_STEP);
-                walk+=LF_WALK*((float)(int32_t)lf_xs(&r)*(1.0f/2147483648.0f)-walk);
-                a=0.8f*w+LF_WALKG*walk;if(a>1.2f)a=1.2f;else if(a< -1.2f)a=-1.2f;
-                w=k.wow*a;f*=k.flut;
+                if(c3){
+                    if(!(t&15u)){   /* C3: where the LFOs will be 16 steps on; ramp there */
+                        float tw=lf_tri(&s->lfo[0],&s->lfo[1],16.0f*LF_WOW_STEP),tf=lf_tri(&s->lfo[2],&s->lfo[3],16.0f*LF_FLUT_STEP);
+                        walk+=LF_WALK16*((float)(int32_t)lf_xs(&r)*(1.0f/2147483648.0f)-walk);
+                        tw=0.8f*tw+LF_WALKG*walk;if(tw>1.2f)tw=1.2f;else if(tw< -1.2f)tw=-1.2f;
+                        dmw=(tw-mw)*(1.0f/16.0f);dmf=(tf-mf)*(1.0f/16.0f);
+                    }
+                    mw+=dmw;mf+=dmf;w=k.wow*mw;f=k.flut*mf;
+                }
+                else{
+                    w=lf_tri(&s->lfo[0],&s->lfo[1],LF_WOW_STEP);f=lf_tri(&s->lfo[2],&s->lfo[3],LF_FLUT_STEP);
+                    walk+=LF_WALK*((float)(int32_t)lf_xs(&r)*(1.0f/2147483648.0f)-walk);
+                    a=0.8f*w+LF_WALKG*walk;if(a>1.2f)a=1.2f;else if(a< -1.2f)a=-1.2f;
+                    mw=a;mf=f;w=k.wow*a;f*=k.flut;
+                }
                 in=lf_ap(b,LB_I1,t,LF_I1,0.5f*(uh+u),0.65f);
                 in=lf_ap(b,LB_I2,t,LF_I2,in,-0.60f);
-                d0=lf_rdf(b,LB_0,t,k.len[0]+w+f);d1=lf_rdf(b,LB_1,t,k.len[1]-w);
-                d2=lf_rdf(b,LB_2,t,k.len[2]+w-f);d3=lf_rdf(b,LB_3,t,k.len[3]-w+f);
+                d3=lf_rdf(b,LB_3,t,k.len[3]-w+f);
+                if(c1){d0=lf_rd(b,LB_0+il0-t);d1=lf_rdf(b,LB_1,t,k.len[1]-w-f);d2=lf_rd(b,LB_2+il2-t);}
+                else{d0=lf_rdf(b,LB_0,t,k.len[0]+w+f);d1=lf_rdf(b,LB_1,t,k.len[1]-w);d2=lf_rdf(b,LB_2,t,k.len[2]+w-f);}
                 /* Hadamard 4x4, scale 0.5 (orthogonal) */
                 a=d0+d1;bb=d0-d1;c=d2+d3;e=d2-d3;
-                lf_line(b,LB_0,t,k.dec*0.5f*(a+c)+in,&lp0,&hp0,&k);
-                lf_line(b,LB_1,t,k.dec*0.5f*(bb+e)-in,&lp1,&hp1,&k);
-                lf_line(b,LB_2,t,k.dec*0.5f*(a-c)+in,&lp2,&hp2,&k);
-                lf_line(b,LB_3,t,k.dec*0.5f*(bb-e)-in,&lp3,&hp3,&k);
+                lf_line(b,LB_0,t,k.dec*0.5f*(a+c)+in,&lp0,&hp0,&k,c2);
+                lf_line(b,LB_1,t,k.dec*0.5f*(bb+e)-in,&lp1,&hp1,&k,c2);
+                lf_line(b,LB_2,t,k.dec*0.5f*(a-c)+in,&lp2,&hp2,&k,c2);
+                lf_line(b,LB_3,t,k.dec*0.5f*(bb-e)-in,&lp3,&hp3,&k,c2);
                 ++t;
                 /* out through TONE (the tape's dark top), mid and side alike */
                 tm+=k.tone*(LF_OUTG*0.25f*(bb+e)-tm);o=tm;    /* d0 - d1 + d2 - d3 */
@@ -163,7 +205,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(void *state,const
     for(i=0;i<3u;++i)rt.a[i]=lf_flush(rt.a[i]);
     m->rate=rt;s->n=t;s->ph=ph;s->rng=r;s->za[0]=za0;s->za[1]=za1;s->uh=uh;s->ol=ol;s->sl=sl;s->zi[0]=zm;s->zi[1]=zs;
     s->to[0]=tm;s->to[1]=ts;s->sp=sp;s->env=env;s->hz=hz;s->walk=walk;
-    s->lp[0]=lp0;s->lp[1]=lp1;s->lp[2]=lp2;s->lp[3]=lp3;s->hp[0]=hp0;s->hp[1]=hp1;s->hp[2]=hp2;s->hp[3]=hp3;}
+    s->lp[0]=lp0;s->lp[1]=lp1;s->lp[2]=lp2;s->lp[3]=lp3;s->hp[0]=hp0;s->hp[1]=hp1;s->hp[2]=hp2;s->hp[3]=hp3;
+    s->mw=mw;s->mf=mf;s->dmw=dmw;s->dmf=dmf;}}
 }
 FROST_NOINLINE FROST_OVL(lofi) float frost_lofi_sample(FrostLofi *s,float x,const float *p)
 {float y;frost_lofi_block(s,&x,&y,1u,p,0);return y;}

@@ -1013,7 +1013,8 @@ FROST_AUDIO_RAM static unsigned frost_tail_on(const FrostInstance *s,const Frost
     switch(s->type){
     case FROST_TAPE:return s->target[6]>=0.5f;   /* TAIL, then QUALITY */
     case FROST_VERBITY2:return s->target[4]>=0.5f;   /* TAIL, then QUALITY */
-    case FROST_DD3:case FROST_DM2:case FROST_RV6:case FROST_SPRING:case FROST_PINGPONG:case FROST_LOFI:
+    case FROST_LOFI:return s->target[5]>=0.5f;       /* TAIL, then QUALITY */
+    case FROST_DD3:case FROST_DM2:case FROST_RV6:case FROST_SPRING:case FROST_PINGPONG:
         return d->parameter_count && s->target[d->parameter_count-1u]>=0.5f;
     default:return 0;
     }

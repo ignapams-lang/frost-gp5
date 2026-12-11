@@ -568,7 +568,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | REVERB | **1 DECAY** (0–100); **2 TONE** (0–100); **3 MIX** (0–100); **4 QUALITY** (STD / HQ) |
 | FREEZE | **1 HOLD** (OFF / ON); **2 RISE** (0–100); **3 FALL** (0–100); **4 TONE** (0–100); **5 LEVEL** (0–100); **6 FOOT** (BYPASS / LATCH / MOMENT); **7 STACK** (OFF / ON) |
 | REVERSE | **1 TIME** (100–700 ms); **2 SHAPE** (0–100); **3 MIX** (0–100); **4 TONE** (0–100); **5 QUALITY** (STD / HQ) |
-| LOFI | **1 DECAY** (0–100); **2 WEAR** (0–100); **3 TONE** (0–100); **4 MIX** (0–100); **5 SIZE** (0–100); **6 TAIL** (OFF / ON) |
+| LOFI | **1 DECAY** (0–100); **2 WEAR** (0–100); **3 TONE** (0–100); **4 MIX** (0–100); **5 SIZE** (0–100); **6 TAIL** (OFF / ON); **7 QUALITY** (STD / HQ) |
 | VERBITY2 | **1 SIZE** (0–100); **2 DECAY** (0–100); **3 TONE** (0–100); **4 MIX** (0–100); **5 TAIL** (OFF / ON); **6 QUALITY** (HQ / STD) |
 
 ### Modulation

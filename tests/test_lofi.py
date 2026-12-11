@@ -28,9 +28,9 @@ class LofiTests(unittest.TestCase):
         (c.ne_render_lofi_block if block else c.ne_render)(a,b,len(x))
         y=list(b);self.assertTrue(all(math.isfinite(v) and abs(v)<=8.0 for v in y));return y
     def test_registry(self):
-        c=self.c;self.assertEqual(c.lib_name(LOFI),b'LOFI');self.assertEqual(c.lib_parameter_count(LOFI),6)
-        self.assertEqual([c.lib_parameter_name(LOFI,p) for p in range(6)],[b'DECAY',b'WEAR',b'TONE',b'MIX',b'SIZE',b'TAIL'])
-        self.assertEqual([c.lib_bound(LOFI,p,2) for p in range(6)],[55.,45.,45.,35.,70.,0.])
+        c=self.c;self.assertEqual(c.lib_name(LOFI),b'LOFI');self.assertEqual(c.lib_parameter_count(LOFI),7)
+        self.assertEqual([c.lib_parameter_name(LOFI,p) for p in range(7)],[b'DECAY',b'WEAR',b'TONE',b'MIX',b'SIZE',b'TAIL',b'QUALITY'])
+        self.assertEqual([c.lib_bound(LOFI,p,2) for p in range(7)],[55.,45.,45.,35.,70.,0.,0.])   # QUALITY STD by default
         self.assertEqual(c.lib_workspace(LOFI),c.lib_workspace(TAPE))      # the delay ring, one delay per chain
         self.assertEqual(c.lib_category(LOFI),c.lib_category(RV6))         # REVERB
     def test_dry_while_the_ring_clears_then_reverb(self):
@@ -49,7 +49,8 @@ class LofiTests(unittest.TestCase):
         """Loud pulses at DECAY 100, WEAR 100: the saturator holds the loop, which cannot
         self-oscillate; the tail and its hiss end in exact zero, with no DC left behind."""
         x=[.9 if (i//60)%2 else -.9 for i in range(20000)]+[0.]*int(16*FS)
-        for p in ({0:100.,1:100.,2:100.,3:100.,4:100.},{0:100.,1:0.,2:100.,3:100.,4:100.},{0:100.,1:100.,2:0.,3:100.,4:0.}):
+        for p in ({0:100.,1:100.,2:100.,3:100.,4:100.},{0:100.,1:0.,2:100.,3:100.,4:100.},{0:100.,1:100.,2:0.,3:100.,4:0.},
+                  {0:100.,1:100.,2:100.,3:100.,4:100.,6:1.},{0:100.,1:100.,2:0.,3:100.,4:0.,6:1.}):
             y=self.render(x,p)
             self.assertLess(max(abs(v) for v in y),2.0,p)
             self.assertEqual(max(abs(v) for v in y[-2*FS:]),0.,p)
@@ -78,9 +79,28 @@ class LofiTests(unittest.TestCase):
         self.assertGreater(rms(side[CLEAR+FS:]),.3*rms(mid[CLEAR+FS:]))
     def test_block_entry_matches_the_sample_entry(self):
         x=[.4*math.sin(2*math.pi*196*i/FS)*(1 if (i//9000)%2==0 else 0) for i in range(30000)]
-        p={0:80.,1:70.,2:30.,4:50.}
-        a,b=self.render(x,p,True),self.render(x,p,False)
-        self.assertLess(max(abs(u-v) for u,v in zip(a,b)),1e-4)
+        for q in (0.,1.):
+            p={0:80.,1:70.,2:30.,4:50.,6:q}
+            a,b=self.render(x,p,True),self.render(x,p,False)
+            self.assertLess(max(abs(u-v) for u,v in zip(a,b)),1e-4,q)
+    def test_std_and_hq_tails_match(self):
+        """STD trims the tank, not the sound: the tail about as loud and as long as HQ's."""
+        x=[0.]*CLEAR+chord(int(.5*FS))+[0.]*int(3*FS)
+        for d in (55.,90.):
+            hq=self.render(x,{0:d,3:100.,6:1.});std=self.render(x,{0:d,3:100.,6:0.})
+            for k in range(4):
+                seg=slice(CLEAR+int((.5+.5*k)*FS),CLEAR+int((1+.5*k)*FS))
+                g=20*math.log10((rms(std[seg])+1e-12)/(rms(hq[seg])+1e-12))
+                self.assertLess(abs(g),3.,(d,k))
+    def test_quality_change_keeps_the_tail(self):
+        """Same rate and ring: switching QUALITY while the tail rings does not cut it."""
+        c=self.c;x=[0.]*CLEAR+chord(FS//2)+[0.]*FS
+        c.ne_reset(LOFI);c.ne_set(0,80.);c.ne_set(3,100.)
+        a=(ct.c_float*len(x))(*x);b=(ct.c_float*len(x))()
+        h=CLEAR+FS//2+FS//8;c.ne_render_lofi_block(a,b,h);c.ne_set(6,1.)
+        c.ne_render_lofi_block(ct.cast(ct.byref(a,4*h),ct.POINTER(ct.c_float)),ct.cast(ct.byref(b,4*h),ct.POINTER(ct.c_float)),len(x)-h)
+        y=list(b);before=rms(y[h-2048:h]);after=rms(y[h:h+2048])
+        self.assertGreater(after,.5*before);self.assertLess(after,2*before)
 class LofiChain(unittest.TestCase):
     """TAIL through the real chain (engine/effect.c frost_tail_on): ON keeps the tail ringing
     after the slot is switched off, OFF fades it out."""

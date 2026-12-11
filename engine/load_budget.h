@@ -155,10 +155,11 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * Not yet measured on the pedal. */
      32700,
      /* 72 LOFI (effects/lofi): delay workspace ring, four-line FDN at quarter rate. ARM emulator
-      * (tools/shimmer_arm_bench.py, 2026-12-10) block maximum 8,546 instructions in MONO (1.034 x
-      * TAPE), 9,530 in STEREO (1.153) against TAPE's 8,266 = 28,200 cycles; the STEREO figure is
-      * kept (as SHIMMER's). Not yet measured on the pedal. */
-     32600,
+      * (tools/shimmer_arm_bench.py, 2026-12-10), STEREO block maximum (as SHIMMER's) against
+      * TAPE's 8,266 = 28,200 cycles: QUALITY STD (the default, the table's value) 8,087 = 27,600;
+      * HQ 8,855 = 30,300 (frost_load_lofi_quality). Before QUALITY: 9,530 = 32,600.
+      * Not yet measured on the pedal. */
+     27600,
      /* 73 VERBITY2 (effects/verbity2): Airwindows Verbity2 port, five serial
       * 5x5 Householder groups at half rate on the delay ring. By QUALITY see
       * frost_load_verbity2_quality (0 = HQ 22,050 Hz core, the table's value;
@@ -228,11 +229,16 @@ static const uint32_t frost_load_tape_quality[2] FROST_XDATA={28200,19500};
  * STD 17,570 instructions against TAPE's 8,317 = 28,200 cycles, so
  * STD = 28,200 x 17,570 / 8,317 = 59,573, rounded up. NOT pedal-measured. */
 static const uint32_t frost_load_verbity2_quality[2] FROST_XDATA={107500,59600};
+/* LOFI by QUALITY 0 = STD (C1..C3 in effects/lofi/lofi.c), 1 = HQ (the full tank, LFOs every 16
+ * steps). ARM emulator (tools/shimmer_arm_bench.py, 2026-12-10), STEREO block maximum (the
+ * dearer output, as the table's value): STD 8,087, HQ 8,855 (mono 7,102 / 7,870) against TAPE's 8,266 = 28,200
+ * cycles. NOT pedal-measured. */
+static const uint32_t frost_load_lofi_quality[2] FROST_XDATA={27600,30300};
 #define FROST_LOAD_MODE_UNKNOWN 255u
 /* The parameter whose value changes a block's cost: SPACE MODE (3), NAM
- * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3), REVERSE QUALITY (4), TAPE QUALITY (7), VERBITY2 QUALITY (5). */
+ * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3), REVERSE QUALITY (4), TAPE QUALITY (7), VERBITY2 QUALITY (5), LOFI QUALITY (6). */
 static inline unsigned frost_load_mode_param(unsigned type)
-{ return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_FCM || type==FROST_SHIMMER?6u:type==FROST_REVERSE?4u:type==FROST_VERBITY2?5u:type==FROST_TAPE?7u:FROST_LOAD_MODE_UNKNOWN; }
+{ return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_FCM || type==FROST_SHIMMER?6u:type==FROST_REVERSE?4u:type==FROST_VERBITY2?5u:type==FROST_LOFI?6u:type==FROST_TAPE?7u:FROST_LOAD_MODE_UNKNOWN; }
 /* The overlay firmware fills these once in fw_init. Keep the original flash
  * tables and estimator placement intact; only the command-path reads move. */
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
@@ -244,6 +250,7 @@ static uint32_t frost_load_reverb_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_reverse_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_tape_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_verbity2_ram[2] FROST_RAM_TAIL;
+static uint32_t frost_load_lofi_ram[2] FROST_RAM_TAIL;
 #endif
 /* Cost of type at mode (FROST_LOAD_MODE_UNKNOWN or out of range = the table's default). In
  * the estimator's section (LARGE, with the route-write path): outlining in DSP
@@ -251,9 +258,9 @@ static uint32_t frost_load_verbity2_ram[2] FROST_RAM_TAIL;
 FROST_LARGE_ONLY static inline uint32_t frost_load_mode_cost(unsigned type,unsigned mode)
 {
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
-    return type==FROST_RV6 && mode<5u?frost_load_rv6_ram[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_ram[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_ram[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_ram[mode]:type==FROST_REVERSE && mode<2u?frost_load_reverse_ram[mode]:type==FROST_TAPE && mode<2u?frost_load_tape_ram[mode]:type==FROST_VERBITY2 && mode<2u?frost_load_verbity2_ram[mode]:frost_load_cost_ram[type];
+    return type==FROST_RV6 && mode<5u?frost_load_rv6_ram[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_ram[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_ram[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_ram[mode]:type==FROST_REVERSE && mode<2u?frost_load_reverse_ram[mode]:type==FROST_TAPE && mode<2u?frost_load_tape_ram[mode]:type==FROST_VERBITY2 && mode<2u?frost_load_verbity2_ram[mode]:type==FROST_LOFI && mode<2u?frost_load_lofi_ram[mode]:frost_load_cost_ram[type];
 #else
-    return type==FROST_RV6 && mode<5u?frost_load_rv6_mode[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_quality[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_quality[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_quality[mode]:type==FROST_REVERSE && mode<2u?frost_load_reverse_quality[mode]:type==FROST_TAPE && mode<2u?frost_load_tape_quality[mode]:type==FROST_VERBITY2 && mode<2u?frost_load_verbity2_quality[mode]:frost_load_cost[type];
+    return type==FROST_RV6 && mode<5u?frost_load_rv6_mode[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_quality[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_quality[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_quality[mode]:type==FROST_REVERSE && mode<2u?frost_load_reverse_quality[mode]:type==FROST_TAPE && mode<2u?frost_load_tape_quality[mode]:type==FROST_VERBITY2 && mode<2u?frost_load_verbity2_quality[mode]:type==FROST_LOFI && mode<2u?frost_load_lofi_quality[mode]:frost_load_cost[type];
 #endif
 }
 /* modes[i]: SPACE MODE / NAM or SHIMMER QUALITY of slot i (FROST_LOAD_MODE_UNKNOWN = the default cost); may be NULL. */

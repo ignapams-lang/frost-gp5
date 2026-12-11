@@ -20,29 +20,37 @@ SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.,0.)),('TAPE long, full'
           ('SHIMMER HQ',1,(60.,50.,35.,50.,80.,0.,1.)),('SHIMMER HQ full',1,(100.,100.,100.,100.,100.,0.,1.)),('SHIMMER HQ stereo',2,(60.,50.,35.,50.,80.,0.,1.)),
           ('REVERSE default',3,(400.,75.,50.,60.,0.)),('REVERSE long, full',3,(700.,100.,100.,100.,0.)),
           ('REVERSE HQ',3,(400.,75.,50.,60.,1.)),('REVERSE HQ long, full',3,(700.,100.,100.,100.,1.)),
-          ('LOFI default',4,(55.,45.,45.,35.,70.,0.)),('LOFI full',4,(100.,100.,100.,100.,100.,0.)),('LOFI stereo',5,(55.,45.,45.,35.,70.,0.)),('LOFI stereo full',5,(100.,100.,100.,100.,100.,0.))]
-def compile_tree(tc,out):
-    out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD)
+          ('LOFI default',4,(55.,45.,45.,35.,70.,0.,0.)),('LOFI full',4,(100.,100.,100.,100.,100.,0.,0.)),('LOFI stereo',5,(55.,45.,45.,35.,70.,0.,0.)),('LOFI stereo full',5,(100.,100.,100.,100.,100.,0.,0.)),
+          ('LOFI HQ',4,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ full',4,(100.,100.,100.,100.,100.,0.,1.)),('LOFI HQ stereo',5,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ stereo full',5,(100.,100.,100.,100.,100.,0.,1.))]
+def compile_tree(tc,out,defs=()):
+    out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD);defs=['-D'+d for d in defs]
     bench=pab.wsl_path(ROOT/'tools/shimmer_arm_bench.c');inc=pab.wsl_path(ROOT)
-    pab.tool(tc,'arm-none-eabi-gcc',pab.FLAGS+['-I'+inc,'-c',bench,'-o',pab.wsl_path(out/'bench.o')])
-    pab.tool(tc,'arm-none-eabi-gcc',pab.FLAGS+['-I'+inc,'-T',pab.wsl_path(out/'bench.ld'),bench,'-lgcc','-o',pab.wsl_path(out/'bench.elf')])
+    pab.tool(tc,'arm-none-eabi-gcc',pab.FLAGS+defs+['-I'+inc,'-c',bench,'-o',pab.wsl_path(out/'bench.o')])
+    pab.tool(tc,'arm-none-eabi-gcc',pab.FLAGS+defs+['-I'+inc,'-T',pab.wsl_path(out/'bench.ld'),bench,'-lgcc','-o',pab.wsl_path(out/'bench.elf')])
     sizes={}
     for line in pab.tool(tc,'arm-none-eabi-objdump',['-h',pab.wsl_path(out/'bench.o')]).splitlines():
         f=line.split()
         if len(f)>3 and f[1].startswith('.ovl.'):
             m=f[1][5:].split('.')[0];sizes[m]=sizes.get(m,0)+int(f[2],16)
     return out/'bench.elf',sizes
-def measure(elf,blocks=1400):
+def measure(elf,blocks=1400,only=''):
     e=pab.Emu(elf);res={}
     for name,k,p in SETTINGS:
+        if not name.startswith(only) and not name.startswith('TAPE default'):continue
         e.u.mem_write(e.sym['bench_p'],struct.pack('<8f',*(list(p)+[0.]*8)[:8]));e.call('bench_reset',k)
         counts=[(e.call('bench_fill',0 if b<20 else 2),e.call('bench_block',k))[1] for b in range(blocks)]
         s=counts[40:];res[name]=dict(mean=round(sum(s)/len(s)),p99=sorted(s)[int(.99*len(s))],max=max(s))
     return res
 def main():
     a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('--toolchain',required=True);a.add_argument('--json');o=a.parse_args()
-    elf,sizes=compile_tree(o.toolchain,ROOT/'build/shimmer/arm');r=measure(elf)
+    a.add_argument('--toolchain',required=True);a.add_argument('--json')
+    a.add_argument('--define',action='append',default=[],help='extra -D for the bench build (e.g. LF_STD_CUTS=1)')
+    a.add_argument('--only',default='',help='measure only the settings whose name starts with this (and TAPE default)');o=a.parse_args()
+    elf,sizes=compile_tree(o.toolchain,ROOT/'build/shimmer/arm',o.define);r=measure(elf,only=o.only)
+    if o.only:
+        for name in r:print('%-20s instructions/block mean %6d  p99 %6d  max %6d'%(name,r[name]['mean'],r[name]['p99'],r[name]['max']))
+        for m in sorted(sizes):print('overlay %-8s %5d bytes'%(m,sizes[m]))
+        return
     for name,_,_ in SETTINGS:print('%-20s instructions/block mean %6d  p99 %6d  max %6d'%(name,r[name]['mean'],r[name]['p99'],r[name]['max']))
     t,s=r['TAPE default']['max'],r['SHIMMER default']['max']
     print('SHIMMER/TAPE max ratio %.3f'%(s/t))

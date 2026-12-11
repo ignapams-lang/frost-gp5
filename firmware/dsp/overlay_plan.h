@@ -25,6 +25,7 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD __attribute__((aligned(8))) void fros
     for(i=0;i<2u;++i)frost_load_reverse_ram[i]=((const volatile uint32_t *)frost_load_reverse_quality)[i];
     for(i=0;i<2u;++i)frost_load_tape_ram[i]=((const volatile uint32_t *)frost_load_tape_quality)[i];
     for(i=0;i<2u;++i)frost_load_verbity2_ram[i]=((const volatile uint32_t *)frost_load_verbity2_quality)[i];
+    for(i=0;i<2u;++i)frost_load_lofi_ram[i]=((const volatile uint32_t *)frost_load_lofi_quality)[i];
 #endif
     frost_ovl_loaded_inv=0;
 }

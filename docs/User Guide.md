@@ -343,8 +343,10 @@ the reverb (100 = reverb only) and **SIZE** how big the room is. With **TAIL**
 ON the reverb rings out when you switch the slot off. With a STEREO output the
 reverb is wide, and left plus right still adds up to the mono sound. It uses
 the delay memory, so it cannot share a chain with a delay, SHIMMER, FREEZE or
-REVERSE; it costs about as much DSP as TAPE (a little more in STEREO). It
-starts about 23 ms after you switch it on (it clears its memory first).
+REVERSE. **QUALITY** STD (the default) trims the tank for less DSP (about the
+same as TAPE); HQ is the full tank (about 1.1 TAPE). They sound almost the
+same, and switching keeps the tail ringing. It starts about 23 ms after you
+switch it on (it clears its memory first).
 
 ### Verbity2
 
