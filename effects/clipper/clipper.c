@@ -18,7 +18,14 @@ FROST_HOT FROST_NOINLINE FROST_OVL(clipper) void frost_clipper_block(void *state
     const unsigned type=p[3]>1.5f?2u:p[3]>0.5f?1u:0u;        /* TYPE: 0 TANH, 1 CLIP, 2 HEAVY */
     const float drive=frost_exp2(p[0]*0.06f)*(type==2u?4.0f:1.0f),   /* 1..64 (HEAVY 4..256) */
         knee=type==0u?1.0f:0.66666667f,                       /* the cubic knee's small-signal slope is 1.5 */
-        makeup=0.5f+0.5f/drive,                               /* unity when clean, -6 dB fully clipped */
+#ifdef CL_RAW
+        makeup=1.0f,
+#else
+        /* Loudness makeup, fitted per TYPE on a dry guitar (2026-12-11; build with -DCL_RAW to
+         * refit): the output starts near the guitar's level at DRIVE 0 and rises about 12 dB to
+         * DRIVE 100, the three TYPEs alike within ~3 dB (HEAVY came out 11 dB louder before). */
+        makeup=frost_exp2(0.16609640f*(type==0u?0.454f-0.1517f*p[0]:type==1u?-0.128f-0.1626f*p[0]:-21.908f+0.0514f*p[0])),
+#endif
         bias=type==0u?0.25f:0.0f,                             /* TANH: offset and a softer negative half: even harmonics */
         a_hp=frost_onepole(type==2u?180.0f:30.0f),            /* HEAVY: tight low end before the gain */
         a_tone=frost_onepole(frost_clampf(1500.0f*frost_exp2(p[1]*0.03f),1500.0f,12000.0f)),
