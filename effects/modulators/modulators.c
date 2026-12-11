@@ -97,8 +97,11 @@ static float bbd_filter(FrostModState *s,float v,float hz)
 FROST_HOT FROST_NOINLINE FROST_LARGE_ONLY float frost_ce2_sample(FrostModState *s,float x,const float *p)
 {
     float wet=bbd_filter(s,ring_read(s,MS(5.5f+3.5f*p[1]*0.01f*frost_triangle01(s->phase))),6500.0f);
+    /* MIX (2026-12-11): 50 is the old fixed blend, 0.55 x (dry + wet) (stored
+     * presets without MIX load its initial 50); 0 dry at unity, 100 wet only. */
+    const float m=p[2]*0.01f;
     ring_write(s,x);s->phase=frost_phase_advance(s->phase,p[0]);
-    return 0.55f*(x+wet);
+    return (1.0f-m)*(1.0f+0.2f*m)*x+m*(1.2f-0.2f*m)*wet;
 }
 #include "../../engine/overlay_far_on.h"
 #ifdef FROST_OVERLAYS
