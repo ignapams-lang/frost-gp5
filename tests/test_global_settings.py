@@ -135,6 +135,30 @@ class GlobalSettingsTests(unittest.TestCase):
         c.ge_reboot();self.settle();self.blocks(8);self.settle();self.blocks(8)
         self.assertEqual([c.ge_global(i) for i in range(6)],[-6,75,1,1,0,0]);self.assertEqual(c.ge_backlight(),1)
         self.assertEqual(c.ge_dsp_global(3),-60);self.assertEqual(c.ge_dsp_global(1),1)
+    def test_output_mode_cycles_three_ways_persists_and_loads_old_records(self):
+        """AUDIO -> OUTPUT MODE: MONO -> STEREO -> BALANCED wraps in both directions and
+        prints BALANCED; BALANCED reaches the DSP as bit 2 with bit 0 clear, survives a
+        restart, and records written with the older values 0 (MONO) and 1 (STEREO) still
+        load unchanged."""
+        c=self.lib;c.ge_out_mode_text.restype=ct.c_char_p
+        c.ge_files_get.argtypes=[ct.POINTER(ct.c_uint8)];c.ge_files_set.argtypes=[ct.POINTER(ct.c_uint8)]
+        self.assertEqual((c.ge_global(2),c.ge_out_mode_text()),(0,b'MONO'))
+        self.open_settings();self.go_row(OUT_MODE);c.ge_press();self.assertEqual(c.ge_view(),SVALUE)
+        for mode,label in ((1,b'STEREO'),(2,b'BALANCED'),(0,b'MONO')):
+            c.ge_turn(1);self.assertEqual(c.ge_global(2),mode);self.assertEqual(c.ge_out_mode_text(),label)
+        c.ge_turn(-1);self.assertEqual((c.ge_global(2),c.ge_out_mode_text()),(2,b'BALANCED'))   # wraps the other way
+        c.ge_press();self.assertEqual(c.ge_view(),SETTINGS)
+        self.leave();self.blocks(8);self.settle();self.blocks(8)
+        self.assertEqual(c.ge_global(2),2);self.assertEqual(c.ge_dsp_global(2),4)   # balanced bit, stereo bit clear
+        c.ge_reboot();self.settle();self.blocks(8);self.settle();self.blocks(8)
+        self.assertEqual(c.ge_global(2),2);self.assertEqual(c.ge_dsp_global(2),4)
+        for old,label in ((1,b'STEREO'),(0,b'MONO')):   # a record saved with the older value loads unchanged
+            self.open_settings();self.set_value(OUT_MODE,(old-c.ge_global(2))%3);self.leave()
+            image=(ct.c_uint8*c.ge_files_size())();c.ge_files_get(image);saved=bytes(image)
+            self.open_settings();self.set_value(OUT_MODE,(2-old)%3);self.leave()
+            self.assertEqual(c.ge_global(2),2)
+            restored=(ct.c_uint8*len(saved))(*saved);c.ge_files_set(restored);c.ge_reboot();self.settle()
+            self.assertEqual((c.ge_global(2),c.ge_out_mode_text()),(old,label))
     def test_cab_override_bypasses_ir_and_returns(self):
         c=self.lib;self.assertEqual(c.ge_actual_type(3),3)                   # default chain holds an IR
         self.open_settings();self.set_value(CAB,1);self.leave();self.blocks(8);self.settle();self.blocks(8)

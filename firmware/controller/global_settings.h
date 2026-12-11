@@ -28,7 +28,7 @@ typedef struct {
     int eq_db[3];                    /* output BASS/MIDDLE/TREBLE, -12..12 dB */
     int in_gain_db;                  /* -20..+20 */
     unsigned out_level;              /* 0..100 % */
-    unsigned out_mode;               /* 0 mono, 1 stereo */
+    unsigned out_mode;               /* 0 mono, 1 stereo, 2 balanced (mono signal inverted on the right output) */
     unsigned cab_override;           /* 0 off, 1 on: every IR block bypassed */
     unsigned brightness;             /* 0..100 %, steps of 10 */
     unsigned home;                   /* HOME_* */
@@ -60,12 +60,12 @@ static unsigned midi_tap_tempo=255u,midi_tap_note=255u,midi_tap_target=255u;
 static unsigned tap_tempo_on(void){return midi_tap_tempo<=1u?midi_tap_tempo:globals.tap_tempo;}
 static unsigned tap_note_now(void){return midi_tap_note<=2u?midi_tap_note:globals.tap_note;}
 static unsigned tap_target_now(void){return midi_tap_target<=1u?midi_tap_target:globals.tap_target;}
-static unsigned global_output_flags(void){return globals.out_mode | (midi_bypass?FROST_GLOBAL_BYPASS:0u);}
+static unsigned global_output_flags(void){return (globals.out_mode==2u?FROST_GLOBAL_BALANCED:(globals.out_mode&1u)) | (midi_bypass?FROST_GLOBAL_BYPASS:0u);}
 void gp5_backlight_duty(unsigned percent);
 static void globals_defaults(FrostGlobals *g)
 {g->eq_db[0]=g->eq_db[1]=g->eq_db[2]=0;g->in_gain_db=0;g->out_level=100;g->out_mode=0;g->cab_override=0;g->brightness=100;g->home=HOME_CHAIN;g->last_preset=255;g->tuner_ref=440;g->foot_hold=0;g->factory_state=0;g->tap_note=0;g->tempo_light=1;g->tap_tempo=0;g->tap_target=0;g->footswitch_ctl=0;g->direct_monitor=1;g->bluetooth=1;g->led_on=FROST_LED_ON_EFFECT;g->led_off=FROST_LED_OFF_DARK;g->chain_size=1u;g->list_mode=LIST_PRESETS;}
 static int globals_valid(const FrostGlobals *g)
-{return g->eq_db[0]>=-12 && g->eq_db[0]<=12 && g->eq_db[1]>=-12 && g->eq_db[1]<=12 && g->eq_db[2]>=-12 && g->eq_db[2]<=12 && g->in_gain_db>=-20 && g->in_gain_db<=20 && g->out_level<=100 && g->out_mode<=1 && g->cab_override<=1 &&
+{return g->eq_db[0]>=-12 && g->eq_db[0]<=12 && g->eq_db[1]>=-12 && g->eq_db[1]<=12 && g->eq_db[2]>=-12 && g->eq_db[2]<=12 && g->in_gain_db>=-20 && g->in_gain_db<=20 && g->out_level<=100 && g->out_mode<=2 && g->cab_override<=1 &&
         g->brightness<=100 && g->brightness%10u==0 && g->home<HOMES && g->foot_hold<=1u && (g->last_preset<FROST_PRESETS || g->last_preset==255) && g->tuner_ref>=425u && g->tuner_ref<=450u && g->tap_note<=2u && g->tempo_light<=1u && g->tap_tempo<=1u && g->tap_target<=1u && g->footswitch_ctl<=1u && g->direct_monitor<=1u && g->bluetooth<=1u && g->led_on<FROST_LED_ON_CHOICES && g->led_off<FROST_LED_OFF_CHOICES && g->chain_size<=2u && g->list_mode<LISTS;}
 /* record: 'FG' 1 0 | in_gain(i8) out_level out_mode cab brightness home last_preset 0 | ... | led_on+1 @24 led_off+1 @25 chain_size+1 @26 list_mode+1 @27 | 0... | crc32 @60 */
 static void globals_load(void)

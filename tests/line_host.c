@@ -11,6 +11,11 @@ if(direct){for(i=0;i<64;++i){l[i]=frost_output_pack((float)input*(1.0f/214748364
 fw_output_block(l,r,left_buffer+1,right_buffer+1,requested);
 return left_buffer[0]==0x12345678 && right_buffer[0]==0x12345678 && left_buffer[65]==0xabcdef01 && right_buffer[65]==0xabcdef01;}
 API int32_t line_sample(unsigned i){return i<64?(int32_t)left_buffer[i+1]:0;}
+API int32_t line_right_sample(unsigned i){return i<64?(int32_t)right_buffer[i+1]:0;}
+static int32_t packed_left[64],packed_right[64];
+API void line_packed(const int32_t *x){int32_t l[64],r[64];unsigned i;fw_process(x,l,r);for(i=0;i<64;++i){packed_left[i]=l[i];packed_right[i]=r[i];}}
+API int32_t line_packed_left(unsigned i){return i<64?packed_left[i]:0;}
+API int32_t line_packed_right(unsigned i){return i<64?packed_right[i]:0;}
 API void line_float_block(float sample,uint32_t requested)
 {int32_t l[64],r[64];unsigned i;for(i=0;i<64;++i)l[i]=r[i]=frost_output_pack(sample);
  fw_output_block(l,r,left_buffer+1,right_buffer+1,requested);}
@@ -49,6 +54,15 @@ API unsigned line_drive_ir(unsigned policy)
         frost_chain_load_ir(&frost_chain,3,&h,1) &&
         frost_chain_set_bypass_policy(&frost_chain,3,policy) &&
         frost_chain_enable(&frost_chain,2,1) && frost_chain_enable(&frost_chain,3,1);
+}
+API unsigned line_ping(void)
+{
+    unsigned types[FROST_SLOT_COUNT];unsigned i;
+    for(i=0;i<FROST_SLOT_COUNT;++i)types[i]=i==0u?FROST_PINGPONG:FROST_EMPTY;
+    return frost_chain_configure(&frost_chain,types,FROST_SLOT_COUNT) &&
+        frost_chain_set(&frost_chain,0,0,20.0f) && frost_chain_set(&frost_chain,0,1,50.0f) &&
+        frost_chain_set(&frost_chain,0,2,50.0f) && frost_chain_set(&frost_chain,0,3,100.0f) &&
+        frost_chain_enable(&frost_chain,0,1);
 }
 API unsigned line_ir_enable(unsigned enabled)
 {

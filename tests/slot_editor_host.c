@@ -291,6 +291,7 @@ API int ge_global(unsigned field){int v[]={globals.in_gain_db,(int)globals.out_l
 API int ge_dsp_global(unsigned field){int v[]={(int)(frost_in_gain_target*1000.0f+0.5f),(int)frost_ir_bypass,(int)frost_global_mode,frost_global_gain_ddb};return field<4?v[field]:0;}
 API unsigned ge_settings_row(void){return settings_row;}
 API const char *ge_firmware_text(void){static char s[24];settings_value(SET_VERSION,s);return s;}
+API const char *ge_out_mode_text(void){static char s[24];settings_value(SET_OUT_MODE,s);return s;}
 API unsigned ge_current_preset(void){return current_preset;}
 API void ge_tick_draw(void){(void)fw_draw(0,0);}
 /* Stage 2c tuner */

@@ -386,6 +386,7 @@ the processed sound. Input gain, global output EQ, master output controls and sa
 apply. It is software bypass, consumes the chain's normal DSP budget, and does
 not recover a DSP overload or numeric fault (the pedal resumes after a single numeric fault by itself; see the User Guide troubleshooting table). Global bypass is volatile and
 remains active across patch changes until turned off or the pedal restarts.
+The controller-to-DSP global settings word behind it is bit 0 = STEREO output, bit 1 = global bypass (CC 90), bit 2 = BALANCED output (mono chain, right output inverted; chosen in GLOBAL SETTINGS → AUDIO → OUTPUT MODE, not by MIDI).
 
 ## Preset recall, busy operations and saving
 

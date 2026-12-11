@@ -563,6 +563,7 @@ FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_pr
     for(i=0;i<GP5_BLOCK;++i){
 #ifdef FROST_LINE_TEST
         if(frost_side_used){left[i]=frost_output_pack(wet[i]+frost_side[i]);right[i]=frost_output_pack(wet[i]-frost_side[i]);}
+        else if(frost_global_mode&FROST_GLOBAL_BALANCED){left[i]=frost_output_pack(wet[i]);right[i]=frost_output_pack(-wet[i]);}
         else left[i]=right[i]=frost_output_pack(wet[i]);
 #else
         (void)frost_output_sample(&frost_output_meter,wet[i]);
@@ -847,11 +848,11 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
             else if(!v[1])status=FROST_SLOT_BAD_REQUEST_ID;
             else if(v[2]>FROST_GLOBAL_SET)status=FROST_SLOT_BAD_OPERATION;
             else if(v[2]==FROST_GLOBAL_GET)status=FROST_SLOT_APPLIED;
-            else if((int32_t)v[3]<FROST_GLOBAL_GAIN_MIN || (int32_t)v[3]>FROST_GLOBAL_GAIN_MAX || v[4]>1 || v[5]>3)status=FROST_SLOT_BAD_VALUE;
+            else if((int32_t)v[3]<FROST_GLOBAL_GAIN_MIN || (int32_t)v[3]>FROST_GLOBAL_GAIN_MAX || v[4]>1 || v[5]>7)status=FROST_SLOT_BAD_VALUE;
             else if(v[4]!=frost_ir_bypass && !frost_chain_request_ir_bypass(&frost_chain,v[4]))status=FROST_SLOT_BUSY;
             else {
                 frost_global_gain_ddb=(int32_t)v[3];frost_global_mode=v[5];
-                frost_stereo_output=v[5]&1u;   /* beta.14: OUTPUT MODE STEREO enables side signals */
+                frost_stereo_output=(v[5]&1u) && !(v[5]&FROST_GLOBAL_BALANCED);   /* STEREO enables side signals; BALANCED runs mono */
                 frost_in_gain_target=frost_db_to_gain((float)frost_global_gain_ddb*0.1f);status=FROST_SLOT_APPLIED;
             }
         }
