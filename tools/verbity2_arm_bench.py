@@ -19,11 +19,11 @@ SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.)),('TAPE long, full',0,
           ('VERBITY2 HQ default',1,(50.,50.,50.,35.,0.,0.)),('VERBITY2 HQ full',1,(100.,100.,100.,100.,0.,0.)),('VERBITY2 HQ stereo',2,(50.,50.,50.,35.,0.,0.)),
           ('VERBITY2 HQ small dark',1,(0.,0.,0.,100.,0.,0.)),('VERBITY2 HQ max',1,(100.,100.,100.,100.,0.,0.)),
           ('VERBITY2 STD default',1,(50.,50.,50.,35.,0.,1.)),('VERBITY2 STD full',1,(100.,100.,100.,100.,0.,1.)),('VERBITY2 STD stereo',2,(50.,50.,50.,35.,0.,1.))]
-def compile_tree(tc,out):
-    out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD)
+def compile_tree(tc,out,defs=()):
+    out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD);defs=['-D'+d for d in defs]
     bench=pab.wsl_path(ROOT/'tools/verbity2_arm_bench.c');inc=pab.wsl_path(ROOT)
-    pab.tool(tc,'arm-none-eabi-gcc',pab.FLAGS+['-I'+inc,'-c',bench,'-o',pab.wsl_path(out/'bench.o')])
-    pab.tool(tc,'arm-none-eabi-gcc',pab.FLAGS+['-I'+inc,'-T',pab.wsl_path(out/'bench.ld'),bench,'-lgcc','-o',pab.wsl_path(out/'bench.elf')])
+    pab.tool(tc,'arm-none-eabi-gcc',pab.FLAGS+defs+['-I'+inc,'-c',bench,'-o',pab.wsl_path(out/'bench.o')])
+    pab.tool(tc,'arm-none-eabi-gcc',pab.FLAGS+defs+['-I'+inc,'-T',pab.wsl_path(out/'bench.ld'),bench,'-lgcc','-o',pab.wsl_path(out/'bench.elf')])
     sizes={}
     for line in pab.tool(tc,'arm-none-eabi-objdump',['-h',pab.wsl_path(out/'bench.o')]).splitlines():
         f=line.split()
@@ -39,8 +39,9 @@ def measure(elf,blocks=1400):
     return res
 def main():
     a=argparse.ArgumentParser(description=__doc__,formatter_class=argparse.RawDescriptionHelpFormatter)
-    a.add_argument('--toolchain',required=True);a.add_argument('--json');o=a.parse_args()
-    elf,sizes=compile_tree(o.toolchain,ROOT/'build/verbity2/arm');r=measure(elf)
+    a.add_argument('--toolchain',required=True);a.add_argument('--json')
+    a.add_argument('--define',action='append',default=[],help='extra -D for the bench build (e.g. VB_STD_G=5u)');o=a.parse_args()
+    elf,sizes=compile_tree(o.toolchain,ROOT/'build/verbity2/arm',o.define);r=measure(elf)
     for name,_,_ in SETTINGS:print('%-20s instructions/block mean %6d  p99 %6d  max %6d'%(name,r[name]['mean'],r[name]['p99'],r[name]['max']))
     t=r['TAPE default']['max']
     print('VERBITY2 HQ/TAPE max ratio %.3f'%(r['VERBITY2 HQ default']['max']/t))

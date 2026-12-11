@@ -34,6 +34,17 @@ class Verbity2Tests(unittest.TestCase):
         self.assertEqual([c.lib_bound(VERBITY2,p,2) for p in range(6)],[50.,50.,50.,35.,0.,0.])   # QUALITY starts at HQ
         self.assertEqual(c.lib_workspace(VERBITY2),c.lib_workspace(TAPE))      # the delay ring, one delay per chain
         self.assertEqual(c.lib_category(VERBITY2),c.lib_category(RV6))         # REVERB
+    def test_partitions_do_not_overlap(self):
+        """Each line's words (length + guard) end before the next line's base, in the order the
+        loops index them (2026-12-11: the bases had been summed column by column)."""
+        import re
+        src=(ROOT/'effects/verbity2/verbity2.c').read_text()
+        arr=lambda n:[int(v) for v in re.search(n+r'\[25\]=\{([^}]*)\}',src).group(1).replace('\n','').split(',')]
+        ln,base=arr('vb_len'),arr('vb_base')
+        words=int(re.search(r'FROST_VERBITY2_WORDS (\d+)u',(ROOT/'effects/verbity2/verbity2.h').read_text()).group(1))
+        self.assertEqual(base[0],0)
+        for j in range(24):self.assertLess(base[j]+ln[j],base[j+1],j)
+        self.assertLessEqual(base[24]+ln[24]+1,words)
     def test_catalog(self):
         d=json.loads((ROOT/'web/effects.json').read_text())
         e=d['effects'][str(VERBITY2)]
@@ -77,17 +88,19 @@ class Verbity2Tests(unittest.TestCase):
         self.assertLess(max(abs(v) for v in y),5.0)
         self.assertLess(rms(y[-FS:]),.05)
     def test_decay_sets_the_tail_length(self):
-        # Verbity2's regeneration reaches sustain near DECAY 50 and beyond
-        # (loop gain near unity by design, as in the original): DECAY 0 dies
-        # with the feedforward flush, DECAY 10 is already long, and DECAY 90
-        # sustains but stays bounded. The knob still orders the tail length.
-        x=[0.]*CLEAR+[.3*math.sin(2*math.pi*196*i/FS) for i in range(int(.2*FS))]+[0.]*int(3*FS)
-        dead=self.render(x,{SIZE:100.,DECAY:0.,TONE:100.,MIX:100.})
-        mid=self.render(x,{SIZE:100.,DECAY:10.,TONE:100.,MIX:100.})
-        long=self.render(x,{SIZE:100.,DECAY:90.,TONE:100.,MIX:100.})
-        seg=slice(int(1.5*FS),int(2*FS))
-        self.assertLess(rms(dead[seg]),.05*rms(mid[seg]))        # no regen: feedforward flush only
-        self.assertGreater(rms(long[seg]),.25*rms(mid[seg]))     # high DECAY does not die faster
+        """DECAY orders the tail: the time the tail takes to fall 40 dB grows with the knob,
+        DECAY 0 is gone within half a second (2026-12-11: with the matrix normalized the
+        tank no longer clips, so the tails decay as the original's instead of sustaining)."""
+        x=[0.]*CLEAR+[.3*math.sin(2*math.pi*196*i/FS) for i in range(int(.2*FS))]+[0.]*int(6*FS)
+        end=CLEAR+int(.2*FS);hop=FS//20
+        def t40(d):
+            y=self.render(x,{SIZE:100.,DECAY:d,TONE:100.,MIX:100.})
+            ref=rms(y[end:end+hop])
+            for k in range(1,(len(y)-end)//hop):
+                if rms(y[end+k*hop:end+(k+1)*hop])<.01*ref:return k*hop/FS
+            return 99.
+        a,b,c=t40(0.),t40(50.),t40(90.)
+        self.assertLess(a,.5);self.assertLess(a,b);self.assertLess(b,c)
     def test_stereo_is_wide_and_sums_to_the_mono_output(self):
         """OUTPUT MODE STEREO: the orthogonal combination of the last group's outputs
         spreads left and right, but their sum is twice the mono output, sample for

@@ -95,7 +95,7 @@ including with TAIL ON.
 | FREEZE | Freeze Pad: HOLD ON freezes 186 ms of the guitar and plays it as a smooth, sustained pad (random grains, a diffused and gently moving cloud, TONE low-pass, wider in stereo) while you keep playing over it at full level; RISE and FALL fade the pad in and out; STACK layers each new freeze on the one still sounding; uses the delay memory, so it cannot share a chain with a delay or SHIMMER | HOLD (OFF / ON), RISE, FALL, TONE, LEVEL, FOOT (BYPASS / LATCH / MOMENT), STACK (OFF / ON) | — |
 | REVERSE | Reverse Reverb: each note comes back as a wash that swells up over TIME (100–700 ms) and stops dead, the dream-pop / shoegaze sound; SHAPE goes from a gated reverb (0) to a steep reverse swell (100); no feedback; QUALITY STD (default, about 0.6 TAPE of DSP) or HQ (denser, brighter, about 1.15 TAPE); uses the delay memory, so it cannot share a chain with a delay, SHIMMER or FREEZE | TIME (ms), SHAPE, MIX, TONE, QUALITY | — |
 | LOFI | Lo-Fi Tape Reverb: a dark, warm reverb on a worn tape; WEAR adds wow, flutter, saturation in the tail and (above 30) hiss that follows the tail; TONE from muffled cassette to warm tape; STEREO wide, mono compatible; uses the delay memory, so it cannot share a chain with a delay, SHIMMER, FREEZE or REVERSE; about 1.0 TAPE of DSP in QUALITY STD (the default), 1.1 in HQ | DECAY, WEAR, TONE, MIX, SIZE, TAIL, QUALITY | — |
-| VERBITY2 | Verbity2 Reverb: five serial Householder groups (Airwindows Verbity2 port, MIT) running at 22,050 Hz (11,025 Hz in STD) on the delay memory; SIZE room size, DECAY regeneration, TONE brightness, MIX dry/wet; stereo spread in STEREO output mode; uses the delay memory, so it cannot share a chain with a delay, SHIMMER, FREEZE, REVERSE or LOFI; about 3.8 TAPEs of DSP in HQ, about 2.1 in STD | SIZE, DECAY, TONE, MIX, TAIL, QUALITY (HQ / STD: STD is the same reverb at 11,025 Hz for about half the DSP) | Airwindows Verbity2 |
+| VERBITY2 | Verbity2 Reverb: five serial Householder groups (Airwindows Verbity2 port, MIT) running at 22,050 Hz (11,025 Hz in STD) on the delay memory; SIZE room size, DECAY regeneration, TONE brightness, MIX dry/wet; stereo spread in STEREO output mode; uses the delay memory, so it cannot share a chain with a delay, SHIMMER, FREEZE, REVERSE or LOFI; about 3.8 TAPEs of DSP in HQ, about 1.3 in STD | SIZE, DECAY, TONE, MIX, TAIL, QUALITY (HQ / STD: STD is a lighter tank at 11,025 Hz for about a third of the DSP) | Airwindows Verbity2 |
 
 ## Modulation
 
@@ -104,7 +104,7 @@ including with TAIL ON.
 | CHORUS | Mono Chorus | RATE, DEPTH, MIX | — |
 | FLANGE | Mono Flanger | RATE, DEPTH, RESO | — |
 | PHASE | Script Phaser | SPEED, VOICE | MXR Phase 90 |
-| WARM | Warm BBD Chorus | RATE, DEPTH | Boss CE-2 |
+| WARM | Warm BBD Chorus | RATE, DEPTH, MIX | Boss CE-2 |
 | LADY | Electric Lady Flange | RATE, RANGE, COLOR, MATRIX | Electro-Harmonix Electric Mistress |
 | JET | Jet Flanger | MANUAL, WIDTH, SPEED, REGEN | MXR M117 Flanger |
 | VIBE | Photocell Vibe | SPEED, INTENS, MODE, VOLUME | Shin-ei Uni-Vibe |

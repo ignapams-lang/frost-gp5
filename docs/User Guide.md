@@ -356,9 +356,9 @@ input's repeats into a dense, coloured tail. **SIZE** sets the room size,
 **DECAY** how long the tail rings, **TONE** how bright the tail stays (0 dark,
 100 bright) and **MIX** the dry/wet balance (100 = reverb only). With **TAIL**
 on, the tail rings out when you switch it off. **QUALITY** HQ (the default)
-runs the tank at 22,050 Hz; STD runs the same reverb at 11,025 Hz with a
-darker top for about 55% of HQ's DSP (about 2.1 TAPE; HQ costs about 3.8
-TAPE). Switching QUALITY clears the tail (23 ms of dry guitar). With a
+runs the tank at 22,050 Hz; STD runs a lighter tank (three of the five
+groups) at 11,025 Hz with a darker top for about 35% of HQ's DSP (about 1.3
+TAPE; HQ costs about 3.8 TAPE). Switching QUALITY clears the tail (23 ms of dry guitar). With a
 STEREO output it spreads left and right while staying exactly mono when
 summed. It uses the delay memory, so it cannot share a chain with a delay,
 SHIMMER, FREEZE, REVERSE or LOFI. It starts about 23 ms after you switch it

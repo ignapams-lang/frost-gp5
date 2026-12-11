@@ -164,10 +164,11 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * 5x5 Householder groups at half rate on the delay ring. By QUALITY see
       * frost_load_verbity2_quality (0 = HQ 22,050 Hz core, the table's value;
       * 1 = STD 11,025 Hz core). NOT yet measured on the pedal: ARM emulator
-      * (tools/verbity2_arm_bench.py) block maximum HQ 31,679 instructions
-      * (32,643 in STEREO) against TAPE's 8,317 (3.809x), so 28,200 x 3.809 =
-      * 107,419, rounded up. Replace with the slot-load meter while playing. */
-     107500
+      * (tools/verbity2_arm_bench.py, 2026-12-11, normalized matrix) block
+      * maximum HQ 31,265 instructions (32,230 in STEREO) against TAPE's 8,317,
+      * so 28,200 x 31,265 / 8,317 = 106,008, rounded up. Replace with the
+      * slot-load meter while playing. */
+     106100
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500
@@ -223,12 +224,12 @@ static const uint32_t frost_load_reverse_quality[2] FROST_XDATA={17500,32700};
  * sample), STD = 28,200 x 5,707 / 8,266 rounded up; the old TAPE's
  * 8,266 = 28,200 cycles on the pedal scales them. STD not yet measured on the pedal. */
 static const uint32_t frost_load_tape_quality[2] FROST_XDATA={28200,19500};
-/* VERBITY2 by QUALITY 0 = HQ (22,050 Hz core, the table's value), 1 = STD
- * (11,025 Hz core, same partition, 0.555x HQ's instructions). ARM emulator
- * (tools/verbity2_arm_bench.py, 2026-12-10): block maximum HQ 31,679,
- * STD 17,570 instructions against TAPE's 8,317 = 28,200 cycles, so
- * STD = 28,200 x 17,570 / 8,317 = 59,573, rounded up. NOT pedal-measured. */
-static const uint32_t frost_load_verbity2_quality[2] FROST_XDATA={107500,59600};
+/* VERBITY2 by QUALITY 0 = HQ (22,050 Hz core, five groups, the table's value), 1 = STD
+ * (11,025 Hz core, the first three groups on one masked pointer). ARM emulator
+ * (tools/verbity2_arm_bench.py, 2026-12-11): block maximum HQ 31,265, STD 10,994
+ * (STEREO 32,230 / 11,941; STD was 17,570 with five groups) against TAPE's 8,317 =
+ * 28,200 cycles, rounded up. NOT pedal-measured. */
+static const uint32_t frost_load_verbity2_quality[2] FROST_XDATA={106100,37300};
 /* LOFI by QUALITY 0 = STD (C1..C3 in effects/lofi/lofi.c), 1 = HQ (the full tank, LFOs every 16
  * steps). ARM emulator (tools/shimmer_arm_bench.py, 2026-12-10), STEREO block maximum (the
  * dearer output, as the table's value): STD 8,087, HQ 8,855 (mono 7,102 / 7,870) against TAPE's 8,266 = 28,200

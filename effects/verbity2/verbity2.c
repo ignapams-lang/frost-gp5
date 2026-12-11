@@ -20,10 +20,13 @@ static const unsigned short vb_len[25]={
     1013, 853, 839, 727, 719,
      653, 547, 523, 359, 239,
      211, 197, 131, 107,  83};
-/* Partition bases: cumulative (length + 1) in the order above; the guard
- * word per line keeps a SIZE=100 read inside its partition. */
-static const unsigned short vb_base[25]={0,1524,2846,3860,4514,4726,6238,7498,8352,8900,9098,10598,11792,12632,13156,13288,14748,15818,16546,16906,17014,18462,19476,20196,20436};
-typedef char VbPartFits[((unsigned)20436u+84u<=FROST_VERBITY2_WORDS)?1:-1];
+/* Partition bases: cumulative (length + 1) in the order above (row by row,
+ * as the loops index them); the guard word per line keeps a SIZE=100 read
+ * inside its partition. 2026-12-11: the bases had been summed column by
+ * column (0, 5, 10, 15, 20, 1, ...), so 10 lines ran into the next one's
+ * words (loud noise); tests/test_verbity2.py checks the layout. */
+static const unsigned short vb_base[25]={0,1524,3036,4536,5996,7444,8766,10026,11220,12290,13304,14318,15172,16012,16740,17460,18114,18662,19186,19546,19786,19998,20196,20328,20436};
+typedef char VbPartFits[((unsigned)20436u+83u+1u<=FROST_VERBITY2_WORDS)?1:-1];   /* vb_base[24] + vb_len[24] + 1 */
 
 #define VB_CLEAR 1024u
 #define VB_CLEAR_STEP 11u   /* 32-bit words a sample: 11 x 1,024 covers 20,520 / 2 */
@@ -49,16 +52,44 @@ static inline __attribute__((always_inline)) void vb_wr(int16_t *b,unsigned at,f
 static inline __attribute__((always_inline)) float vb_line(int16_t *b,unsigned base,unsigned short *pos,unsigned len,float in)
 {unsigned p=*pos;vb_wr(b,base+p,in);p=p+1u>=len?0u:p+1u;*pos=(unsigned short)p;return frost_unpcm16(b[base+p]);}
 
-/* 5x5 Householder (unscaled, as the original), in the folded form
- * 5*x_i - 2*sum(x): algebraically 3*x_i - 2*(sum - x_i), with 5 fewer
- * multiplies and 5 fewer subtracts per call. */
+/* 5x5 Householder, normalized: x_i - 0.4*sum(x) (orthogonal, unit gain). The
+ * original's is 5x this (gain 5 a group, 625 by the fifth group's writes), fine
+ * in double but far past the int16 ring's +/- 4.0: every group from the third
+ * on clipped (2026-12-11). Its 5^5 moves to the regeneration and its 5^4 to
+ * the output gain (VB_REGEN, VB_OUT), so the sums are the original's. */
 static inline __attribute__((always_inline)) void vb_h5(const float *x,float *y)
-{float s2=2.0f*(x[0]+x[1]+x[2]+x[3]+x[4]);
- y[0]=5.0f*x[0]-s2;
- y[1]=5.0f*x[1]-s2;
- y[2]=5.0f*x[2]-s2;
- y[3]=5.0f*x[3]-s2;
- y[4]=5.0f*x[4]-s2;}
+{float s2=0.4f*(x[0]+x[1]+x[2]+x[3]+x[4]);
+ y[0]=x[0]-s2;
+ y[1]=x[1]-s2;
+ y[2]=x[2]-s2;
+ y[3]=x[3]-s2;
+ y[4]=x[4]-s2;}
+#define VB_REGEN 1.0f       /* 0.00032 x 5^5: the original's regeneration with the matrix normalized */
+#ifndef VB_IN
+#define VB_IN 0.5f          /* into the tank at half level: a loud chord at DECAY 100 stays under +/- 4.0 */
+#endif
+#ifndef VB_OUT_HQ
+#define VB_OUT_HQ 0.50f     /* the original's 0.0016 x 5^4 / VB_IN = 2.0, 12 dB down: the tail about as loud as the guitar (as LOFI) */
+#endif
+#ifndef VB_OUT_STD
+#define VB_OUT_STD 0.76f    /* STD sits 3.7 dB under HQ at the same gain */
+#endif
+/* STD (11,025 Hz core): the first three groups (15 lines, the longest), at half
+ * the lengths, on one pointer over a 16,384-word window of the ring (as SHIMMER):
+ * written at (base - t), read len steps later at (base + len - t). */
+#ifndef VB_STD_G
+#define VB_STD_G 3u
+#endif
+#ifndef VB_STD_AA2
+#define VB_STD_AA2 1        /* two anti-alias poles before the pair mean (0: one; saves 53 instructions a block, +3 dB of images) */
+#endif
+#ifndef VB_STD_IMG
+#define VB_STD_IMG 1        /* the linear interpolation's image pole (0: none; saves 76, +5 dB of images over 6 kHz) */
+#endif
+#define VB_SM 0x3FFFu
+static const unsigned short vb_bstd[25]={  /* cumulative (vb_len/2 + 1) */
+    0,762,1518,2268,2998,3722,4383,5013,5610,6145,6652,7159,7586,8006,8370,8730,9057,9331,9593,9773,9893,9999,10098,10164,10218};
+typedef char VbStdFits[((unsigned)10218u+41u+1u<=VB_SM+1u && VB_SM+1u<=FROST_VERBITY2_WORDS)?1:-1];
 
 FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
@@ -67,7 +98,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(void *sta
     const unsigned hq=!(p[5]>0.5f);      /* QUALITY: 0 HQ (pre-QUALITY presets), 1 STD */
     const float size01=p[0]*0.01f,dec01=p[1]*0.01f,tone01=p[2]*0.01f,mix=p[3]*0.01f;
     const float size=0.1f+0.9f*size01*size01;              /* original: pow(p,2)*0.9+0.1 */
-    const float regen=(1.0f-(1.0f-dec01)*(1.0f-dec01)*(1.0f-dec01))*0.00032f;
+    const float regen=(1.0f-(1.0f-dec01)*(1.0f-dec01)*(1.0f-dec01))*VB_REGEN;
     const float mulch=1.0f-tone01;                          /* Frost TONE: 0 dark .. 100 bright */
     const float a_lp0=1.0f-mulch*0.75f;                     /* original lowpass at its 2x undersample (HQ core rate) */
     const float a_hp0=0.007f+mulch*0.022f;                  /* original highpass */
@@ -98,13 +129,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(void *sta
      FrostDelayRate rt=m->rate;
      float *sd=frost_side;unsigned sq=frost_side_pos;
      for(j=0;j<5u;++j){fb[j]=s->fb[j];pv[j]=s->pv[j];}
-     for(j=0;j<25u;++j){unsigned L=(unsigned)(size*rate_scale*(float)vb_len[j]);if(L<VB_SAFE)L=VB_SAFE;if(L>(hq?vb_len[j]:(vb_len[j]/2u)))L=hq?vb_len[j]:(vb_len[j]/2u);len[j]=L;pos[j]=s->pos[j];if(pos[j]>=len[j])pos[j]=0;}
+     for(j=0;j<25u;++j){unsigned L=(unsigned)(size*rate_scale*(float)vb_len[j]);if(L<VB_SAFE)L=VB_SAFE;if(L>(hq?vb_len[j]:(vb_len[j]/2u)))L=hq?vb_len[j]:(vb_len[j]/2u);len[j]=L;pos[j]=s->pos[j];if(hq && pos[j]>=len[j])pos[j]=0;}   /* STD: pos[0] is the masked pointer */
      if(hq){
         for(i=0;i<n;++i){
             float u=0.0f,wet=0.0f,side=0.0f,xi=x[i];unsigned odd=frost_dr_in(&rt,xi,&u);
             if(odd){
                 float rd[5],cur[5];
-                hp+=a_hp*(u-hp);u-=hp;              /* input high-pass (original iirA) */
+                hp+=a_hp*(u-hp);u-=hp;u*=VB_IN;     /* input high-pass (original iirA) */
                 for(j=0;j<5u;++j){fb[j]+=interp*(pv[j]-fb[j]);pv[j]=fb[j];}
                 /* group 1: write input + softened regenerated feedback, read, mix */
                 for(j=0;j<5u;++j){float r=fb[j]*regen;cur[j]=u+r*(1.0f-(r<0.0f?-r:r));}
@@ -117,8 +148,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(void *sta
                     vb_h5(rd,cur);
                 }
                 /* rd holds the last group's reads; cur holds their Householder mix */
-                wet=0.0016f*(rd[0]+rd[1]+rd[2]+rd[3]+rd[4]);
-                side=0.0016f*(rd[0]-rd[1]+rd[2]-rd[3]+rd[4]);
+                wet=VB_OUT_HQ*(rd[0]+rd[1]+rd[2]+rd[3]+rd[4]);
+                side=VB_OUT_HQ*(rd[0]-rd[1]+rd[2]-rd[3]+rd[4]);
                 for(j=0;j<5u;++j)fb[j]=cur[j];
                 if(st){sl+=out_lp*(side-sl);side=sl;}
             }
@@ -129,41 +160,50 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(void *sta
         }
      }else{
         /* STD: core at 11,025 Hz (every second half-rate step, each pair's mean
-         * in, linear interpolation out), same partition at half the lengths. */
+         * in, linear interpolation out), the first VB_STD_G groups at half the
+         * lengths on one masked pointer (t, kept in pos[0]). */
         const float ain=FROST_DR_POLE(frost_onepole(3800.0f)),img=FROST_DR_POLE(frost_onepole(5000.0f));
-        unsigned ph=s->ph;float za0=s->za[0],za1=s->za[1],uh=s->uh,ol=s->ol,zi=s->zi;
+        unsigned ph=s->ph,t=s->pos[0];float za0=s->za[0],za1=s->za[1],uh=s->uh,ol=s->ol,zi=s->zi;
         const float a_hp_q=a_hp;
         for(i=0;i<n;++i){
             float u=0.0f,wet=0.0f,side=0.0f,xi=x[i];unsigned odd=frost_dr_in(&rt,xi,&u);
             if(odd){
                 float rd[5],cur[5];
-                za0+=ain*(u-za0);za1+=ain*(za0-za1);
+                za0+=ain*(u-za0);
+#if VB_STD_AA2
+                za1+=ain*(za0-za1);
+#else
+                za1=za0;
+#endif
                 if(ph){
                     float in0=0.5f*(uh+za1);
-                    hp+=a_hp_q*(in0-hp);in0-=hp;
+                    hp+=a_hp_q*(in0-hp);in0-=hp;in0*=VB_IN;
                     for(j=0;j<5u;++j){fb[j]+=interp_q*(pv[j]-fb[j]);pv[j]=fb[j];}
                     for(j=0;j<5u;++j){float r=fb[j]*regen;cur[j]=in0+r*(1.0f-(r<0.0f?-r:r));}
-                    for(j=0;j<5u;++j)rd[j]=vb_line(b,vb_base[j],pos+j,len[j],cur[j]);
-                    vb_h5(rd,cur);
-                    for(g=1;g<5u;++g){
-                        for(j=0;j<5u;++j)rd[j]=vb_line(b,vb_base[g*5u+j],pos+g*5u+j,len[g*5u+j],cur[j]);
+                    for(g=0;g<VB_STD_G;++g){
+                        for(j=0;j<5u;++j){unsigned k=g*5u+j;
+                            rd[j]=frost_unpcm16(b[(vb_bstd[k]+len[k]-t)&VB_SM]);vb_wr(b,(vb_bstd[k]-t)&VB_SM,cur[j]);}
                         vb_h5(rd,cur);
                     }
-                    {float w2=0.0016f*(rd[0]+rd[1]+rd[2]+rd[3]+rd[4]);
-                     float s2=0.0016f*(rd[0]-rd[1]+rd[2]-rd[3]+rd[4]);
+                    ++t;
+                    {float w2=VB_OUT_STD*(rd[0]+rd[1]+rd[2]+rd[3]+rd[4]);
+                     float s2=VB_OUT_STD*(rd[0]-rd[1]+rd[2]-rd[3]+rd[4]);
                      for(j=0;j<5u;++j)fb[j]=cur[j];
                      wet=0.5f*(ol+w2);ol=w2;
                      if(st){float ps=sl;sl+=side_lp_q*(s2-sl);side=0.5f*(ps+sl);}}
                 }
                 else{wet=ol;uh=za1;side=sl;}
                 ph^=1u;
+#if VB_STD_IMG
                 zi+=img*(wet-zi);wet=zi;
+#endif
             }
             wet=frost_dr_out(rt.a,wet,odd);
             lp+=out_lp*(wet-lp);wet=lp;
             y[i]=xi+mix*(wet-xi);
             if(st){float v=odd?side:sl;sd[sq&(FROST_SIDE_BLOCK-1u)]=mix*v;++sq;}
         }
+        pos[0]=(unsigned short)(t&VB_SM);
         s->ph=ph;s->za[0]=za0;s->za[1]=za1;s->uh=uh;s->ol=ol;s->zi=zi;
      }
     if(st){frost_side_pos=sq;frost_side_used=1;}
