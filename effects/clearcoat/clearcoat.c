@@ -45,46 +45,68 @@ typedef char CcPartFits[(19424u==FROST_CLEARCOAT_WORDS)?1:-1];
 #define CC_CLEAR_STEP 10u   /* 32-bit words a sample: 10 x 1,024 covers 19,424 / 2 */
 typedef char CcClearCovers[(CC_CLEAR*CC_CLEAR_STEP*2u>=FROST_CLEARCOAT_WORDS)?1:-1];
 #define CC_FADE 64u         /* SELECT change: wet fade-out (samples) before the clear */
-#define CC_SCALE 8192.0f    /* int16 at +/- 4.0 full scale */
+#define CC_SCALE 8192.0f    /* int16 at +/- 4.0 full scale: the tank runs in these units (+/- 8192 = +/- 1.0) */
+#define CC_UNSCALE (1.0f/8192.0f)
 #define CC_FB (2.0f/3.0f)   /* original 1/24 feedback x 16 (four unnormalized mixes, gain 2 each) */
 #define CC_SUB 0.001f       /* SubTight input (original subRate at 44.1 kHz; its 0.0625 x 16 fold to 1) */
 #define CC_QUIET 1.0e-20f
+/* QUALITY STD: the same network at 22,050 Hz (frost_dr_in / frost_dr_out, as REVERB STD): every delay
+ * halves, D = (delay + 1) >> 1 with a minimum of 2 core steps, and one pointer t over a 16,384-word window
+ * (as VERBITY2 STD): written at (base - t), read D steps later at (base + D - t). Bases are cumulative
+ * (largest D over all SELECTs + 1): 168,830,555,312,347,564,507,882,133,1321,705,585,6,1552,58,1183. */
+#define CC_SM 0x3FFFu
+static const unsigned short cc_bstd[FROST_CLEARCOAT_LINES+1u] FROST_XDATA={
+    0,169,1000,1556,1869,2217,2782,3290,4173,4307,5629,6335,6921,6928,8481,8540,9724};
+typedef char CcStdFits[(9724u<=CC_SM+1u && CC_SM+1u<=FROST_CLEARCOAT_WORDS)?1:-1];   /* cc_bstd[16]: every D + 1 inside the window and the ring */
 
 void frost_clearcoat_reset(FrostClearcoat *s)
 {FrostDelay *r=s->ring;memset(s,0,sizeof(*s));s->ring=r;s->sel=0xFFu;if(r){r->position=r->valid=0;frost_dr_reset(&r->rate);}}
 
-/* Store: truncated toward zero (the tail ends in exact zero) and saturated. */
+/* Store: truncated toward zero (the tail ends in exact zero) and saturated; v is already in ring units. */
 static inline __attribute__((always_inline)) void cc_wr(int16_t *b,unsigned at,float v)
-{int32_t q=(int32_t)(v*CC_SCALE);
+{int32_t q=(int32_t)v;
 #if defined(GP5_FIRMWARE) && defined(__ARM_ARCH)
  __asm__("ssat %0, #16, %1":"=r"(q):"r"(q));
 #else
  if(q>32767)q=32767;if(q< -32768)q=-32768;
 #endif
  b[at]=(int16_t)q;}
-/* One original-style line step: write at the position, advance (cycle of len
- * = delay + 1 words), read back at the new position: the effective delay is
- * exactly the table's sample count. */
+/* HQ line step: write at the position, advance (cycle of len = delay + 1 words), read back at the new
+ * position: the effective delay is exactly the table's sample count. */
 static inline __attribute__((always_inline)) float cc_line(int16_t *b,unsigned base,unsigned short *pos,unsigned len,float in)
-{unsigned p=*pos;cc_wr(b,base+p,in);p=p+1u>=len?0u:p+1u;*pos=(unsigned short)p;return (float)b[base+p]*(1.0f/CC_SCALE);}
+{unsigned p=*pos;cc_wr(b,base+p,in);p=p+1u>=len?0u:p+1u;*pos=(unsigned short)p;return (float)b[base+p];}
 #define CC_LN(j,in) cc_line(b,cc_base[j],pos+(j),len[j],(in))
+/* STD line step: one pointer t, written at (base - t), read at (base + D - t). */
+#define CC_LS(j,in) (cc_wr(b,(cc_bstd[j]-t)&CC_SM,(in)),(float)b[(rs[j]-t)&CC_SM])
 /* Orthogonal 4x4 Householder: y_i = x_i - 0.5 * sum (the original's 2 x_i - sum, halved). */
 #define CC_H4(a,y) do{float h_=0.5f*((a)[0]+(a)[1]+(a)[2]+(a)[3]);(y)[0]=(a)[0]-h_;(y)[1]=(a)[1]-h_;(y)[2]=(a)[2]-h_;(y)[3]=(a)[3]-h_;}while(0)
+/* One network step in ring units (input in, line access LN): leaves wet and side, updates fb0..3 and pm. */
+#define CC_TANK(LN,in) do{float a[4],c[4];\
+    a[0]=LN(0,(in)+fb0);a[1]=LN(1,(in)+fb1);a[2]=LN(2,(in)+fb2);a[3]=LN(3,(in)+fb3);CC_H4(a,c);\
+    a[0]=LN(4,c[0]);a[1]=LN(5,c[1]);a[2]=LN(6,c[2]);a[3]=LN(7,c[3]);CC_H4(a,c);\
+    a[0]=LN(8,c[0]);a[1]=LN(9,c[1]);a[2]=LN(10,c[2]);a[3]=LN(11,c[3]);CC_H4(a,c);\
+    a[0]=LN(12,c[0]);a[1]=LN(13,c[1]);a[2]=LN(14,c[2]);a[3]=LN(15,c[3]);\
+    {float mm=0.75f*a[0]+0.25f*pm;pm=a[0];a[0]=mm;}   /* the original's mulch on M */\
+    {float h=0.5f*(a[0]+a[1]+a[2]+a[3]);\
+     fb0=CC_FB*(a[0]-h);fb1=CC_FB*(a[1]-h);fb2=CC_FB*(a[2]-h);fb3=CC_FB*(a[3]-h);wet=h+h;}\
+    side=(a[0]-a[1])+(a[2]-a[3]);}while(0)
 
 FROST_HOT FROST_NOINLINE FROST_OVL(clearcoat) void frost_clearcoat_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
     FrostClearcoat *s=(FrostClearcoat *)state;FrostDelay *m=s->ring;int16_t *b=m->line.pcm;unsigned i=0;
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
     const float mix=p[1]*0.01f;
+    const unsigned hq=p[3]>0.5f;         /* QUALITY: 0 STD (22,050 Hz core), 1 HQ (44,100 Hz) */
     unsigned want=(unsigned)(p[0]+0.5f);
     (void)p_start;
     if(want>FROST_CLEARCOAT_SELECTS-1u)want=FROST_CLEARCOAT_SELECTS-1u;
     while(i<n){
         if(s->clear<CC_CLEAR){
-            /* Reset or SELECT change: clear the ring in pieces, dry only meanwhile. */
+            /* Reset, SELECT or QUALITY change: clear the ring in pieces, dry only meanwhile. */
             uint32_t *w=(uint32_t *)(void *)b;unsigned k=n-i,from,to,j;
-            if(!s->clear){s->pm=0.0f;s->fade=0;for(j=0;j<4u;++j){s->fb[j]=0.0f;s->st[j]=0.0f;}for(j=0;j<16u;++j)s->pos[j]=0;}
-            s->sel=(unsigned char)want;
+            if(!s->clear){s->pm=0.0f;s->fade=0;s->t=0;frost_dr_reset(&m->rate);for(j=0;j<3u;++j)s->sh[j]=0.0f;
+                for(j=0;j<4u;++j){s->fb[j]=0.0f;s->st[j]=0.0f;}for(j=0;j<16u;++j)s->pos[j]=0;}
+            s->sel=(unsigned char)want;s->hq=(unsigned char)hq;
             if(k>CC_CLEAR-s->clear)k=CC_CLEAR-s->clear;
             from=s->clear*CC_CLEAR_STEP;to=(s->clear+k)*CC_CLEAR_STEP;if(to>CC_N/2u)to=CC_N/2u;
             for(j=from;j<to;++j)w[j]=0u;
@@ -92,44 +114,43 @@ FROST_HOT FROST_NOINLINE FROST_OVL(clearcoat) void frost_clearcoat_block(void *s
             for(j=0;j<k;++j,++i){y[i]=x[i]-mix*x[i];if(st)frost_side_write(0.0f);}
             continue;
         }
-        if(want!=s->sel && !s->fade)s->fade=(unsigned char)CC_FADE;
-        {const unsigned short *L=cc_len[s->sel];unsigned short pos[16];unsigned len[16],j,fade=s->fade;
+        if((want!=s->sel || hq!=s->hq) && !s->fade)s->fade=(unsigned char)CC_FADE;
+        {const unsigned short *L=cc_len[s->sel];unsigned short pos[16];unsigned len[16],rs[16],j,fade=s->fade,t=s->t;
+         const unsigned run_hq=s->hq;
          float fb0=s->fb[0],fb1=s->fb[1],fb2=s->fb[2],fb3=s->fb[3],pm=s->pm;
          float s0=s->st[0],s1=s->st[1],s2=s->st[2],s3=s->st[3];
+         FrostDelayRate rt=m->rate;float sh0=s->sh[0],sh1=s->sh[1],sh2=s->sh[2];
          float *sd=frost_side;unsigned sq=frost_side_pos;
-         for(j=0;j<16u;++j){len[j]=(unsigned)L[j]+1u;pos[j]=s->pos[j];if(pos[j]>=len[j])pos[j]=0;}
+         if(run_hq){for(j=0;j<16u;++j){len[j]=(unsigned)L[j]+1u;pos[j]=s->pos[j];if(pos[j]>=len[j])pos[j]=0;}}
+         else{for(j=0;j<16u;++j){unsigned d=((unsigned)L[j]+1u)>>1;if(d<2u)d=2u;rs[j]=cc_bstd[j]+d;}}
          for(;i<n;){
-            float a[4],c[4],xi=x[i],wet,side,g=1.0f;
-            /* group 1 (A..D): input plus feedback */
-            a[0]=CC_LN(0,xi+fb0);a[1]=CC_LN(1,xi+fb1);a[2]=CC_LN(2,xi+fb2);a[3]=CC_LN(3,xi+fb3);
-            CC_H4(a,c);
-            a[0]=CC_LN(4,c[0]);a[1]=CC_LN(5,c[1]);a[2]=CC_LN(6,c[2]);a[3]=CC_LN(7,c[3]);       /* E..H */
-            CC_H4(a,c);
-            a[0]=CC_LN(8,c[0]);a[1]=CC_LN(9,c[1]);a[2]=CC_LN(10,c[2]);a[3]=CC_LN(11,c[3]);     /* I..L */
-            CC_H4(a,c);
-            a[0]=CC_LN(12,c[0]);a[1]=CC_LN(13,c[1]);a[2]=CC_LN(14,c[2]);a[3]=CC_LN(15,c[3]);   /* M..P */
-            {float mm=0.75f*a[0]+0.25f*pm;pm=a[0];a[0]=mm;}   /* the original's mulch on M */
-            {float h=0.5f*(a[0]+a[1]+a[2]+a[3]);
-             fb0=CC_FB*(a[0]-h);fb1=CC_FB*(a[1]-h);fb2=CC_FB*(a[2]-h);fb3=CC_FB*(a[3]-h);
-             wet=h+h;}
-            side=(a[0]-a[1])+(a[2]-a[3]);
+            float xi=x[i],wet=0.0f,side=0.0f,g=1.0f;
+            if(run_hq){
+                CC_TANK(CC_LN,xi*CC_SCALE);
+            }else{float u=0.0f;float hs[3];unsigned odd=frost_dr_in(&rt,xi,&u);
+                if(odd){float in=u*CC_SCALE;CC_TANK(CC_LS,in);++t;}
+                hs[0]=sh0;hs[1]=sh1;hs[2]=sh2;
+                wet=frost_dr_out(rt.a,wet,odd);
+                if(st){side=frost_dr_out(hs,side,odd);sh0=hs[0];sh1=hs[1];sh2=hs[2];}
+            }
+            wet*=CC_UNSCALE;
             if(wet>1.0f)wet=1.0f;if(wet< -1.0f)wet=-1.0f;
             /* SubTight: subtract the wet low-passed by four one-poles at 0.75 (0.256 at DC) */
             s0=0.75f*s0+CC_SUB*wet;s1=0.75f*s1+s0;s2=0.75f*s2+s1;s3=0.75f*s3+s2;
             wet-=s3;
             if(fade){g=(float)fade*(1.0f/(float)CC_FADE);--fade;}
             y[i]=xi+mix*(g*wet-xi);
-            if(st){sd[sq&(FROST_SIDE_BLOCK-1u)]=mix*g*side;++sq;}
+            if(st){sd[sq&(FROST_SIDE_BLOCK-1u)]=mix*g*side*CC_UNSCALE;++sq;}
             ++i;
-            if(g<1.0f && !fade){s->clear=0;break;}   /* faded out: clear for the new SELECT */
+            if(g<1.0f && !fade){s->clear=0;break;}   /* faded out: clear for the new SELECT / QUALITY */
          }
          if(st){frost_side_pos=sq;frost_side_used=1;}
          if(s0<CC_QUIET && s0> -CC_QUIET)s0=0.0f;if(s1<CC_QUIET && s1> -CC_QUIET)s1=0.0f;
          if(s2<CC_QUIET && s2> -CC_QUIET)s2=0.0f;if(s3<CC_QUIET && s3> -CC_QUIET)s3=0.0f;
-         s->fade=(unsigned char)fade;s->pm=pm;
+         s->fade=(unsigned char)fade;s->pm=pm;s->t=t;m->rate=rt;s->sh[0]=sh0;s->sh[1]=sh1;s->sh[2]=sh2;
          s->fb[0]=fb0;s->fb[1]=fb1;s->fb[2]=fb2;s->fb[3]=fb3;
          s->st[0]=s0;s->st[1]=s1;s->st[2]=s2;s->st[3]=s3;
-         for(j=0;j<16u;++j)s->pos[j]=pos[j];}
+         if(run_hq)for(j=0;j<16u;++j)s->pos[j]=pos[j];}
     }
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(clearcoat) float frost_clearcoat_sample(FrostClearcoat *s,float x,const float *p)

@@ -53,7 +53,7 @@ void bench_fill(unsigned kind)
 }
 void bench_block(unsigned k)
 {
-    frost_stereo_output=k==2u||k==5u||k==7u;frost_side_begin();
+    frost_stereo_output=k==2u||k==5u||k==7u||k==9u;frost_side_begin();
     if(k==0)frost_tape_block(&bench_tape,bench_x,bench_y,64u,bench_p,0);
     else if(k==3)frost_reverse_block(&bench_rev,bench_x,bench_y,64u,bench_p,0);
     else if(k==4||k==5)frost_lofi_block(&bench_lofi,bench_x,bench_y,64u,bench_p,0);

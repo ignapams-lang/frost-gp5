@@ -114,7 +114,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 #define FROST_LIB_DUCKVERB(X) FROST_KNOB(X,"DECAY",60),FROST_KNOB(X,"TONE",50),FROST_KNOB(X,"DUCK",70),FROST_KNOB(X,"RELEASE",40),FROST_KNOB(X,"MIX",40),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff)
 /* effects/clearcoat: Airwindows ClearCoat port (MIT). SELECT one of the original's 17 rooms (96 seat room
  * .. 1541 seat hall, 5..203 ms), MIX full crossfade; TAIL last (engine). */
-#define FROST_LIB_CLEARCOAT(X) FROST_SWITCH(X,"SELECT",16,8,frost_labels_clearcoat),FROST_KNOB(X,"MIX",35),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff)
+#define FROST_LIB_CLEARCOAT(X) FROST_SWITCH(X,"SELECT",16,8,frost_labels_clearcoat),FROST_KNOB(X,"MIX",35),FROST_SWITCH(X,"TAIL",1,0,frost_labels_onoff),FROST_SWITCH(X,"QUALITY",1,0,frost_labels_shimmer_quality)
 #define FROST_LIB_TAPESAT(X) FROST_KNOB(X,"DRIVE",40),FROST_KNOB(X,"BIAS",50),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"MIX",100),FROST_KNOB(X,"LEVEL",50)
 #define FROST_LIB_WAH(X) FROST_KNOB(X,"PEDAL",50),FROST_KNOB(X,"Q",50),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"EXP",1,1,frost_labels_onoff)
 #define FROST_LIB_FZ2(X) FROST_KNOB(X,"GAIN",60),FROST_KNOB(X,"BASS",50),FROST_KNOB(X,"TREBLE",50),FROST_KNOB(X,"LEVEL",50),     FROST_SWITCH(X,"MODE",2,1,frost_labels_fz2)
