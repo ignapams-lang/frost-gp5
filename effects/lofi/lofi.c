@@ -115,7 +115,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(lofi) void frost_lofi_block(void *state,const
     const float q=p[0]*0.01f,wear=p[1]*0.01f,mix=p[3]*0.01f,size=0.55f+0.0045f*p[4];
     const unsigned st=frost_side_on();   /* stereo output: also write the side (engine/stereo.h) */
     const unsigned cut=p[6]>0.5f?LF_HQ_CUTS:LF_STD_CUTS;   /* QUALITY: 0 STD, 1 HQ */
-    const unsigned c1=cut&LF_C1,c2=cut&LF_C2,c3=cut&LF_C3;
+    const unsigned c1=cut&LF_C1,c2=cut&LF_C2,c3=(LF_STD_CUTS&LF_HQ_CUTS&LF_C3)?1u:cut&LF_C3;   /* both qualities step the LFOs: the per-step path compiles out */
     const float ain=LF_HPOLE(frost_onepole(3800.0f)),img=LF_HPOLE(frost_onepole(5000.0f)),hhz=LF_QPOLE(frost_onepole(3000.0f));
     (void)p_start;
     k.dec=0.40f+LF_DECR*q*(2.0f-q);                     /* 0.40 .. 0.96, most of the knob long */

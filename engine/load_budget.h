@@ -237,7 +237,7 @@ static const uint32_t frost_load_lofi_quality[2] FROST_XDATA={27600,30300};
 #define FROST_LOAD_MODE_UNKNOWN 255u
 /* The parameter whose value changes a block's cost: SPACE MODE (3), NAM
  * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3), REVERSE QUALITY (4), TAPE QUALITY (7), VERBITY2 QUALITY (5), LOFI QUALITY (6). */
-static inline unsigned frost_load_mode_param(unsigned type)
+FROST_LARGE_ONLY static inline unsigned frost_load_mode_param(unsigned type)
 { return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_FCM || type==FROST_SHIMMER?6u:type==FROST_REVERSE?4u:type==FROST_VERBITY2?5u:type==FROST_LOFI?6u:type==FROST_TAPE?7u:FROST_LOAD_MODE_UNKNOWN; }
 /* The overlay firmware fills these once in fw_init. Keep the original flash
  * tables and estimator placement intact; only the command-path reads move. */
@@ -274,6 +274,8 @@ FROST_LARGE_ONLY uint32_t frost_load_estimate_modes(const unsigned *types,const 
 }
 static inline uint32_t frost_load_estimate(const unsigned *types){return frost_load_estimate_modes(types,0);}
 static inline int frost_load_fits(const unsigned *types){return frost_load_estimate(types)<=FROST_LOAD_BUDGET_CYCLES;}
-static inline int frost_load_fits_modes(const unsigned *types,const unsigned *modes)
+/* LARGE when not inlined (Os outlines them once several callers use them): the resident
+ * DSP flash is full (2026-12-10, 22eed33 had ~100 bytes left). Placement only. */
+FROST_LARGE_ONLY static inline int frost_load_fits_modes(const unsigned *types,const unsigned *modes)
 {return frost_load_estimate_modes(types,modes)<=FROST_LOAD_BUDGET_CYCLES;}
 #endif
