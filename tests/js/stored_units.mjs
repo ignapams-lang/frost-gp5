@@ -5,10 +5,10 @@ import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1
 const cat = JSON.parse(await fs.readFile(new URL('../../web/effects.json', import.meta.url), 'utf8'));
 const f = Math.fround;
 
-// Every effect type 0..76 is covered and agrees with the catalog exported from the firmware.
-assert.equal(STORED_TABLE.length, 77);
-assert.equal(Object.keys(cat.effects).length, 77);
-for (let t = 0; t < 77; t++) {
+// Every effect type 0..77 is covered and agrees with the catalog exported from the firmware.
+assert.equal(STORED_TABLE.length, 78);
+assert.equal(Object.keys(cat.effects).length, 78);
+for (let t = 0; t < 78; t++) {
   const ps = cat.effects[t].params;
   assert.equal(STORED_TABLE[t].length, ps.length, `type ${t} parameter count`);
   ps.forEach((p, k) => assert.deepEqual(STORED_TABLE[t][k].slice(0, 3), [p.min, p.max, p.scale], `type ${t} param ${k}`));
@@ -26,7 +26,7 @@ const toDsp = (t, k, knob) => {
   if (t === 8 && k === 1) u = f(1 - u);
   return f(dlo + f(u * f(dhi - dlo)));
 };
-for (let t = 0; t < 77; t++) STORED_TABLE[t].forEach(([min, max], k) => {
+for (let t = 0; t < 78; t++) STORED_TABLE[t].forEach(([min, max], k) => {
   const step = Math.max(1, Math.floor((max - min) / 200));
   for (let v = min; v <= max; v += step) assert.equal(storedToHuman(t, k, f(toDsp(t, k, v))), t === 3 && k === 2 && v < 1000 ? max : v, `type ${t} param ${k} knob ${v}`);
   assert.equal(storedToHuman(t, k, f(toDsp(t, k, max))), max);
