@@ -1,4 +1,4 @@
-"""ARM emulator cost of SHIMMER, REVERSE and LOFI against TAPE (same tree), per 64-sample block.
+"""ARM emulator cost of SHIMMER, REVERSE, LOFI and CLEARCOAT against TAPE (same tree), per 64-sample block.
 
 Compiles tools/shimmer_arm_bench.c with the firmware's arm-none-eabi-gcc flags, runs
 both settled block entries in the Unicorn Cortex-M4 emulator (as tools/pitch_arm_bench.py)
@@ -21,7 +21,9 @@ SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.,0.)),('TAPE long, full'
           ('REVERSE default',3,(400.,75.,50.,60.,0.)),('REVERSE long, full',3,(700.,100.,100.,100.,0.)),
           ('REVERSE HQ',3,(400.,75.,50.,60.,1.)),('REVERSE HQ long, full',3,(700.,100.,100.,100.,1.)),
           ('LOFI default',4,(55.,45.,45.,35.,70.,0.,0.)),('LOFI full',4,(100.,100.,100.,100.,100.,0.,0.)),('LOFI stereo',5,(55.,45.,45.,35.,70.,0.,0.)),('LOFI stereo full',5,(100.,100.,100.,100.,100.,0.,0.)),
-          ('LOFI HQ',4,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ full',4,(100.,100.,100.,100.,100.,0.,1.)),('LOFI HQ stereo',5,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ stereo full',5,(100.,100.,100.,100.,100.,0.,1.))]
+          ('LOFI HQ',4,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ full',4,(100.,100.,100.,100.,100.,0.,1.)),('LOFI HQ stereo',5,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ stereo full',5,(100.,100.,100.,100.,100.,0.,1.)),
+          ('CLEARCOAT sel 8',6,(8.,35.,0.)),('CLEARCOAT sel 16',6,(16.,100.,0.)),('CLEARCOAT sel 0',6,(0.,100.,0.)),
+          ('CLEARCOAT stereo sel 8',7,(8.,35.,0.)),('CLEARCOAT stereo sel 16',7,(16.,100.,0.)),('CLEARCOAT stereo sel 0',7,(0.,100.,0.))]
 def compile_tree(tc,out,defs=()):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD);defs=['-D'+d for d in defs]
     bench=pab.wsl_path(ROOT/'tools/shimmer_arm_bench.c');inc=pab.wsl_path(ROOT)
@@ -57,6 +59,8 @@ def main():
     print('REVERSE STD/TAPE max ratio %.3f, HQ %.3f'%(max(r['REVERSE default']['max'],r['REVERSE long, full']['max'])/t,max(r['REVERSE HQ']['max'],r['REVERSE HQ long, full']['max'])/t))
     print('TAPE STD/HQ max ratio %.3f'%(max(r['TAPE STD']['max'],r['TAPE STD long, full']['max'])/max(t,r['TAPE long, full']['max'])))
     print('LOFI/TAPE max ratio %.3f mono, %.3f stereo'%(max(r['LOFI default']['max'],r['LOFI full']['max'])/t,max(r['LOFI stereo']['max'],r['LOFI stereo full']['max'])/t))
+    cm=max(r[n]['max'] for n in r if n.startswith('CLEARCOAT') and 'stereo' not in n);cs=max(r[n]['max'] for n in r if n.startswith('CLEARCOAT stereo'))
+    print('CLEARCOAT/TAPE max ratio %.3f mono (%d), %.3f stereo (%d); load = 28,200 x %d / %d = %d'%(cm/t,cm,cs/t,cs,cs,t,28200*cs/t))
     for m in sorted(sizes):print('overlay %-8s %5d bytes'%(m,sizes[m]))
     if o.json:Path(o.json).write_text(json.dumps(dict(blocks=r,overlay_bytes=sizes),indent=1))
 if __name__=='__main__':main()

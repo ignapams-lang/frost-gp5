@@ -41,6 +41,7 @@ const void *const frost_legacy_reverb_anchors[]={
 #include "../effects/reverse/reverse.c"
 #include "../effects/lofi/lofi.c"
 #include "../effects/verbity2/verbity2.c"
+#include "../effects/clearcoat/clearcoat.c"
 #include "../effects/foxx/foxx.c"
 #include "../effects/tape/tape.c"
 #include "../effects/vintage_fuzz/vintage_fuzz.c"

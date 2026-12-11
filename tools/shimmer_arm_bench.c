@@ -1,4 +1,4 @@
-/* ARM Cortex-M4 instruction-count bench: SHIMMER (and REVERSE, kind 3; LOFI, kinds 4 mono / 5 stereo) against TAPE, both through their
+/* ARM Cortex-M4 instruction-count bench: SHIMMER (and REVERSE, kind 3; LOFI, kinds 4 mono / 5 stereo; CLEARCOAT, kinds 6 mono / 7 stereo) against TAPE, both through their
  * settled block entries on 64-sample blocks (tools/shimmer_arm_bench.py runs it in the
  * Unicorn emulator). Emulator instruction counts, NOT pedal cycles: the pedal's
  * slot-load meter decides. Compiled with the firmware's flags and overlay placement. */
@@ -10,6 +10,7 @@
 #include "effects/shimmer/shimmer.c"
 #include "effects/reverse/reverse.c"
 #include "effects/lofi/lofi.c"
+#include "effects/clearcoat/clearcoat.c"
 /* engine/stereo.h state (engine/effect.c on the pedal); bench_stereo 1 renders the side too */
 static float bench_side[FROST_SIDE_BLOCK];
 float *frost_side=bench_side;
@@ -19,6 +20,7 @@ static FrostTape bench_tape;
 static FrostShimmer bench_shim;
 static FrostReverse bench_rev;
 static FrostLofi bench_lofi;
+static FrostClearcoat bench_cc;
 float bench_x[64],bench_y[64],bench_p[8];
 uint32_t bench_rng=1u;unsigned bench_t;
 void *memset(void *d,int c,unsigned n){unsigned char *p=d;while(n--)*p++=(unsigned char)c;return d;}
@@ -29,6 +31,7 @@ void bench_reset(unsigned k)
     if(k==0){bench_tape.ring=&bench_ring;frost_tape_reset(&bench_tape);}
     else if(k==3){bench_rev.ring=&bench_ring;frost_reverse_reset(&bench_rev);}
     else if(k==4||k==5){bench_lofi.ring=&bench_ring;frost_lofi_reset(&bench_lofi);}
+    else if(k==6||k==7){bench_cc.ring=&bench_ring;frost_clearcoat_reset(&bench_cc);}
     else{bench_shim.ring=&bench_ring;frost_shimmer_reset(&bench_shim);}
 }
 /* kind 0: silence, 1: low chord, 2: the chord plus a pick-like noise burst every 0.4 s. */
@@ -47,10 +50,11 @@ void bench_fill(unsigned kind)
 }
 void bench_block(unsigned k)
 {
-    frost_stereo_output=k==2u||k==5u;frost_side_begin();
+    frost_stereo_output=k==2u||k==5u||k==7u;frost_side_begin();
     if(k==0)frost_tape_block(&bench_tape,bench_x,bench_y,64u,bench_p,0);
     else if(k==3)frost_reverse_block(&bench_rev,bench_x,bench_y,64u,bench_p,0);
     else if(k==4||k==5)frost_lofi_block(&bench_lofi,bench_x,bench_y,64u,bench_p,0);
+    else if(k==6||k==7)frost_clearcoat_block(&bench_cc,bench_x,bench_y,64u,bench_p,0);
     else frost_shimmer_block(&bench_shim,bench_x,bench_y,64u,bench_p,0);
 }
 void _start(void){for(;;);}

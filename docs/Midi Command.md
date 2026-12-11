@@ -570,6 +570,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | REVERSE | **1 TIME** (100–700 ms); **2 SHAPE** (0–100); **3 MIX** (0–100); **4 TONE** (0–100); **5 QUALITY** (STD / HQ) |
 | LOFI | **1 DECAY** (0–100); **2 WEAR** (0–100); **3 TONE** (0–100); **4 MIX** (0–100); **5 SIZE** (0–100); **6 TAIL** (OFF / ON); **7 QUALITY** (STD / HQ) |
 | VERBITY2 | **1 SIZE** (0–100); **2 DECAY** (0–100); **3 TONE** (0–100); **4 MIX** (0–100); **5 TAIL** (OFF / ON); **6 QUALITY** (HQ / STD) |
+| CLEARCOAT | **1 SELECT** (0–16: 96 ROOM, 107 CLUB, 135 CLUB, 143 CLUB, 166 CLUB, 189 CLUB, 225 CLUB, 252 CLUB, 255 CLUB, 323 CLUB, 427 THTR, 470 THTR, 606 THTR, 643 THTR, 809 HALL, 984 HALL, 1541 HALL); **2 MIX** (0–100); **3 TAIL** (OFF / ON) |
 
 ### Modulation
 

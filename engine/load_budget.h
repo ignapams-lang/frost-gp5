@@ -167,7 +167,14 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * (tools/verbity2_arm_bench.py) block maximum HQ 31,679 instructions
       * (32,643 in STEREO) against TAPE's 8,317 (3.809x), so 28,200 x 3.809 =
       * 107,419, rounded up. Replace with the slot-load meter while playing. */
-     107500
+     107500,
+     /* 74 CLEARCOAT (effects/clearcoat): Airwindows ClearCoat port, sixteen lines in four
+      * 4x4 Householder groups at 44,100 Hz on the delay ring (no QUALITY switch, the same cost
+      * in every SELECT). NOT pedal-measured: ARM emulator (tools/shimmer_arm_bench.py,
+      * 2026-12-11) block maximum 24,844 instructions in MONO (3.00 x TAPE), 25,686 in STEREO
+      * (3.11 x) against TAPE's 8,266 = 28,200 cycles; the STEREO figure is kept:
+      * 28,200 x 25,686 / 8,266 = 87,630, rounded up. Replace with the slot-load meter. */
+     87700
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500
