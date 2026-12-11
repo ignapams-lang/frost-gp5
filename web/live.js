@@ -2,11 +2,11 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.0';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.14.0-2';
-import { keepName } from './i18n.js?v=1.14.0';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
-import { ICONS } from './color_icons.js?v=1.14.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.1';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.14.1';
+import { keepName } from './i18n.js?v=1.14.1';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.1';
+import { ICONS } from './color_icons.js?v=1.14.1';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;

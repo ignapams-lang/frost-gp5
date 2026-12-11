@@ -1,28 +1,29 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.14.0';
-import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.14.0';
-import { convertIr, readWav, irWav } from './ir.js?v=1.14.0';
-import { LiveView, loadCatalog, formatValue } from './live.js?v=1.14.0';
-import { chainColor } from './color.js?v=1.14.0-2';
-import { niceName, gearKind } from './gear.js?v=1.14.0';
-import { initFirmware, isBusy } from './firmware.js?v=1.14.0';
-import { SetlistView } from './setlist_view.js?v=1.14.0';
-import { SetlistStore } from './setlist.js?v=1.14.0';
-import { simulatedPedal } from './sim.js?v=1.14.0';
-import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.14.0';
-import { storedValuesToHuman } from './stored_units.js?v=1.14.0';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.0';
-import { startI18n, keepName, translate } from './i18n.js?v=1.14.0';
-import { startSkins } from './skin.js?v=1.14.0';
-import { startPoster } from './poster.js?v=1.14.0';
-import { ControllerView } from './controller_view.js?v=1.14.0';
-import { LooperView } from './looper_view.js?v=1.14.0';
-import { TunerView } from './tuner_view.js?v=1.14.0';
-import { detectFrost } from './onboarding.js?v=1.14.0';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.14.0';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.14.1';
+import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.14.1';
+import { convertIr, readWav, irWav } from './ir.js?v=1.14.1';
+import { LiveView, loadCatalog, formatValue } from './live.js?v=1.14.1';
+import { chainColor } from './color.js?v=1.14.1';
+import { niceName, gearKind } from './gear.js?v=1.14.1';
+import { initFirmware, isBusy } from './firmware.js?v=1.14.1';
+import { SetlistView } from './setlist_view.js?v=1.14.1';
+import { SetlistStore } from './setlist.js?v=1.14.1';
+import { simulatedPedal } from './sim.js?v=1.14.1';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.14.1';
+import { storedValuesToHuman } from './stored_units.js?v=1.14.1';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.1';
+import { startI18n, keepName, translate } from './i18n.js?v=1.14.1';
+import { startSkins } from './skin.js?v=1.14.1';
+import { startPoster } from './poster.js?v=1.14.1';
+import { ControllerView } from './controller_view.js?v=1.14.1';
+import { LooperView } from './looper_view.js?v=1.14.1';
+import { TunerView } from './tuner_view.js?v=1.14.1';
+import { MetronomeView } from './metronome_view.js?v=1.14.1';
+import { detectFrost } from './onboarding.js?v=1.14.1';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.14.1';
 
-export const VERSION = '1.14.0';
+export const VERSION = '1.14.1';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -113,7 +114,7 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 }
 
 // ---------- navigation ----------
-const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', tuner: 'TUNER', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
+const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', tuner: 'TUNER', metronome: 'METRONOME', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
 let tunerView = null;   // the standalone Tuner page (built below, once its element is in reach of show())
 let libraryKind = 'amps';
 function show(view, focus = false) {
@@ -203,6 +204,7 @@ const looper = new LooperView($('looper'), {
   feet: () => controller?.feet() || null,
 });
 tunerView = new TunerView($('tuner'), { toast: (text, kind) => toast(text, kind) });
+const metronome = new MetronomeView($('metronome'), { toast: (text, kind) => toast(text, kind) });
 controller = new ControllerView($('controller'), {
   loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
   presets: () => state.presets,
@@ -505,7 +507,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
  *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
 function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
   const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.14.0', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./convert_worker.js?v=1.14.1', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
   return new Promise((resolve, reject) => {
     const end = (err, value) => {

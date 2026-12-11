@@ -10,15 +10,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.14.0">
-<link rel="stylesheet" href="rig.css?v=1.14.0">
-<link rel="stylesheet" href="color-shell.css?v=1.14.0">
-<link rel="stylesheet" href="color-kit.css?v=1.14.0">
-<link rel="stylesheet" href="color.css?v=1.14.0">
-<link rel="stylesheet" href="color-ui.css?v=1.14.0">
-<link rel="stylesheet" href="color-dark.css?v=1.14.0">
-<link rel="stylesheet" href="color-poster.css?v=1.14.0">
-<link rel="stylesheet" href="studio.css?v=1.14.0">
+<link rel="stylesheet" href="style.css?v=1.14.1">
+<link rel="stylesheet" href="rig.css?v=1.14.1">
+<link rel="stylesheet" href="color-shell.css?v=1.14.1">
+<link rel="stylesheet" href="color-kit.css?v=1.14.1">
+<link rel="stylesheet" href="color.css?v=1.14.1">
+<link rel="stylesheet" href="color-ui.css?v=1.14.1">
+<link rel="stylesheet" href="color-dark.css?v=1.14.1">
+<link rel="stylesheet" href="color-poster.css?v=1.14.1">
+<link rel="stylesheet" href="studio.css?v=1.14.1">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -38,6 +38,7 @@
     <a href="#controller" data-view="controller"><span class="navicon" aria-hidden="true"><span class="navglyph">⊞</span><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8 7V4M16 7V4"/><circle cx="8" cy="14" r="2"/><circle cx="16" cy="14" r="2"/></svg></span>Controller</a>
     <a href="#looper" data-view="looper"><span class="navicon" aria-hidden="true"><span class="navglyph">↻</span><svg viewBox="0 0 24 24"><path d="M20 8a8 8 0 00-14-2L3 9M3 4v5h5M4 16a8 8 0 0014 2l3-3M16 15h5v5"/></svg></span>Looper</a>
     <a href="#tuner" data-view="tuner"><span class="navicon" aria-hidden="true"><span class="navglyph">♯</span><svg viewBox="0 0 24 24"><path d="M4 15a8 8 0 0 1 16 0"/><path d="M12 15l4.5-5.5"/><circle cx="12" cy="15" r="1.4"/><path d="M5 19h14"/></svg></span>Tuner</a>
+    <a href="#metronome" data-view="metronome"><span class="navicon" aria-hidden="true"><span class="navglyph">♩</span><svg viewBox="0 0 24 24"><path d="M9 3h6l2 18H7zM12 15l5-7"/></svg></span>Metronome</a>
   </nav>
   <nav class="nav utilitynav" aria-label="Tools and information">
     <a href="#firmware" data-view="firmware"><span class="navicon" aria-hidden="true"><span class="navglyph">⬡</span><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></svg></span>Firmware</a>
@@ -176,6 +177,9 @@
     <section id="view-tuner" class="view" aria-labelledby="h-tuner" hidden>
       <div class="heading"><div><div class="eyebrow">Guitar tuner</div><h1 id="h-tuner">Tuner.</h1><p>Tune from the guitar the GP-5 sends to this computer by USB: the note, how far off it is, and its frequency, without opening the Looper.</p></div></div>
       <div class="tuner" id="tuner"></div>
+    <section id="view-metronome" class="view" aria-labelledby="h-metronome" hidden>
+      <div class="heading"><div><div class="eyebrow">Tempo</div><h1 id="h-metronome">Metronome.</h1><p>A standalone click, outside the Looper: set the tempo, tap it in, and hear every beat (beat 1 higher) on the browser's output or the GP-5's USB output.</p></div></div>
+      <div class="mt" id="metronome"></div>
     </section>
 
     <!-- Shared amp/cabinet library -->
@@ -376,6 +380,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.14.0"></script>
+<script type="module" src="app.js?v=1.14.1"></script>
 </body>
 </html>

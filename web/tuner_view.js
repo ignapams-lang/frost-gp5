@@ -1,8 +1,8 @@
 // Tuner page: the guitar the GP-5 sends to this computer by USB (the same input the Looper records from, chosen
 // the same way in web/audio_input.js), analysed here with web/tuner.js — the note, its cents off and its frequency
 // on this page alone, no loop needed. Start opens the input, Stop (and leaving the page) releases it again.
-import { RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.14.0';
-import { detectPitch, noteOf } from './tuner.js?v=1.14.0';
+import { RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.14.1';
+import { detectPitch, noteOf } from './tuner.js?v=1.14.1';
 
 export class TunerView {
   /** hooks: toast(text, kind) */
