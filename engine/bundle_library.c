@@ -44,6 +44,7 @@ const void *const frost_legacy_reverb_anchors[]={
 #include "../effects/duckverb/duckverb.c"
 #include "../effects/clearcoat/clearcoat.c"
 #include "../effects/clipper/clipper.c"
+#include "../effects/doubler/doubler.c"
 #include "../effects/foxx/foxx.c"
 #include "../effects/tape/tape.c"
 #include "../effects/vintage_fuzz/vintage_fuzz.c"

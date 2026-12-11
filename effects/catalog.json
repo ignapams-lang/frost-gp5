@@ -507,6 +507,13 @@
       "folder": "effects/clipper",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "doubler",
+      "type_id": 77,
+      "folder": "effects/doubler",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

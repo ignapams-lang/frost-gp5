@@ -7,7 +7,7 @@ const f = Math.fround;
 
 // Every effect type 0..74 is covered and agrees with the catalog exported from the firmware.
 assert.equal(STORED_TABLE.length, 75);
-assert.equal(Object.keys(cat.effects).length, 77);
+assert.equal(Object.keys(cat.effects).length, 78);
 for (let t = 0; t < 75; t++) {
   const ps = cat.effects[t].params;
   assert.equal(STORED_TABLE[t].length, ps.length, `type ${t} parameter count`);

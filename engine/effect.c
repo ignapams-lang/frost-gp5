@@ -369,6 +369,15 @@ FROST_XCODE float frost_x_clipper_sample(FrostEffectState *s,float x,const float
 #else
 FROST_XCODE float frost_x_clipper_sample(FrostEffectState *s,float x,const float *p){return frost_clipper_sample(&s->clipper,x,p);}
 #endif
+/* effects/doubler: its own overlay module; the ring is the modulation workspace (set like the modulators'). */
+FROST_XCODE void frost_x_doubler_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_doubler_reset(FrostEffectState *s){frost_doubler_reset(&s->doubler);}
+FROST_XCODE float frost_x_doubler_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_doubler_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->doubler,x,p,FROST_DOUBLER);}
+#else
+FROST_XCODE float frost_x_doubler_sample(FrostEffectState *s,float x,const float *p){return frost_doubler_sample(&s->doubler,x,p);}
+#endif
 /* beta.14: PING ping-pong delay (stereo), same wrapper pattern as the extras. */
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_pingpong_reset(FrostEffectState *s){frost_pingpong_reset(&s->pingpong);}
@@ -562,7 +571,8 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_VERBITY2,"VERBITY2",0,FROST_LIB_VERBITY2,0,frost_x_verbity2,sizeof(FrostVerbity2),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_DUCKVERB,"DUCKVERB",0,FROST_LIB_DUCKVERB,0,frost_x_duckverb,sizeof(FrostDuckverb),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_CLEARCOAT,"CLEARCOAT",0,FROST_LIB_CLEARCOAT,0,frost_x_clearcoat,sizeof(FrostClearcoat),sizeof(FrostDelay)),
-    FROST_LIB_ENTRY(FROST_CLIPPER,"CLIPPER",0,FROST_LIB_CLIPPER,0,frost_x_clipper,sizeof(FrostClipper),0)
+    FROST_LIB_ENTRY(FROST_CLIPPER,"CLIPPER",0,FROST_LIB_CLIPPER,0,frost_x_clipper,sizeof(FrostClipper),0),
+    FROST_LIB_ENTRY(FROST_DOUBLER,"DOUBLER",0,FROST_LIB_DOUBLER,0,frost_x_doubler,sizeof(FrostDoubler),sizeof(FrostModulation))
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 { return type<FROST_EFFECTS?&frost_effects[type]:0; }
@@ -605,7 +615,7 @@ const void *frost_instance_workspace(const FrostInstance *s)
     case FROST_POG:return s->state.octave.ring;
     case FROST_DROP:return s->state.drop.ring;
     case FROST_FCM:return s->state.fcm.ring;
-    case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:return s->state.mod.ring;
+    case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_DOUBLER:return s->state.mod.ring;
     case FROST_REVERB:return s->state.reverb;
     case FROST_RV6:case FROST_SPRING:return s->state.reverb_model.ws;
     default:return 0;

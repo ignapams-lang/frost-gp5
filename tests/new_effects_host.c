@@ -2,8 +2,9 @@
 #include "sl100_reference.h"
 static FrostInstance ne_instance;
 static FrostDelay ne_delay;
+static FrostModulation ne_mod;   /* DOUBLER: the modulation ring */
 API void ne_reset(unsigned type)
-{frost_instance_init_workspace(&ne_instance,type,frost_type_is_delay(type)?&ne_delay:0);}
+{frost_instance_init_workspace(&ne_instance,type,frost_type_is_delay(type)?(void *)&ne_delay:frost_type_is_modulation(type)?(void *)&ne_mod:0);}
 /* beta.14 stereo: output mode / fold rule, and a render that returns left and
  * right (mid +/- side) in 64-sample blocks like the pedal. */
 /* beta.14: SL-100 settled block kernel in 64-sample blocks (compare with ne_render). */
@@ -59,6 +60,9 @@ API void ne_render_verbity2_block(const float *x,float *y,unsigned n)
 /* effects/duckverb: the settled block entry in 64-sample blocks, as on the pedal. */
 API void ne_render_duckverb_block(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_duckverb_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
+/* effects/doubler: the settled block entry in 64-sample blocks, as on the pedal. */
+API void ne_render_doubler_block(const float *x,float *y,unsigned n)
+{unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_doubler_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
 /* effects/clipper: the settled block entry in 64-sample blocks, as on the pedal. */
 API void ne_render_clipper_block(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_clipper_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}

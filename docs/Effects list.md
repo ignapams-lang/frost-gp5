@@ -108,6 +108,7 @@ including with TAIL ON.
 | FLANGE | Mono Flanger | RATE, DEPTH, RESO | — |
 | PHASE | Script Phaser | SPEED, VOICE | MXR Phase 90 |
 | WARM | Warm BBD Chorus | RATE, DEPTH, MIX | Boss CE-2 |
+| DOUBLER | Guitar Doubler: a second guitar from the one you play, a copy 10 to 40 ms late whose timing, pitch (a few cents) and level drift at random like a second take; TIGHT from a tight double to a loose one, DETUNE how far the pitch may wander, MIX from dry to the double alone (constant power); in STEREO the dry guitar leans left and the double right (WIDTH), mono compatible; uses the modulation memory, so it cannot share a chain with a chorus, flanger or other modulation-memory effect; about 0.55 TAPE of DSP | TIGHT, DETUNE, MIX, WIDTH | TC Electronic Mimiq-style |
 | LADY | Electric Lady Flange | RATE, RANGE, COLOR, MATRIX | Electro-Harmonix Electric Mistress |
 | JET | Jet Flanger | MANUAL, WIDTH, SPEED, REGEN | MXR M117 Flanger |
 | VIBE | Photocell Vibe | SPEED, INTENS, MODE, VOLUME | Shin-ei Uni-Vibe |

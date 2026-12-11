@@ -13,6 +13,7 @@
 #include "effects/duckverb/duckverb.c"
 #include "effects/clearcoat/clearcoat.c"
 #include "effects/clipper/clipper.c"
+#include "effects/doubler/doubler.c"
 /* engine/stereo.h state (engine/effect.c on the pedal); bench_stereo 1 renders the side too */
 static float bench_side[FROST_SIDE_BLOCK];
 float *frost_side=bench_side;
@@ -25,6 +26,7 @@ static FrostLofi bench_lofi;
 static FrostDuckverb bench_duck;
 static FrostClearcoat bench_cc;
 static FrostClipper bench_clip;   /* CLIPPER, kind 10 (mono, no workspace) */
+static FrostModulation bench_mod;static FrostDoubler bench_dbl;   /* DOUBLER, kinds 11 mono / 12 stereo */
 float bench_x[64],bench_y[64],bench_p[8];
 uint32_t bench_rng=1u;unsigned bench_t;
 void *memset(void *d,int c,unsigned n){unsigned char *p=d;while(n--)*p++=(unsigned char)c;return d;}
@@ -38,6 +40,7 @@ void bench_reset(unsigned k)
     else if(k==6||k==7){bench_duck.ring=&bench_ring;frost_duckverb_reset(&bench_duck);}
     else if(k==8||k==9){bench_cc.ring=&bench_ring;frost_clearcoat_reset(&bench_cc);}
     else if(k==10)frost_clipper_reset(&bench_clip);
+    else if(k==11||k==12){bench_dbl.ring=&bench_mod;frost_doubler_reset(&bench_dbl);}
     else{bench_shim.ring=&bench_ring;frost_shimmer_reset(&bench_shim);}
 }
 /* kind 0: silence, 1: low chord, 2: the chord plus a pick-like noise burst every 0.4 s. */
@@ -56,13 +59,14 @@ void bench_fill(unsigned kind)
 }
 void bench_block(unsigned k)
 {
-    frost_stereo_output=k==2u||k==5u||k==7u||k==9u;frost_side_begin();
+    frost_stereo_output=k==2u||k==5u||k==7u||k==9u||k==12u;frost_side_begin();
     if(k==0)frost_tape_block(&bench_tape,bench_x,bench_y,64u,bench_p,0);
     else if(k==3)frost_reverse_block(&bench_rev,bench_x,bench_y,64u,bench_p,0);
     else if(k==4||k==5)frost_lofi_block(&bench_lofi,bench_x,bench_y,64u,bench_p,0);
     else if(k==6||k==7)frost_duckverb_block(&bench_duck,bench_x,bench_y,64u,bench_p,0);
     else if(k==8||k==9)frost_clearcoat_block(&bench_cc,bench_x,bench_y,64u,bench_p,0);
     else if(k==10)frost_clipper_block(&bench_clip,bench_x,bench_y,64u,bench_p,0);
+    else if(k==11||k==12)frost_doubler_block(&bench_dbl,bench_x,bench_y,64u,bench_p,0);
     else frost_shimmer_block(&bench_shim,bench_x,bench_y,64u,bench_p,0);
 }
 void _start(void){for(;;);}

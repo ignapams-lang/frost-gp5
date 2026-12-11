@@ -581,6 +581,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 |---|---|
 | PHASE | **1 SPEED** (0.1–10 hz); **2 VOICE** (SCRIPT / BLOCK) |
 | WARM | **1 RATE** (0.1–8 hz); **2 DEPTH** (0–100); **3 MIX** (0–100, 50 = the classic blend) |
+| DOUBLER | **1 TIGHT** (0–100); **2 DETUNE** (0–100); **3 MIX** (0–100); **4 WIDTH** (0–100) |
 | LADY | **1 RATE** (0.02–2 hz); **2 RANGE** (0–100); **3 COLOR** (0–100); **4 MATRIX** (OFF / ON) |
 | JET | **1 MANUAL** (0–100); **2 WIDTH** (0–100); **3 SPEED** (0.05–5 hz); **4 REGEN** (0–100) |
 | VIBE | **1 SPEED** (0.3–10 hz); **2 INTENS** (0–100); **3 MODE** (CHORUS / VIBRATO); **4 VOLUME** (0–100) |

@@ -27,7 +27,8 @@ SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.,0.)),('TAPE long, full'
           ('CLEARCOAT STD stereo sel 8',9,(8.,35.,0.,0.)),('CLEARCOAT STD stereo sel 16',9,(16.,100.,0.,0.)),('CLEARCOAT STD stereo sel 0',9,(0.,100.,0.,0.)),
           ('CLEARCOAT HQ sel 8',8,(8.,35.,0.,1.)),('CLEARCOAT HQ sel 16',8,(16.,100.,0.,1.)),('CLEARCOAT HQ sel 0',8,(0.,100.,0.,1.)),
           ('CLEARCOAT HQ stereo sel 8',9,(8.,35.,0.,1.)),('CLEARCOAT HQ stereo sel 16',9,(16.,100.,0.,1.)),('CLEARCOAT HQ stereo sel 0',9,(0.,100.,0.,1.)),
-          ('CLIPPER tanh',10,(80.,60.,50.,0.)),('CLIPPER clip',10,(80.,60.,50.,1.)),('CLIPPER heavy',10,(100.,60.,50.,2.))]
+          ('CLIPPER tanh',10,(80.,60.,50.,0.)),('CLIPPER clip',10,(80.,60.,50.,1.)),('CLIPPER heavy',10,(100.,60.,50.,2.)),
+          ('DOUBLER default',11,(40.,40.,50.,100.)),('DOUBLER loose',11,(100.,100.,50.,100.)),('DOUBLER stereo',12,(40.,40.,50.,100.)),('DOUBLER stereo loose',12,(100.,100.,50.,100.))]
 def compile_tree(tc,out,defs=()):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD);defs=['-D'+d for d in defs]
     bench=pab.wsl_path(ROOT/'tools/shimmer_arm_bench.c');inc=pab.wsl_path(ROOT)

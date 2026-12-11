@@ -37,6 +37,7 @@
 #include "../effects/duckverb/duckverb.h"
 #include "../effects/clearcoat/clearcoat.h"
 #include "../effects/clipper/clipper.h"
+#include "../effects/doubler/doubler.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -109,6 +110,7 @@ typedef union {
     FrostDuckverb duckverb;   /* effects/duckverb (ring in the delay workspace) */
     FrostClearcoat clearcoat; /* effects/clearcoat (ring in the delay workspace) */
     FrostClipper clipper;     /* effects/clipper */
+    FrostDoubler doubler;     /* effects/doubler (ring in the modulation workspace) */
 
 } FrostEffectState;
 typedef struct {

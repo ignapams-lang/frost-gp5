@@ -185,7 +185,11 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * ARM emulator (tools/shimmer_arm_bench.py, 2026-12-11) block maximum TANH 6,642 (its
       * log2 slow path on big jumps), CLIP 3,633, HEAVY 4,797 against TAPE's 8,322 in the same
       * run: 28,200 x 6,642 / 8,322 = 22,507, rounded up. */
-     22600
+     22600,
+     /* 77 DOUBLER (effects/doubler): one drifting copy on the modulation ring. NOT pedal-measured:
+      * ARM emulator (tools/shimmer_arm_bench.py, 2026-12-11) block maximum 4,158 mono, 4,612
+      * STEREO against TAPE's 8,321 in the same run: 28,200 x 4,612 / 8,321 = 15,630, rounded up. */
+     15700
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500
