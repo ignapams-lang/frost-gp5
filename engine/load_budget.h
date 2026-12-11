@@ -168,7 +168,12 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * maximum HQ 31,265 instructions (32,230 in STEREO) against TAPE's 8,317,
       * so 28,200 x 31,265 / 8,317 = 106,008, rounded up. Replace with the
       * slot-load meter while playing. */
-     106100
+     106100,
+     /* 74 DUCKVERB (effects/duckverb): delay workspace ring, four-line FDN at 22,050 Hz (REVERB STD's
+      * topology) with the ducking follower. NOT pedal-measured: ARM emulator (tools/shimmer_arm_bench.py,
+      * 2026-12-11) STEREO block maximum 9,313 instructions (mono 8,200) against TAPE's 8,321 in the same
+      * run: 28,200 x 9,313 / 8,321 = 31,561, rounded up. Replace with the slot-load meter while playing. */
+     31600
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..4, measured while playing (2026-11-24): 61,400 63,500
