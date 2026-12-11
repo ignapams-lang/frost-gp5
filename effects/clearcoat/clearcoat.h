@@ -35,7 +35,14 @@
  * first 1,024 samples (dry only meanwhile), like SHIMMER/FREEZE/VERBITY2.
  * MIX is a full crossfade (0 dry, 100 all wet; the original's 0.5 = both at
  * full level is not kept). TAIL is handled by the engine (engine/effect.c).
- * Parameters (library human units): SELECT 0..16, MIX 0..100, TAIL OFF/ON.
+ * QUALITY (after TAIL): STD (0, the default) runs the same network at 22,050 Hz (frost_dr_in /
+ * frost_dr_out, as REVERB STD; delays halve, (d + 1) >> 1 with a minimum of 2, on one pointer over a
+ * 16,384-word window), HQ (1) at 44,100 Hz. SubTight stays at 44,100 Hz after the output resampler.
+ * Changing QUALITY fades and clears the ring as a SELECT change does. The tank works in ring units
+ * (+/- 8192 = +/- 1.0): the input is scaled once, the lines store and load the integers directly,
+ * and the sum is scaled back once before the clamp (power-of-two scalings: bit-identical to the
+ * unscaled arithmetic).
+ * Parameters (library human units): SELECT 0..16, MIX 0..100, TAIL OFF/ON, QUALITY STD/HQ.
  * No sine, no divide in the core loop, no out-of-line calls per sample; the
  * SubTight states under 1e-20 are zeroed once a block (silence is exact zero).
  *
@@ -66,7 +73,7 @@
 #include "../delay/delay.h"
 #define FROST_CLEARCOAT_SELECTS 17u
 #define FROST_CLEARCOAT_LINES 16u
-/* Ring words: the sum over the sixteen lines of (largest delay over all SELECTs + 1). */
+/* Ring words (HQ: per-line positions; STD uses the first 16,384): the sum over the sixteen lines of (largest delay over all SELECTs + 1). */
 #define FROST_CLEARCOAT_WORDS 19424u
 typedef char FrostClearcoatRingFits[(FROST_CLEARCOAT_WORDS<=FROST_DELAY_WORDS)?1:-1];
 typedef struct {
@@ -76,6 +83,9 @@ typedef struct {
     float pm;                  /* line M's previous read (the original's prevMulch) */
     float st[4];               /* SubTight one-poles */
     unsigned clear;            /* samples of the reset clear done (1,024 = ready) */
+    float sh[3];               /* STD: the side's half-rate history (frost_dr_out) */
+    unsigned t;                /* STD: the pointer (core steps, counts up; the lines sit at base - t) */
+    unsigned char hq;          /* QUALITY the network runs (1 = HQ 44,100 Hz, 0 = STD 22,050 Hz) */
     unsigned char sel;         /* SELECT the network runs */
     unsigned char fade;        /* SELECT change: wet fade-out samples left (0 = none) */
 } FrostClearcoat;
