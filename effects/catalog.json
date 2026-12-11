@@ -493,6 +493,13 @@
       "folder": "effects/duckverb",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "clearcoat",
+      "type_id": 75,
+      "folder": "effects/clearcoat",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

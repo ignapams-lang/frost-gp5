@@ -381,6 +381,22 @@ delay memory, so it cannot share a chain with a delay, SHIMMER, FREEZE,
 REVERSE, LOFI or VERBITY2 (about 1.1 TAPE of DSP). It starts about 12 ms
 after you switch it on (it clears its memory first).
 
+### ClearCoat
+
+**CLEARCOAT** (REVERB) is a port of Chris Johnson's Airwindows ClearCoat (MIT):
+a very dense, short studio room or ambience, sixteen feedback delays in four
+groups cross-coupled by Householder matrices, run at the full 44,100 Hz.
+**SELECT** picks one of the original's 17 rooms by its seat count: 96 ROOM
+(5 to 51 ms), the CLUBs (107 to 323 seats), THTR theatres (427 to 643) and
+HALLs (809, 984 and 1541 seats, up to 203 ms of delays). **MIX** is the dry/wet
+balance (0 dry, 100 reverb only). With **TAIL** on, the tail rings out when you
+switch it off. Changing SELECT fades the room out in about 1.5 ms and clears it
+(23 ms of dry guitar), then the new room starts. With a STEREO output it
+spreads left and right while staying exactly mono when summed. It costs about
+3.1 TAPE of DSP, uses the delay memory (so it cannot share a chain with a
+delay, SHIMMER, FREEZE, REVERSE, LOFI or VERBITY2) and starts about 23 ms
+after you switch it on.
+
 ### Tape saturator
 
 **TAPESAT** (OVERDRIVE) is the sound of a tape recorder, not an echo:
