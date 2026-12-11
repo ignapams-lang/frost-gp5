@@ -7,7 +7,7 @@
 // The tables below were generated from the firmware headers by a throwaway script (not written by hand):
 //   PARAMS[type][param] = [min, max, scale] (the human range and scale: FrostControlParameter, as exported to
 //     web/effects.json by tools/export_effects.py), and for the nine original types 0..8 also [.., dspLo, dspHi]
-//     (FrostParameter, FROST_PARAM_* in engine/metadata.h). 71 types, ids as in enum FROST_GAIN..FROST_FREEZE.
+//     (FrostParameter, FROST_PARAM_* in engine/metadata.h). 77 types, ids as in enum FROST_GAIN..FROST_CLIPPER.
 //   GATE[knob] = frost_gate_knob[0..100] (human_controls.h): threshold = 10^(-5 + 4 * knob / 100).
 // If an effect is added or a range changes in the firmware, regenerate and update these tables.
 const GATE_TYPE = 1, IR = 3, REVERB = 8, LEGACY_EFFECTS = 9;
@@ -34,7 +34,7 @@ const PARAMS = [
   /* 19 */ [[0,100,1],[0,100,1],[0,100,1],[0,4,1],[0,1,1]],
   /* 20 */ [[0,100,1],[0,100,1],[0,100,1],[0,1,1]],
   /* 21 */ [[10,1000,100],[0,1,1]],
-  /* 22 */ [[10,800,100],[0,100,1]],
+  /* 22 */ [[10,800,100],[0,100,1],[0,100,1]],
   /* 23 */ [[2,200,100],[0,100,1],[0,100,1],[0,1,1]],
   /* 24 */ [[0,100,1],[0,100,1],[5,500,100],[0,100,1]],
   /* 25 */ [[30,1000,100],[0,100,1],[0,1,1],[0,100,1]],
@@ -54,7 +54,7 @@ const PARAMS = [
   /* 39 */ [[0,100,1],[0,100,1],[10,1000,1],[0,4,1],[0,4,1],[0,4,1],[25,500,100],[0,100,1]],
   /* 40 */ [[0,100,1],[0,100,1],[0,100,1]],
   /* 41 */ [[5,800,100],[0,100,1],[0,100,1],[0,1,1],[0,100,1],[0,1,1],[0,100,1]],
-  /* 42 */ [[20,800,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,1,1]],
+  /* 42 */ [[20,800,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,1,1],[0,1,1]],
   /* 43 */ [[0,100,1],[0,100,1],[0,100,1]],
   /* 44 */ [[0,100,1],[0,100,1],[0,3,1],[0,100,1],[0,100,1]],
   /* 45 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1]],
@@ -82,7 +82,13 @@ const PARAMS = [
   /* 67 */ [[0,100,1],[0,100,1],[0,100,1],[0,1,1]],
   /* 68 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,1,1],[0,1,1]],
   /* 69 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1]],
-  /* 70 */ [[0,1,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,2,1],[0,1,1]]
+  /* 70 */ [[0,1,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,2,1],[0,1,1]],
+  /* 71 */ [[100,700,1],[0,100,1],[0,100,1],[0,100,1],[0,1,1]],
+  /* 72 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,1,1],[0,1,1]],
+  /* 73 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,1,1],[0,1,1]],
+  /* 74 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,1,1]],
+  /* 75 */ [[0,16,1],[0,100,1],[0,1,1],[0,1,1]],
+  /* 76 */ [[0,100,1],[0,100,1],[0,100,1],[0,2,1]]
 ];
 const GATE = [
   1.000000000e-05,1.096478196e-05,1.202264435e-05,1.318256739e-05,1.445439771e-05,
@@ -122,7 +128,7 @@ function gateKnob(value) {
 export function storedParamCount(type) { return PARAMS[type]?.length || 0; }
 /**
  * The knob integer (as effects.json params show it) for the stored float32 `value` of parameter `paramIndex` of an
- * effect `type` (0..70). Unknown types or parameter numbers (not in the firmware catalog) return the value rounded.
+ * effect `type` (0..73). Unknown types or parameter numbers (not in the firmware catalog) return the value rounded.
  */
 export function storedToHuman(type, paramIndex, value) {
   const c = PARAMS[type]?.[paramIndex];

@@ -3,7 +3,7 @@
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
 import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.0';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS } from './color.js?v=1.14.0';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.14.0-2';
 import { keepName } from './i18n.js?v=1.14.0';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.0';
 import { ICONS } from './color_icons.js?v=1.14.0';
@@ -368,6 +368,15 @@ export class LiveView extends EventTarget {
       const D = F.display, box = el('div', 'colordisplay nampick'), face = el('div', 'namface'), sel = this.modelSelect(s, values[0] ?? eff.params[0].initial, false);
       const show = () => { const i = Number(sel.value), m = this.ui.models?.() || {}; face.innerHTML = modelSvg(i, m[i]?.label || (i === 0 ? 'Built-in default' : 'Empty'), D.w, D.h); sel.title = sel.options[sel.selectedIndex]?.text || ''; };
       sel.addEventListener('sync', show); sel.addEventListener('change', show); sel.disabled = !editable;
+      box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`;
+      box.append(face, sel); kit.append(box); show();
+    }
+    if (lay.pick >= 0 && F.display) {   // a long list of named choices (CLEARCOAT's rooms): the list opens from the screen, like the cabinet's IR
+      const pi = lay.pick, p = eff.params[pi], D = F.display, box = el('div', 'colordisplay nampick'), face = el('div', 'namface'), sel = el('select');
+      p.labels.forEach((l, k) => sel.add(new Option(l, p.min + k)));
+      sel.id = `m-${s}-${pi}`; sel.value = values[pi] ?? p.initial; sel.dataset.p = pi; sel.disabled = !editable; sel.setAttribute('aria-label', knobLabel(p));
+      const show = () => { const l = p.labels[Number(sel.value) - p.min] ?? ''; face.innerHTML = modelSvg(-1, l, D.w, D.h); sel.title = `${p.name}: ${l}`; };
+      sel.addEventListener('sync', show); sel.addEventListener('change', () => { show(); this.queue(s, pi, Number(sel.value)); });
       box.style.left = `${D.x * u}cqw`; box.style.top = `${D.y * u}cqw`; box.style.width = `${D.w * u}cqw`; box.style.height = `${D.h * u}cqw`;
       box.append(face, sel); kit.append(box); show();
     }
@@ -1244,7 +1253,7 @@ export class LiveView extends EventTarget {
       inp.id = id; inp.value = v; inp.dataset.p = i; tog.type = 'button'; tog.setAttribute('role', 'switch'); tog.append(el('span', 'pswitch-thumb'));
       label.textContent = p.name.replace(/\s+/g, '').slice(0, 7);
       const show = () => {
-        const up = Number(inp.value) !== p.min, t = `${p.name}: ${p.labels[Number(inp.value) - p.min]}`;
+        const up = (Number(inp.value) !== p.min) !== hqFirst(p), t = `${p.name}: ${p.labels[Number(inp.value) - p.min]}`;   // hqFirst: HQ is up on every pedal
         tog.setAttribute('aria-checked', up); tog.setAttribute('aria-label', t); tog.title = t;
       };
       tog.onclick = e => { e.stopPropagation(); if (inp.matches(':disabled')) return; inp.value = Number(inp.value) === p.min ? p.min + 1 : p.min; show(); this.queue(s, i, Number(inp.value)); };
@@ -1258,14 +1267,14 @@ export class LiveView extends EventTarget {
       p.labels.forEach((l, k) => inp.add(new Option(l, p.min + k)));
       inp.id = id; inp.value = v; inp.dataset.p = i; tog.type = 'button';
       const show = () => {
-        const up = Number(inp.value) !== p.min;
+        const up = (Number(inp.value) !== p.min) !== hqFirst(p);
         tog.innerHTML = toggleSvg(up); tog.setAttribute('aria-pressed', up);
         tog.setAttribute('aria-label', `${p.name}: ${p.labels[Number(inp.value) - p.min]}`);
       };
       tog.onclick = () => { inp.value = Number(inp.value) === p.min ? p.min + 1 : p.min; show(); this.queue(s, i, Number(inp.value)); };
       inp.addEventListener('change', () => { show(); this.queue(s, i, Number(inp.value)); });
       inp.addEventListener('sync', show); show();
-      row.append(el('span', 'togglelabel', p.labels[1]), tog, el('span', 'togglelabel', p.labels[0]), inp, label); return row;
+      row.append(el('span', 'togglelabel', p.labels[hqFirst(p) ? 0 : 1]), tog, el('span', 'togglelabel', p.labels[hqFirst(p) ? 1 : 0]), inp, label); return row;
     }
     if (p.labels && !p.knob) {   // p.knob: a stepped choice turned on a knob (color.js stepped)
       const row = el('div', 'field choicefield'), inp = el('select'), wrap = el('div', 'choicepill');

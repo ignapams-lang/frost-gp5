@@ -3,7 +3,7 @@
 // enclosure in the category's colour, always the same knob, white labels, a small red LED, a pictogram in the middle
 // (color_icons.js) and the name at the bottom left. live.js lays the working controls over them (colorKit, cabKit).
 // Units are millimetres: an enclosure is 48, 66 or 99 mm wide and 117.5 mm tall.
-import { ICONS } from './color_icons.js?v=1.14.0-3';
+import { ICONS } from './color_icons.js?v=1.14.0-6';
 
 const V = '1.14.0', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
 // IMGV: the pictures' own version (bump it when an enclosure or knob is repainted, so a browser that cached the old ones fetches them again)
@@ -28,17 +28,20 @@ const displayParam = eff => {
   return (eff.params || []).findIndex(p => !p.labels && unit.test(p.unit || ''));
 };
 /** A choice of short names (the vowels A E I O U): a knob with its names printed around it instead of the dots. */
-export const stepped = p => !!p?.labels && p.labels.length > 2 && p.labels.every(l => String(l).length <= 2);
+export const stepped = p => !!p?.labels && p.labels.length > 2 && (p.labels.every(l => String(l).length <= 2) || p.labels.length > 5);   // over five choices (CLEARCOAT's 17 rooms): a stepped knob, a lever cannot list them
 const onOff = p => /^off$/i.test(p.labels[0]) && /^on$/i.test(p.labels[1]);
+/** A long list of named choices (CLEARCOAT's 17 rooms): picked on a screen at the top of the pedal, like the cabinet's IR. */
+const screenPick = eff => (eff?.params || []).findIndex(p => p.labels?.length > 8 && !p.labels.every(l => String(l).length <= 2));
 export function colorLayout(eff, graphicEq) {
   const params = eff?.params || [];
   if (graphicEq) return { knobs: [], toggles: [], rest: [], sliders: params.map((p, i) => i), size: 'W', display: -1 };
   if (eff?.short === 'IR') return { knobs: [0, 1, 2], toggles: [], rest: [], sliders: [], size: 'N', display: -1 };
-  const knobs = [], toggles = [], rest = [], selectors = [], display = displayParam(eff);
+  const knobs = [], toggles = [], rest = [], selectors = [], display = displayParam(eff), pick = display < 0 && eff?.short !== 'NAM' ? screenPick(eff) : -1;
   // a pedal with a screen has room for three switches in a row (the delay: HOLD, TAIL, FOOT)
   const maxSw = display >= 0 ? 3 : 2;
   params.forEach((p, i) => {
     if (eff.short === 'NAM' && i === 0) return;   // the model: live.js modelField, in the "more" popover
+    if (i === pick) return;   // on the screen (live.js colorKit)
     // a choice that is not a two-way switch (or a third two-way one) is a lever on the pedal (LEVER), up to three of them
     (!p.labels || stepped(p) ? (knobs.length < 8 ? knobs : rest) : p.labels.length === 2 && toggles.length < maxSw ? toggles : selectors.length < 3 ? selectors : rest).push(i);
   });
@@ -50,7 +53,7 @@ export function colorLayout(eff, graphicEq) {
   // (three over three, as on TAPE) at the top of the pedal, where the screen would be; up to two switches under them
   // (SHIMMER: TAIL and QUALITY STD / HQ)
   const stack = display < 0 && eff?.short !== 'NAM' && eff?.category !== 7 && (knobs.length === 5 || knobs.length === 6) && toggles.length <= 2 && !choices.length;
-  return { knobs, toggles, rest, selectors, choices, sliders: [], size: display >= 0 ? (choices.length > 1 || knobs.length > 6 ? 'W' : 'N') : stack ? 'N' : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display, model: eff?.short === 'NAM', stack };
+  return { knobs, toggles, rest, selectors, choices, sliders: [], size: display >= 0 || pick >= 0 ? (choices.length > 1 || knobs.length > 6 ? 'W' : 'N') : stack ? 'N' : knobs.length > 4 ? 'W' : knobs.length === 1 && toggles.length <= 1 ? 'S' : 'N', display, pick, model: eff?.short === 'NAM', stack };
 }
 /** A lever (a multi-way choice on the pedal): the toggle's photo turned towards the choice, the choices listed beside it.
  *  mm: name / option text sizes, the bat's width, its pivot and the options' x from the block's left, the name's height. */
@@ -101,7 +104,7 @@ export const SCREEN = { x: 14, cab: 9, y: 3.4, h: 9.4 };
 const NAM_ROW = [29.5, 48], NAM_SW = 13 * KB * .69 + 4.7 - 10.4;
 export function colorFace(lay) {
   // the controls start 4 mm lower than the edge allows, so the names above the top knobs keep a margin
-  const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0 || !!lay.model, T = CTOP + 4, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
+  const W = CSIZES[lay.size], n = lay.knobs.length, d = lay.display >= 0 || !!lay.model || lay.pick >= 0, T = CTOP + 4, at = (x, y, k, up) => ({ x, y: T + y, k: k * KB, up });
   let knobs;
   const st = !!lay.stack, up = st ? SCREEN.y + SCREEN.h : 0;   // the stacked grid: the delays' rows, raised by the screen's room
   const low = (d && n > 3) || st;   // a display and two rows of knobs: the LED and the switches go lower
@@ -134,7 +137,7 @@ export function colorFace(lay) {
   if (t === 2 && !d && !st && !lay.model && levers.length) { const r = W / 2 + 7.5 + 1, g = (W - 2 - r) / 2; sw.forEach((s, i) => { s.x = r + g * (i + .5); s.y = CTOP + 73; }); }
   // a knob in the middle of the lower row takes the LED's place: the LED goes lower; every pictogram sits on one line (71 mm), over the footswitch
   const wideOn = lay.size === 'W' && !d, mid = !wideOn && !low && knobs.some(k => Math.abs(k.x - W / 2) < 8 && !k.up);
-  return { W, swH: 10, knobs, switches: sw, levers, slider: lay.sliders.length ? (wideOn ? { top: 10.5, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : { x: cx - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
+  return { W, swH: 10, knobs, switches: sw, levers, slider: lay.sliders.length ? (wideOn ? { top: 10.5, h: 42, w: 8 } : { top: T + 9, h: 34, w: 6.4 }) : null, display: d ? (lay.model ? { x: SCREEN.x, y: T + SCREEN.y, w: W - 2 * SCREEN.x, h: SCREEN.h } : lay.pick >= 0 ? { x: SCREEN.cab, y: T + SCREEN.y, w: W - 2 * SCREEN.cab, h: SCREEN.h } : { x: cx - 13, y: T + SCREEN.y, w: 26, h: SCREEN.h }) : null,
     // the LED: between the knobs when there is room, else beside the footswitch (wide pedals, and pedals full of knobs);
     // under a screen with two rows of knobs the pictogram sits a little lower
     led: wideOn || low || mid || t === 3 ? { x: W / 2 + 14, y: CTOP + 90.6 } : sLed ? { x: W - 9, y: T + 51.5 } : { x: W / 2 + 0.2, y: T + 51.5 }, icon: { x: W / 2, y: CTOP + (low ? 74 : 71), k: 15 }, feet: [{ x: wideOn ? W / 2 : W / 2 + 0.2, y: CTOP + 90.6, k: 17 }], title: { x: 4.6, y: CTOP + 109.2, w: lay.size === 'S' ? W - 12 : W / 2 - 13, full: W - 12 } };
@@ -220,11 +223,11 @@ export function colorPedal(eff, color, on, bare, lay) {
   const xs = F.slider ? sliderXs(lay.sliders.length, W) : [];
   if (F.slider) art += eqSlots(xs, F.slider);
   const K = eff.short === 'IR' ? COLOR_CAB.map(c => ({ x: c.x * W / 100, y: c.y * W / 100 + c.k * W / 200, k: c.k * W / 100, up: true })) : F.knobs;
-  art += K.map((c, j) => { const p = eff.short === 'IR' ? null : eff.params[lay.knobs[j]]; return stepped(p) ? stepNames(c, p.labels) : dots(c); }).join('');
+  art += K.map((c, j) => { const p = eff.short === 'IR' ? null : eff.params[lay.knobs[j]]; return stepped(p) && p.labels.every(l => String(l).length <= 2) ? stepNames(c, p.labels) : dots(c); }).join('');
   // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
   const cabScreen = { x: SCREEN.cab, y: CTOP + 4 + SCREEN.y, w: W - 2 * SCREEN.cab, h: SCREEN.h };   // the cabinet's IR screen (live.js cabKit lays the list over it)
   if (eff.short === 'IR') art += wideDisplay(cabScreen) + (bare ? '' : `<svg x="${cabScreen.x}" y="${cabScreen.y}" width="${cabScreen.w}" height="${cabScreen.h}">${modelSvg(0, 'Built in', cabScreen.w, cabScreen.h)}</svg>`);
-  if (F.display) art += lay.model ? wideDisplay(F.display) : img(pic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
+  if (F.display) art += lay.model || lay.pick >= 0 ? wideDisplay(F.display) : img(pic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
   if (!bare) {
     art += K.map((c, j) => {
       const p = eff.params[lay.knobs[j]], a = -135 + 270 * ((p.initial - p.min) / ((p.max - p.min) || 1)), k = c.k * KS, x = c.x - k / 2, y = c.y - k / 2, px = x + CAP.x * k, py = y + CAP.y * k;
@@ -241,6 +244,7 @@ export function colorPedal(eff, color, on, bare, lay) {
       return img(pic('eq-cap'), x - EQ.cap.w / 2, y - EQ.cap.h / 2, EQ.cap.w, EQ.cap.h) + text(x, F.slider.top + F.slider.h + EQ.label, 2.9, knobLabel(p));
     }).join('');
     if (F.display && lay.model) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}">${modelSvg(eff.params[0].initial, '', F.display.w, F.display.h)}</svg>`;
+    else if (F.display && lay.pick >= 0) { const p = eff.params[lay.pick]; art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}">${modelSvg(-1, p.labels[p.initial - p.min], F.display.w, F.display.h)}</svg>`; }
     else if (F.display) art += `<svg x="${F.display.x}" y="${F.display.y}" width="${F.display.w}" height="${F.display.h}" viewBox="0 0 44 15.8">${displaySvg(eff.params[lay.display].initial, eff.params[lay.display])}</svg>`;
   }
   const ic = !lay.model && (eff.icon || ICONS[eff.short]), I = F.icon;   // the NAM capture's screen takes the pictogram's place
@@ -262,7 +266,15 @@ export const colorEmpty = () => isPoster() ? colorPedal(BLANK, '', false, false,
 /** The working toggle switch (css turns it over for "down"). */
 export const toggleHtml = () => `<img class="bat" src="${pic('toggle')}" alt="" draggable="false">`;
 /** What is written beside a switch: its two positions, or only its name for OFF / ON. */
-export const switchText = p => (/^off$/i.test(p.labels[0]) && /^on$/i.test(p.labels[1]) ? [p.name.slice(0, 8), ''] : [p.labels[1].slice(0, 8), p.labels[0].slice(0, 8)]);
+/** A QUALITY switch whose first position is the high-quality one (NAM: ENHANCED / STANDARD): drawn the other way up, so
+ *  HQ is always up and STD down on every pedal (REVERB, SHIMMER: STD / HQ). */
+export const hqFirst = p => p?.labels?.length === 2 && /^(HQ|ENHANCED)$/i.test(p.labels[0]);
+const qualityWord = (p, l) => (p.name === 'QUALITY' ? (/^ENHANCED$/i.test(l) ? 'HQ' : /^STANDARD$/i.test(l) ? 'STD' : l) : l);
+export const switchText = p => {
+  if (/^off$/i.test(p.labels[0]) && /^on$/i.test(p.labels[1])) return [p.name.slice(0, 8), ''];
+  const [up, down] = hqFirst(p) ? [p.labels[0], p.labels[1]] : [p.labels[1], p.labels[0]];
+  return [qualityWord(p, up).slice(0, 8), qualityWord(p, down).slice(0, 8)];
+};
 /** The EQ sliders' centres (mm) across a pedal W mm wide. */
 export const sliderXs = (n, W) => Array.from({ length: n }, (_, j) => 8 + (W - 16) * (j + 0.5) / n);
 // Seven-segment digits for the delay display (a b c d e f g), in a 6 x 10 cell.
@@ -311,11 +323,11 @@ const cell = (on, paths, x, y, u) => `<g transform="translate(${x.toFixed(2)} ${
 export function modelSvg(num, name, w, h) {
   const U = h / 15.8, n = String(Math.max(0, num | 0)).padStart(2, '0').slice(-2), nu = U * .62;   // the delay's unit; the number at 62 %
   let x = 5 * U, out = '';
-  for (const ch of n) { out += cell(SEG[ch] || '', SEGPATH, x, (h - 10 * nu) / 2, nu); x += 7.1 * nu; }
-  x += 3.2 * U;
+  if (num >= 0) { for (const ch of n) { out += cell(SEG[ch] || '', SEGPATH, x, (h - 10 * nu) / 2, nu); x += 7.1 * nu; } x += 3.2 * U; }
   const text = String(name || '').toUpperCase().replace(/\s+/g, ' ').trim(), room = w - x - 4 * U;
   const step = 7.1 * U, sx = 1;   // every screen's letters keep their shape: a name too long is cut
   const fit = Math.max(0, Math.floor(room / step)), shown = text.length > fit ? text.slice(0, Math.max(0, fit - 1)) + '…' : text;
+  if (num < 0) x = (w - shown.length * step + 2 * U) / 2;   // no number (CLEARCOAT's room): the name alone, in the middle
   [...shown].forEach((ch, i) => {
     const cx = x + i * step;
     if (ch === '…') out += `<circle cx="${(cx + U).toFixed(2)}" cy="${(h / 2 + 4.6 * U).toFixed(2)}" r="${(.5 * U).toFixed(2)}" fill="#eaf6ff"/>`;

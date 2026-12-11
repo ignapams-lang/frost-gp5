@@ -69,7 +69,7 @@ html[data-palette="poster"] {
   &:has(#view-controller:not([hidden])) { --pp-band: #BDDE29; --pp-band2: #AFCF1E; }   /* the pitch green */
   &:has(#view-firmware:not([hidden])) { --pp-band: #B39BFF; --pp-band2: #A68CF7; }     /* the reverb violet, lightened */
   &:has(#view-about:not([hidden])) { --pp-band: #F67FD6; --pp-band2: #EE6FCB; }        /* the modulation pink, lightened */
-  &:has(#view-live:not([hidden]) > #live-panel[hidden]) { --pp-band: #18D6C5; --pp-band2: #12C7B6; }   /* the delay cyan */
+  &:has(#view-live:not([hidden]) > #live-panel[hidden]) { --pp-band: #6CABFF; --pp-band2: #5C9EF7; }   /* the dynamics / EQ blue (compressor #398DFF, lightened) */
 }
 html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-firmware, #view-about):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main > .container { max-width: none; padding: 0; }
 /* with no pedal the sheet is the headline alone (no edit tools): FROST GP-5, as with no preset loaded; the pages keep their
