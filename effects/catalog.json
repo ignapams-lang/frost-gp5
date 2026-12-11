@@ -486,6 +486,13 @@
       "folder": "effects/verbity2",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "duckverb",
+      "type_id": 74,
+      "folder": "effects/duckverb",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

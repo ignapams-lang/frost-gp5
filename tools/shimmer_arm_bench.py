@@ -1,4 +1,4 @@
-"""ARM emulator cost of SHIMMER, REVERSE and LOFI against TAPE (same tree), per 64-sample block.
+"""ARM emulator cost of SHIMMER, REVERSE, LOFI and DUCKVERB against TAPE (same tree), per 64-sample block.
 
 Compiles tools/shimmer_arm_bench.c with the firmware's arm-none-eabi-gcc flags, runs
 both settled block entries in the Unicorn Cortex-M4 emulator (as tools/pitch_arm_bench.py)
@@ -21,7 +21,8 @@ SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.,0.)),('TAPE long, full'
           ('REVERSE default',3,(400.,75.,50.,60.,0.)),('REVERSE long, full',3,(700.,100.,100.,100.,0.)),
           ('REVERSE HQ',3,(400.,75.,50.,60.,1.)),('REVERSE HQ long, full',3,(700.,100.,100.,100.,1.)),
           ('LOFI default',4,(55.,45.,45.,35.,70.,0.,0.)),('LOFI full',4,(100.,100.,100.,100.,100.,0.,0.)),('LOFI stereo',5,(55.,45.,45.,35.,70.,0.,0.)),('LOFI stereo full',5,(100.,100.,100.,100.,100.,0.,0.)),
-          ('LOFI HQ',4,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ full',4,(100.,100.,100.,100.,100.,0.,1.)),('LOFI HQ stereo',5,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ stereo full',5,(100.,100.,100.,100.,100.,0.,1.))]
+          ('LOFI HQ',4,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ full',4,(100.,100.,100.,100.,100.,0.,1.)),('LOFI HQ stereo',5,(55.,45.,45.,35.,70.,0.,1.)),('LOFI HQ stereo full',5,(100.,100.,100.,100.,100.,0.,1.)),
+          ('DUCKVERB default',6,(60.,50.,70.,40.,40.,0.)),('DUCKVERB full',6,(100.,100.,100.,0.,100.,0.)),('DUCKVERB stereo',7,(60.,50.,70.,40.,40.,0.)),('DUCKVERB stereo full',7,(100.,100.,100.,0.,100.,0.))]
 def compile_tree(tc,out,defs=()):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD);defs=['-D'+d for d in defs]
     bench=pab.wsl_path(ROOT/'tools/shimmer_arm_bench.c');inc=pab.wsl_path(ROOT)
@@ -57,6 +58,7 @@ def main():
     print('REVERSE STD/TAPE max ratio %.3f, HQ %.3f'%(max(r['REVERSE default']['max'],r['REVERSE long, full']['max'])/t,max(r['REVERSE HQ']['max'],r['REVERSE HQ long, full']['max'])/t))
     print('TAPE STD/HQ max ratio %.3f'%(max(r['TAPE STD']['max'],r['TAPE STD long, full']['max'])/max(t,r['TAPE long, full']['max'])))
     print('LOFI/TAPE max ratio %.3f mono, %.3f stereo'%(max(r['LOFI default']['max'],r['LOFI full']['max'])/t,max(r['LOFI stereo']['max'],r['LOFI stereo full']['max'])/t))
+    print('DUCKVERB/TAPE max ratio %.3f mono, %.3f stereo'%(max(r['DUCKVERB default']['max'],r['DUCKVERB full']['max'])/t,max(r['DUCKVERB stereo']['max'],r['DUCKVERB stereo full']['max'])/t))
     for m in sorted(sizes):print('overlay %-8s %5d bytes'%(m,sizes[m]))
     if o.json:Path(o.json).write_text(json.dumps(dict(blocks=r,overlay_bytes=sizes),indent=1))
 if __name__=='__main__':main()

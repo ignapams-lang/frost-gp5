@@ -364,6 +364,23 @@ summed. It uses the delay memory, so it cannot share a chain with a delay,
 SHIMMER, FREEZE, REVERSE or LOFI. It starts about 23 ms after you switch it
 on (it clears its memory first).
 
+### Ducking reverb
+
+**DUCKVERB** (REVERB) is a hall reverb that gets out of the way while you play
+and blooms in the pauses, so a long tail never washes over the notes. It
+listens to your playing: the louder you play, the lower the reverb goes, and
+when you stop it swells back up on its own. **DECAY** is how long the hall
+rings (0.4 to 12.8 seconds), **TONE** how bright the tail stays (0 dark,
+100 bright), **DUCK** how far the reverb drops while you play (0 none, 100
+about 22 dB down; it never goes fully silent) and **RELEASE** how slowly it
+comes back after you stop (60 ms to 1.5 seconds). **MIX** is the balance
+between the guitar and the reverb (100 = reverb only). With **TAIL** on, the
+tail rings out when you switch the slot off. With a STEREO output the reverb
+is wide, and left plus right still adds up to the mono sound. It uses the
+delay memory, so it cannot share a chain with a delay, SHIMMER, FREEZE,
+REVERSE, LOFI or VERBITY2 (about 1.1 TAPE of DSP). It starts about 12 ms
+after you switch it on (it clears its memory first).
+
 ### Tape saturator
 
 **TAPESAT** (OVERDRIVE) is the sound of a tape recorder, not an echo:

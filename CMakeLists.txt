@@ -43,6 +43,7 @@ add_library(frost_dsp STATIC
   effects/reverse/reverse.c
   effects/lofi/lofi.c
   effects/verbity2/verbity2.c
+  effects/duckverb/duckverb.c
   effects/foxx/foxx.c
   effects/tape/tape.c
   effects/vintage_fuzz/vintage_fuzz.c
