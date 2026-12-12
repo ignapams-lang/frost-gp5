@@ -115,7 +115,7 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 }
 
 // ---------- navigation ----------
-const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', metronome: 'METRONOME', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
+const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', metronome: 'DRUMS', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
 let tunerPedal = null;   // the tuner pedal of the Editor's board (made below, before the board)
 let libraryKind = 'amps';
 function show(view, focus = false) {

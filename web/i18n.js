@@ -17,7 +17,7 @@ import { LANGUAGES } from './lang/index.js?v=1.14.2';
 const LANGS = LANGUAGES.map(l => l.code);
 const KEY = 'frost.lang';
 const tables = new Map();          // language code -> its loaded table
-const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
+const ATTRS = ['placeholder', 'title', 'aria-label', 'alt', 'label'];
 const SKIP = 'script, style, textarea, code, pre, [contenteditable], [data-i18n-skip]';
 
 let lang = 'en';

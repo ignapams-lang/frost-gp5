@@ -594,7 +594,37 @@
 .mtloopvol { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; }
 .mtloopvol input { flex: 1; }
 .mtloopvol output { min-width: 42px; font: 700 12px var(--head); }
-@media (min-width: 901px) { .mt { grid-template-columns: minmax(0, 1fr) minmax(320px, 31%); } .mtdrumloops { grid-column: 1 / -1; } }
+/* Built-in drum pattern library (the Drums page): rows like the preset list (a box, the number, the name in
+   capitals, its tempo), hairlines between them, an added pattern filled like the selected preset. */
+.mtlibrary { grid-column: 1 / -1; }
+.mtlibgroup { font: 700 12px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 12px 0 2px; }
+.mtliblist { max-height: 300px; overflow-y: auto; padding-right: 4px; margin-bottom: 34px; overscroll-behavior: contain; }   /* scrolling a list to its end must not drag the page (and its header) with it; the margin keeps its last rows clear of the footer title */
+.mtlibrow { display: grid; grid-template-columns: 20px 30px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 4px 8px; font-size: 13px; border-bottom: 1px solid var(--pp-line, var(--rig-line)); }
+/* an added row is marked by its filled box; the band highlight is for the playing row only */
+.mtlibcheck { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px currentColor; opacity: .55; }
+.mtlibcheck.on { background: currentColor; opacity: 1; }
+.mtlibnum { font-size: 12px; color: var(--muted); }
+.mtlibrow .mtloopname { text-transform: uppercase; font-weight: 700; letter-spacing: .02em; }
+#view-metronome .mtbpmbig { font-size: clamp(36px, 5vw, 54px); }
+#view-metronome .mtstage { gap: 8px; }
+.mtlibrow { cursor: pointer; }
+.mtlibrow.playing { background: var(--pp-cream2, #0000001f); box-shadow: inset 4px 0 0 currentColor; }
+#view-metronome .mtsettings > label:not(.lpcheck):not(.mtvol) { margin-bottom: 5px; }
+#view-metronome .mtsettings .ctlnote { font-size: 11px; line-height: 1.35; }
+#view-metronome .mt { gap: 8px 12px; }
+#view-metronome .mtdrumloops .ctlnote { font-size: 11px; line-height: 1.3; }
+#view-metronome .mtsettings > label:not(.lpcheck):not(.mtvol) { margin-bottom: 4px; }
+/* The whole page on one screen (wide): tempo and click on the left, your loops top right, the built-in
+   library filling the rest with its two lists scrolling inside it instead of the page scrolling. */
+@media (min-width: 901px) {
+  #view-metronome .mt { height: calc(100dvh - 284px); grid-template-columns: minmax(320px, 34%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .mtstage { grid-column: 1; grid-row: 1; }
+  .mtsettings { grid-column: 1; grid-row: 2; align-self: start; }
+  .mtlibrary { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; min-height: 0; }
+  .mtlibgroups { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 22px; flex: 1; min-height: 0; }
+  .mtlibgroupwrap { display: flex; flex-direction: column; min-height: 0; }
+  .mtliblist { flex: 1; min-height: 0; max-height: none; }
+}
 /* Narrow screens (tablets, phones): the chain scrolls sideways instead of squeezing the pedals until their tags
    overlap or cutting the input and output off (live.js layoutChain keeps a minimum pedal size there), and the save
    bar and the inspector wrap onto more lines instead of running off the right edge. */

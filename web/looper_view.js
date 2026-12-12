@@ -7,6 +7,7 @@
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
 import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.14.2';
 import { detectPitch, noteOf } from './tuner.js?v=1.14.2';
+import { DRUM_PATTERNS } from './drum_patterns.js?v=1.14.2';
 import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.14.2';
 import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.14.2';
 
@@ -14,7 +15,10 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
 const LED_STATE = { count: 5, arm: 5, rec: 2, dub: 3, play: 4 };
 const TEMPO_KEY = 'frost.looper.tempo';
-const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false };
+const TEMPO_DEFAULT = { bpm: 100, beats: 4, stepsPerBar: 16, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false };
+// Sixteenth steps in each signature offered below (4/4: 16, 3/4 and 6/8: 12, 5/4: 20, 7/8: 14), for the drum grid.
+const STEPS_FOR_BEATS = { 3: 12, 4: 16, 5: 20, 6: 12, 7: 14 };
+const stepsForBeats = b => STEPS_FOR_BEATS[b] || 16;
 // The GP-5 as a USB audio device (its label pattern, the raw stream, the device lists and the start-failure words)
 // live in web/audio_input.js, shared with the tuner pedal; what is said here stays exactly as it was.
 const OFFSET_KEY = 'frost.looper.offset';
@@ -57,6 +61,7 @@ export class LooperView {
     this.tempoStore = hooks.tempoStore || globalTempo;   // the one app-wide tempo (web/tempo.js)
     try { this.tempo = { ...TEMPO_DEFAULT, ...JSON.parse(localStorage.getItem(TEMPO_KEY) || '{}') }; } catch { this.tempo = { ...TEMPO_DEFAULT }; }
     this.tempo.bpm = this.tempoStore.bpm;
+    if (!this.tempo.stepsPerBar) this.tempo.stepsPerBar = stepsForBeats(this.tempo.beats);
     this.taps = []; this.gridPage = 0; this.waiting = {};
     this.build(); this.render();
     this._settingTempo = false;
@@ -184,11 +189,25 @@ export class LooperView {
       return map;
     };
     this.q('map').append(table('Loop mode', FOOT_MAP), table('Drum mode', DRUM_MAP));
-    const beat = this.q('beat'); for (const name of Object.keys(BEATS)) beat.add(new Option(name, name));
+    const beat = this.q('beat');
+    const group = (label, entries) => { const g = el('optgroup'); g.label = label; for (const [value, text] of entries) g.append(new Option(text, value)); beat.append(g); };
+    group('Frost beats', Object.keys(BEATS).map(n => [n, n]));
+    for (const sig of ['4/4', '3/4']) group(`${sig} patterns`, DRUM_PATTERNS.map((p, i) => [p, i]).filter(([p]) => p.sig === sig).map(([p, i]) => [`pat:${i}`, p.name]));
     beat.onchange = () => {
       if (!beat.value) return;
-      const b = BEATS[beat.value], rows = Array.isArray(b) ? b : b.rows, swing = Array.isArray(b) ? 0.5 : b.swing;
-      this.send({ cmd: 'drumPreset', rows, swing }); this.send({ cmd: 'drumStart' }); beat.value = '';
+      if (beat.value.startsWith('pat:')) {
+        // A transcribed GP-5 pattern arrives with its own tempo and signature: set them, its length in
+        // bars, then the steps (the drum bars command only counts before a loop exists, as drumStart needs).
+        const p = DRUM_PATTERNS[Number(beat.value.slice(4))];
+        this.tempo.bpm = p.bpm; this.tempo.beats = p.sig === '3/4' ? 3 : 4; this.tempo.stepsPerBar = stepsForBeats(this.tempo.beats);
+        this.saveTempo();
+        this.send({ cmd: 'drumBars', v: p.bars });
+        this.send({ cmd: 'drumPreset', rows: p.rows, swing: p.swing });
+      } else {
+        const b = BEATS[beat.value], rows = Array.isArray(b) ? b : b.rows, swing = Array.isArray(b) ? 0.5 : b.swing;
+        this.send({ cmd: 'drumPreset', rows, swing });
+      }
+      this.send({ cmd: 'drumStart' }); beat.value = '';
     };
     this.q('drumSwing').oninput = e => this.send({ cmd: 'drumSwing', v: Number(e.target.value) });
     this.q('drumPlay').onclick = () => this.send({ cmd: this.state?.drum.play ? 'drumStop' : 'drumStart' });
@@ -231,7 +250,9 @@ export class LooperView {
     this.q('in').onchange = this.q('out').onchange = () => { if (this.ctx) this.startAudio(); };
     const tempoField = (role, read) => { const f = this.q(role); f.onchange = () => { this.tempo[role] = read(f); this.saveTempo(); }; };
     tempoField('bpm', f => clampTempoBpm(f.value));
-    tempoField('beats', f => Number(f.value)); tempoField('countBars', f => Number(f.value));
+    tempoField('countBars', f => Number(f.value));
+    const beatsField = this.q('beats');   // the signature also sets how many steps a bar has on the drum grid
+    beatsField.onchange = () => { this.tempo.beats = Number(beatsField.value); this.tempo.stepsPerBar = stepsForBeats(this.tempo.beats); this.saveTempo(); };
     for (const role of ['quantize', 'metro', 'qstart', 'fadeStop']) tempoField(role, f => f.checked);
     tempoField('clickGain', f => Number(f.value)); tempoField('decay', f => Number(f.value));
     this.q('clickGain').oninput = this.q('clickGain').onchange; this.q('decay').oninput = this.q('decay').onchange;

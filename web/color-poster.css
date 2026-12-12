@@ -59,17 +59,17 @@ html[data-palette="poster"] .topright .langicon { display: none; }
 /* ---- NAMs & IRs: the middle band printed on a solid colour, amp models and cabinet IRs side by side, in the sheet's
    style: black ink, bold headlines over a heavy rule, rows between hairlines, outlined pills. The band's colours are set
    on .main (so the top row takes them too); the docked sheet under it keeps the poster's own. ---- */
-html[data-palette="poster"] { --pp-band: #6CABFF; --pp-band2: #5C9EF7;   /* the GP-5 screen's compressor blue (#398DFF), lightened */ }
+html[data-palette="poster"] { --pp-band: #99B9ED; --pp-band2: #8AA7D5;   /* cornflower: the screen blue (#398DFF) picked soft, 9.7:1 in ink */ }
 /* the top row and the foot stay put on every page but the Editor; the middle scrolls between them */
 html[data-palette="poster"]:not(:has(#view-live:not([hidden]))) .main > .topbar { position: sticky; top: 0; z-index: 30; background: var(--pp-cream); }
 /* each page in the middle is printed on a colour of the GP-5's own screen (the tiles of its chain view) */
 html[data-palette="poster"] {
   &:has(#view-presets:not([hidden])) { --pp-band: #FFAE18; --pp-band2: #F2A00A; }      /* the pedals' yellow (Gold Horse) */
-  &:has(#view-setlists:not([hidden])) { --pp-band: #FF6929; --pp-band2: #F25B1A; }     /* the distortion orange */
+  &:has(#view-setlists:not([hidden])) { --pp-band: #FF9E74; --pp-band2: #E68E68; }     /* the distortion orange */
   &:has(#view-controller:not([hidden])) { --pp-band: #BDDE29; --pp-band2: #AFCF1E; }   /* the pitch green */
-  &:has(#view-firmware:not([hidden])) { --pp-band: #B39BFF; --pp-band2: #A68CF7; }     /* the reverb violet, lightened */
-  &:has(#view-about:not([hidden])) { --pp-band: #F67FD6; --pp-band2: #EE6FCB; }        /* the modulation pink, lightened */
-  &:has(#view-live:not([hidden]) > #live-panel[hidden]) { --pp-band: #6CABFF; --pp-band2: #5C9EF7; }   /* the dynamics / EQ blue (compressor #398DFF, lightened) */
+  &:has(#view-firmware:not([hidden])) { --pp-band: #C6BDF0; --pp-band2: #B2AAD8; }     /* the reverb violet, lightened */
+  &:has(#view-about:not([hidden])) { --pp-band: #F0B8D8; --pp-band2: #D8A6C2; }        /* the modulation pink, lightened */
+  &:has(#view-live:not([hidden]) > #live-panel[hidden]) { --pp-band: #99B9ED; --pp-band2: #8AA7D5; }   /* the dynamics / EQ blue (compressor #398DFF, lightened) */
 }
 html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main > .container { max-width: none; padding: 0; }
 /* with no pedal the sheet is the headline alone (no edit tools): FROST GP-5, as with no preset loaded; the pages keep their
@@ -679,7 +679,7 @@ html[data-palette="poster"] #view-controller .ctlswatch[aria-checked="true"] { o
 /* ---- Looper: on the setlist green of the GP-5's screen, printed like the preset list: black rules for boxes, outlined
    pills, black ink (no greys); the track's state keeps its colour (rec red, dub orange, play green) in the screen's
    palette ---- */
-html[data-palette="poster"] { &:has(#view-looper:not([hidden])) { --pp-band: #4ADA7B; --pp-band2: #3BCB6C; } }
+html[data-palette="poster"] { &:has(#view-looper:not([hidden])) { --pp-band: #7FD1A8; --pp-band2: #72BC97; } }   /* mint: the looper green, picked soft */
 html[data-palette="poster"]:has(#view-looper:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-looper); } &::after { content: "®"; } }
 html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hidden]) {
   & .lp { --mode-c: #0E0E0E; --rig-line: #0E0E0E; --rig-bg: transparent; --rig-floor: transparent; --ctl-ink: #0E0E0E; }
@@ -718,21 +718,31 @@ html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hi
   /* a button that cannot be pressed yet (no audio, no loop): drawn dashed, in full black, not dimmed to grey */
   & :is(.btn, .lpsection, .lpbtns button):disabled { opacity: 1 !important; color: #0E0E0E !important; background: none !important; box-shadow: none !important; border: 1.5px dashed #0E0E0E !important; cursor: not-allowed; }
   & .lpsection[aria-pressed="true"]:disabled { border-style: solid !important; }
+  /* the drum grid's steps: ink-tinted cells (the rig's white 6% vanishes on a bright band), the beat steps
+     stronger, the sounding step ringed in the band colour so it shows on its black cell */
+  & .lpstep { background: #0E0E0E14 !important; border: 1px solid #0E0E0E59 !important; }
+  & .lpstep.beat { background: #0E0E0E26 !important; }
+  & .lpstep.on { background: #0E0E0E !important; border-color: #0E0E0E !important; }
+  & .lpstep.now { box-shadow: 0 0 0 2px #0E0E0E inset !important; }
+  & .lpstep.on.now { box-shadow: 0 0 0 2px var(--pp-band) inset !important; }
+  & .lpgname { color: #0E0E0E !important; }
+  & .lpgname.inset { color: #0E0E0E !important; font-weight: 800; text-decoration: underline; }
 }
 
 
-/* ---- Metronome: on the GP-5 screen's red, printed like the Looper: the stage under a black rule, the beats as
-   outlined discs (beat 1 thicker, the beat sounding filled black with the page's colour as its number) ---- */
-html[data-palette="poster"] { &:has(#view-metronome:not([hidden])) { --pp-band: #FF5A4E; --pp-band2: #F24B3E; } }
+/* ---- Drums: on pale gold (picked in the colour test: ink on it is 13.8:1, against 6.3:1 on the screen red
+   it replaced, and far calmer): the stage under a black rule, the beats as outlined discs (beat 1 thicker,
+   the beat sounding filled black with the page's colour as its number) ---- */
+html[data-palette="poster"] { &:has(#view-metronome:not([hidden])) { --pp-band: #EFD98A; --pp-band2: #D7C37C; } }
 html[data-palette="poster"]:has(#view-metronome:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-metronome); } &::after { content: "®"; } }
 html[data-palette="poster"][data-gear] .main > .container > #view-metronome:not([hidden]) {
-  & :is(.mtbpm, .mtbpmbig, .mtbeatlabel, .mtsettings label, .mtdrumloops label, .mtloopname, .mtloopmeta, .mtvol output) { color: #0E0E0E !important; opacity: 1; }
+  & :is(.mtbpm, .mtbpmbig, .mtbeatlabel, .mtsettings label, .mtdrumloops label, .mtloopname, .mtloopmeta, .mtvol output, .ctlnote, .mtlibnum, .mtlibgroup) { color: #0E0E0E !important; opacity: 1; }
   & .mtdrumloops.dragging { outline-color: #0E0E0E; }
   & .mtloop { border-color: #0E0E0E; }
   & .mtloop.on { box-shadow: inset 4px 0 0 #0E0E0E, inset 0 0 0 1.5px #0E0E0E; }
   & .mtbeat { background: none !important; border: 0 !important; box-shadow: inset 0 0 0 1.5px #0E0E0E; color: #0E0E0E; }
   & .mtbeat.first { box-shadow: inset 0 0 0 3px #0E0E0E; }
-  & .mtbeat.on { background: #0E0E0E !important; color: var(--pp-band); }
+  & .mtbeat.on { background: #0E0E0E !important; color: #fff !important; }
   & :is(.mtcheck input, .mtdrumloops input, .mtvol input, .mtbpmrange input) { accent-color: #0E0E0E; }
   & input[type="range"] { -webkit-appearance: none; appearance: none; height: 18px; background: linear-gradient(#0E0E0E, #0E0E0E) center / 100% 3px no-repeat !important; box-shadow: none !important; border-radius: 0; }
   & input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #0E0E0E; border: 0; }
@@ -930,6 +940,8 @@ html[data-palette="poster"] .fx-filter .fx-dot { display: inline-block; width: 8
 html[data-palette="poster"] .fx-dialog .fx-info strong { line-height: 1.15; min-height: 2.3em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; align-content: start; }
 /* messages: on the board, right-aligned just above the sheet (poster.js --pp-toast-bottom), over the line-up */
 html[data-palette="poster"] .toasts { bottom: var(--pp-toast-bottom, calc(var(--pp-foot, 0px) + 20px)); z-index: 40; }
+/* a toast shaped like the heading's pill buttons, its line the colour of its letters, its text centred */
+html[data-palette="poster"] .toast { border-radius: 999px; border-color: currentColor; text-align: center; }
 /* 00 New preset, first in the preset list, set off from the presets */
 html[data-palette="poster"] #preset-pick-list .picknew { border-bottom: 1px solid currentColor; }
 

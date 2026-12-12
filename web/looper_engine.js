@@ -33,7 +33,7 @@ export class LoopEngine {
   constructor(rate, channels = 2, tracks = TRACKS) {
     this.rate = rate; this.ch = channels; this.t = 0; this.inLat = 0; this.outLat = 0;
     this.sections = Array.from({ length: SECTIONS }, () => emptySection(tracks)); this.cur = 0; this.nextSec = -1;
-    this.bpm = 0; this.beats = 4; this.countBars = 0; this.quantize = false; this.metro = false; this.clickGain = 0.3;
+    this.bpm = 0; this.beats = 4; this.stepsPerBar = 16; this.countBars = 0; this.quantize = false; this.metro = false; this.clickGain = 0.3;
     this.qstart = false; this.decay = 1; this.fadeStop = false;
     this.clicks = []; this.taps = []; this.voices = []; this.noise = 22222;
   }
@@ -45,9 +45,10 @@ export class LoopEngine {
   get tracks() { return this.sec.tracks; } set tracks(v) { this.sec.tracks = v; }
   get drum() { return this.sec.drum; }
 
-  setTempo({ bpm, beats, countBars, quantize, metro, clickGain, qstart, decay, fadeStop } = {}) {
+  setTempo({ bpm, beats, stepsPerBar, countBars, quantize, metro, clickGain, qstart, decay, fadeStop } = {}) {
     if (bpm !== undefined) this.bpm = bpm ? Math.max(40, Math.min(240, Number(bpm))) : 0;
     if (beats !== undefined) this.beats = Math.max(1, Math.min(12, beats | 0));
+    if (stepsPerBar !== undefined) { const spp = stepsPerBar | 0; if (spp >= 4 && spp <= 32) this.stepsPerBar = spp; }   // 16 sixteenths in 4/4, 12 in 3/4
     if (countBars !== undefined) this.countBars = Math.max(0, Math.min(4, countBars | 0));
     if (quantize !== undefined) this.quantize = !!quantize;
     if (metro !== undefined) this.metro = !!metro;
@@ -236,11 +237,11 @@ export class LoopEngine {
     if (S.len) { S.anchor = playedAt; for (const k of S.tracks) { k.gain = 0; if (k.layers.length && !k.muted) k.playing = true; } if (this.drumHits(S)) S.drum.play = true; S.drum.lastStep = -1; }
   }
 
-  // ---- drums: 16 steps a bar over the section's loop; drum mode records hits on the nearest step
+  // ---- drums: stepsPerBar steps a bar over the section's loop; drum mode records hits on the nearest step
   drumSteps(S = this.sec) {
     const bar = this.barFrames();
     const bars = S.len && bar ? Math.max(1, Math.min(8, Math.round(S.len / bar))) : S.drum.bars;
-    return Math.min(MAX_STEPS, 16 * bars);
+    return Math.min(MAX_STEPS, (this.stepsPerBar || 16) * bars);
   }
   drumHits(S = this.sec) { return S.drum.pat.some(v => v); }
   /** Start the drums: without a loop yet, the section gets a length of its bars at the tempo (100 bpm if none is set). */
@@ -309,14 +310,14 @@ export class LoopEngine {
   }
   /** Everything needed to rebuild the session (each track flattened to one layer). */
   serialize() {
-    return { rate: this.rate, bpm: this.bpm, beats: this.beats, cur: this.cur, sections: this.sections.map((S, si) => ({
+    return { rate: this.rate, bpm: this.bpm, beats: this.beats, stepsPerBar: this.stepsPerBar, cur: this.cur, sections: this.sections.map((S, si) => ({
       len: S.len, drum: { bars: S.drum.bars, vol: S.drum.vol, swing: S.drum.swing, pat: Array.from(S.drum.pat) },
       tracks: S.tracks.map((k, i) => (k.layers.length ? { mix: (k.mix || (this.remix(i, S), k.mix)).map(c => c.slice()), mult: k.mult, muted: k.muted, reversed: k.reversed, half: k.half, cut: k.cut } : null)),
     })) };
   }
   restore(o) {
     if (!o || o.rate !== this.rate) return false;
-    if (o.bpm) this.bpm = o.bpm; if (o.beats) this.beats = o.beats;
+    if (o.bpm) this.bpm = o.bpm; if (o.beats) this.beats = o.beats; if (o.stepsPerBar) this.stepsPerBar = o.stepsPerBar;
     this.sections = o.sections.map(s => {
       const S = emptySection(this.tracks.length); S.len = s.len; S.drum.bars = s.drum?.bars || 1; S.drum.vol = s.drum?.vol ?? 0.8; S.drum.swing = s.drum?.swing ?? 0.5;
       if (s.drum?.pat) S.drum.pat.set(s.drum.pat.slice(0, S.drum.pat.length));

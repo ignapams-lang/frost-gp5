@@ -5,12 +5,15 @@
 // another page is shown (only the beat dots wait for this page to be seen again).
 //
 // Drum loops live here too: drop WAV/MP3 files (or pick them), hear one in time with the clicks from beat 1.
+// The GP-5's own patterns ship with the page (web/drums/, listed in drum_library.js): adding one copies
+// it into the same loop library at its recorded tempo and signature, ready to play from beat 1.
 // They are stored in this browser's IndexedDB (the looper's database, under mtloop keys, beside its session),
 // with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
 // file name ("80 BPM") when it has one, otherwise it is estimated from its length (whole 4/4 bars, closest
 // to 100 BPM) and can be corrected by hand. The tempo itself is the app-wide one (web/tempo.js).
 import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.14.2';
 import { tempo as globalTempo } from './tempo.js?v=1.14.2';
+import { DRUM_LIBRARY } from './drum_library.js?v=1.14.2';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SETTINGS_KEY = 'frost.metronome';
@@ -43,7 +46,7 @@ export class MetronomeView {
     this.loopBuffers = new Map();
     this._settingTempo = false;
     this.raf = null;
-    this.build(); this.renderDots(); this.showSettings(); this.renderStart(); this.renderLoops();
+    this.build(); this.renderDots(); this.showSettings(); this.renderStart(); this.renderLoops(); this.renderLibrary();
     this.refreshDevices();
     this.loadLoops();
     // One global tempo: a change made on the Editor or the Looper lands here (and ours goes out in apply/tap).
@@ -81,14 +84,9 @@ export class MetronomeView {
         <label class="mtvol"><span class="ctllabel">Click volume</span><input type="range" min="0" max="1" step="0.05" data-role="volume"><output data-role="volv"></output></label>
         <label data-role="outrow" hidden><span class="ctllabel">Click output</span><select data-role="out"></select></label>
         <label class="lpcheck mtcheck"><input type="checkbox" data-role="sendpedal"> Send tempo to pedal</label>
-        <p class="ctlnote">When this is on and the GP-5 is connected, a tempo change is tapped to the pedal a moment later (two taps): it sets the delay times and modulation rates of the current chain to the tap note. Beat 1 sounds higher when the accent is on. The clicks keep playing while you use other pages. Choose the GP-5's USB output above to hear them through the pedal; otherwise they play on the browser's default output.</p>
+        <p class="ctlnote">On: a tempo change is tapped to the pedal (two taps), setting every delay and modulation rate to the tap note. Clicks keep playing on other pages; hear them through the GP-5 by choosing its USB output above.</p>
       </fieldset>
-      <fieldset class="ctlpanel mtdrumloops" data-role="droploops"><legend>Drum loops</legend>
-        <div class="mtloopactions">
-          <button class="btn ghost small" type="button" data-role="addloops">Add drum loops</button>
-          <input type="file" data-role="loopfile" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac" multiple hidden>
-          <span class="ctlnote">Stereo WAV or MP3 loops, kept in this browser. Drop files anywhere on this page.</span>
-        </div>
+      <fieldset class="ctlpanel mtlibrary"><legend>Built-in drum patterns</legend>
         <div class="mtloopcontrols">
           <div class="mtloopmodes" role="group" aria-label="Loop tempo mode">
             <label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-loop" data-role="modefollowloop"> Follow the loop</label>
@@ -98,8 +96,7 @@ export class MetronomeView {
           <label class="mtvol mtloopvol"><span class="ctllabel">Loop volume</span><input type="range" min="0" max="1" step="0.05" data-role="loopvolume"><output data-role="loopvolv"></output></label>
         </div>
         <p class="ctlnote" data-role="loopnote"></p>
-        <ul class="mtlooplist" data-role="looplist"></ul>
-        <p class="ctlnote" data-role="loopempty">No drum loops yet. Add one: its tempo comes from its name when the name says a BPM, otherwise it is estimated from its length. Pick a loop, press Start, and it plays in time with the metronome from beat 1.</p>
+        <div class="mtlibgroups" data-role="libgroups"></div>
       </fieldset>`;
     const beats = this.q('beats');
     for (let i = 1; i <= 12; i++) beats.add(new Option(String(i), String(i)));
@@ -125,18 +122,11 @@ export class MetronomeView {
         if (!await this.scheduler.setSinkId(this.sinkId)) this.hooks.toast?.('This browser cannot change the output while the metronome plays. Stop it, choose again, then Start.', 'bad');
       } catch (err) { this.hooks.toast?.(`Could not use that output: ${err.message || err}`, 'bad'); }
     };
-    // ---- drum loops: pick files, or drop them on this page ----
-    this.q('addloops').onclick = () => this.q('loopfile').click();
-    this.q('loopfile').onchange = e => { this.addLoopFiles(e.target.files); e.target.value = ''; };
+    // ---- how the picked pattern follows the tempo (the library below; a click on a row plays it) ----
     this.q('modefollowloop').onchange = e => { if (e.target.checked) this.setLoopMode(LOOP_MODE_FOLLOW_LOOP); };
     this.q('modefollowbpm').onchange = e => { if (e.target.checked) this.setLoopMode(LOOP_MODE_FOLLOW_BPM); };
     this.q('clickon').onchange = e => this.setClickOn(e.target.checked);
     this.q('loopvolume').oninput = e => this.setLoopVolume(Number(e.target.value));
-    const zone = this.root.closest?.('section') || this.root, panel = this.q('droploops');
-    zone.addEventListener('dragover', e => { e.preventDefault(); panel?.classList.add('dragging'); });
-    zone.addEventListener('dragenter', e => { e.preventDefault(); panel?.classList.add('dragging'); });
-    zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) panel?.classList.remove('dragging'); });
-    zone.addEventListener('drop', e => { e.preventDefault(); panel?.classList.remove('dragging'); this.addLoopFiles(e.dataTransfer?.files); });
   }
   save() {
     try {
@@ -198,7 +188,7 @@ export class MetronomeView {
   }
   async toggle() {
     if (this.scheduler.running) {
-      this.scheduler.stop(); this._stopPump(); this.renderStart(); this.showBeat(-1); return;
+      this.scheduler.stop(); this._stopPump(); this.renderStart(); this.renderLibrary(); this.showBeat(-1); return;
     }
     try {
       const rec = this.selectedLoop();
@@ -209,7 +199,7 @@ export class MetronomeView {
         this.settings = this.scheduler.settings; this._pushTempo(); this.showSettings();
       }
       await this.scheduler.start();
-      this.renderStart(); this._startPump();
+      this.renderStart(); this.renderLibrary(); this._startPump();
     } catch (e) { this.hooks.toast?.(`Could not start the metronome: ${e.message || e}`, 'bad'); }
   }
   _startPump() { if (this.raf == null) this.raf = requestAnimationFrame(() => this._pump()); }
@@ -244,6 +234,8 @@ export class MetronomeView {
       this.loops = Array.isArray(index) ? index.filter(x => x && x.id) : [];
     } catch { this.loops = []; }
     if (!this.selectedLoop() && this.loops.length) this.selectedLoopId = this.loops[0].id;
+    const sel = this.selectedLoop();
+    if (sel?.beatsPerBar && sel.beatsPerBar !== this.settings.beats) { this.apply({ beats: sel.beatsPerBar }); this.renderDots(); }
     this.renderLoops();
     const rec = this.selectedLoop();
     if (rec) this._bufferFor(rec).catch(() => { /* decoded again when Start is pressed */ });
@@ -294,6 +286,8 @@ export class MetronomeView {
   }
   async selectLoop(id) {
     this.selectedLoopId = id; this.save(); this.renderLoops();
+    const rec = this.selectedLoop();
+    if (rec?.beatsPerBar && rec.beatsPerBar !== this.settings.beats) { this.apply({ beats: rec.beatsPerBar }); this.renderDots(); this.showBeat(-1); }
     await this._applySelectedLoop();
   }
   async removeLoop(id) {
@@ -305,6 +299,71 @@ export class MetronomeView {
     this.save(); this.renderLoops();
     await this._applySelectedLoop();
     if (rec) this.hooks.toast?.(`Removed "${rec.name}".`);
+  }
+  // ---- built-in library: the GP-5 patterns shipped in web/drums/ (drum_library.js) ----
+  /** Clicking a pattern: add it if needed, then play it in time with the click; clicking the playing one stops. */
+  async toggleLibraryPattern(entry, btn) {
+    const rec = this.loops.find(x => x.lib === entry.file);
+    if (rec && rec.id === this.selectedLoopId && this.scheduler.running) { await this.toggle(); return; }
+    if (!rec) {
+      await this.addLibraryPattern(entry, btn);
+      if (!this.loops.some(x => x.lib === entry.file)) { this.renderLibrary(); return; }   // the add failed (toasted there)
+    } else {
+      this.selectedLoopId = rec.id; this.save();
+      if (rec.beatsPerBar && rec.beatsPerBar !== this.settings.beats) { this.apply({ beats: rec.beatsPerBar }); this.renderDots(); this.showBeat(-1); }
+      await this._applySelectedLoop();
+    }
+    if (!this.scheduler.running) await this.toggle();
+    this.renderLibrary();
+  }
+  /** The library rows, grouped by signature; a pattern already added says so instead of offering itself again. */
+  renderLibrary() {
+    const box = this.q('libgroups'); if (!box) return;
+    box.replaceChildren(...['4/4', '3/4'].map(sig => {
+      const wrap = el('div', 'mtlibgroupwrap');
+      wrap.append(el('div', 'mtlibgroup', `${sig} patterns`));
+      const list = el('ul', 'mtlooplist mtliblist');
+      let n = 0;
+      for (const entry of DRUM_LIBRARY.filter(x => x.sig === sig)) {
+        const rec = this.loops.find(x => x.lib === entry.file);
+        const playing = !!rec && rec.id === this.selectedLoopId && this.scheduler.running;
+        const li = el('li', 'mtlibrow' + (rec ? ' added' : '') + (playing ? ' playing' : ''));
+        const btn = el('button', 'btn ghost small mtlibadd', playing ? 'Stop' : 'Play');
+        btn.type = 'button';
+        li.onclick = () => this.toggleLibraryPattern(entry, btn);
+        const name = el('span', 'mtloopname', entry.name); name.title = entry.name;
+        const check = el('span', 'mtlibcheck' + (rec ? ' on' : '')); check.setAttribute('aria-hidden', 'true');
+        li.append(check, el('span', 'mtlibnum', String(++n).padStart(2, '0')), name, el('span', 'mtloopmeta', `${entry.bpm} BPM`), btn);
+        list.append(li);
+      }
+      wrap.append(list);
+      return wrap;
+    }));
+  }
+  /** Add one built-in pattern to this browser's loops (its bytes, at its recorded tempo and signature). */
+  async addLibraryPattern(entry, btn) {
+    if (btn) { btn.disabled = true; btn.textContent = 'Adding…'; }
+    try {
+      const resp = await fetch(entry.file);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const bytes = await resp.arrayBuffer();
+      const buffer = await this._decode(bytes);
+      const rec = {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, name: entry.name, bpm: entry.bpm,
+        duration: buffer.duration, type: 'audio/wav', size: bytes.byteLength, source: 'library',
+        lib: entry.file, beatsPerBar: entry.sig === '3/4' ? 3 : 4,
+      };
+      await idbPut(loopKey(rec.id), new Blob([bytes], { type: 'audio/wav' }));
+      this.loops.push(rec); await this._saveLoopIndex(); this.loopBuffers.set(rec.id, buffer);
+      this.selectedLoopId = rec.id; this.save();
+      if (rec.beatsPerBar !== this.settings.beats) { this.apply({ beats: rec.beatsPerBar }); this.renderDots(); this.showBeat(-1); }
+      await this._applySelectedLoop();
+      this.renderLoops();
+      this.hooks.toast?.(`"${entry.name}" added.`, 'ok');
+    } catch (err) {
+      this.hooks.toast?.(`Could not add "${entry.name}": ${err.message || err}`, 'bad');
+      this.renderLibrary();
+    }
   }
   /** Wire the picked loop into the scheduler (decoded on the scheduler's clock): starting it is Start's job,
    *  but a pick, a correction or a mode change while playing takes hold at the next beat 1. */
@@ -355,7 +414,7 @@ export class MetronomeView {
     if (!note) return;
     const rec = this.selectedLoop();
     let text = '';
-    if (!rec) text = 'Pick a loop to play it in time with the metronome.';
+    if (!rec) text = 'Pick a pattern to play it in time with the click.';
     else if (this.loopMode === LOOP_MODE_FOLLOW_LOOP) text = `Follow the loop: the tempo is this loop's ${rec.bpm} BPM, played at its natural speed.`;
     else {
       const t = effectiveLoopTiming({ mode: this.loopMode, metronomeBpm: this.settings.bpm, loopBpm: rec.bpm, durationSeconds: rec.duration || 0 });
@@ -365,7 +424,7 @@ export class MetronomeView {
   }
   renderLoops() {
     const list = this.q('looplist');
-    if (!list) return;
+    if (!list) { this.renderLibrary(); return; }   // no loops list any more: the library rows carry the state
     const empty = this.q('loopempty');
     if (empty) empty.hidden = this.loops.length > 0;
     list.replaceChildren(...this.loops.map(rec => {
@@ -393,5 +452,6 @@ export class MetronomeView {
       return li;
     }));
     this.renderLoopNote();
+    this.renderLibrary();
   }
 }
