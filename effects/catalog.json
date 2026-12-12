@@ -528,6 +528,41 @@
       "folder": "effects/rainsel",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "dualecho",
+      "type_id": 80,
+      "folder": "effects/dualecho",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "octavia",
+      "type_id": 81,
+      "folder": "effects/octavia",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "slicer",
+      "type_id": 82,
+      "folder": "effects/slicer",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "opto",
+      "type_id": 83,
+      "folder": "effects/opto",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "split",
+      "type_id": 84,
+      "folder": "effects/split",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

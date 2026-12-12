@@ -75,7 +75,14 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      27300, 38800, 42200, 37200, 35600, 20100,   /* 12..17 */
      /* 22 WARM: 24,000 -> 29,000 (2026-12-01): in the nine-block IR sweep, WARM in place of TREM
       * (18,300) raised the quiet block total by 10.5k, not 5.7k. */
-     43900, 42300, 68700, 18300, 29000, 28800,   /* 18..23 */
+     /* 18 BBD, 20 SPRING, 25 VIBE, 43 FACE, 44 ACOUST, 56 BIG PI (2026-12-12): block entries with the knob
+      * values once a block; BBD's echo path and SPRING's tank at 22,050 Hz. NOT yet measured on the pedal:
+      * ARM emulator (tools/block_arm_bench.py), block maxima before -> after in instructions: BBD
+      * 13,891 -> 5,982, SPRING 22,849 -> 13,968, VIBE 12,624 -> 6,081, FACE 15,330 -> 11,599, ACOUST
+      * 14,864 -> 9,159, BIG PI 13,011 -> 10,128 (TAPE 9,276 = 28,200 cycles in the same run). Each is the
+      * larger of its old pedal value (43,900 68,700 41,900 42,200 45,800 36,100) scaled by that ratio and
+      * TAPE's scaled by instructions, rounded up. Re-measure while playing before release. */
+     19000, 42300, 42000, 18300, 29000, 28800,   /* 18..23 */
      /* 28 OCTAVE, 34 DROP: beta.15 splicing shifters (effects/common/pitch_shift.h).
       * NOT yet measured on the pedal: the old pedal maxima (110,700 / 33,500)
       * scaled by the new/old Cortex-M4 emulator block maxima
@@ -83,7 +90,7 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * ~1,300 slot overhead each): 145,500 / 57,400. 2026-12-11: same output bit for
       * bit, cheaper search and one call a block; block maxima 55,535 -> 44,846 and
       * 25,497 -> 20,456, so 119,400 / 46,600, rounded up. Re-measure while playing. */
-     29900, 41900, 33500, 12200,119400, 12200,   /* 24..29 */
+     29900, 21500, 33500, 12200,119400, 12200,   /* 24..29 */
      22200, 28600, 17400, 78000, 46600, 32400,   /* 30..35 */
      28300, 12800, 12100, 21700, 15200, 29600,   /* 36..41 */
      /* 45..51 amp heads and 33 NAM FCM: 9-slot AMP kernels (2026-11-30, branch
@@ -99,10 +106,10 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * US-DLX adds 35,416 and JAZZ 32,755 (their loop got cheaper); their entries stay. */
      /* 42 TAPE: 46,500 (2026-12-02): in the variant sweep TAPE in place of DIGI measured 233.1k
       * against an estimate of 218.8k (the B2 swap value was 14.3k low). Block entry: 28,200 (see 13). */
-     28200, 42200, 45800, 39200, 37800, 37800,   /* 42..47 */
+     28200, 35300, 28900, 39200, 37800, 37800,   /* 42..47 */
      37600, 73100, 73100, 73100,   /* 48..51 */
      /* 52..58 ROTARY RING CRUSH H-TREM MUFF BOOST SWELL */
-     32900, 13100,  9700, 18700, 36100,  7900, 16200,
+     32900, 13100,  9700, 18700, 30800,  7900, 16200,
      /* 59 CALI EQ: slot-load meter max 29,608 on the pedal (2026-11-25,
       * beta.14 check build, alone in slot 1, defaults, ON; signal-independent). */
      29700,
@@ -201,7 +208,22 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      /* 79 RAINSEL (effects/rainsel): NOT pedal-measured. Counted in the firmware's disassembly (2026-12-12): about
       * 1,300 instructions a block, 3,100 while the switch or a knob moves, against TAPE's 8,321:
       * 28,200 x 3,100 / 8,321 = 10,506, rounded up. Like LINESEL, it saves no DSP. */
-     10600
+     10600,
+     /* 80 DUALECHO (effects/dualecho): NOT pedal-measured. ARM emulator (tools/shimmer_arm_bench.py,
+      * 2026-12-12): STEREO block maximum HQ 6,774 instructions against TAPE's 8,321 in the same run:
+      * 28,200 x 6,774 / 8,321 = 22,957, rounded up (by QUALITY: frost_load_dualecho_quality). */
+     23000,
+     /* 81 OCTAVIA, 82 SLICER, 83 OPTO: no workspace, NOT pedal-measured. ARM emulator (tools/shimmer_arm_bench.py,
+      * 2026-12-12), block maximum against TAPE's 8,323 = 28,200 cycles in the same run, rounded up:
+      * OCTAVIA 4,266 = 14,454; SLICER STEREO 1,668 (mono 1,278) = 5,652; OPTO with WARMTH 3,761 (without
+      * 2,357) = 12,743. */
+     14500,
+     5700,
+     12800,
+     /* 84 SPLIT (effects/split): NOT pedal-measured. The linked firmware in the ARM emulator (2026-12-12), everything
+      * moving, the output stage's join with a stereo side included: 3,584 instructions a block against TAPE's 8,323:
+      * 28,200 x 3,584 / 8,323 = 12,144, rounded up. With a RAINSEL as the join the pair runs less than both entries. */
+     12200
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..3 (the fifth number is the removed SHIMMER mode), measured while playing (2026-11-24): 61,400 63,500
@@ -258,6 +280,11 @@ static const uint32_t frost_load_reverse_quality[2] FROST_XDATA={17500,32700};
  * sample), STD = 28,200 x 5,707 / 8,266 rounded up; the old TAPE's
  * 8,266 = 28,200 cycles on the pedal scales them. STD not yet measured on the pedal. */
 static const uint32_t frost_load_tape_quality[2] FROST_XDATA={28200,19500};
+/* DUALECHO by QUALITY 0 = STD (11,025 Hz lines), 1 = HQ (22,050 Hz, the table's value). NOT
+ * pedal-measured. ARM emulator (tools/shimmer_arm_bench.py, 2026-12-12): STEREO block maximum
+ * STD 6,518, HQ 6,774 against TAPE's 8,321 (mono 4,780 / 5,408): 28,200 x 6,518 / 8,321 = 22,089
+ * and 28,200 x 6,774 / 8,321 = 22,957, rounded up. */
+static const uint32_t frost_load_dualecho_quality[2] FROST_XDATA={22100,23000};
 /* VERBITY2 by QUALITY 0 = HQ (22,050 Hz core, five groups, the table's value), 1 = STD
  * (11,025 Hz core, the first three groups on one masked pointer). ARM emulator
  * (tools/verbity2_arm_bench.py, 2026-12-11): STEREO block maximum HQ 19,834, STD 8,896
@@ -276,9 +303,9 @@ static const uint32_t frost_load_lofi_quality[2] FROST_XDATA={27600,30300};
 static const uint32_t frost_load_clearcoat_quality[2] FROST_XDATA={45000,76200};
 #define FROST_LOAD_MODE_UNKNOWN 255u
 /* The parameter whose value changes a block's cost: SPACE MODE (3), NAM
- * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3), REVERSE QUALITY (4), TAPE QUALITY (7), VERBITY2 QUALITY (5), LOFI QUALITY (6), CLEARCOAT QUALITY (3). */
+ * QUALITY (6), SHIMMER QUALITY (6), REVERB QUALITY (3), REVERSE QUALITY (4), TAPE QUALITY (7), VERBITY2 QUALITY (5), LOFI QUALITY (6), CLEARCOAT QUALITY (3), DUALECHO QUALITY (7). */
 FROST_LARGE_ONLY static inline unsigned frost_load_mode_param(unsigned type)
-{ return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_FCM || type==FROST_SHIMMER?6u:type==FROST_REVERSE?4u:type==FROST_VERBITY2?5u:type==FROST_LOFI?6u:type==FROST_CLEARCOAT?3u:type==FROST_TAPE?7u:FROST_LOAD_MODE_UNKNOWN; }
+{ return type==FROST_RV6||type==FROST_REVERB?3u:type==FROST_FCM || type==FROST_SHIMMER?6u:type==FROST_REVERSE?4u:type==FROST_VERBITY2?5u:type==FROST_LOFI?6u:type==FROST_CLEARCOAT?3u:type==FROST_TAPE || type==FROST_DUALECHO?7u:FROST_LOAD_MODE_UNKNOWN; }
 /* The overlay firmware fills these once in fw_init. Keep the original flash
  * tables and estimator placement intact; only the command-path reads move. */
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
@@ -292,6 +319,7 @@ static uint32_t frost_load_tape_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_verbity2_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_lofi_ram[2] FROST_RAM_TAIL;
 static uint32_t frost_load_clearcoat_ram[2] FROST_RAM_TAIL;
+static uint32_t frost_load_dualecho_ram[2] FROST_RAM_TAIL;
 #endif
 /* Cost of type at mode (FROST_LOAD_MODE_UNKNOWN or out of range = the table's default). In
  * the estimator's section (LARGE, with the route-write path): outlining in DSP
@@ -299,9 +327,9 @@ static uint32_t frost_load_clearcoat_ram[2] FROST_RAM_TAIL;
 FROST_LARGE_ONLY static inline uint32_t frost_load_mode_cost(unsigned type,unsigned mode)
 {
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
-    return type==FROST_RV6 && mode<4u?frost_load_rv6_ram[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_ram[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_ram[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_ram[mode]:type==FROST_REVERSE && mode<2u?frost_load_reverse_ram[mode]:type==FROST_TAPE && mode<2u?frost_load_tape_ram[mode]:type==FROST_VERBITY2 && mode<2u?frost_load_verbity2_ram[mode]:type==FROST_LOFI && mode<2u?frost_load_lofi_ram[mode]:type==FROST_CLEARCOAT && mode<2u?frost_load_clearcoat_ram[mode]:frost_load_cost_ram[type];
+    return type==FROST_RV6 && mode<4u?frost_load_rv6_ram[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_ram[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_ram[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_ram[mode]:type==FROST_REVERSE && mode<2u?frost_load_reverse_ram[mode]:type==FROST_TAPE && mode<2u?frost_load_tape_ram[mode]:type==FROST_VERBITY2 && mode<2u?frost_load_verbity2_ram[mode]:type==FROST_LOFI && mode<2u?frost_load_lofi_ram[mode]:type==FROST_CLEARCOAT && mode<2u?frost_load_clearcoat_ram[mode]:type==FROST_DUALECHO && mode<2u?frost_load_dualecho_ram[mode]:frost_load_cost_ram[type];
 #else
-    return type==FROST_RV6 && mode<4u?frost_load_rv6_mode[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_quality[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_quality[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_quality[mode]:type==FROST_REVERSE && mode<2u?frost_load_reverse_quality[mode]:type==FROST_TAPE && mode<2u?frost_load_tape_quality[mode]:type==FROST_VERBITY2 && mode<2u?frost_load_verbity2_quality[mode]:type==FROST_LOFI && mode<2u?frost_load_lofi_quality[mode]:type==FROST_CLEARCOAT && mode<2u?frost_load_clearcoat_quality[mode]:frost_load_cost[type];
+    return type==FROST_RV6 && mode<4u?frost_load_rv6_mode[mode]:type==FROST_FCM && mode<2u?frost_load_fcm_quality[mode]:type==FROST_SHIMMER && mode<2u?frost_load_shimmer_quality[mode]:type==FROST_REVERB && mode<2u?frost_load_reverb_quality[mode]:type==FROST_REVERSE && mode<2u?frost_load_reverse_quality[mode]:type==FROST_TAPE && mode<2u?frost_load_tape_quality[mode]:type==FROST_VERBITY2 && mode<2u?frost_load_verbity2_quality[mode]:type==FROST_LOFI && mode<2u?frost_load_lofi_quality[mode]:type==FROST_CLEARCOAT && mode<2u?frost_load_clearcoat_quality[mode]:type==FROST_DUALECHO && mode<2u?frost_load_dualecho_quality[mode]:frost_load_cost[type];
 #endif
 }
 /* modes[i]: SPACE MODE / NAM or SHIMMER QUALITY of slot i (FROST_LOAD_MODE_UNKNOWN = the default cost); may be NULL. */

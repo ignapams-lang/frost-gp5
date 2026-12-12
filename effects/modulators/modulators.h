@@ -14,6 +14,7 @@ void frost_phase90_reset(FrostPhase90 *s);
 float frost_phase90_sample(FrostPhase90 *s,float x,const float *p);
 void frost_univibe_reset(FrostUniVibe *s);
 float frost_univibe_sample(FrostUniVibe *s,float x,const float *p);
+void frost_univibe_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start);   /* settled block entry */
 void frost_tr2_reset(FrostTR2 *s);
 float frost_tr2_sample(FrostTR2 *s,float x,const float *p);
 void frost_modstate_reset(FrostModState *s);

@@ -14,7 +14,7 @@
  * sag is reduced and the trims keep the old loudness within about 0.5 dB. */
 FROST_XCODE FROST_COLD void frost_amphead_reset(FrostAmpHead *s,unsigned voice)
 {
-    static const float cfg[7][12]={
+    static const float cfg[7][12] FROST_XRODATA={
         /* HP, inter HP, gain, stage gain, power, bias, sag, mids, low/high, bright, trim */
         {38,  55,  7,1.5f,2.2f,.12f,.40f,.48f,180,1100,.45f,.75f},
         {30,  45,  4,1.2f,1.0f,.05f,.06f,.55f,160,1000,.65f,.85f},

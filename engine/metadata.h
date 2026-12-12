@@ -37,6 +37,11 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_DOUBLER,   /* effects/doubler: a second guitar, randomly drifting copy (modulation ring) */
        FROST_LINESEL,   /* effects/linesel: OFF sends the signal straight to the output, past the blocks after it */
        FROST_RAINSEL,   /* effects/rainsel: the clean guitar (OFF), or a blend of it with the blocks before (ON) */
+       FROST_DUALECHO,  /* effects/dualecho: two parallel echoes, A left and B right (delay ring) */
+       FROST_OCTAVIA,   /* effects/octavia: octave-up fuzz */
+       FROST_SLICER,    /* effects/slicer: tremolo in rhythmic patterns */
+       FROST_OPTO,      /* effects/opto: optical studio compressor */
+       FROST_SPLIT,     /* effects/split: path A so far, path B again from the clean guitar, summed later */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 8 };
 /* Original layout: nine types with at most three parameters. Version-1 preset
@@ -75,7 +80,7 @@ FROST_META_INLINE unsigned frost_type_workspace(unsigned type)
 {
     switch(type){
     case FROST_IR:return FROST_WORKSPACE_IR;
-    case FROST_DELAY:case FROST_DD3:case FROST_DM2:case FROST_TAPE:case FROST_PINGPONG:case FROST_SHIMMER:case FROST_FREEZE:case FROST_REVERSE:case FROST_LOFI:case FROST_VERBITY2:case FROST_DUCKVERB:case FROST_CLEARCOAT:return FROST_WORKSPACE_DELAY;
+    case FROST_DELAY:case FROST_DD3:case FROST_DM2:case FROST_TAPE:case FROST_PINGPONG:case FROST_SHIMMER:case FROST_FREEZE:case FROST_REVERSE:case FROST_LOFI:case FROST_VERBITY2:case FROST_DUCKVERB:case FROST_CLEARCOAT:case FROST_DUALECHO:return FROST_WORKSPACE_DELAY;
     case FROST_CHORUS:case FROST_FLANGER:case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_POG:case FROST_FCM:case FROST_DROP:case FROST_DOUBLER:
         return FROST_WORKSPACE_MODULATION;
     case FROST_REVERB:case FROST_RV6:case FROST_SPRING:return FROST_WORKSPACE_REVERB;

@@ -29,12 +29,13 @@ extern unsigned frost_side_pos,frost_side_used;
 extern unsigned frost_stereo_output;     /* OUTPUT MODE: 1 stereo (global setting bit 0) */
 extern unsigned frost_side_route_ok;     /* 0: a block after the stereo effect needs mono */
 extern unsigned frost_side_slot;         /* slot index of the stereo block, >= FROST_SLOTS if none */
-static inline unsigned frost_type_is_stereo(unsigned type){return type==FROST_PINGPONG || type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_LOFI || type==FROST_VERBITY2 || type==FROST_DUCKVERB || type==FROST_CLEARCOAT || type==FROST_DOUBLER;}
+static inline unsigned frost_type_is_stereo(unsigned type){return type==FROST_PINGPONG || type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_LOFI || type==FROST_VERBITY2 || type==FROST_DUCKVERB || type==FROST_CLEARCOAT || type==FROST_DOUBLER || type==FROST_DUALECHO || type==FROST_SLICER;}
 static inline unsigned frost_side_on(void){return frost_stereo_output && frost_side_route_ok;}
 static inline void frost_side_begin(void){frost_side_pos=0;frost_side_used=0;}
 static inline void frost_side_write(float v)
 {frost_side[frost_side_pos&(FROST_SIDE_BLOCK-1u)]=v;++frost_side_pos;frost_side_used=1;}
-/* LINESEL (effects/linesel): the signal that left the chain in this block; the output stage adds it and clears the flag. */
+/* LINESEL (effects/linesel): the signal that left the chain in this block; the output stage adds it and clears the flag
+ * (bit 0; bit 1 is FROST_SPLIT_PENDING, effects/split). */
 extern float frost_line_tap[FROST_SIDE_BLOCK];
 extern unsigned frost_line_used;
 /* RAINSEL (effects/rainsel): the chain's input in this block; 0 outside fw_process. */

@@ -29,23 +29,49 @@ void frost_univibe_reset(FrostUniVibe *s){unsigned i;for(i=0;i<4;++i)s->ap[i]=s-
  * sweeps a different band -- the source of the uneven "throb" that a uniform
  * chorus/phaser kernel does not have. CHORUS mode mixes dry and shifted
  * signals; VIBRATO outputs only the shifted signal. VOLUME 50 = unity. */
-static const float vibe_caps[4]={15e-9f,220e-9f,470e-12f,4.7e-9f};
-FROST_HOT FROST_NOINLINE FROST_OVL(univibe) float frost_univibe_sample(FrostUniVibe *s,float x,const float *p)
+/* Break frequency of stage i: 1/(2 pi R C_i) with R = 300k / 2^(4.32 lamp), so C_i's constant times
+ * 2^(4.32 lamp): no divide. */
+#define VIBE_HZ(cap) (1.0f/(2.0f*FROST_PI*300e3f*(cap)))
+#define VIBE_STEP 8u    /* samples between updates of the LFO, the lamp and the stages */
+/* (1 - (1 - a)^8): the lamp's one-pole coefficient a over VIBE_STEP samples. */
+#define VIBE_P2(b) ((b)*(b))
+#define VIBE_LAMP(a) (1.0f-VIBE_P2(VIBE_P2(VIBE_P2(1.0f-(a)))))
+/* One call a block (2026-12-12): the LFO, the lamp and the stages move every VIBE_STEP samples, on a
+ * counter kept in the state, so any chunking gives the same output. The per-sample entry is a
+ * one-sample block. */
+FROST_HOT FROST_NOINLINE FROST_OVL(univibe) void frost_univibe_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
-    float drive=0.5f+0.5f*frost_sin01(s->phase),target=drive*drive*(p[1]*0.01f),y;unsigned i;
-    s->lamp+=(target-s->lamp)*(target>s->lamp?0.0045f:0.0009f);
-    /* LDR/stage coefficients follow the lamp at an 8-sample control rate. */
-    if(!(s->n++&7u)){
-        float r=300e3f*frost_exp2(-4.32f*s->lamp); /* 300k dark .. 15k bright */
-        for(i=0;i<4;++i)s->c[i]=frost_allpass_coef(frost_clampf(1.0f/(2.0f*FROST_PI*r*vibe_caps[i]),1.0f,16000.0f));
+    FrostUniVibe *s=(FrostUniVibe *)state;unsigned i,k=s->n;
+    const float depth=p[1]*0.01f,vol=p[3]*0.02f,dry=p[2]>0.5f?0.0f:0.5f,wet=p[2]>0.5f?1.0f:0.5f;
+    float a0=s->ap[0],a1=s->ap[1],a2=s->ap[2],a3=s->ap[3],c0=s->c[0],c1=s->c[1],c2=s->c[2],c3=s->c[3],lp=s->lp;
+    (void)p_start;
+    for(i=0;i<n;){
+        unsigned end;
+        if(!(k&(VIBE_STEP-1u))){
+            float e=frost_exp2(4.32f*s->lamp),drive,target;   /* LDR: 300k dark .. 15k bright */
+            c0=frost_allpass_coef(frost_clampf(VIBE_HZ(15e-9f)*e,1.0f,16000.0f));
+            c1=frost_allpass_coef(frost_clampf(VIBE_HZ(220e-9f)*e,1.0f,16000.0f));
+            c2=frost_allpass_coef(frost_clampf(VIBE_HZ(470e-12f)*e,1.0f,16000.0f));
+            c3=frost_allpass_coef(frost_clampf(VIBE_HZ(4.7e-9f)*e,1.0f,16000.0f));
+            drive=0.5f+0.5f*frost_sin01(s->phase);target=drive*drive*depth;
+            s->lamp+=(target-s->lamp)*(target>s->lamp?VIBE_LAMP(0.0045f):VIBE_LAMP(0.0009f));
+            s->phase=frost_phase_advance(s->phase,(float)VIBE_STEP*p[0]);
+        }
+        end=i+VIBE_STEP-(k&(VIBE_STEP-1u));if(end>n)end=n;
+        k+=end-i;
+        for(;i<end;++i){
+            const float xi=x[i];float y=0.8f*xi;
+            if(y>3.0f)y=1.0f;else if(y< -3.0f)y=-1.0f;else{float y2=y*y;y=y*(27.0f+y2)/(27.0f+9.0f*y2);}   /* frost_soft_clip */
+            y*=1.25f;
+            y=frost_allpass1(&a0,y,c0);y=frost_allpass1(&a1,y,c1);y=frost_allpass1(&a2,y,c2);y=frost_allpass1(&a3,y,c3);
+            y=frost_lp(&lp,y,frost_onepole(9000.0f));
+            out[i]=frost_rail((dry*xi+wet*y)*vol,8.0f);
+        }
     }
-    y=1.25f*frost_soft_clip(0.8f*x);
-    for(i=0;i<4;++i)y=frost_allpass1(&s->ap[i],y,s->c[i]);
-    y=frost_lp(&s->lp,y,frost_onepole(9000.0f));
-    s->phase=frost_phase_advance(s->phase,p[0]);
-    y=p[2]>0.5f?y:0.5f*(x+y);
-    return frost_rail(y*p[3]*0.02f,8.0f);
+    s->ap[0]=a0;s->ap[1]=a1;s->ap[2]=a2;s->ap[3]=a3;s->c[0]=c0;s->c[1]=c1;s->c[2]=c2;s->c[3]=c3;s->lp=lp;s->n=k;
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(univibe) float frost_univibe_sample(FrostUniVibe *s,float x,const float *p)
+{float y;frost_univibe_block(s,&x,&y,1u,p,0);return y;}
 void frost_tr2_reset(FrostTR2 *s){s->phase=0.0f;s->gain=1.0f;}
 /* TR-2-style VCA tremolo: WAVE morphs a triangle LFO towards a square by
  * steepening and limiting it; a ~0.7 ms gain smoother avoids clicks. DEPTH

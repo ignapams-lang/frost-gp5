@@ -41,6 +41,10 @@ add_library(frost_dsp STATIC
   effects/tape_sat/tape_sat.c
   effects/freeze/freeze.c
   effects/reverse/reverse.c
+  effects/dualecho/dualecho.c
+  effects/octavia/octavia.c
+  effects/slicer/slicer.c
+  effects/opto/opto.c
   effects/lofi/lofi.c
   effects/verbity2/verbity2.c
   effects/duckverb/duckverb.c

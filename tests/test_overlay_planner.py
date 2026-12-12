@@ -150,10 +150,23 @@ class OverlayKeepTest(unittest.TestCase):
         count, effects = len(rows), sym["frost_load_cost"]["size"] // 4
         cache = sym["frost_ovl_plan_cache"]["address"]
         placed_at = cache + align(align(16 * count + effects, 4) + 4, 8)
-        pool, pool_size = sym["frost_ovl_pool"]["address"], None
+        pool, pool2, pool_size = sym["frost_ovl_pool"]["address"], sym["frost_ovl_pool2"]["address"], None
         for line in (Path(__file__).resolve().parents[1] / "firmware/dsp/firmware.h").read_text().splitlines():
             if line.startswith("#define FROST_OVL_POOL "):
                 pool_size = int(line.split()[2].rstrip("u"))
+            if line.startswith("#define FROST_OVL_POOL2 "):
+                pool2_size = int(line.split()[2].rstrip("u"))
+        total_size = pool_size + pool2_size
+
+        def address_of(offset):   # offsets run on from the first pool into the second
+            return pool + offset if offset < pool_size else pool2 + offset - pool_size
+
+        def fits(sizes):
+            first = {0}
+            for size in sizes:
+                first |= {used + size for used in first if used + size <= pool_size}
+            return any(sum(sizes) - used <= pool2_size for used in first)
+
         module_of = {kind: i for i, (kind, *_rest) in enumerate(rows)}
         src = (Path(__file__).resolve().parents[1] / "engine/metadata.h").read_text()
         body = re.sub(r"/\*.*?\*/", "", src[src.index("enum { FROST_GAIN"):src.index("FROST_EFFECTS")], flags=re.S)
@@ -168,6 +181,10 @@ class OverlayKeepTest(unittest.TestCase):
         hook = t.uc.hook_add(t.unicorn.UC_HOOK_MEM_WRITE,
                              lambda _u, _a, address, size, _v, _c: copied.append(size),
                              begin=pool, end=pool + pool_size - 1)
+        hook2 = t.uc.hook_add(t.unicorn.UC_HOOK_MEM_WRITE,
+                              lambda _u, _a, address, size, _v, _c: copied.append(size),
+                              begin=pool2, end=pool2 + pool2_size - 1)
+        second = 0
 
         def module_set(route):   # frost_ovl_type: amp heads share the DELUXE module
             kinds = {deluxe if deluxe <= k <= last_amp else k for k in route if k < effects}
@@ -210,35 +227,38 @@ class OverlayKeepTest(unittest.TestCase):
             for (b0, e0, m0), (b1, e1, m1) in zip(spans, spans[1:]):
                 self.assertLessEqual(e0, b1, (step, m0, m1))
             for b, e, m in spans:
-                self.assertLessEqual(e, pool_size)
+                self.assertLessEqual(e, pool_size if b < pool_size else total_size)   # never across the two
+                second += b >= pool_size
                 _k, start, end, _e = rows[m]
-                self.assertEqual(bytes(t.uc.mem_read(pool + b, end - start)),
+                self.assertEqual(bytes(t.uc.mem_read(address_of(b), end - start)),
                                  bytes(t.uc.mem_read(start, end - start)), (step, m))
             # every module kernel the chain needs points at its intact copy
             for m in got:
                 kind, start, end, entry = rows[m]
                 k = struct.unpack("<I", t.uc.mem_read(kernels + 4 * kind, 4))[0]
-                want_kernel = pool + at[m] + (entry - start)
+                want_kernel = address_of(at[m]) + (entry - start)
                 if k:
                     self.assertEqual(k, want_kernel, (step, m))
             want = module_set(route)
-            if sum(sizes[m] for m in want) <= pool_size:   # admissible: everything loads
+            if fits([sizes[m] for m in want]):   # admissible: everything loads
                 self.assertEqual(struct.unpack("<I", read("frost_ovl_overflows"))[0], overflows, step)
                 self.assertTrue(all(placed >> m & 1 for m in want), step)
             # exactly the copied modules' bytes were written
             self.assertEqual(sum(copied), sum(rows[m][2] - rows[m][1] for m in range(count) if mask >> m & 1), step)
             if mask & before & placed:   # re-copying an intact module only in the packed fallback
                 self.assertEqual(mask, placed, step)
-                pos = 0
+                pos = [0, pool_size]   # each pool packed from its start, in module order
                 for m in range(count):
                     if placed >> m & 1:
-                        self.assertEqual(at[m], pos, step)
-                        pos += sizes[m]
+                        self.assertEqual(at[m], pos[at[m] >= pool_size], step)
+                        pos[at[m] >= pool_size] += sizes[m]
             else:
                 kept += 1
             loads += 1
         t.uc.hook_del(hook)
+        t.uc.hook_del(hook2)
         self.assertEqual(loads, 1500)
+        self.assertGreater(second, 50)   # the second pool was used
         self.assertGreater(kept, 1000)   # most route changes copy only new modules
 
 

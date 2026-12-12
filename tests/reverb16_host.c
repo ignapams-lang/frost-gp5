@@ -92,7 +92,7 @@ API int rv16_block_sample(unsigned kind,unsigned mode,unsigned count)
     }
     return -1;
 }
-/* 32e: SPRING block body vs the per-sample reference, bitwise, from stale
+/* SPRING blocks vs one sample at a time, bitwise (half-rate tank, 2026-12-12), from stale
  * workspaces, chunks 1..64, DWELL/MIX/TONE changing between chunks and the
  * output and every state word compared at the end. -1 = identical. */
 API int rv16_spring_block_matches(unsigned total,unsigned seed)
@@ -106,8 +106,8 @@ API int rv16_spring_block_matches(unsigned total,unsigned seed)
         if(((r>>9)&15u)==0)p[1]=(float)((r>>14)%101u);
         if(((r>>10)&15u)==0)p[2]=(float)((r>>16)%101u)+0.5f;
         for(k=0;k<n;++k){r=r*1664525u+1013904223u;x[k]=(i+k)%6000u<300u?((int)(r>>16)-32768)*(1.2f/32768.0f):0.0f;}
-        for(k=0;k<n;++k)y[k]=frost_16_spring_sample_reference(&am,x[k],p);
-        if(n&1u)for(k=0;k<n;++k)z[k]=frost_16_spring_sample(&bm,x[k],p);else frost_16_spring_block(&bm,x,z,n,p);
+        for(k=0;k<n;++k)y[k]=frost_16_spring_sample(&am,x[k],p);
+        frost_16_spring_block(&bm,x,z,n,p);
         if(memcmp(y,z,n*sizeof(float)))return (int)i;
         i+=n;
     }

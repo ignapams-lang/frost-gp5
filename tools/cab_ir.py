@@ -111,7 +111,8 @@ def header(h,info,fmt='float'):
         q,scale=q15(body)
         return ('/* '+label+', 16-bit q15 x scale */\n#include <stdint.h>\n#define FROST_TEST_IR_Q15 1\n'
                 'static const float frost_test_ir_q15_scale='+float(scale).hex()+'f;\n'
-                'static const int16_t frost_test_ir_q15['+str(len(q))+']={\n'+',\n'.join(str(v) for v in q)+'\n};\n')
+                '#ifndef FROST_XRODATA   /* hot_code.h: dsp-data flash on the pedal */\n#define FROST_XRODATA\n#endif\n'
+                'static const int16_t frost_test_ir_q15['+str(len(q))+'] FROST_XRODATA={\n'+',\n'.join(str(v) for v in q)+'\n};\n')
     if fmt!='float':raise ValueError('cab IR header format: float or q15')
     return ('/* '+label+' */\nstatic const float frost_test_ir['+str(len(body))+']={\n'+
             ',\n'.join(float(v).hex()+'f' for v in body)+'\n};\n')

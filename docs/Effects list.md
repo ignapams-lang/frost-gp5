@@ -50,6 +50,7 @@ its own DSP and are not exact reproductions.
 | BIG PI | Big Pi Fuzz: two clipping stages; TONE in the middle scoops the mids | SUSTAIN, TONE, VOLUME | Electro-Harmonix Big Muff Pi |
 | BLAST | Blast Fuzz, three MODEs: BOOST (clean-ish 0 to +20 dB boost), I (classic fuzz) and II (more gain, scooped mids); BASS and TREBLE are ±12 dB with 50 flat | GAIN, BASS, TREBLE, LEVEL, MODE | Boss FZ-2 Hyper Fuzz |
 | CLIPPER | Clipper Dist: three plain clippers with anti-aliasing, picked by TYPE: TANH (soft, odd and even harmonics), CLIP (symmetric hard clip, a flat top) and HEAVY (tight low end, two hard-clip stages, the most compressed); DRIVE up to +36 dB (HEAVY +48), TONE a low-pass from 1.5 to 12 kHz, LEVEL 50 = unity; about 0.8 TAPE of DSP | DRIVE, TONE, LEVEL, TYPE (TANH / CLIP / HEAVY) | — |
+| OCTAVIA | Octave Up Fuzz: the guitar is folded over by a rectifier, which doubles its pitch, and pushed into a fuzz; OCTAVE goes from the plain fuzz (0) to the octave alone (100); clearest with single notes above the 12th fret on the neck pickup, chords growl | DRIVE, OCTAVE, TONE, LEVEL | Roger Mayer Octavia |
 | CRUSH | Bit Crusher: fewer BITS and a lower RATE (kHz) sound harsher | BITS, RATE, MIX | — |
 
 The overdrive, distortion and fuzz models use anti-aliased clipping, so high
@@ -65,8 +66,9 @@ adds. The very top octave (above about 8 kHz) is a touch softer.
 | BBD | Bucket Brigade Delay | RATE, ECHO, INTENS, TAIL | Boss DM-2 |
 | TAPE | Tape Echo; QUALITY HQ (default) or STD, darker for about two thirds of the DSP | TIME, REPEAT, MIX, WOW, AGE, DRIVE, TAIL, QUALITY | — |
 | PING | Ping Pong Delay: stereo, echoes alternate left and right (WIDTH sets the spread); plays as a mono delay with OUTPUT MODE MONO or when an amp, drive, cab, pitch or dynamics block follows it | TIME, F.BACK, E.LEVEL, WIDTH, TAIL | — |
+| DUALECHO | Dual Echo: two separate delays side by side. In stereo A plays only left and B only right; in mono both, each at half level. TIME 20–1000 ms; QUALITY HQ is brighter but stops at 500 ms | TIME A, TIME B, FBACK A, FBACK B, TONE, MIX, TAIL, QUALITY | Valeton GP-200 Dual Echo |
 
-**TAIL** (DIGI, BBD, TAPE, SPACE, SPRING; OFF by default): with TAIL ON the
+**TAIL** (DIGI, BBD, TAPE, DUALECHO, SPACE, SPRING; OFF by default): with TAIL ON the
 echoes or reverb ring out when you switch the effect off; with TAIL OFF it
 stops at once. See [Delay and reverb tails](User%20Guide.md#delay-and-reverb-tails).
 
@@ -107,6 +109,7 @@ including with TAIL ON.
 | PHASE | Script Phaser | SPEED, VOICE | MXR Phase 90 |
 | WARM | Warm BBD Chorus | RATE, DEPTH, MIX | Boss CE-2 |
 | DOUBLER | Guitar Doubler: a second guitar from the one you play, a copy 10 to 40 ms late whose timing, pitch (a few cents) and level drift at random like a second take; TIGHT from a tight double to a loose one, DETUNE how far the pitch may wander, MIX from dry to the double alone (constant power); in STEREO the dry guitar leans left and the double right (WIDTH), mono compatible; uses the modulation memory, so it cannot share a chain with a chorus, flanger or other modulation-memory effect; about 0.55 TAPE of DSP | TIGHT, DETUNE, MIX, WIDTH | TC Electronic Mimiq-style |
+| SLICER | Pattern Slicer: a tremolo that opens and closes in a rhythm, one bar of sixteenth notes; RATE is beats a second (2 HZ = 120 BPM), so tap tempo and MIDI clock set it; DEPTH 100 = silence between the pulses, SHAPE from a hard chopper to a soft pulse; in STEREO, WIDTH sends each pulse to the other side, mono compatible | PATTERN (HALF / QUARTER / EIGHTH / 16THS / GALLOP / REV GAL / OFFBEAT / TRESILLO / CLAVE / SYNCO / TRANCE / STUTTER), RATE, DEPTH, SHAPE, WIDTH | — |
 | LADY | Electric Lady Flange | RATE, RANGE, COLOR, MATRIX | Electro-Harmonix Electric Mistress |
 | JET | Jet Flanger | MANUAL, WIDTH, SPEED, REGEN | MXR M117 Flanger |
 | VIBE | Photocell Vibe | SPEED, INTENS, MODE, VOLUME | Shin-ei Uni-Vibe |
@@ -131,6 +134,7 @@ including with TAIL ON.
 | NOISEX | Adaptive Suppressor | THRESH, DECAY, DAMP, MODE | Boss NS-1X |
 | MB-CMP | Three Band Compressor | LOW THR, MID THR, HI THR, RATIO, ATTACK, RELEASE, MIX, LEVEL | — |
 | SWELL | Volume Swell: each note after a pause fades in over ATTACK ms; higher SENS swells quieter notes | ATTACK, SENS, LEVEL | — |
+| OPTO | Optical Compressor: a smooth studio leveller with a soft attack and a release in two stages, quick at first and then slow; PEAK how much it squashes, GAIN the level after it, MIX blends the dry guitar back in, WARMTH a little tube colour | PEAK, GAIN, MIX, WARMTH | Teletronix LA-2A |
 
 ## Utility / Cab
 
@@ -145,6 +149,7 @@ including with TAIL ON.
 | ACOUST | Acoustic Simulator | BODY, TOP, MODE, MIX, LEVEL | Boss AC-3 |
 | LINESEL | Line Selector: a switch for everything after it. ON the signal goes on to the next blocks; OFF it goes straight to the output and the blocks after it get silence, so delays and reverbs there ring out. FX LEVEL the level into the next blocks, OUT LEVEL the level straight to the output (100 = unity) | FX LEVEL, OUT LEVEL | Zoom MS-50G LineSel |
 | RAINSEL | Rain Selector: a switch and a blend for everything before it. ON mixes the clean guitar (DRY) with what the blocks before it made (WET); OFF plays only the clean guitar. 100 = unity | DRY, WET | RainSel, the community's variation of the Zoom LineSel |
+| SPLIT | Two Amp Split: two chains in parallel. The blocks before it are path A; the blocks after it start again from the clean guitar and are path B. Both are summed at the output, or at a RAINSEL placed after path B. OFF plays path A alone. 100 = unity; in STEREO, WIDTH 100 puts A on the left and B on the right | AMP A, AMP B, WIDTH | — |
 
 ## Amp / Capture
 
@@ -219,6 +224,13 @@ cached coefficients before processing the new model.
   reverb send put it after the cab. It does not save DSP: the blocks after it
   keep running so their tails can ring out. With OUTPUT MODE STEREO, put
   stereo effects after it; one before it plays in mono.
+- **SPLIT:** for two amps at once, use amp A, cab A, SPLIT, amp B, cab B. Path B
+  starts where the chain begins, so a drive or gate before amp A is not heard in
+  amp B: add another one after SPLIT if you want it there too. To share a cab,
+  delay or reverb, put a RAINSEL after amp B and the shared blocks after it (DRY
+  is then path A and WET path B; set both to 100 to keep SPLIT's levels). Without
+  a RAINSEL, a delay or reverb after amp B plays on path B only. Both amps always
+  use DSP, also while SPLIT is off.
 - **RAINSEL:** place it after the blocks you want to switch or blend together.
   ON is a parallel mix of the clean guitar and those blocks, for example for a
   clean blend with a fuzz on bass. The clean guitar is the sound where the chain

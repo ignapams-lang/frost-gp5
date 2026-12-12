@@ -549,6 +549,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | BIG PI | **1 SUSTAIN** (0–100); **2 TONE** (0–100); **3 VOLUME** (0–100) |
 | BLAST | **1 GAIN** (0–100); **2 BASS** (0–100); **3 TREBLE** (0–100); **4 LEVEL** (0–100); **5 MODE** (BOOST / I / II) |
 | CLIPPER | **1 DRIVE** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100); **4 TYPE** (TANH / CLIP / HEAVY) |
+| OCTAVIA | **1 DRIVE** (0–100); **2 OCTAVE** (0–100); **3 TONE** (0–100); **4 LEVEL** (0–100) |
 | CRUSH | **1 BITS** (2–16); **2 RATE** (1–44.1 khz); **3 MIX** (0–100) |
 
 ### Delay
@@ -560,6 +561,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | DELAY | **1 TIME** (1–500 ms); **2 REPEAT** (0–100); **3 MIX** (0–100) |
 | TAPE | **1 TIME** (20–800 ms); **2 REPEAT** (0–100); **3 MIX** (0–100); **4 WOW** (0–100); **5 AGE** (0–100); **6 DRIVE** (0–100); **7 TAIL** (OFF / ON); **8 QUALITY** (HQ / STD) |
 | PING | **1 TIME** (20–400 ms); **2 F.BACK** (0–100); **3 E.LEVEL** (0–100); **4 WIDTH** (0–100); **5 TAIL** (OFF / ON) |
+| DUALECHO | **1 TIME A** (20–1000 ms); **2 TIME B** (20–1000 ms); **3 FBACK A** (0–100); **4 FBACK B** (0–100); **5 TONE** (0–100); **6 MIX** (0–100); **7 TAIL** (OFF / ON); **8 QUALITY** (STD / HQ) |
 
 ### Reverb
 
@@ -582,6 +584,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | PHASE | **1 SPEED** (0.1–10 hz); **2 VOICE** (SCRIPT / BLOCK) |
 | WARM | **1 RATE** (0.1–8 hz); **2 DEPTH** (0–100); **3 MIX** (0–100, 50 = the classic blend) |
 | DOUBLER | **1 TIGHT** (0–100); **2 DETUNE** (0–100); **3 MIX** (0–100); **4 WIDTH** (0–100) |
+| SLICER | **1 PATTERN** (HALF / QUARTER / EIGHTH / 16THS / GALLOP / REV GAL / OFFBEAT / TRESILLO / CLAVE / SYNCO / TRANCE / STUTTER); **2 RATE** (0.5–5 hz); **3 DEPTH** (0–100); **4 SHAPE** (0–100); **5 WIDTH** (0–100) |
 | LADY | **1 RATE** (0.02–2 hz); **2 RANGE** (0–100); **3 COLOR** (0–100); **4 MATRIX** (OFF / ON) |
 | JET | **1 MANUAL** (0–100); **2 WIDTH** (0–100); **3 SPEED** (0.05–5 hz); **4 REGEN** (0–100) |
 | VIBE | **1 SPEED** (0.3–10 hz); **2 INTENS** (0–100); **3 MODE** (CHORUS / VIBRATO); **4 VOLUME** (0–100) |
@@ -608,6 +611,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | NOISEX | **1 THRESH** (0–100); **2 DECAY** (0–100); **3 DAMP** (0–100); **4 MODE** (REDUCE / GATE / MUTE) |
 | MB-CMP | **1 LOW THR** (-60–0 dB); **2 MID THR** (-60–0 dB); **3 HI THR** (-60–0 dB); **4 RATIO** (1–10); **5 ATTACK** (1–100 ms); **6 RELEASE** (20–1000 ms); **7 MIX** (0–100); **8 LEVEL** (0–100) |
 | SWELL | **1 ATTACK** (50–3000 ms); **2 SENS** (0–100); **3 LEVEL** (0–100) |
+| OPTO | **1 PEAK** (0–100); **2 GAIN** (-6–18 dB); **3 MIX** (0–100); **4 WARMTH** (0–100) |
 
 ### Utility / Cab
 
@@ -622,6 +626,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | ACOUST | **1 BODY** (0–100); **2 TOP** (0–100); **3 MODE** (STANDARD / JUMBO / PIEZO / ENHANCE); **4 MIX** (0–100); **5 LEVEL** (0–100) |
 | LINESEL | **1 FX LEVEL** (0–150); **2 OUT LEVEL** (0–150) |
 | RAINSEL | **1 DRY** (0–150); **2 WET** (0–150) |
+| SPLIT | **1 AMP A** (0–150); **2 AMP B** (0–150); **3 WIDTH** (0–100) |
 
 ### Amp / Capture
 

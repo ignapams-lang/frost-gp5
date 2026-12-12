@@ -188,8 +188,8 @@ send the latest value, and brief pedal write refusals retry automatically.
 Saving or loading waits for queued knob values to finish. A persistent
 refusal is reported so you can retry after the pedal's operation ends.
 
-The pedal can refuse an unsupported combination, such as a second amp or a
-resource configuration it cannot accept; the previous block then remains.
+The pedal can refuse an unsupported combination, such as a resource
+configuration it cannot accept; the previous block then remains.
 When it refuses an effect because the chain would overload the audio processor,
 the page shows the same **DSP LIMIT** popup as the pedal's screen (or **CHAIN
 TOO BIG** when the effects do not fit its effect memory). Remove an effect or

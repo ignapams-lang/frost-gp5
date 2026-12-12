@@ -52,9 +52,9 @@ class Reverb16Tests(unittest.TestCase):
         rows=[]
         for kind,mode,p in [(0,1,(.9,.5,1)),*[(1,m,(100,50,85)) for m in range(4)],(2,0,(50,100,50))]:
             a=self.render(0,kind,mode,x,p);b=self.render(1,kind,mode,x,p)
-            if kind==1 and mode<4:
-                # ROOM..MOD run their wet network at half rate (2026-12-01): no sample match with the
-                # full-rate float network; test_half_rate_modes_track_the_full_rate_tail checks them.
+            if kind==2 or kind==1 and mode<4:
+                # ROOM..MOD (2026-12-01) and SPRING (2026-12-12) run their wet network at half rate: no sample
+                # match with the full-rate float network; the test_half_rate_* tests check them.
                 self.assertTrue(all(math.isfinite(v) and abs(v)<=16 for v in b));continue
             err=math.sqrt(sum((v-w)**2 for v,w in zip(a,b))/len(a))
             peak=max(abs(v-w) for v,w in zip(a,b))
@@ -107,7 +107,7 @@ class Reverb16Tests(unittest.TestCase):
                 for s in range(66150,n,11025):
                     sig=sum(v*v for v in a[s:s+11025])/11025
                     if not 1e-10<sig<1e-4:continue          # -100..-40 dBFS windows
-                    if kind==1 and mode<4:
+                    if kind==2 or kind==1 and mode<4:
                         # half-rate modes: the tail level tracks the float network down to -100 dBFS
                         # (6 dB: this low chord sits on different comb peaks when the lines change length,
                         # and half-rate PLATE decays its lows a little faster: -3.7..-5.4 dB here, within
@@ -145,6 +145,28 @@ class Reverb16Tests(unittest.TestCase):
                         if ea<1e-9:continue
                         self.assertLess(abs(10*math.log10(eb/ea)),2.5,(s/44100))
                     if tone==50:self.assertLess(above(b[22050:22050+4096],11025),above(a[22050:22050+4096],11025)+(10 if mode==2 else 3))
+    def test_half_rate_spring_keeps_the_drip_the_decay_and_the_knobs(self):
+        """2026-12-12: the SPRING tank at 22,050 Hz against the full-rate float tank: the same tail level for
+        2.5 s at every DWELL and TONE, and the same chirp: in the first echo of a click, each band arrives
+        at the same time (the dispersion that makes the drip)."""
+        import cmath,random
+        r=random.Random(5);n=44100*3;x=[0.]*n;l1=l2=0.
+        for i in range(22050):v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
+        for p in ((20,100,50),(60,100,0),(60,100,100),(100,100,50)):
+            a=[v-d for v,d in zip(self.render(0,2,0,x,p),x)];b=[v-d for v,d in zip(self.render(1,2,0,x,p),x)]
+            for s in range(11025,n-11025,11025):
+                ea=sum(v*v for v in a[s:s+11025]);eb=sum(v*v for v in b[s:s+11025])
+                if ea<1e-9:continue
+                with self.subTest(p=p,t=s/44100):self.assertLess(abs(10*math.log10(eb/ea)),2.)
+        click=[0.]*8000;click[100]=.2
+        def arrival(y,hz):   # energy centroid of the band in the first echo, samples
+            z=0j;w=cmath.exp(2j*math.pi*hz/44100);e=t=0.
+            for i,v in enumerate(y[100:3200]):z=z*w*.985+v;g=abs(z)**2;e+=g;t+=g*i
+            return t/e
+        a=[v-d for v,d in zip(self.render(0,2,0,click,(40,100,100)),click)];b=[v-d for v,d in zip(self.render(1,2,0,click,(40,100,100)),click)]
+        for hz in (300,800,1500,2200,3000,3800):
+            with self.subTest(hz=hz):self.assertLess(abs(arrival(b,hz)-arrival(a,hz)),9.)   # 0.2 ms; the chirp spans ~6 ms
+        y=self.render(1,2,0,[.5]*132300,(100,100,100));self.assertLess(max(abs(v-.5) for v in y[-22050:]),1e-5)   # DC
     def test_std_quality_tracks_hq_tail_and_stays_clean(self):
         # STD (mode 0 for kind 0) runs the FDN at half rate: after a noise
         # burst its tail level tracks the full-rate HQ float network within

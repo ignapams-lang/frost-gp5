@@ -55,6 +55,18 @@ class ControlServiceTests(unittest.TestCase):
             for _ in range(12):self.step()
             self.assertEqual(self.c.cs_value(0),1,(cmd,length))
             self.assertEqual(self.c.cs_value(12),fast,(cmd,length))
+    def test_the_volume_knob_skips_the_dispatcher(self):
+        def q16(bits):   # the platform's gain_q16
+            e=bits>>23&255;m=bits&0x7fffff|0x800000
+            return 0 if bits>>31 or e<110 else 65536 if e>=127 else m>>(134-e)
+        for value in [0.0,1.0,2.0,-1.0,1e-6,2**-16]+[k/255 for k in range(1,255,7)]:
+            bits=struct.unpack('<I',struct.pack('<f',value))[0]
+            self.c.cs_init();self.feed(frame(struct.pack('<HHII',0x1001,12,0,bits)))
+            for _ in range(12):self.step()
+            self.assertEqual([self.c.cs_value(i) for i in (0,16,17,18)],[0,q16(bits),1,1],value)
+        self.c.cs_init();self.feed(frame(struct.pack('<HHII',0x1001,12,1,0)))   # another sub-command: as before
+        for _ in range(12):self.step()
+        self.assertEqual([self.c.cs_value(i) for i in (0,17)],[1,0])
     def test_route_writes_use_the_large_route_path(self):
         for cmd,length,route in ((0x7f42,36,1),(0x7f41,12,0),(0x7f40,36,0),(0x7f30,12,0)):
             self.c.cs_init();self.feed(frame(struct.pack('<HH',cmd,length)+bytes(length-4)))

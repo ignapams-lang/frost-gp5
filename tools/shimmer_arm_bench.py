@@ -1,4 +1,4 @@
-"""ARM emulator cost of SHIMMER, REVERSE, LOFI, DUCKVERB and CLEARCOAT against TAPE (same tree), per 64-sample block.
+"""ARM emulator cost of SHIMMER, REVERSE, LOFI, DUCKVERB, CLEARCOAT and DUALECHO against TAPE (same tree), per 64-sample block.
 
 Compiles tools/shimmer_arm_bench.c with the firmware's arm-none-eabi-gcc flags, runs
 both settled block entries in the Unicorn Cortex-M4 emulator (as tools/pitch_arm_bench.py)
@@ -28,7 +28,14 @@ SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.,0.)),('TAPE long, full'
           ('CLEARCOAT HQ sel 8',8,(8.,35.,0.,1.)),('CLEARCOAT HQ sel 16',8,(16.,100.,0.,1.)),('CLEARCOAT HQ sel 0',8,(0.,100.,0.,1.)),
           ('CLEARCOAT HQ stereo sel 8',9,(8.,35.,0.,1.)),('CLEARCOAT HQ stereo sel 16',9,(16.,100.,0.,1.)),('CLEARCOAT HQ stereo sel 0',9,(0.,100.,0.,1.)),
           ('CLIPPER tanh',10,(80.,60.,50.,0.)),('CLIPPER clip',10,(80.,60.,50.,1.)),('CLIPPER heavy',10,(100.,60.,50.,2.)),
-          ('DOUBLER default',11,(40.,40.,50.,100.)),('DOUBLER loose',11,(100.,100.,50.,100.)),('DOUBLER stereo',12,(40.,40.,50.,100.)),('DOUBLER stereo loose',12,(100.,100.,50.,100.))]
+          ('DOUBLER default',11,(40.,40.,50.,100.)),('DOUBLER loose',11,(100.,100.,50.,100.)),('DOUBLER stereo',12,(40.,40.,50.,100.)),('DOUBLER stereo loose',12,(100.,100.,50.,100.)),
+          ('DUALECHO STD',13,(375.,500.,35.,35.,60.,35.,0.,0.)),('DUALECHO STD full',13,(1000.,990.,100.,100.,100.,100.,1.,0.)),
+          ('DUALECHO STD stereo',14,(375.,500.,35.,35.,60.,35.,0.,0.)),('DUALECHO STD stereo full',14,(1000.,990.,100.,100.,100.,100.,1.,0.)),
+          ('DUALECHO HQ',13,(375.,500.,35.,35.,60.,35.,0.,1.)),('DUALECHO HQ full',13,(500.,490.,100.,100.,100.,100.,1.,1.)),
+          ('DUALECHO HQ stereo',14,(375.,500.,35.,35.,60.,35.,0.,1.)),('DUALECHO HQ stereo full',14,(500.,490.,100.,100.,100.,100.,1.,1.)),
+          ('OCTAVIA default',15,(60.,70.,60.,50.)),('OCTAVIA full',15,(100.,100.,100.,100.)),('OCTAVIA low drive',15,(0.,50.,50.,50.)),
+          ('SLICER default',16,(2.,2.,100.,25.,0.)),('SLICER fast',16,(3.,5.,100.,0.,100.)),('SLICER stereo',17,(2.,2.,100.,25.,100.)),('SLICER stereo fast',17,(3.,5.,100.,0.,100.)),
+          ('OPTO default',18,(50.,6.,100.,20.)),('OPTO clean',18,(50.,6.,100.,0.)),('OPTO full',18,(100.,18.,50.,100.))]
 def compile_tree(tc,out,defs=()):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD);defs=['-D'+d for d in defs]
     bench=pab.wsl_path(ROOT/'tools/shimmer_arm_bench.c');inc=pab.wsl_path(ROOT)
@@ -68,6 +75,9 @@ def main():
     for q in ('STD','HQ'):
         cm=max(r[n]['max'] for n in r if n.startswith('CLEARCOAT '+q) and 'stereo' not in n);cs=max(r[n]['max'] for n in r if n.startswith('CLEARCOAT '+q+' stereo'))
         print('CLEARCOAT %s/TAPE max ratio %.3f mono (%d), %.3f stereo (%d); load = 28,200 x %d / %d = %d'%(q,cm/t,cm,cs/t,cs,cs,t,28200*cs/t))
+    for q in ('STD','HQ'):
+        dm=max(r[n]['max'] for n in r if n.startswith('DUALECHO '+q) and 'stereo' not in n);ds=max(r[n]['max'] for n in r if n.startswith('DUALECHO '+q+' stereo'))
+        print('DUALECHO %s/TAPE max ratio %.3f mono (%d), %.3f stereo (%d); load = 28,200 x %d / %d = %d'%(q,dm/t,dm,ds/t,ds,ds,t,28200*ds/t))
     for m in sorted(sizes):print('overlay %-8s %5d bytes'%(m,sizes[m]))
     if o.json:Path(o.json).write_text(json.dumps(dict(blocks=r,overlay_bytes=sizes),indent=1))
 if __name__=='__main__':main()

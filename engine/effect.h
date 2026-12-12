@@ -32,6 +32,10 @@
 #include "../effects/tape_sat/tape_sat.h"
 #include "../effects/freeze/freeze.h"
 #include "../effects/reverse/reverse.h"
+#include "../effects/dualecho/dualecho.h"
+#include "../effects/octavia/octavia.h"
+#include "../effects/slicer/slicer.h"
+#include "../effects/opto/opto.h"
 #include "../effects/lofi/lofi.h"
 #include "../effects/verbity2/verbity2.h"
 #include "../effects/duckverb/duckverb.h"
@@ -40,6 +44,7 @@
 #include "../effects/doubler/doubler.h"
 #include "../effects/linesel/linesel.h"
 #include "../effects/rainsel/rainsel.h"
+#include "../effects/split/split.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -107,12 +112,16 @@ typedef union {
     FrostTapeSat tapesat;     /* effects/tape_sat */
     FrostFreeze freeze;       /* effects/freeze (rings in the delay workspace) */
     FrostReverse reverse;     /* effects/reverse (ring in the delay workspace) */
+    FrostDualEcho dualecho;   /* effects/dualecho (ring in the delay workspace) */
     FrostLofi lofi;           /* effects/lofi (ring in the delay workspace) */
     FrostVerbity2 verbity2;   /* effects/verbity2 (ring in the delay workspace) */
     FrostDuckverb duckverb;   /* effects/duckverb (ring in the delay workspace) */
     FrostClearcoat clearcoat; /* effects/clearcoat (ring in the delay workspace) */
     FrostClipper clipper;     /* effects/clipper */
     FrostDoubler doubler;     /* effects/doubler (ring in the modulation workspace) */
+    FrostOctavia octavia;     /* effects/octavia */
+    FrostSlicer slicer;       /* effects/slicer */
+    FrostOpto opto;           /* effects/opto */
 
 } FrostEffectState;
 typedef struct {
@@ -134,6 +143,7 @@ typedef struct {
     FrostEffectState state;
     unsigned bypass_policy, suspended;
 } FrostInstance;
+extern FrostSplit frost_split;
 extern const FrostEffect frost_effects[FROST_EFFECTS];
 #ifdef FROST_OVERLAYS
 /* 31i: loaded overlay kernel per type (NULL = not loaded); see firmware frost_ovl_load. */

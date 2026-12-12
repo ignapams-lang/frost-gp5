@@ -80,18 +80,28 @@ FROST_HOT FROST_NOINLINE FROST_OVL(harmtrem) float frost_harmtrem_sample(FrostHa
  * middle of the knob scoops the mids. SUSTAIN sets the gain (about +17 to
  * +45 dB); VOLUME 50 is near unity at full sustain. */
 void frost_muff_reset(FrostMuff *s){memset(s,0,sizeof(*s));}
-FROST_HOT FROST_NOINLINE FROST_OVL(muff) float frost_muff_sample(FrostMuff *s,float x,const float *p)
+/* One call a block (2026-12-12): knob values once, states in locals. The per-sample entry is a
+ * one-sample block (bit-identical). */
+FROST_HOT FROST_NOINLINE FROST_OVL(muff) void frost_muff_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
-    float g=p[0]*0.01f,t=p[1]*0.01f,y,lo,hi;
-    y=frost_hp(&s->in_hp,x,0.00566674f);                    /* frost_onepole(40) */
-    y=frost_soft_clip_aa(&s->aa[0],(7.0f+170.0f*g*g)*y);
-    y=frost_lp(&s->mid_lp,y,0.41601723f);                   /* frost_onepole(5000) */
-    y=frost_soft_clip_aa(&s->aa[2],6.0f*y);
-    y=frost_hp(&s->out_hp,y,0.00847609f);                   /* frost_onepole(60) */
-    lo=frost_lp(&s->tone_lp,y,0.06025118f);                 /* frost_onepole(450) */
-    hi=frost_hp(&s->tone_hp,y,0.14600791f);                 /* frost_onepole(1200) */
-    return ((1.0f-t)*1.6f*lo+t*1.3f*hi)*0.5f*frost_level(p[2]);
+    FrostMuff *s=(FrostMuff *)state;unsigned i;
+    const float g=p[0]*0.01f,t=p[1]*0.01f,drive=7.0f+170.0f*g*g,level=0.5f*frost_level(p[2]),gl=(1.0f-t)*1.6f*level,gh=t*1.3f*level;
+    float in_hp=s->in_hp,mid=s->mid_lp,out_hp=s->out_hp,tl=s->tone_lp,th=s->tone_hp,a0=s->aa[0],a2=s->aa[2];
+    (void)p_start;
+    for(i=0;i<n;++i){
+        float y=frost_hp(&in_hp,x[i],0.00566674f),lo,hi;    /* frost_onepole(40) */
+        y=frost_soft_clip_aa(&a0,drive*y);
+        y=frost_lp(&mid,y,0.41601723f);                     /* frost_onepole(5000) */
+        y=frost_soft_clip_aa(&a2,6.0f*y);
+        y=frost_hp(&out_hp,y,0.00847609f);                  /* frost_onepole(60) */
+        lo=frost_lp(&tl,y,0.06025118f);                     /* frost_onepole(450) */
+        hi=frost_hp(&th,y,0.14600791f);                     /* frost_onepole(1200) */
+        out[i]=gl*lo+gh*hi;
+    }
+    s->in_hp=in_hp;s->mid_lp=mid;s->out_hp=out_hp;s->tone_lp=tl;s->tone_hp=th;s->aa[0]=a0;s->aa[2]=a2;
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(muff) float frost_muff_sample(FrostMuff *s,float x,const float *p)
+{float y;frost_muff_block(s,&x,&y,1u,p,0);return y;}
 
 /* BOOST: clean boost, GAIN 0..+20 dB; BRIGHT adds a gentle treble lift
  * (+4 dB shelf above ~2.5 kHz). No clipping of its own. */

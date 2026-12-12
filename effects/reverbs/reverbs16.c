@@ -48,21 +48,6 @@ void r16_model_clear(FrostReverbModelState *m)
  unsigned i;for(i=FROST_REVERB_MODEL_LINES;i;){--i;m->position[i]=m->valid[i]=0;}
  for(i=32;i;)m->z[--i]=0.0f;m->index=0;}
 void frost_16_rv6_reset(FrostReverbModel16 *s){if(s->ws){r16_model_clear(&s->ws->model);s->ws->model.mode=255u;for(unsigned i=0;i<12;++i)s->ws->error[i]=0.0f;}}
-#if !(defined(__arm__) && defined(GP5_FIRMWARE))   /* 32e: only the host references use these */
-FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE float r16_line_read(const FrostReverb16 *w,unsigned line,unsigned offset,unsigned length,unsigned delay)
-{
-    const FrostReverbModelState *m=&w->model;unsigned pos=m->position[line];
-    if(delay>m->valid[line] || !delay)return 0.0f;
-    return frost_rv16f_get(w->samples[offset+(pos>=delay?pos-delay:pos+length-delay)]);
-}
-FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE void r16_line_write(FrostReverb16 *w,unsigned line,unsigned offset,unsigned length,float v)
-{
-    FrostReverbModelState *m=&w->model;
-    w->samples[offset+m->position[line]]=frost_rv16f_put(frost_rail(v,8.0f),&w->error[line]);
-    if(++m->position[line]==length)m->position[line]=0;
-    if(m->valid[line]<length)++m->valid[line];
-}
-#endif
 /* Always inlined (never emitted out of line: no new boot-region code). */
 #define R16_FINLINE static inline __attribute__((always_inline))
 /* 27b: no fused multiply-add contraction in the target RV-6 code, so the
@@ -150,6 +135,16 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_DSP_RAM_NOFMA FROST_COLD void r16_rv6_
     }
     z[0]=l0;z[1]=l1;z[2]=l2;z[3]=l3;z[15]=h;
 }
+#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE)
+#define FROST_RV6_BATCH_CLEAR 1
+/* The fresh-block setup stays inside this LARGE-resident body. Calls into
+ * flash code (model clear, memcpy, memset, a clear helper) each cost about
+ * 3.4k extra cycles on the pedal after TS/KLON/BD2 route changes. The empty
+ * asm keeps GCC from turning these short loops back into library calls. */
+#define R16_RV6_KEEP_LOOP() __asm__("")
+#else
+#define R16_RV6_KEEP_LOOP() ((void)0)
+#endif
 /* Never called: the room the removed SHIMMER mode's code took in LARGE, so every hot function after
  * it keeps its address (moving them has cost DSP on the pedal: compare builds by symbol address). */
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(FROST_LARGE_CODE)
@@ -158,7 +153,45 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_DSP_RAM_NOFMA FROST_COLD void r16_rv6_
 #else
 #define R16_LAYOUT_GAP(name,bytes)
 #endif
-R16_LAYOUT_GAP(r16_rv6_gap_steady,808)
+#undef SPRING_A   /* reverbs.c (full rate) in the single-file host builds */
+#undef SPRING_B
+#define SPRING_A 772u
+#define SPRING_B 906u
+#define SPRING_RING 1024u
+#define SPRING_HALF 32u
+#define SPRING_BRIGHT 0.8f   /* pre-emphasis above 1 kHz */
+#define SPRING_TREBLE -0.07f /* zero of the TONE filter: gives back the treble the two resamplers take */
+/* One pole, one zero: the full-rate one-pole low-pass (coefficient a) at the half rate, within 0.02 dB up to
+ * 5 kHz (the bare mapped pole is 0.5 dB too bright there, at every pass of the loop). */
+typedef struct { float b0,b1,p; } SpringLp;
+R16_FINLINE SpringLp spring_lp(float a,float zero){SpringLp c;c.p=(1.0f-a)*(1.0f-a);c.b1=zero*(1.0f-c.p);c.b0=(1.0f-c.p)-c.b1;return c;}
+R16_FINLINE float spring_lp_run(float *s,float x,const SpringLp *c){float y=c->b0*x+*s;*s=c->b1*x+c->p*y;return y;}
+/* Four sections on one sample. The new value takes the place of the [n-2] one, so the next sample calls it
+ * with each pair swapped: no copies. */
+#define SPRING_4(io,x1,x2,c1,c2,d1,d2,e1,e2,f1,f2) {\
+    const float x=(io),c=x2+a1*(x1-c1)+a2*(x-c2),d=c2+a1*(c1-d1)+a2*(c-d2),e=d2+a1*(d1-e1)+a2*(d-e2),f=e2+a1*(e1-f1)+a2*(e-f2);\
+    x2=x;c2=c;d2=d;e2=e;f2=f;(io)=f;}
+/* n half-rate samples (1..SPRING_HALF) of spring j: its line read and the twelve sections. No line is shorter than a run, so each step is a loop of its own with its states in registers.
+ * Here since 2026-12-12, in the room of the removed SHIMMER code; padded, so no other LARGE function moves. */
+FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE void r16_spring_sections(FrostReverb16 *w,unsigned j,float *b,unsigned n);
+FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE void r16_spring_sections(FrostReverb16 *w,unsigned j,float *b,unsigned n)
+{
+    const FrostReverbModelState *m=&w->model;
+    const unsigned len=j?SPRING_B:SPRING_A,pos=m->position[0],valid=m->valid[0];const int16_t *line=w->samples+j*SPRING_RING;
+    /* r^2 and -2 r cos(72 deg) with r = a^(2/5), a = 0.62 and 0.66 */
+    const float a2=j?0.717190f:0.682200f,a1=j?-0.523400f:-0.510470f;float *q=w->spring_allpass+j*30u;
+    unsigned k,g;
+    for(k=0;k<n;++k)b[k]=valid+k<len?0.0f:frost_rv16f_get(line[(pos+k-len)&(SPRING_RING-1u)]);
+    /* y[n] = a2 (x[n] - y[n-2]) + a1 (x[n-1] - y[n-1]) + x[n-2]; a section's output is the next one's input. */
+    for(g=0;g<FROST_SPRING_STAGES/4u;++g,q+=10){
+        float x1=q[0],x2=q[1],c1=q[2],c2=q[3],d1=q[4],d2=q[5],e1=q[6],e2=q[7],f1=q[8],f2=q[9];
+        for(k=0;k+1u<n;k+=2u){SPRING_4(b[k],x1,x2,c1,c2,d1,d2,e1,e2,f1,f2)SPRING_4(b[k+1u],x2,x1,c2,c1,d2,d1,e2,e1,f2,f1)}
+        if(k<n){SPRING_4(b[k],x1,x2,c1,c2,d1,d2,e1,e2,f1,f2)
+            q[0]=x2;q[1]=x1;q[2]=c2;q[3]=c1;q[4]=d2;q[5]=d1;q[6]=e2;q[7]=e1;q[8]=f2;q[9]=f1;}
+        else{q[0]=x1;q[1]=x2;q[2]=c1;q[3]=c2;q[4]=d1;q[5]=d2;q[6]=e1;q[7]=e2;q[8]=f1;q[9]=f2;}
+    }
+}
+R16_LAYOUT_GAP(r16_rv6_gap_steady,88)
 /* Half-rate wrapper (see rv6_half16). Per full-rate sample: z[24] phase, z[25..26] the two
  * previous inputs, z[27..29] the last three half-rate wet samples h1, h2, h3. On odd phases a
  * decimated input u = 0.25 x[n-2] + 0.5 x[n-1] + 0.25 x[n] feeds the network (run with dry
@@ -197,16 +230,6 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
     m->z[24]=ph?1.0f:0.0f;m->z[25]=x1;m->z[26]=x2;m->z[27]=h1;m->z[28]=h2;m->z[29]=h3;
 }
 R16_LAYOUT_GAP(r16_rv6_gap_half,4)
-#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE)
-#define FROST_RV6_BATCH_CLEAR 1
-/* The fresh-block setup stays inside this LARGE-resident body. Calls into
- * flash code (model clear, memcpy, memset, a clear helper) each cost about
- * 3.4k extra cycles on the pedal after TS/KLON/BD2 route changes. The empty
- * asm keeps GCC from turning these short loops back into library calls. */
-#define R16_RV6_KEEP_LOOP() __asm__("")
-#else
-#define R16_RV6_KEEP_LOOP() ((void)0)
-#endif
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void frost_16_rv6_block(FrostReverbModel16 *s,const float *x,float *out,unsigned count,const float *p)
 {
     FrostReverb16 *w=s->ws;FrostReverbModelState *m=&w->model;
@@ -267,7 +290,7 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE FROST_NOINLINE FROST_COLD void
     for(i=0;i<8u;++i){m->position[i]=pos[i];R16_RV6_KEEP_LOOP();}
     for(i=0;i<22u;++i){m->z[i]=z[i];R16_RV6_KEEP_LOOP();}
 }
-R16_LAYOUT_GAP(r16_rv6_gap_block,220)
+R16_LAYOUT_GAP(r16_rv6_gap_block,172)   /* 220 until SPRING needed 48 of it (2026-12-12): only frost_16_rv6_sample moves */
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE float frost_16_rv6_sample(FrostReverbModel16 *s,float x,const float *p)
 {float y;frost_16_rv6_block(s,&x,&y,1u,p);return y;}
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
@@ -282,93 +305,70 @@ FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_CORE float frost_16_rv6_sample(Fros
  * 100 Hz high-pass and a fixed ~1.8 s nominal tank decay (legacy boot copy: ~2.7 s). Recovery: 150 Hz HP; TONE
  * is the passive high cut after recovery (2..10 kHz, higher = brighter); MIX
  * (the 6G15 MIXER) adds the wet spring to the unity dry signal. */
-#define SPRING_A 1543u
-#define SPRING_B 1811u
-#define SPRING_AP_BASE (SPRING_A+SPRING_B)
-#define SPRING_AP_SAMPLES (2u*FROST_SPRING_STAGES*FROST_SPRING_STRETCH)
-unsigned frost_16_spring_samples(void){return SPRING_AP_BASE+SPRING_AP_SAMPLES;}
+/* 2026-12-12: the tank runs at 22,050 Hz; the dry signal and the mix stay at 44,100 Hz (input low-passed
+ * 0.25/0.5/0.25 and halved, output through the half-band midpoint, as r16_rv6_half).
+ * Dispersion: a stretch of 5 has no half. Below 11 kHz each old section A(z^5) has one pole pair, at
+ * 4,410 Hz with radius a^(1/5); a second-order allpass with those poles at the half rate (radius a^(2/5),
+ * angle 72 degrees) gives the same group delay within 0.005 ms, so the chirp ("drip") is the same.
+ * Lines: half the old lengths plus the 0.03 ms the new sections lack, so the tank's modes stay where they
+ * were (the primes 773 and 907 move them by about 1 Hz at 1 kHz: up to 4 dB on held notes). Both
+ * springs use one write position in two 1,024-word rings. */
+unsigned frost_16_spring_samples(void){return 2u*SPRING_RING;}
 void frost_16_spring_reset(FrostReverbModel16 *s){if(s->ws){r16_model_clear(&s->ws->model);s->ws->model.mode=255u;for(unsigned i=0;i<12;++i)s->ws->error[i]=0.0f;}}
-FROST_HOT FROST_LARGE_ONLY FROST_NOFMA float r16_spring_chain(FrostReverb16 *w,unsigned spring,float x,float coef)
+/* n half-rate samples of the tank: u in, wet out. */
+R16_FINLINE void spring_tank(FrostReverb16 *w,const float *u,float *wet,unsigned n,float drive,float den,float tone)
 {
-    /* Canonical stretched allpass: v[n]=x[n]-a v[n-K], y[n]=a v[n]+v[n-K]. */
-    float *v=w->spring_allpass+spring*FROST_SPRING_STAGES*FROST_SPRING_STRETCH;
-    unsigned k,i=w->model.index;
-    FROST_UNROLL(2)
-    for(k=0;k<FROST_SPRING_STAGES;++k,v+=FROST_SPRING_STRETCH){
-        float old=v[i],nv=x-coef*old;v[i]=nv;x=coef*nv+old;
+    FrostReverbModelState *m=&w->model;const SpringLp loss=spring_lp(frost_onepole(4500.0f),0.07f),cut=spring_lp(tone,SPRING_TREBLE);
+    const unsigned pos=m->position[0],valid=m->valid[0];unsigned k,j;float r[2][SPRING_HALF];
+    for(j=0;j<2u;++j){
+        float *b=r[j],z=m->z[1u+j],h=m->z[3u+j];
+        r16_spring_sections(w,j,b,n);
+        for(k=0;k<n;++k)b[k]=frost_hp(&h,spring_lp_run(&z,b[k],&loss),FROST_DR_POLE(frost_onepole(100.0f)));
+        m->z[1u+j]=z;m->z[3u+j]=h;
     }
-    return x;
+    {
+        float z0=m->z[0],z5=m->z[5],z6=m->z[6],z7=m->z[7],z10=m->z[10];
+        for(k=0;k<n;++k){
+            const float x=u[k],ca=r[0][k],cb=r[1][k];const unsigned i=(pos+k)&(SPRING_RING-1u);
+            float in=drive*(x+SPRING_BRIGHT*frost_hp(&z0,x,FROST_DR_POLE(frost_onepole(1000.0f)))),q;
+            if(in>3.0f)in=1.0f;else if(in< -3.0f)in=-1.0f;else{q=in*in;in=in*(27.0f+q)/(27.0f+9.0f*q);}   /* frost_soft_clip */
+            in=1.037f*0.5f*in*den;   /* 1.037 and 1.00718 (loop): passband loss of the mapped high-passes */
+            in=frost_hp(&z7,in,FROST_DR_POLE(frost_onepole(180.0f)));in=frost_hp(&z10,in,FROST_DR_POLE(frost_onepole(180.0f)));
+            w->samples[i]=frost_rv16f_put(r16_rv6_rail(in+1.00718f*0.8905f*ca),&w->error[0]);
+            w->samples[SPRING_RING+i]=frost_rv16f_put(r16_rv6_rail(in+1.00718f*0.8725f*cb),&w->error[1]);
+            wet[k]=spring_lp_run(&z6,frost_hp(&z5,ca+cb,FROST_DR_POLE(frost_onepole(150.0f))),&cut);
+        }
+        m->z[0]=z0;m->z[5]=z5;m->z[6]=z6;m->z[7]=z7;m->z[10]=z10;
+    }
+    m->position[0]=(pos+n)&(SPRING_RING-1u);m->valid[0]=valid+n<SPRING_RING?valid+n:SPRING_RING;
 }
-/* 32e: SPRING block body. Per sample exactly the operations of the
- * per-sample reference below (host-only, compared bitwise by the tests), with
- * the filter states, line positions/validity and constants kept in locals
- * and the two delay lines read/written directly (a delay equal to the line
- * length reads the slot about to be written; validity counts as before). */
+/* Settled block; the per-sample entry is a one-sample block. Resampler state as r16_rv6_half's:
+ * z[24] phase, z[25..26] the two previous inputs, z[27..29] the last three wet samples. */
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE void frost_16_spring_block(FrostReverbModel16 *s,const float *x,float *out,unsigned count,const float *p)
 {
-    FrostReverb16 *w=s->ws;FrostReverbModelState *m=&w->model;
-    float d=p[0]*0.01f,drive,den,lvl,a=frost_onepole(4500.0f),tone;
-    float z0,z1,z2,z3,z4,z5,z6,z7,z10;unsigned k,pa,pb,va,vb;int16_t *la=w->samples,*lb=w->samples+SPRING_A;
+    FrostReverb16 *w=s->ws;FrostReverbModelState *m=&w->model;unsigned base,n,i,k;
+    const float d=p[0]*0.01f,drive=0.4f+6.0f*d*d,den=1.0f/(0.4f+0.6f*d),lvl=1.4f*p[1]*0.01f;
+    float u[SPRING_HALF],wet[SPRING_HALF];
     if(!count)return;
     if(m->mode!=254u){
-        unsigned i;r16_model_clear(m);m->mode=254u;
-        for(i=0;i<SPRING_AP_SAMPLES;++i)w->spring_allpass[i]=0.0f;for(i=0;i<12;++i)w->error[i]=0.0f;
+        r16_model_clear(m);m->mode=254u;
+        for(i=0;i<60u;++i){w->spring_allpass[i]=0.0f;R16_RV6_KEEP_LOOP();}
         m->z[8]=-1.0f;
     }
     if(p[2]!=m->z[8]){m->z[8]=p[2];m->z[9]=frost_onepole(2000.0f*frost_exp2(2.32f*p[2]*0.01f));}
-    drive=0.4f+6.0f*d*d;den=1.0f/(0.4f+0.6f*d);lvl=1.4f*p[1]*0.01f;tone=m->z[9];   /* den: reciprocal, 9-slot work */
-    z0=m->z[0];z1=m->z[1];z2=m->z[2];z3=m->z[3];z4=m->z[4];z5=m->z[5];z6=m->z[6];z7=m->z[7];z10=m->z[10];
-    pa=m->position[0];pb=m->position[1];va=m->valid[0];vb=m->valid[1];
-    for(k=0;k<count;++k){
-        float xk=x[k],in,ra,rb,ca,cb,wet;
-        in=xk+0.8f*frost_hp(&z0,xk,frost_onepole(1000.0f));
-        in=0.5f*frost_soft_clip(in*drive)*den;
-        in=frost_hp(&z7,in,frost_onepole(180.0f));in=frost_hp(&z10,in,frost_onepole(180.0f));
-        ra=va<SPRING_A?0.0f:frost_rv16f_get(la[pa]);
-        rb=vb<SPRING_B?0.0f:frost_rv16f_get(lb[pb]);
-        ca=frost_hp(&z3,frost_lp(&z1,r16_spring_chain(w,0,ra,0.62f),a),frost_onepole(100.0f));
-        cb=frost_hp(&z4,frost_lp(&z2,r16_spring_chain(w,1,rb,0.66f),a),frost_onepole(100.0f));
-        if(++m->index==FROST_SPRING_STRETCH)m->index=0;
-        la[pa]=frost_rv16f_put(frost_rail(in+0.8905f*ca,8.0f),&w->error[0]);
-        if(++pa==SPRING_A)pa=0;if(va<SPRING_A)++va;
-        lb[pb]=frost_rv16f_put(frost_rail(in+0.8725f*cb,8.0f),&w->error[1]);
-        if(++pb==SPRING_B)pb=0;if(vb<SPRING_B)++vb;
-        wet=frost_hp(&z5,ca+cb,frost_onepole(150.0f));
-        wet=frost_lp(&z6,wet,tone);
-        out[k]=frost_rail(xk+lvl*wet,8.0f);
+    for(base=0;base<count;base+=n){
+        const float *xs=x+base;float *os=out+base,x1=m->z[25],x2=m->z[26],h1=m->z[27],h2=m->z[28],h3=m->z[29];
+        const unsigned ph=m->z[24]!=0.0f;unsigned odd=ph;
+        n=count-base;if(n>64u-ph)n=64u-ph;
+        for(i=k=0;i<n;++i){const float v=xs[i];if(odd)u[k++]=0.25f*x2+0.5f*x1+0.25f*v;x2=x1;x1=v;odd^=1u;}
+        if(k)spring_tank(w,u,wet,k,drive,den,m->z[9]);
+        for(i=k=0,odd=ph;i<n;++i){
+            float y=h2;
+            if(odd){const float h0=wet[k++];y=0.0625f*(9.0f*(h2+h1)-(h3+h0));h3=h2;h2=h1;h1=h0;}
+            os[i]=r16_rv6_rail(xs[i]+lvl*y);odd^=1u;
+        }
+        m->z[24]=odd?1.0f:0.0f;m->z[25]=x1;m->z[26]=x2;m->z[27]=h1;m->z[28]=h2;m->z[29]=h3;
     }
-    m->z[0]=z0;m->z[1]=z1;m->z[2]=z2;m->z[3]=z3;m->z[4]=z4;m->z[5]=z5;m->z[6]=z6;m->z[7]=z7;m->z[10]=z10;
-    m->position[0]=pa;m->position[1]=pb;m->valid[0]=va;m->valid[1]=vb;
 }
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE float frost_16_spring_sample(FrostReverbModel16 *s,float x,const float *p)
 {float y;frost_16_spring_block(s,&x,&y,1u,p);return y;}
-#if !(defined(__arm__) && defined(GP5_FIRMWARE))
-/* Host-only: the original per-sample SPRING, the bitwise reference for 32e. */
-float frost_16_spring_sample_reference(FrostReverbModel16 *s,float x,const float *p)
-{
-    FrostReverb16 *w=s->ws;FrostReverbModelState *m=&w->model;
-    float d=p[0]*0.01f,drive,in,ra,rb,ca,cb,wet,a=frost_onepole(4500.0f);
-    if(m->mode!=254u){
-        /* Allpass memory has no validity counters: clear it once (120 floats). */
-        unsigned i;r16_model_clear(m);m->mode=254u;
-        for(i=0;i<SPRING_AP_SAMPLES;++i)w->spring_allpass[i]=0.0f;for(i=0;i<12;++i)w->error[i]=0.0f;
-        m->z[8]=-1.0f;   /* 31o: TONE cache key; TONE is never negative */
-    }
-    /* 31o: the TONE low-pass coefficient is recomputed only when TONE changes
-     * (same expression, so the cached value is bit-identical). */
-    if(p[2]!=m->z[8]){m->z[8]=p[2];m->z[9]=frost_onepole(2000.0f*frost_exp2(2.32f*p[2]*0.01f));}
-    drive=0.4f+6.0f*d*d;
-    in=x+0.8f*frost_hp(&m->z[0],x,frost_onepole(1000.0f));
-    in=0.5f*frost_soft_clip(in*drive)*(1.0f/(0.4f+0.6f*d));
-    {in=frost_hp(&m->z[7],in,frost_onepole(180.0f));in=frost_hp(&m->z[10],in,frost_onepole(180.0f));}
-    ra=r16_line_read(w,0,0,SPRING_A,SPRING_A);rb=r16_line_read(w,1,SPRING_A,SPRING_B,SPRING_B);
-    ca=frost_hp(&m->z[3],frost_lp(&m->z[1],r16_spring_chain(w,0,ra,0.62f),a),frost_onepole(100.0f));
-    cb=frost_hp(&m->z[4],frost_lp(&m->z[2],r16_spring_chain(w,1,rb,0.66f),a),frost_onepole(100.0f));
-    if(++m->index==FROST_SPRING_STRETCH)m->index=0;
-    r16_line_write(w,0,0,SPRING_A,in+0.8905f*ca);
-    r16_line_write(w,1,SPRING_A,SPRING_B,in+0.8725f*cb);
-    wet=frost_hp(&m->z[5],ca+cb,frost_onepole(150.0f));
-    wet=frost_lp(&m->z[6],wet,m->z[9]);
-    return frost_rail(x+1.4f*p[1]*0.01f*wet,8.0f);
-}
-#endif

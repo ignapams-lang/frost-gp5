@@ -128,8 +128,8 @@ Tap tempo is **off** by default: the footswitch then works as described above.
 Turn it on in GLOBAL SETTINGS → TAP TEMPO → **TAP TEMPO**. That menu also holds
 TAP NOTE, TAP TARGET and TEMPO LIGHT (see [section 8](#8-global-settings-and-tuner)).
 
-Tempo effects are the delays (DIGI, BBD, DELAY, TAPE, PING) and the modulation
-effects with a rate in Hz (for example TREM, H-TREM, VIBE, WARM, PHASE). With
+Tempo effects are the delays (DIGI, BBD, DELAY, TAPE, PING, DUALECHO: a tap sets its TIME A only) and the modulation
+effects with a rate in Hz (for example TREM, H-TREM, VIBE, WARM, PHASE, SLICER). With
 one of them selected on the Chain or Stomp screen:
 
 - **Tap** the footswitch on the beat. The first tap opens the full-screen
@@ -224,8 +224,8 @@ and clicking its name opens preset search.
 
 There are nine slots, but processing capacity depends on the effects chosen.
 An amp with several lighter effects fits; nine heavy effects together do not,
-and long nine-block chains are still being checked on the pedal. A second amp
-or a chain over the limit is refused. If a chain overloads, simplify it or
+and long nine-block chains are still being checked on the pedal. Two amps can play
+at once (see [Two amps with SPLIT](#two-amps-with-split)). A chain over the limit is refused. If a chain overloads, simplify it or
 select a lighter preset.
 
 Effects also share a fixed amount of effect memory on the audio processor.
@@ -240,7 +240,7 @@ about 83% of the DSP is refused with **DSP LIMIT**, so it does not overload,
 crackle or mute. The rest is kept for the work around the effects and for
 knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are OCTAVE (about 43% on its own), NAM
 capture (about 28% at ENHANCED), the UK-800, CALI and BROWN heads (about 29%) and the
-reverbs (REVERB about 24% in STD or 40% in HQ, SPRING 24%). SPACE depends on its MODE: ROOM and HALL
+reverbs (REVERB about 24% in STD or 40% in HQ, SPRING 15%). SPACE depends on its MODE: ROOM and HALL
 about 15%, PLATE 19% and MOD 25%. Changing SPACE to a costlier
 MODE on a full chain is refused with DSP LIMIT and the old mode keeps
 playing. NAM's QUALITY and REVERB's QUALITY work the same way: STANDARD
@@ -250,7 +250,7 @@ STD's 7%, and switching back to the costlier setting on a full chain is refused.
 
 ### Delay and reverb tails
 
-DIGI, BBD, TAPE, PING, SPACE and SPRING have a **TAIL** setting (OFF by default).
+DIGI, BBD, TAPE, PING, DUALECHO, SPACE and SPRING have a **TAIL** setting (OFF by default).
 TAPE also has a **QUALITY** switch after TAIL: HQ (the default, the sound TAPE always had) or
 STD, a darker, vintage tape for about two thirds of the DSP; switching it restarts the tape
 empty.
@@ -435,6 +435,57 @@ stereo effect plays.
   echoes would skip that block otherwise); move PING after it to get stereo.
 - PING's TIME is the time between echoes, up to 400 ms: each side repeats at
   twice that. (DIGI and TAPE go up to 800 ms; they share the same delay memory.)
+
+### Dual Echo
+
+**DUALECHO** (DELAY) is two separate echoes, A and B, each with its own TIME
+and FBACK. With OUTPUT MODE **STEREO**, A comes out of the left only and B out
+of the right only (as with PING, put no amp, drive, cab, pitch or dynamics
+block after it, or it plays mono); in mono you hear both, each at half level.
+
+- Try TIME A 375 ms and TIME B 500 ms for a wide, rhythmic pair.
+- **QUALITY** STD (the default) is darker and reaches 1,000 ms; HQ is brighter
+  and stops at 500 ms (longer TIME settings play as 500 ms). Switching it
+  empties both echoes.
+
+### Slicer
+
+**SLICER** (MODULATION) cuts the guitar in a rhythm. PATTERN picks which
+sixteenth notes of the bar sound and RATE is the tempo in beats a second:
+2 HZ is 120 BPM. The easiest way to set it is
+[tap tempo](#tap-tempo-with-the-footswitch) or MIDI clock.
+
+- Put it after the amp and cab; held chords with distortion work best.
+- With OUTPUT MODE **STEREO**, raise **WIDTH** to send each pulse to the other
+  side. As with PING, an amp, drive, cab, pitch or dynamics block after it makes it mono.
+- The tempo follows the clock, but the bar starts when the effect loads: it does
+  not lock to the first beat of a song.
+
+### Two amps with SPLIT
+
+**SPLIT** (UTILITY / CAB) plays two chains side by side. The order of the blocks
+decides which is which: everything before SPLIT is path A, and everything after
+it is path B, which starts again from the clean guitar.
+
+**US-DLX → IR → SPLIT → CHIME → IR**
+
+On the pedal:
+
+1. Select a block and press PARA two times. The list of effects opens.
+2. For another category, tap the footswitch, turn PARA and press it. The amps
+   are in AMP / CAPTURE; IR and SPLIT are in UTILITY / CAB.
+3. Turn to the effect and press PARA. Check that **POWER** is ON.
+4. Do the same for each block. Choose a cabinet in each IR block with **CAB**.
+   Use **POSITION** to move a block.
+5. Save the preset.
+
+- **AMP A** and **AMP B** are the level of each path (100 = unity; both start at 50).
+- **WIDTH** works with OUTPUT MODE **STEREO**: at 100, A is on the left and B on the right.
+- SPLIT off plays path A alone. Both amps use DSP all the time.
+- A drive before amp A is not heard in amp B: add another one after SPLIT.
+- To share a cabinet, delay or reverb, put a **RAINSEL** after amp B, with DRY and
+  WET at 100, and the shared blocks after it:
+  **US-DLX → SPLIT → CHIME → RAINSEL → IR → REVERB**.
 
 ### Read the DSP meter
 

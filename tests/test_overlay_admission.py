@@ -12,7 +12,16 @@ import sys
 import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
-POOL = int(re.search(r"#define FROST_OVL_POOL (\d+)u", (Path(__file__).resolve().parents[1] / "firmware/dsp/firmware.h").read_text(encoding="utf-8")).group(1))
+SOURCE = (Path(__file__).resolve().parents[1] / "firmware/dsp/firmware.h").read_text(encoding="utf-8")
+POOL, POOL2 = (int(re.search(r"#define %s (\d+)u" % name, SOURCE).group(1)) for name in ("FROST_OVL_POOL", "FROST_OVL_POOL2"))
+
+
+def fits(sizes):
+    """Whether the modules can be shared out between the two pools (a module never crosses)."""
+    first = {0}
+    for size in sizes:
+        first |= {used + size for used in first if used + size <= POOL}
+    return any(sum(sizes) - used <= POOL2 for used in first)
 
 
 @unittest.skipUnless(os.environ.get("FROST_ADMISSION_ELF"), "set FROST_ADMISSION_ELF")
@@ -35,11 +44,12 @@ class OverlayAdmissionTest(unittest.TestCase):
             for name, s in symbols.items() if name.startswith("__ovl_") and name.endswith("_start")
         }
         self.assertTrue(all((start, end) in boundaries for _, start, end, _ in rows))
-        cache = symbols["frost_ovl_bytes"]
+        cache = symbols["frost_ovl_units"]
         sizes = struct.unpack("<" + "H" * (cache["size"] // 2), bytes(uc.mem_read(cache["address"], cache["size"])))
         expected_sizes = [0] * len(sizes)
-        for kind, start, end, _ in rows:
-            expected_sizes[kind] = (end - start + 7) & ~7
+        for index, (kind, start, end, _) in enumerate(rows):
+            expected_sizes[kind] = (end - start + 7) // 8 << 6 | index + 1
+        expected_sizes[45:52] = [expected_sizes[45]] * 7   # the amp heads share one module
         self.assertEqual(list(sizes), expected_sizes)
 
         def canonical(kind):
@@ -47,7 +57,7 @@ class OverlayAdmissionTest(unittest.TestCase):
 
         def need(route):
             used = set(map(canonical, route))
-            return sum((end - start + 7) & ~7 for kind, start, end, _ in rows if kind in used)
+            return [(end - start + 7) & ~7 for kind, start, end, _ in rows if kind in used]
 
         routes = [[255] * 9, list(range(45, 52)) + [255, 255]]
         routes += [[kind] * 9 for kind in range(len(sizes))]
@@ -66,6 +76,13 @@ class OverlayAdmissionTest(unittest.TestCase):
                     old = subsets.get(total + size)
                     if old is None or len(old) > len(route) + 1:
                         subsets[total + size] = route + [kind]
+        # ... and chains whose total fits both pools while no split does, or only an uneven one
+        large = [kind for _, kind in sorted(((start - end, kind) for kind, start, end, _ in rows))][:24]
+        for _ in range(5000):
+            routes.append((rng.sample(large, rng.randrange(3, 9)) + [255] * 9)[:9])
+        split = [route for route in routes if sum(need(route)) > POOL]
+        self.assertTrue(any(fits(need(route)) for route in split))
+        self.assertTrue(any(not fits(need(route)) and sum(need(route)) <= POOL + POOL2 for route in split))
         for total in (POOL - 8, POOL, POOL + 8):
             self.assertIn(total, subsets)
             routes.append(subsets[total] + [255] * (9 - len(subsets[total])))
@@ -83,22 +100,26 @@ class OverlayAdmissionTest(unittest.TestCase):
             uc.mem_write(scratch, struct.pack("<9I", *route))
             result = target.call("frost_ovl_fits", scratch)
             self.assertTrue(result["returned"], result)
-            self.assertEqual(result["r0"], int(need(route) <= POOL), route)
+            self.assertEqual(result["r0"], int(fits(need(route))), route)
             if baseline:
                 baseline.uc.mem_write(scratch, struct.pack("<9I", *route))
                 old = baseline.call("frost_ovl_fits", scratch)
                 self.assertTrue(old["returned"], old)
-                self.assertEqual(result["r0"], old["r0"], route)
+                self.assertGreaterEqual(result["r0"], old["r0"], route)   # two pools never refuse what one took
         # Every type and mode boundary, then random nine-slot mode mixtures.
         cases = [([kind] * 9, [mode] * 9)
                  for kind in range(len(sizes)) for mode in (0, 1, 2, 3, 4, 5, 255)]
         cases += [(rng.choices(choices, k=9), rng.choices([0, 1, 2, 3, 4, 5, 255], k=9))
                   for _ in range(1000)]
         costs = struct.unpack("<" + "I" * len(sizes), bytes(uc.mem_read(symbols["frost_load_cost"]["address"], 4 * len(sizes))))
-        rv6 = (40800, 42300, 53200, 68300, 56000)
-        fcm = (78000, 40600)
+        by_mode = {}   # type -> its cost per MODE / QUALITY, from the ELF's own tables
+        for kind, name in {19: "rv6_mode", 33: "fcm_quality", 68: "shimmer_quality", 8: "reverb_quality", 71: "reverse_quality",
+                           42: "tape_quality", 73: "verbity2_quality", 72: "lofi_quality", 75: "clearcoat_quality",
+                           80: "dualecho_quality"}.items():
+            s = symbols["frost_load_" + name]
+            by_mode[kind] = struct.unpack("<%dI" % (s["size"] // 4), bytes(uc.mem_read(s["address"], s["size"])))
         for route, modes in cases:
-            expected = 19000 + sum(rv6[m] if t == 19 and m < 5 else fcm[m] if t == 33 and m < 2 else costs[t]
+            expected = 19000 + sum(by_mode[t][m] if m < len(by_mode.get(t, ())) else costs[t]
                                    for t, m in zip(route, modes) if t < len(sizes))
             for emulator in [target] + ([baseline] if baseline else []):
                 emulator.uc.mem_write(scratch, struct.pack("<18I", *(route + modes)))

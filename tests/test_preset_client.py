@@ -141,7 +141,7 @@ class PresetClientTests(unittest.TestCase):
             v=list(live);v[i]=dict(type=t,params={} if mode is None else {'MODE':mode});return est_modes(v)
         for t in (11,10,14,15,56,62,64):self.assertLessEqual(swap(2,t),budget,t)        # KLON BD-2 DS-1 RAT MUFF YELLOW SAW (<= 229.8k)
         for t in (13,63,65):self.assertLessEqual(swap(2,t),budget,t)                     # round 2: OBSESS MEGA BLAST block entries (215-221k measured)
-        self.assertLessEqual(swap(7,42),budget);self.assertGreater(swap(7,18),budget)      # round 2: TAPE fits (207.7k); BBD estimate 230.5k (223.4k measured) still out
+        for t in (42,18):self.assertLessEqual(swap(7,t),budget,t)                         # round 2: TAPE fits (207.7k); BBD too since its echo path runs at half rate (2026-12-12)
         self.assertEqual(swap(7,42)-swap(7,17),28200-20100)
         self.assertLessEqual(swap(3,31),budget)                                           # EQ-7 block entry (222.0k measured)
         self.assertLessEqual(swap(8,19,2),budget)                                         # PLATE fits

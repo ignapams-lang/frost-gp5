@@ -29,6 +29,7 @@ static void send_frame(const uint8_t *p,unsigned n){
     if(n==24){memcpy(report_payload,p,24);++reports;}
     frost_tx_frame(&frost_link_tx,p,n);
 }
+static void send_ack(void){if(frost_tx_ack(&frost_link_tx))++stats[9];}
 static void handle(const uint8_t *p,unsigned n){(void)p;(void)n;++dispatches;}
 /* 25c: the scheduler routes slot frames to a RAM-resident copy of the same
  * fw_command case after logging; in this model both count as one dispatch. */
@@ -66,7 +67,7 @@ API unsigned cs_value(unsigned i){
     case 7:return frost_link_tx.control_flags;case 8:return frost_link_rx.bad_crc;
     case 9:return frost_link_rx.accepted;case 10:return frost_link_tx.dropped;
     case 11:return sizeof(FrostLinkTx);case 12:return slot_fast;
-    case 13:return frost_service_deferred;case 14:return frost_service_forced;case 15:return route_fast;default:return 0;
+    case 13:return frost_service_deferred;case 14:return frost_service_forced;case 15:return route_fast;case 16:return stats[24];case 17:return stats[25];case 18:return stats[9];default:return 0;
     }
 }
 API unsigned cs_report(unsigned i){return i<24?report_payload[i]:0;}

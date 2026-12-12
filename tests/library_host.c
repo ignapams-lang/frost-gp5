@@ -108,6 +108,8 @@ static FrostBlockFn blk_entry(unsigned type)
     case FROST_TS:return frost_ts_block;case FROST_DD3:return frost_dd3_block;case FROST_GE7:return frost_ge7_block;
     case FROST_OCD:return frost_ocd_block;case FROST_MT2:return frost_mt2_block;case FROST_HM2:return frost_hm2_block;
     case FROST_FZ2:return frost_fz2_block;case FROST_TAPE:return frost_tape_block;case FROST_DM2:return frost_dm2_block;
+    case FROST_ACOUSTIC:return frost_acoustic_block;case FROST_VINTAGE_FUZZ:return frost_vintage_fuzz_block;
+    case FROST_UNIVIBE:return frost_univibe_block;case FROST_MUFF:return frost_muff_block;
     default:return 0;
     }
 }

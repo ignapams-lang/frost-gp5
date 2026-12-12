@@ -29,7 +29,7 @@ extern unsigned frost_ovl_defer;
 #define FROST_ROUTE_ADMIT(types) frost_ovl_fits(types)   /* 32h: refuse chains the pool cannot hold */
 /* Route writes admit through the LARGE helper directly (route_large.c); the
  * pinned flash entry stays for the preset path and the flash originals. */
-int frost_ovl_fits_cached(const unsigned *types);
+__attribute__((pure)) int frost_ovl_fits_cached(const unsigned *types);
 #define FROST_ROUTE_ADMIT_LARGE(types) frost_ovl_fits_cached(types)
 #endif
 #ifdef FROST_IR_LINK
@@ -181,6 +181,13 @@ static float frost_ir_fft_spectrum[FROST_IR_FFT_PARTS][FROST_IR_FFT_SIZE];
  * pass their input; a module that still does not fit counts an overflow. */
 #define FROST_OVL_POOL 10496u  /* NAM STANDARD antiderivative anti-aliasing and the fused NAM cascades: +448 (>= the NAM overlay's growth) so every chain that fit still fits; 10496 = 0xA4<<6 is a Thumb immediate like 10048, so the compare keeps its size and LARGE code does not move. The array is 32 bytes longer (unused): with preset_transfer moved to the LARGE tail, every LARGE object after the pool keeps its earlier address; a shift of +576 or +1024 there made route adds late on the pedal (2026-12-07). half-rate SPACE wrapper in LARGE: -64 (2026-12-01). nine slots: +2256 from the 750 ms delay ring (was 7856). 32l: was 8960; 256 bytes to frost_ovl_kernel; beta.10: 768 to the tail code (LARGE); drives2: 16 and BASS-era: 64 to frost_ovl_kernel (room for 16 more effects) */
 static uint32_t frost_ovl_pool[(FROST_OVL_POOL+32u)/4u] GP5_LARGE;   /* + 32 unused: see FROST_OVL_POOL */
+/* 2026-12-12: a second pool in the free end of LARGE, so no existing object moves. Pool offsets run on from the
+ * first pool (FROST_OVL_POOL = the start of the second); a module never crosses from one into the other. The
+ * first pool fills first: a chain that fitted it loads as before. */
+#define FROST_OVL_POOL2 7168u
+static uint32_t frost_ovl_pool2[FROST_OVL_POOL2/4u] FROST_RAM_LAST;
+static inline __attribute__((always_inline)) uint8_t *frost_ovl_at(unsigned offset)
+{return offset<FROST_OVL_POOL?(uint8_t *)frost_ovl_pool+offset:(uint8_t *)frost_ovl_pool2+(offset-FROST_OVL_POOL);}
 #define FROST_OVL_MODULES(M) \
     M(ts,FROST_TS,frost_ts_sample) \
     M(bd2,FROST_BD2,frost_bd2_sample) \
@@ -224,7 +231,7 @@ static uint32_t frost_ovl_pool[(FROST_OVL_POOL+32u)/4u] GP5_LARGE;   /* + 32 unu
     M(swell,FROST_SWELL,frost_swell_sample) \
     M(cali_eq,FROST_CALI_EQ,frost_cali_eq_sample) \
     M(pingpong,FROST_PINGPONG,frost_pingpong_sample) \
-    M(sl100,FROST_SL100,frost_sl100_sample)     M(sd1,FROST_SD1,frost_sd1_sample)     M(mt2,FROST_MT2,frost_mt2_sample)     M(hm2,FROST_HM2,frost_hm2_sample)     M(fz2,FROST_FZ2,frost_fz2_sample)     M(bass,FROST_BASS,frost_bass_sample)     M(wah,FROST_WAH,frost_wah_sample)     M(shimmer,FROST_SHIMMER,frost_shimmer_sample)     M(tapesat,FROST_TAPESAT,frost_tapesat_sample)     M(freeze,FROST_FREEZE,frost_freeze_sample)     M(reverse,FROST_REVERSE,frost_reverse_sample)     M(lofi,FROST_LOFI,frost_lofi_sample)     M(verbity2,FROST_VERBITY2,frost_verbity2_sample)     M(duckverb,FROST_DUCKVERB,frost_duckverb_sample) M(clearcoat,FROST_CLEARCOAT,frost_clearcoat_sample) M(clipper,FROST_CLIPPER,frost_clipper_sample) M(doubler,FROST_DOUBLER,frost_doubler_sample)
+    M(sl100,FROST_SL100,frost_sl100_sample)     M(sd1,FROST_SD1,frost_sd1_sample)     M(mt2,FROST_MT2,frost_mt2_sample)     M(hm2,FROST_HM2,frost_hm2_sample)     M(fz2,FROST_FZ2,frost_fz2_sample)     M(bass,FROST_BASS,frost_bass_sample)     M(wah,FROST_WAH,frost_wah_sample)     M(shimmer,FROST_SHIMMER,frost_shimmer_sample)     M(tapesat,FROST_TAPESAT,frost_tapesat_sample)     M(freeze,FROST_FREEZE,frost_freeze_sample)     M(reverse,FROST_REVERSE,frost_reverse_sample)     M(lofi,FROST_LOFI,frost_lofi_sample)     M(verbity2,FROST_VERBITY2,frost_verbity2_sample)     M(duckverb,FROST_DUCKVERB,frost_duckverb_sample) M(clearcoat,FROST_CLEARCOAT,frost_clearcoat_sample) M(clipper,FROST_CLIPPER,frost_clipper_sample) M(doubler,FROST_DOUBLER,frost_doubler_sample) M(dualecho,FROST_DUALECHO,frost_dualecho_sample) M(octavia,FROST_OCTAVIA,frost_octavia_sample) M(slicer,FROST_SLICER,frost_slicer_sample) M(opto,FROST_OPTO,frost_opto_sample)
 typedef char frost_side_block_matches[(GP5_BLOCK==FROST_SIDE_BLOCK)?1:-1];
 #define FROST_OVL_EXTERN(id,type,fn) extern char __ovl_##id##_start[],__ovl_##id##_end[];
 FROST_OVL_MODULES(FROST_OVL_EXTERN)
@@ -260,17 +267,32 @@ FROST_LARGE_ONLY float frost_ovl_call(void *state,float x,const float *p,unsigne
 {FrostOvlKernel k=frost_ovl_kernel[type];return k?k(state,x,p):x;}
 /* Admission reads RAM only: the immutable module sizes are cached at boot.
  * Keep the original entry point in place; its tail helper does the work. */
-static uint16_t frost_ovl_bytes[FROST_EFFECTS] FROST_RAM_TAIL;
+/* Per type: its module's size in units of 8 bytes, above its index (1.., six bits; 0: resident). The amp heads
+ * share one module. */
+static uint16_t frost_ovl_units[FROST_EFFECTS] FROST_RAM_TAIL;
+typedef char FrostOverlayIndexBound[(FROST_OVL_MODULE_COUNT<=63u)?1:-1];
+int frost_ovl_fits_split(const unsigned *types);   /* overlay_plan.h: over the first pool, do two pools hold it? */
 FROST_LARGE_ONLY FROST_NOINLINE int frost_ovl_fits_cached(const unsigned *types)
 {
-    unsigned i,need=0;uint32_t seen[(FROST_EFFECTS+31u)/32u]={0};
+    unsigned i,need=0;uint32_t seen[2]={0};
     for(i=0;i<FROST_SLOTS;++i){
-        unsigned t=frost_ovl_type(types[i]);uint32_t bit;
+        unsigned t=types[i],v,m;uint32_t bit;
         if(t>=FROST_EFFECTS)continue;
-        bit=UINT32_C(1)<<(t&31u);
-        if(!(seen[t>>5]&bit)){seen[t>>5]|=bit;need+=frost_ovl_bytes[t];}
+        v=frost_ovl_units[t];m=v&63u;bit=UINT32_C(1)<<(m&31u);
+        if(!(seen[m>>5]&bit)){seen[m>>5]|=bit;need+=v>>6;}
     }
-    return need<=FROST_OVL_POOL;
+    if(need<=FROST_OVL_POOL/8u)return 1;
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    {   /* Not a plain far call: GCC must still know that no float register and no memory changes, or the caller's
+         * code changes size and moves the later LARGE functions. The two nop.w keep the 0x70 bytes of before. */
+        register unsigned r0 __asm__("r0")=(unsigned)(uintptr_t)types;
+        __asm__("movw r3, #:lower16:frost_ovl_fits_split\n\tmovt r3, #:upper16:frost_ovl_fits_split\n\tblx r3\n\tnop.w\n\tnop.w"
+                         :"+r"(r0):"m"(*(const unsigned (*)[FROST_SLOTS])types):"r1","r2","r3","ip","lr","cc");
+        return (int)r0;
+    }
+#else
+    return frost_ovl_fits_split(types);
+#endif
 }
 FROST_COLD int frost_ovl_fits(const unsigned *types)
 {
@@ -287,7 +309,7 @@ FROST_COLD int frost_ovl_fits(const unsigned *types)
 /* 9-slot work: block entries of overlay types. A block entry lives in the same module as
  * the type's sample entry, so its loaded copy is at the loaded sample entry plus the
  * same distance. Dsp-data flash (runs once per route change; DSP code flash is full). */
-#define FROST_OVL_BLOCKS(B) B(FROST_BD2,frost_bd2_sample,frost_bd2_block) B(FROST_KLON,frost_klon_sample,frost_klon_block) B(FROST_BLUESBREAKER,frost_bluesbreaker_sample,frost_bluesbreaker_block) B(FROST_RAT,frost_rat_sample,frost_rat_block) B(FROST_DISTPLUS,frost_distplus_sample,frost_distplus_block) B(FROST_TS,frost_ts_sample,frost_ts_block) B(FROST_DD3,frost_dd3_sample,frost_dd3_block) B(FROST_GE7,frost_ge7_sample,frost_ge7_block) B(FROST_OCD,frost_ocd_sample,frost_ocd_block) B(FROST_MT2,frost_mt2_sample,frost_mt2_block) B(FROST_HM2,frost_hm2_sample,frost_hm2_block) B(FROST_FZ2,frost_fz2_sample,frost_fz2_block) B(FROST_TAPE,frost_tape_sample,frost_tape_block) B(FROST_DM2,frost_dm2_sample,frost_dm2_block) B(FROST_WAH,frost_wah_sample,frost_wah_block) B(FROST_SHIMMER,frost_shimmer_sample,frost_shimmer_block) B(FROST_TAPESAT,frost_tapesat_sample,frost_tapesat_block) B(FROST_FREEZE,frost_freeze_sample,frost_freeze_block) B(FROST_REVERSE,frost_reverse_sample,frost_reverse_block) B(FROST_LOFI,frost_lofi_sample,frost_lofi_block) B(FROST_VERBITY2,frost_verbity2_sample,frost_verbity2_block) B(FROST_DUCKVERB,frost_duckverb_sample,frost_duckverb_block) B(FROST_CLEARCOAT,frost_clearcoat_sample,frost_clearcoat_block) B(FROST_CLIPPER,frost_clipper_sample,frost_clipper_block) B(FROST_DOUBLER,frost_doubler_sample,frost_doubler_block) B(FROST_POG,frost_octave_sample,frost_octave_block) B(FROST_DROP,frost_drop_sample,frost_drop_block)
+#define FROST_OVL_BLOCKS(B) B(FROST_BD2,frost_bd2_sample,frost_bd2_block) B(FROST_KLON,frost_klon_sample,frost_klon_block) B(FROST_BLUESBREAKER,frost_bluesbreaker_sample,frost_bluesbreaker_block) B(FROST_RAT,frost_rat_sample,frost_rat_block) B(FROST_DISTPLUS,frost_distplus_sample,frost_distplus_block) B(FROST_TS,frost_ts_sample,frost_ts_block) B(FROST_DD3,frost_dd3_sample,frost_dd3_block) B(FROST_GE7,frost_ge7_sample,frost_ge7_block) B(FROST_OCD,frost_ocd_sample,frost_ocd_block) B(FROST_MT2,frost_mt2_sample,frost_mt2_block) B(FROST_HM2,frost_hm2_sample,frost_hm2_block) B(FROST_FZ2,frost_fz2_sample,frost_fz2_block) B(FROST_TAPE,frost_tape_sample,frost_tape_block) B(FROST_DM2,frost_dm2_sample,frost_dm2_block) B(FROST_WAH,frost_wah_sample,frost_wah_block) B(FROST_SHIMMER,frost_shimmer_sample,frost_shimmer_block) B(FROST_TAPESAT,frost_tapesat_sample,frost_tapesat_block) B(FROST_FREEZE,frost_freeze_sample,frost_freeze_block) B(FROST_REVERSE,frost_reverse_sample,frost_reverse_block) B(FROST_LOFI,frost_lofi_sample,frost_lofi_block) B(FROST_VERBITY2,frost_verbity2_sample,frost_verbity2_block) B(FROST_DUCKVERB,frost_duckverb_sample,frost_duckverb_block) B(FROST_CLEARCOAT,frost_clearcoat_sample,frost_clearcoat_block) B(FROST_CLIPPER,frost_clipper_sample,frost_clipper_block) B(FROST_DOUBLER,frost_doubler_sample,frost_doubler_block) B(FROST_DUALECHO,frost_dualecho_sample,frost_dualecho_block) B(FROST_OCTAVIA,frost_octavia_sample,frost_octavia_block) B(FROST_SLICER,frost_slicer_sample,frost_slicer_block) B(FROST_OPTO,frost_opto_sample,frost_opto_block) B(FROST_POG,frost_octave_sample,frost_octave_block) B(FROST_DROP,frost_drop_sample,frost_drop_block) B(FROST_ACOUSTIC,frost_acoustic_sample,frost_acoustic_block) B(FROST_VINTAGE_FUZZ,frost_vintage_fuzz_sample,frost_vintage_fuzz_block) B(FROST_UNIVIBE,frost_univibe_sample,frost_univibe_block) B(FROST_MUFF,frost_muff_sample,frost_muff_block)
 typedef struct {unsigned type;const void *sample,*block;} FrostOvlBlockRow;
 #define FROST_OVL_BLOCK_ROW(type,sample,block) {type,(const void *)sample,(const void *)block},
 static const FrostOvlBlockRow frost_ovl_block_rows[] FROST_XDATA={FROST_OVL_BLOCKS(FROST_OVL_BLOCK_ROW)};
@@ -314,7 +336,7 @@ unsigned frost_ovl_defer FROST_RAM_TAIL;   /* 1: frost_ovl_load leaves the copy 
  * dsp-data flash byte by byte inside one audio block (31y5 route-change spike). */
 FROST_XCODE_TAIL FROST_COLD __attribute__((noinline)) unsigned frost_ovl_copy_step(unsigned budget)
 {
-    FrostOvlCopy *c=&frost_ovl_copy;const uint8_t *end=(const uint8_t *)frost_ovl_pool+FROST_OVL_POOL;
+    FrostOvlCopy *c=&frost_ovl_copy;
     const unsigned modules=sizeof frost_ovl_modules/sizeof frost_ovl_modules[0];
 #if defined(__arm__) && defined(GP5_FIRMWARE)
     __asm__ volatile("b 1f\n\t.rept 2\n\tnop\n\t.endr\n1:");
@@ -329,8 +351,7 @@ FROST_XCODE_TAIL FROST_COLD __attribute__((noinline)) unsigned frost_ovl_copy_st
     while(c->active && c->module<modules){
         const FrostOvlModule *o=&frost_ovl_modules[c->module];unsigned n=(unsigned)(o->end-o->start);
         if(!((frost_ovl_plan_cache.copy_mask>>c->module)&1u)){++c->module;c->offset=0;continue;}
-        c->pos=(uint8_t *)frost_ovl_pool+frost_ovl_plan_cache.at[c->module];
-        if(n>(unsigned)(end-c->pos)){++c->module;c->offset=0;continue;}   /* never: the planner placed it */
+        c->pos=frost_ovl_at(frost_ovl_plan_cache.at[c->module]);   /* the planner placed it: it fits */
         {const uint8_t *src=(const uint8_t *)o->start+c->offset;uint8_t *dst=c->pos+c->offset;
          unsigned words=(n-c->offset)/4u;
          if(words>budget/4u)words=budget/4u;
@@ -423,6 +444,20 @@ void frost_output_blend(const float *dry,float *wet,unsigned phase,unsigned posi
 FROST_XCODE_TAIL_APPEND FROST_NOINLINE void frost_output_blend(const float *dry,float *wet,unsigned phase,unsigned position)
 {
     unsigned i;
+    if(frost_line_used&FROST_SPLIT_PENDING){   /* effects/split: path A joins path B; wet and the side already carry the route fade */
+        float b=frost_split.b0,bs=(frost_split.b1-b)*(1.0f/GP5_BLOCK),w=frost_split.w0,ws=(frost_split.w1-w)*(1.0f/GP5_BLOCK),g=1.0f,gs=0.0f;
+        const unsigned side=frost_side_used,wide=w!=0.0f || frost_split.w1!=0.0f;
+        if(phase==FROST_ROUTE_OUT){g=(float)(FROST_ROUTE_FADE-position)*(1.0f/FROST_ROUTE_FADE);gs=-1.0f/FROST_ROUTE_FADE;}
+        else if(phase==FROST_ROUTE_IN){g=(float)position*(1.0f/FROST_ROUTE_FADE);gs=1.0f/FROST_ROUTE_FADE;}
+        else if(phase!=FROST_ROUTE_IDLE)g=0.0f;   /* WARM: silent */
+        for(i=0;i<GP5_BLOCK;++i){
+            float a,e;g+=gs;b+=bs;w+=ws;a=frost_split.a[i]*g;e=wet[i]*b;wet[i]=a+e;
+            if(side)frost_side[i]*=b;
+            if(wide)frost_side[i]=(side?frost_side[i]:0.0f)+w*(a-e);
+        }
+        if(wide)frost_side_used=1u;
+    }
+    if(!(frost_line_used&1u))frost_line_used=0;
     if(frost_line_used){
         if(phase==FROST_ROUTE_IDLE)for(i=0;i<GP5_BLOCK;++i)wet[i]+=frost_line_tap[i];
         else for(i=0;i<GP5_BLOCK;++i){

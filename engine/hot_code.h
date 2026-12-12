@@ -137,6 +137,9 @@
 #if defined(FROST_OVERLAYS) && defined(FROST_LARGE_CODE) && defined(__arm__) && defined(GP5_FIRMWARE)
 #define FROST_XCODE __attribute__((section(".frost_xcode")))
 #define FROST_XDATA __attribute__((section(".frost_xdata")))   /* 32i: read-only tables beside it */
+/* Cold read-only tables, linked last of all in dsp-data flash (2026-12-12): the resident flash is nearly
+ * full and dsp-data has room. Same flash chip; moves no code and no earlier table there. */
+#define FROST_XRODATA __attribute__((section(".frost_xrodata")))
 /* Like FROST_XCODE, but linked after everything else in dsp-data flash: new
  * cold code there moves no existing function (XFLASH placement is
  * cache-sensitive, memory note 2026-12-02). */
@@ -149,9 +152,13 @@
 /* Additional tail state follows the established tail objects even when GCC
  * emits the new object first within this translation unit. */
 #define FROST_RAM_TAIL_APPEND __attribute__((section(".frost_ram_tail.append")))
+/* Linked last of all in LARGE (the second overlay pool). */
+#define FROST_RAM_LAST __attribute__((section(".frost_ram_last"),aligned(8)))
 #else
+#define FROST_RAM_LAST
 #define FROST_XCODE FROST_LARGE_ONLY
 #define FROST_XDATA
+#define FROST_XRODATA
 #define FROST_XCODE_TAIL FROST_LARGE_ONLY
 #define FROST_XCODE_TAIL_APPEND FROST_LARGE_ONLY
 #define FROST_RAM_TAIL
@@ -165,8 +172,8 @@
 #endif
 /* Keep shared helpers out of line to bound DSP flash; no arithmetic change. */
 #if defined(FROST_REVERB_INT16) && defined(__arm__) && defined(GP5_FIRMWARE)
-/* The compact backend retains the old callers of boot-region statics. Their
- * unused float loops belong after boot in flash, rather than consuming LARGE
+/* The compact backend does not use the float reverb loops. What is left of
+ * them belongs after boot in flash, rather than consuming LARGE
  * (32l: in dsp-data flash, linker section .frost_legacy_reverb_code). */
 #define FROST_REVERB_FLOAT_AUDIO __attribute__((section(".frost_legacy_reverb_code"),noinline,optimize("O2","no-tree-loop-distribute-patterns")))
 #define FROST_REVERB_FLOAT_DSP FROST_REVERB_FLOAT_AUDIO

@@ -168,6 +168,11 @@ def patch_audio(text):
     begin='        for (int i = 0; i < 64; i++) {\n            outL[i] = (uint32_t)(int32_t)(((int64_t)bl[i] * g) >> 16);'
     a=text.index(begin);b=text.index('        uint32_t frost_end',a)
     text=text[:a]+'#ifdef FROST_LINE_TEST\n        fw_output_block(bl,br,outL,outR,(uint32_t)g);\n#else\n'+text[a:b]+'#endif\n'+text[b:]
+    # From OpenGP5 1.2: the block routine starts on a 32-byte cache line, so its timing no longer depends on the size
+    # of the code before it.
+    poll='static int audio_poll(void) {'
+    if text.count(poll)!=1:raise ValueError('Pinned audio_poll definition mismatch')
+    text=text.replace(poll,'__attribute__((aligned(32))) '+poll)
     return text
 
 def patch_ir_link(main,irq,app_ld):

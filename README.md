@@ -30,7 +30,7 @@ in GLOBAL SETTINGS → SYSTEM → VERSION; release notes come with each release.
 
 - **Nine-slot signal chain:** select effects, adjust parameters, change their
   order and bypass individual blocks.
-- **66 effect and amp types:** drives, distortion, dynamics, EQ, modulation,
+- **85 effect and amp types:** drives, distortion, dynamics, EQ, modulation,
   delay, reverb, pitch effects, acoustic simulation and eight amp-head voices.
 - **Capture models:** convert supported NAM A2 captures into Frost FCM models
   and manage up to 64 model positions through the website.

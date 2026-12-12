@@ -3,6 +3,11 @@
 #include "../common/frost_dsp.h"
 #include "../../engine/hot_code.h"
 #include "../reverb/voicing.h"
+/* The float RV-6 and spring below serve the host references and the builds without the 16-bit reverbs.
+ * The pedal runs reverbs16.c, so there they are left out (2026-12-12: 2.3 KB of the resident flash). */
+#if defined(FROST_REVERB_INT16) && defined(__arm__) && defined(GP5_FIRMWARE)
+#define FROST_REVERB_FLOAT_REMOVED 1
+#endif
 /* ---------------- RV-6-style family --------------------------------------
  * Four-line feedback delay network with a Householder (orthogonal) mixing
  * matrix, per-line damping and per-line gains set from a target RT60
@@ -13,6 +18,7 @@
  * MIX is the reverb's level (direct sound stays at unity); TONE damping
  * 1.5..12 kHz, higher = brighter; TIME sets RT60 within the mode range. */
 typedef struct { unsigned short fdn[4],ap[4]; float rt_min,rt_log2,ap_gain,tone,mod; } Rv6Mode;
+#ifndef FROST_REVERB_FLOAT_REMOVED
 static const Rv6Mode rv6_modes[FROST_RV6_MODES]={
     {{293,401,499,587},{113,157,0,0},0.3f,2.737f,0.6f,0.8f,0.0f},
     {{1009,1151,1291,1373},{149,211,0,0},1.0f,3.0f,0.6f,1.0f,0.0f},
@@ -24,9 +30,15 @@ unsigned frost_rv6_mode_samples(unsigned mode)
     for(i=0;i<4;++i)n+=rv6_modes[mode].fdn[i]+rv6_modes[mode].ap[i];
     return n;
 }
+#endif
+#ifdef FROST_REVERB_FLOAT_REMOVED
+FROST_NOINLINE
+#endif
 static void model_clear(FrostReverbModelState *m)
 {unsigned i;for(i=0;i<FROST_REVERB_MODEL_LINES;++i)m->position[i]=m->valid[i]=0;for(i=0;i<32;++i)m->z[i]=0.0f;m->index=0;}
+#ifndef FROST_REVERB_FLOAT_REMOVED
 void frost_rv6_reset(FrostReverbModel *s){if(s->ws){model_clear(&s->ws->model);s->ws->model.mode=255u;}}
+#endif
 FROST_HOT FROST_NOINLINE static float line_read(const FrostReverb *w,unsigned line,unsigned offset,unsigned length,unsigned delay)
 {
     const FrostReverbModelState *m=&w->model;unsigned pos=m->position[line];
@@ -115,6 +127,7 @@ FROST_HOT FROST_NOINLINE FROST_COLD static float rv6_get_frac(const float *b,uns
 }
 FROST_HOT FROST_ALWAYS_INLINE static inline void rv6_put(float *b,unsigned *pos,unsigned length,float v)
 {b[*pos]=frost_rail(v,8.0f);if(++*pos==length)*pos=0;}
+#ifndef FROST_REVERB_FLOAT_REMOVED
 /* MOD chorused read tap (out of line). */
 FROST_HOT FROST_NOINLINE FROST_COLD static float rv6_mod_read(const float *b,unsigned pos,unsigned length,float mod,float phase)
 {return rv6_get_frac(b,pos,length,(float)length-1.0f-mod*(1.0f+frost_sin01(phase)));}
@@ -217,9 +230,11 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_COLD void frost_rv6_block(FrostReverbM
 }
 FROST_HOT FROST_CORE float frost_rv6_sample(FrostReverbModel *s,float x,const float *p)
 {float y;frost_rv6_block(s,&x,&y,1u,p);return y;}
+#endif
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
 #pragma GCC pop_options
 #endif
+#ifndef FROST_REVERB_FLOAT_REMOVED
 /* ---------------- 6G15-style spring ---------------------------------------
  * DWELL drives a saturating, bright (pre-emphasized) tube driver into a
  * two-spring tank. Each spring is a ~35/41 ms delay loop containing a cascade
@@ -268,3 +283,16 @@ FROST_HOT FROST_NOINLINE float frost_spring_sample(FrostReverbModel *s,float x,c
     wet=frost_lp(&m->z[6],wet,frost_onepole(2000.0f*frost_exp2(2.32f*p[2]*0.01f)));
     return frost_rail(x+1.4f*p[1]*0.01f*wet,8.0f);
 }
+#else
+/* Four small helpers of the removed code sit in the boot-sensitive region (tools/audit_gp5_layout.py):
+ * this never-called function keeps them, with the spring's line lengths (they decide line_read's code), so
+ * nothing there moves. It is in dsp-data flash; tools/prepare_gp5.py KEEPs its section. */
+__attribute__((used)) FROST_REVERB_FLOAT_DSP void frost_reverb_layout_anchor(FrostReverb *w,float x,unsigned n);
+__attribute__((used)) FROST_REVERB_FLOAT_DSP void frost_reverb_layout_anchor(FrostReverb *w,float x,unsigned n)
+{
+    if(w->model.mode!=n){model_clear(&w->model);model_clear(&w[n].model);}
+    x+=line_read(w,0,0,1543u,1543u)+line_read(w,1,1543u,1811u,1811u);
+    line_write(w,0,0,1543u,x);line_write(w,1,1543u,1811u,x+x);
+    w->samples[0]=rv6_get_frac(w->samples,n,n+5u,x);
+}
+#endif

@@ -535,14 +535,21 @@ static void __attribute__((unused)) card_name(int x,int y,int w,int h,const char
  * one size for all, letters 4 x 4 at normal proportions, centred in (x, y, w, h) on two lines split at the most even
  * space (one line for a single word). A line too long for that (over six letters) takes the next smaller normal size,
  * 3 x 3 and so on, never stretched. mark=1 ends the name with a '*' of the same size (STOMP: the effect has its own
- * footswitch mode, 2026-12-08); it counts as one more letter of the last line. */
+ * footswitch mode, 2026-12-08); it counts as one more letter of the last line.
+ * 2026-12-12: a name with no space too long for 3 x 3 on one line (over eight letters) splits after a sign instead
+ * (FREEZE& / SATURATE), and one of twelve or more letters with no sign either, in half: never the 1 x 1 letters. */
 static void stomp_name_mark(int x,int y,int w,int h,const char *name,uint16_t c,int mark)
 {
-    char l1[17],l2[18];int m=(int)length(name),k,cut=-1,best=99,n,adv,lh,n2;
+    char l1[17],l2[18];int m=(int)length(name),k,cut=-1,best=99,n,adv,lh,n2,skip=1;
     for(k=0;k<m;++k)if(name[k]==' '){int a=k,b=m-k-1,d=a>b?a-b:b-a;if(d<best){best=d;cut=k;}}
+    if(cut<0 && m+mark>8){
+        skip=0;   /* the sign stays at the end of the first line */
+        for(k=2;k<m;++k){char q=name[k-1];if(q=='&' || q=='-' || q=='/' || q=='+' || q=='.' || q==',' || q==':'){int d=2*k>m?2*k-m:m-2*k;if(d<best){best=d;cut=k;}}}
+        if(cut<0 && m+mark>11)cut=(m+1)/2;
+    }
     if(cut>0){
         for(k=0;k<cut && k<16;++k)l1[k]=name[k];l1[k]=0;
-        for(k=0;k<16 && name[cut+1+k];++k)l2[k]=name[cut+1+k];l2[k]=0;
+        for(k=0;k<16 && name[cut+skip+k];++k)l2[k]=name[cut+skip+k];l2[k]=0;
     }else{for(k=0;k<16 && name[k];++k)l2[k]=name[k];l2[k]=0;}
     if(mark){n2=(int)length(l2);l2[n2]='*';l2[n2+1]=0;}
     n2=(int)length(l2);

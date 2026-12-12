@@ -6,4 +6,5 @@ typedef struct {
 } FrostAcoustic;
 void frost_acoustic_reset(FrostAcoustic *s);
 float frost_acoustic_sample(FrostAcoustic *s,float x,const float *p);
+void frost_acoustic_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start);   /* settled block entry */
 #endif

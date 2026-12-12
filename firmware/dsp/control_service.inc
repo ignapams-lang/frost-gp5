@@ -74,7 +74,17 @@
                         ST[6]++;
                         /* 25c: slot frames take the RAM path; handle() would only log
                          * then reach fw_command's identical slot case. */
-                        if(cmd==FROST_SLOT_COMMAND || (cmd==FROST_QUICK_COMMAND && (frame==16u || frame==20u))){
+                        if(cmd==0x1001u && frame==16u && !frost_wire_get32(buf+8)){
+                            /* The volume knob, up to 50 times a second while it turns: the platform's handle() case
+                             * (output level, acknowledge) without the walk through it (idea: OpenGP5 1.2's
+                             * commands_in_ram). On the pedal (2026-12-12, 14 presets) a knob step went from 9.1k to 7.4k cycles on
+                             * average; the next block is as much slower as before (about 7.5k at worst). Same Q16 as its
+                             * gain_q16: 0 for a negative or NaN, 1.0 at most. */
+                            union {uint32_t u;float f;} level;level.u=frost_wire_get32(buf+12);
+                            ST[24]=level.f>=1.0f?65536u:level.f>0.0f?(uint32_t)(level.f*65536.0f):0u;++ST[25];
+                            send_ack();
+                        }
+                        else if(cmd==FROST_SLOT_COMMAND || (cmd==FROST_QUICK_COMMAND && (frame==16u || frame==20u))){
                             log_frame(cmd,buf+8,frame-8);frost_slot_command_ram(buf+4,frame-4);
                         }
                         /* Route writes: LARGE path, not the flash dispatcher (firmware.h). */

@@ -88,7 +88,7 @@ static const char *screen_name(unsigned type)
         "JAZZ 120","BRIT 800","CALI HIGH","BROWN SOUND","ROTARY SPKR","RING MOD","BIT CRUSH","HARM TREM",
         "BIG FUZZ","CLEAN BOOST","VOL SWELL","CALI EQ","PING PONG","SUPER LEAD","SUPR YELLOW","MEGA METAL",
         "SWEDE SAW","BLAST FUZZ","BASS SIM","FOOT WAH","SHIM VERB","TAPE SAT","FREEZE PAD","REVRS VERB",
-        "LOFI TAPE","VERBTY 2","DUCK VERB","CLEAR COAT","CLIP DIST","DOUBLER","LINE SEL","RAIN SEL"};   /* 2026-12-10: 69..75 had only the catalog's long names (7-8 letter lines, a smaller font) */
+        "LOFI TAPE","VERBTY 2","DUCK VERB","CLEAR COAT","CLIP DIST","DOUBLER","LINE SEL","RAIN SEL","DUAL ECHO","OCTA FUZZ","SLICER","OPTO COMP","SPLIT"};   /* 2026-12-10: 69..75 had only the catalog's long names (7-8 letter lines, a smaller font) */
     if(type==FROST_EMPTY)return "EMPTY";
     return type<sizeof names/sizeof names[0]?names[type]:frost_control_find(type)->name;   /* a new effect: list_row cuts it */
 }

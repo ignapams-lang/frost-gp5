@@ -13,13 +13,6 @@
 #ifdef FROST_REVERB_INT16
 #include "../effects/reverb/reverb16.c"
 #include "../effects/reverbs/reverbs16.c"
-/* Keep the original public kernels reachable so the boot-sensitive statics
- * retain exactly their original callers and code. Never anchor statics. */
-#if defined(__arm__) && defined(GP5_FIRMWARE)
-__attribute__((used,section(".frost_legacy_reverb")))
-const void *const frost_legacy_reverb_anchors[]={
-    (const void *)frost_rv6_block,(const void *)frost_spring_sample};
-#endif
 #endif
 
 #include "../effects/ns1x/ns1x.c"
@@ -39,6 +32,10 @@ const void *const frost_legacy_reverb_anchors[]={
 #include "../effects/tape_sat/tape_sat.c"
 #include "../effects/freeze/freeze.c"
 #include "../effects/reverse/reverse.c"
+#include "../effects/dualecho/dualecho.c"
+#include "../effects/octavia/octavia.c"
+#include "../effects/slicer/slicer.c"
+#include "../effects/opto/opto.c"
 #include "../effects/lofi/lofi.c"
 #include "../effects/verbity2/verbity2.c"
 #include "../effects/duckverb/duckverb.c"

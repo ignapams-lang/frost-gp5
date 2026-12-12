@@ -17,7 +17,10 @@ typedef struct {
 #else
 #define FROST_DIAGNOSTIC_IR_LEVEL(X) X("LEVEL","LEVEL","X",0,2000,25,1000,1000,0.0f,2.0f,1.0f)
 #endif
-static const FrostSetting frost_settings[FROST_SETTING_COUNT]={
+#ifndef FROST_XRODATA   /* engine/hot_code.h: dsp-data flash on the DSP; the controller has no such section */
+#define FROST_XRODATA
+#endif
+static const FrostSetting frost_settings[FROST_SETTING_COUNT] FROST_XRODATA={
     {FROST_GAIN,0,0,0,0,FROST_CONTROL_ENABLE,FROST_PARAM_ENABLE(FROST_PARAMETER_CONTROL)},
     {FROST_GAIN,0,0,0,0,FROST_CONTROL_PARAMETER,FROST_PARAM_GAIN(FROST_PARAMETER_CONTROL)},
     {FROST_GATE,1,0,1,0,FROST_CONTROL_ENABLE,FROST_PARAM_ENABLE(FROST_PARAMETER_CONTROL)},

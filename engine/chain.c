@@ -77,6 +77,25 @@ int frost_chain_configure(FrostChain *s,const unsigned *types,unsigned count)
     frost_side_route(s,0);
     return 1;
 }
+/* effects/split: WIDTH needs the two paths to meet at the output, or at a RAINSEL with only mono-safe blocks after
+ * it. Dsp-data flash tail: in .text it would move the platform's audio routine (audio_poll), and with it its timing. */
+void frost_split_route(FrostChain *s,const FrostAmpStage *amp);
+FROST_XCODE_TAIL_APPEND FROST_NOINLINE __attribute__((flatten)) void frost_split_route(FrostChain *s,const FrostAmpStage *amp)
+{
+    unsigned q;
+    unsigned wide=1u,joined=0u,after=0u,t,c;
+    for(q=0;q<FROST_SLOTS;++q){FrostInstance *b=&s->slots[q];if((b->type==FROST_RAINSEL || b->type==FROST_SPLIT) && b->wet==1.0f)b->wet=FROST_RAINSEL_ON;}   /* effects/rainsel */
+    for(q=0;q<FROST_SLOTS;++q){
+        t=s->slots[s->order[q]].type;
+        if(t==FROST_SPLIT){after=1u;joined=0u;wide=1u;continue;}
+        if(t==FROST_EMPTY || !after)continue;
+        if(!joined){if(t==FROST_RAINSEL){joined=1u;if(q<s->pre_count && amp && amp->sample)wide=0u;}continue;}
+        if(t==FROST_RAINSEL)continue;
+        c=frost_type_category(t);
+        if(frost_type_is_stereo(t) || (c!=FROST_CATEGORY_DELAY && c!=FROST_CATEGORY_REVERB && c!=FROST_CATEGORY_MODULATION))wide=0u;
+    }
+    frost_split.wide=wide;
+}
 /* beta.14 stereo fold rule (engine/stereo.h): the first stereo block keeps
  * its side signal only when every non-empty block after it is a delay,
  * reverb or modulation and no amp stage follows it; otherwise it plays mono.
@@ -86,7 +105,7 @@ void frost_side_route(FrostChain *s,const FrostAmpStage *amp);
 FROST_COLD void frost_side_route(FrostChain *s,const FrostAmpStage *amp)
 {
     unsigned p,q,slot=FROST_SLOTS,ok=1u;
-    for(p=0;p<FROST_SLOTS;++p)if(s->slots[p].type==FROST_RAINSEL && s->slots[p].wet==1.0f)s->slots[p].wet=FROST_RAINSEL_ON;   /* effects/rainsel */
+    FROST_FAR(frost_split_route)(s,amp);   /* effects/split, effects/rainsel */
     for(p=0;p<FROST_SLOTS;++p)if(frost_type_is_stereo(s->slots[s->order[p]].type)){slot=s->order[p];break;}
     if(slot<FROST_SLOTS){
         if(p<s->pre_count && amp && amp->sample)ok=0u;
@@ -98,6 +117,10 @@ FROST_COLD void frost_side_route(FrostChain *s,const FrostAmpStage *amp)
         }
     }
     frost_side_slot=slot;frost_side_route_ok=ok;
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    /* Keeps this function at its 0xf0 bytes: audio_poll, later in .text, must not move. */
+    __asm__ volatile(".rept 16\n\tnop\n\t.endr");
+#endif
 }
 FROST_CTL_RAM unsigned frost_chain_transition(const FrostChain *s){return s->transition;}
 FROST_COLD int frost_chain_request_route(FrostChain *s,const unsigned *types,const unsigned *order,unsigned pre_count)

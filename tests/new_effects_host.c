@@ -51,6 +51,17 @@ API void ne_render_freeze_block(const float *x,float *y,unsigned n)
 /* effects/reverse: the settled block entry in 64-sample blocks, as on the pedal. */
 API void ne_render_reverse_block(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_reverse_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
+/* effects/dualecho: the settled block entry in 64-sample blocks, as on the pedal. */
+API void ne_render_dualecho_block(const float *x,float *y,unsigned n)
+{unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_dualecho_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
+/* the same with the side: left and right = mid +/- side. */
+API void ne_render_dualecho_block_stereo(const float *x,float *l,float *r,unsigned n)
+{unsigned i,k;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_side_begin();frost_dualecho_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
+ for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
+/* and in any chunk size up to 64 (block against sample, bit for bit). */
+API void ne_render_dualecho_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
+{unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_dualecho_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
+ for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
 /* effects/lofi: the settled block entry in 64-sample blocks, as on the pedal. */
 API void ne_render_lofi_block(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_lofi_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
@@ -63,6 +74,16 @@ API void ne_render_duckverb_block(const float *x,float *y,unsigned n)
 /* effects/doubler: the settled block entry in 64-sample blocks, as on the pedal. */
 API void ne_render_doubler_block(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_doubler_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
+/* effects/octavia, slicer, opto: the settled block entry in any chunk size up to 64, left and right = mid +/- side. */
+API void ne_render_octavia_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
+{unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_octavia_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
+ for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
+API void ne_render_slicer_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
+{unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_slicer_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
+ for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
+API void ne_render_opto_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
+{unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_opto_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
+ for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
 /* effects/clipper: the settled block entry in 64-sample blocks, as on the pedal. */
 API void ne_render_clipper_block(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_clipper_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
