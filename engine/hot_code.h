@@ -157,6 +157,12 @@
 #define FROST_RAM_TAIL
 #define FROST_RAM_TAIL_APPEND
 #endif
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+/* Far calls without a linker veneer: a veneer would move later LARGE code. */
+#define FROST_FAR(fn) (__extension__({__typeof__(&fn) far_;__asm__("movw %0, #:lower16:" #fn "\n\tmovt %0, #:upper16:" #fn : "=r"(far_));far_;}))
+#else
+#define FROST_FAR(fn) fn
+#endif
 /* Keep shared helpers out of line to bound DSP flash; no arithmetic change. */
 #if defined(FROST_REVERB_INT16) && defined(__arm__) && defined(GP5_FIRMWARE)
 /* The compact backend retains the old callers of boot-region statics. Their

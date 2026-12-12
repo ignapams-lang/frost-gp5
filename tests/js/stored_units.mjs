@@ -5,10 +5,10 @@ import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1
 const cat = JSON.parse(await fs.readFile(new URL('../../web/effects.json', import.meta.url), 'utf8'));
 const f = Math.fround;
 
-// Every effect type 0..74 is covered and agrees with the catalog exported from the firmware.
-assert.equal(STORED_TABLE.length, 75);
-assert.equal(Object.keys(cat.effects).length, 78);
-for (let t = 0; t < 75; t++) {
+// Every effect type 0..78 is covered and agrees with the catalog exported from the firmware.
+assert.equal(STORED_TABLE.length, 80);
+assert.equal(Object.keys(cat.effects).length, 80);
+for (let t = 0; t < 80; t++) {
   const ps = cat.effects[t].params;
   assert.equal(STORED_TABLE[t].length, ps.length, `type ${t} parameter count`);
   ps.forEach((p, k) => assert.deepEqual(STORED_TABLE[t][k].slice(0, 3), [p.min, p.max, p.scale], `type ${t} param ${k}`));
@@ -26,7 +26,7 @@ const toDsp = (t, k, knob) => {
   if (t === 8 && k === 1) u = f(1 - u);
   return f(dlo + f(u * f(dhi - dlo)));
 };
-for (let t = 0; t < 75; t++) STORED_TABLE[t].forEach(([min, max], k) => {
+for (let t = 0; t < 80; t++) STORED_TABLE[t].forEach(([min, max], k) => {
   const step = Math.max(1, Math.floor((max - min) / 200));
   for (let v = min; v <= max; v += step) assert.equal(storedToHuman(t, k, f(toDsp(t, k, v))), t === 3 && k === 2 && v < 1000 ? max : v, `type ${t} param ${k} knob ${v}`);
   assert.equal(storedToHuman(t, k, f(toDsp(t, k, max))), max);
@@ -42,6 +42,8 @@ assert.deepEqual(storedValuesToHuman(11, [28, 50, 50]), [28, 50, 50]);
 assert.deepEqual(storedValuesToHuman(59, [0, f(2.5), 0, 0, f(2.5), 0]), [0, 25, 0, 0, 25, 0]);
 assert.deepEqual(storedValuesToHuman(6, [f(0.8), f(0.5), f(0.3)]), [80, 50, 30]);   // chorus RATE 0.8 Hz = 80
 assert.equal(storedToHuman(1, 0, f(0.001)), 50);                            // gate threshold 0.001 = knob 50
+assert.equal(storedToHuman(19, 3, 4), 1);                                  // SPACE's removed SHIMMER mode: HALL
+assert.equal(storedToHuman(19, 3, 3), 3);
 assert.equal(storedToHuman(8, 1, f(0.25)), 75);                             // reverb tone is inverted
 assert.equal(storedToHuman(255, 0, 7.4), 7);
 assert.equal(storedToHuman(46, 99, 7.4), 7);

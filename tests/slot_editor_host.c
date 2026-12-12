@@ -324,11 +324,14 @@ API const char *ge_firmware_name(void){static char s[24];settings_value(SET_FIRM
 
 #ifdef FROST_TEST_USB_MONITOR
 API unsigned ge_bluetooth_saved(void){return globals.bluetooth;}
+API void ge_usb_rec_record(unsigned encoded);
 API unsigned ge_bluetooth_now(void){return host_bluetooth;}
 API unsigned ge_monitor_saved(void){return globals.direct_monitor;}
 API unsigned ge_monitor_now(void){return direct_monitor_now();}
 API void ge_monitor_override(unsigned on){gp5_usb_audio_set_direct((int)on);}
 API const char *ge_monitor_label(void){static char text[24];settings_value(SET_DIRECT_MONITOR,text);return text;}
+API unsigned ge_usb_rec(void){return globals.usb_rec;}
+API const char *ge_usb_rec_label(void){static char text[24];settings_value(SET_USB_REC,text);return text;}
 /* Simulate an older or corrupt-field record with a valid CRC. */
 static void ge_media_record(unsigned offset,unsigned encoded)
 {
@@ -339,6 +342,7 @@ static void ge_media_record(unsigned offset,unsigned encoded)
 }
 API void ge_monitor_record(unsigned encoded){ge_media_record(22,encoded);}
 API void ge_bluetooth_record(unsigned encoded){ge_media_record(23,encoded);}
+API void ge_usb_rec_record(unsigned encoded){ge_media_record(28,encoded);}
 #endif
 /* Plant a named IR (index 0..FROST_IR_SLOTS-1) or NAM model (index 0..FROST_FCM_MODELS-1) record in the simulated flash, keeping the
  * other records of its group; the name is the record's first 16 bytes, the record CRCs are valid. 1 = written. */

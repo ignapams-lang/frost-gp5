@@ -136,7 +136,7 @@ static int store_record_to_words(const uint8_t *rec,uint32_t *w)
         for(j=0;d && j<d->count && j<FROST_PARAMETERS;++j){
             v.u=j<s[3]?frost_wire_get32(s+4+4*j):0;
             if(j>=s[3] || v.f!=v.f)v.f=d->dsp[j].initial;   /* out of range: the nearest limit (800 ms DIGI saved before 750) */
-            else if(v.f<d->dsp[j].minimum)v.f=d->dsp[j].minimum;else if(v.f>d->dsp[j].maximum)v.f=d->dsp[j].maximum;
+            else if(v.f<d->dsp[j].minimum)v.f=d->dsp[j].minimum;else if(v.f>d->dsp[j].maximum)v.f=type==FROST_RV6 && j==3u?1.0f:d->dsp[j].maximum;   /* SPACE's removed SHIMMER mode: HALL, the reverb under it */
             if(j<3)w[FROST_PW_PARAMS+3*i+j]=v.u;else w[FROST_PW_IR+5*i+(j-3)]=v.u;
         }
     }

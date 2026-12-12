@@ -31,6 +31,7 @@
 #endif
 #define FROST_PS_CAT2(a,b) a##b
 #define FROST_PS_CAT(a,b) FROST_PS_CAT2(a,b)
+typedef char FROST_PS_CAT(FROST_PS_PREFIX,_ps_fine_step_is_1_2_or_4)[(FROST_PS_FINE_S==1u || FROST_PS_FINE_S==2u || FROST_PS_FINE_S==4u)?1:-1];   /* 1 << (step >> 1) */
 #define FROST_PSF(x) FROST_PS_CAT(FROST_PS_PREFIX,x)
 
 /* Read at fractional distance d (2 <= d <= N-3) behind the newest sample
@@ -49,28 +50,29 @@ FROST_PS_FN float FROST_PSF(_ps_read)(const FrostPsHistory *h,unsigned pos,float
     return (((c3*u+c2)*u+c1)*u+a)*(1.0f/FROST_PS_SCALE);
     }
 }
-/* Normalized correlation of n points (step s) of two windows of a ring
- * (mask m) ending at indices ia and ib (inclusive, going back in time).
- * Windows that do not wrap are read directly; on the Cortex-M4 contiguous
- * ones (s = 1, n even) use dual 16-bit multiply-accumulates (SMLALD). */
-FROST_PS_FN float FROST_PSF(_ps_ncc)(const int16_t *r,unsigned m,unsigned ia,unsigned ib,unsigned n,unsigned s)
+/* Normalized correlation of n points (step s = 1 << l) of two windows of a ring
+ * (mask m) ending at indices ia and ib (inclusive, going back in time). The
+ * sums are integers, so their order does not matter: a window that wraps is
+ * summed in contiguous runs. On the Cortex-M4 runs with s = 1 use dual 16-bit
+ * multiply-accumulates (SMLALD), four points a turn. */
+FROST_PS_FN float FROST_PSF(_ps_ncc)(const int16_t *r,unsigned m,unsigned ia,unsigned ib,unsigned n,unsigned l)
 {
-    int64_t num=0,ea=0,eb=0;unsigned k,span=(n-1u)*s;
-    ia&=m;ib&=m;
-    if(ia>=span && ib>=span){
-        const int16_t *pa=r+ia-span,*pb=r+ib-span;
+    const unsigned s=1u<<l;
+    int64_t num=0,ea=0,eb=0;
+    while(n){
+        unsigned run,k;const int16_t *pa,*pb;
+        ia&=m;ib&=m;run=((ia<ib?ia:ib)>>l)+1u;if(run>n)run=n;
+        ia-=run<<l;ib-=run<<l;pa=r+(int)(ia+s);pb=r+(int)(ib+s);n-=run;k=run;
 #if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__ARM_FEATURE_DSP)
-        if(s==1u && !(n&1u)){
-            for(k=0;k<n;k+=2u){
-                int32_t wa,wb;__builtin_memcpy(&wa,pa+k,4);__builtin_memcpy(&wb,pb+k,4);
-                num=(int64_t)__smlald(wa,wb,num);ea=(int64_t)__smlald(wa,wa,ea);eb=(int64_t)__smlald(wb,wb,eb);
-            }
-        }else
+#define FROST_PS_DUAL(i) {int32_t wa,wb;__builtin_memcpy(&wa,pa+(i),4);__builtin_memcpy(&wb,pb+(i),4); \
+    num=(int64_t)__smlald(wa,wb,num);ea=(int64_t)__smlald(wa,wa,ea);eb=(int64_t)__smlald(wb,wb,eb);}
+        if(!l)for(;k>=4u;k-=4u){FROST_PS_DUAL(0) FROST_PS_DUAL(2) pa+=4;pb+=4;}
+#undef FROST_PS_DUAL
 #endif
-        for(k=0;k<=span;k+=s){int32_t a=pa[k],b=pb[k];num+=(int64_t)(a*b);ea+=(int64_t)(a*a);eb+=(int64_t)(b*b);}
-    }else for(k=0;k<n;++k){int32_t a=r[ia&m],b=r[ib&m];num+=(int64_t)(a*b);ea+=(int64_t)(a*a);eb+=(int64_t)(b*b);ia-=s;ib-=s;}
-    if(ea<=0 || eb<=0)return 0.0f;
-    return frost_ps_l2f(num)*frost_ps_rsqrt(frost_ps_l2f(ea)*frost_ps_l2f(eb));
+        for(;k;--k){int32_t a=*pa,b=*pb;num+=(int64_t)(a*b);ea+=(int64_t)(a*a);eb+=(int64_t)(b*b);pa+=s;pb+=s;}
+    }
+    if(!ea || !eb)return 0.0f;   /* sums of squares: 1 or more from here on */
+    return frost_ps_l2f(num)*frost_ps_rsqrt_pos(frost_ps_u2f((uint64_t)ea)*frost_ps_u2f((uint64_t)eb));
 }
 /* Writes x (optionally anti-aliased: 2nd-order Butterworth ~10 kHz) and the
  * analysis copy (two one-poles ~1.6 kHz, then the mean of 8). Returns 1 on a
@@ -106,9 +108,9 @@ FROST_PS_FN FROST_PS_SMALL float FROST_PSF(_ps_score)(const FrostPsHistory *h,fl
 {
     unsigned near=up?(unsigned)d:(unsigned)d-J,lim=fine==1u?128u:160u,ahead=near>lim+16u?lim:near>16u?near-16u:0u;
     unsigned a=(unsigned)d-ahead,b=up?a+J:a-J,w=FROST_PS_COARSE_W;
-    if(fine==1u){unsigned newest=h->pos-1u;return FROST_PSF(_ps_ncc)(h->pcm,FROST_PS_MASK,newest-a,newest-b,FROST_PS_FINE_W,FROST_PS_FINE_S);}
+    if(fine==1u){unsigned newest=h->pos-1u;return FROST_PSF(_ps_ncc)(h->pcm,FROST_PS_MASK,newest-a,newest-b,FROST_PS_FINE_W,FROST_PS_FINE_S>>1);}
     if(fine==2u){unsigned old=up?b:a,room=old<FROST_PS_N-24u?(FROST_PS_N-24u-old)/8u:0u;w=room<96u?room&~1u:96u;if(w<FROST_PS_COARSE_W)w=FROST_PS_COARSE_W;}
-    {unsigned newest=h->pos/FROST_PS_DEC-1u;return FROST_PSF(_ps_ncc)(h->dec,FROST_PS_DMASK,newest-a/8u,newest-b/8u,w,1u);}
+    {unsigned newest=h->pos/FROST_PS_DEC-1u;return FROST_PSF(_ps_ncc)(h->dec,FROST_PS_DMASK,newest-a/8u,newest-b/8u,w,0u);}
 }
 FROST_PS_INLINE void FROST_PSF(_ps_to_fine)(FrostPsSplicer *s,const FrostPsConfig *c)
 {
@@ -127,20 +129,23 @@ FROST_PS_INLINE void FROST_PSF(_ps_to_coarse)(FrostPsSplicer *s,const FrostPsCon
     if(track && s->best/16u>start+4u)start=s->best/16u-4u;
     s->state=FROST_PS_COARSE;s->cand=(uint16_t)start;s->best=s->cand;s->score=-2.0f;s->hi=0;
 }
-/* The search, one step per sample while a splice is being prepared (see
- * _ps_splice); size-optimized: it runs at most once per sample. */
+/* The search, one step while a splice is being prepared; size-optimized: it
+ * runs at most once per sample. _ps_splice calls it on the samples with a step
+ * to do only: a coarse slot (every c->every samples) or the band limit, and a
+ * fine slot (every 2nd or 4th sample) once a raising head is near its limit. */
 FROST_PS_FN FROST_PS_SMALL void FROST_PSF(_ps_search)(FrostPsSplicer *s,const FrostPsHistory *h,const FrostPsConfig *c,int up)
 {
     const unsigned slot=h->pos+c->phase;
     if(s->state==FROST_PS_COARSE){
+        if(!(slot&(c->every-1u))){
         float room=up?(float)c->dmax-s->d:s->d-c->dmin;unsigned cap=room<8.0f?0u:(unsigned)room/8u;
         if(cap>c->jmax/8u)cap=c->jmax/8u;
         /* Lowering: the scan waits for candidates to become valid as the head
          * drifts, so it can last thousands of samples, and a chord's
          * correlation drifts meanwhile: every other slot re-measures the best
          * jump so far, so the jump finally taken still matches. */
-        if(!(slot&(c->every-1u)) && !up && c->refresh && s->score>-2.0f && (s->hi^=1u))s->score=FROST_PSF(_ps_score)(h,s->d,8u*s->best,up,0u);
-        else if(!(slot&(c->every-1u)) && s->cand<=cap){
+        if(!up && c->refresh && s->score>-2.0f && (s->hi^=1u))s->score=FROST_PSF(_ps_score)(h,s->d,8u*s->best,up,0u);
+        else if(s->cand<=cap){
             float sc=FROST_PSF(_ps_score)(h,s->d,8u*s->cand,up,0u);
             unsigned past=s->score>=c->good && sc<s->score-0.05f;
             if(sc>s->score){s->score=sc;s->best=s->cand;}
@@ -150,15 +155,12 @@ FROST_PS_FN FROST_PS_SMALL void FROST_PSF(_ps_search)(FrostPsSplicer *s,const Fr
             if(past && FROST_PSF(_ps_score)(h,s->d,8u*s->best,up,2u)<c->good-0.1f){past=0;s->score=sc;s->best=s->cand;}
             if(past || ++s->cand>c->jmax/8u)FROST_PSF(_ps_to_fine)(s,c);
         }
+        }
         /* forced: the head reached its band limit before a clear match */
         if(s->state==FROST_PS_COARSE && (up?s->d<=c->dmin+(float)(c->fade_max+24u):s->d>=c->dmax))FROST_PSF(_ps_to_fine)(s,c);
         return;
     }
-    /* Raising: hold the coarse result until the head is near its limit, so
-     * each grain plays as long (and the delay stays as short) as possible. */
-    if(up && s->d>c->dmin+(float)(c->fade_max+24u))return;
-    /* fine: one candidate every 2nd sample (every 4th with a slow coarse scan) */
-    if(slot&(c->every>=4u?3u:1u))return;
+    /* fine: one candidate */
     {
         unsigned J=s->cand,ok;float sc,off=0.0f;
         /* Raising: never land closer than one minimum grain above the limit
@@ -186,7 +188,7 @@ FROST_PS_FN FROST_PS_SMALL void FROST_PSF(_ps_search)(FrostPsSplicer *s,const Fr
 }
 /* One sample (after _ps_input): read (and crossfade), advance, and run the
  * search; a new search starts only when allow is non-zero. */
-FROST_PS_FN float FROST_PSF(_ps_splice)(FrostPsSplicer *s,const FrostPsHistory *h,const FrostPsConfig *c,unsigned allow)
+FROST_PS_FN FROST_PS_SMALL float FROST_PSF(_ps_splice)(FrostPsSplicer *s,const FrostPsHistory *h,const FrostPsConfig *c,unsigned allow)
 {
 #if defined(FROST_PS_LOWER_ONLY) && FROST_PS_LOWER_ONLY
     const int up=0;
@@ -211,6 +213,18 @@ FROST_PS_FN float FROST_PSF(_ps_splice)(FrostPsSplicer *s,const FrostPsHistory *
     if(s->state==FROST_PS_IDLE){
         if(allow && (up || s->d>=c->dmin+(float)c->jmin))FROST_PSF(_ps_to_coarse)(s,c,0u);
         return y;
+    }
+    /* The search has a step to do on: a coarse slot, or the sample the head
+     * reaches its band limit (near); fine: one candidate every 2nd sample
+     * (every 4th with a slow coarse scan), raising only once the head is near
+     * its limit, so each grain plays as long (and the delay stays as short) as
+     * possible. */
+    {
+        const unsigned coarse=s->state==FROST_PS_COARSE,off=(h->pos+c->phase)&(coarse?c->every-1u:c->every>=4u?3u:1u);
+        if(off || (up && !coarse)){
+            const unsigned near=up?s->d<=c->dmin+(float)(c->fade_max+24u):s->d>=c->dmax;
+            if(!near || (off && !coarse))return y;
+        }
     }
     FROST_PSF(_ps_search)(s,h,c,up);
     return y;

@@ -27,7 +27,7 @@ FROST_XCODE unsigned frost_slots_mode_fits(const FrostChain *chain,unsigned slot
     unsigned i,t=chain->slots[slot].type,types[FROST_SLOTS],modes[FROST_SLOTS],m=mode>0.0f?(unsigned)(mode+0.5f):0u;
     for(i=0;i<FROST_SLOTS;++i)types[i]=chain->slots[i].type;
     frost_slots_modes(chain,types,modes);
-    if(m>=(t==FROST_RV6?5u:2u) || modes[slot]>=(t==FROST_RV6?5u:2u) || frost_load_mode_cost(t,m)<=frost_load_mode_cost(t,modes[slot]))return 1;
+    if(m>=(t==FROST_RV6?4u:2u) || modes[slot]>=(t==FROST_RV6?4u:2u) || frost_load_mode_cost(t,m)<=frost_load_mode_cost(t,modes[slot]))return 1;
     modes[slot]=m;return frost_load_fits_modes(types,modes);
 }
 #endif

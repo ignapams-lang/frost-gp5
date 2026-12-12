@@ -33,8 +33,9 @@ def tool(tc,name,args):
 def compile_tree(tc,src,out):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(LD)
     bench=wsl_path(ROOT/'tools/pitch_arm_bench.c');inc=wsl_path(src)
-    tool(tc,'arm-none-eabi-gcc',FLAGS+['-I'+inc,'-c',bench,'-o',wsl_path(out/'bench.o')])
-    tool(tc,'arm-none-eabi-gcc',FLAGS+['-I'+inc,'-T',wsl_path(out/'bench.ld'),bench,'-lgcc','-o',wsl_path(out/'bench.elf')])
+    inc=[inc]+(['-DBENCH_BLOCKS'] if 'frost_octave_block' in (src/'effects/octave/octave.h').read_text(encoding='utf-8') else [])
+    tool(tc,'arm-none-eabi-gcc',FLAGS+['-I'+inc[0]]+inc[1:]+['-c',bench,'-o',wsl_path(out/'bench.o')])
+    tool(tc,'arm-none-eabi-gcc',FLAGS+['-I'+inc[0]]+inc[1:]+['-T',wsl_path(out/'bench.ld'),bench,'-lgcc','-o',wsl_path(out/'bench.elf')])
     sizes={}
     for line in tool(tc,'arm-none-eabi-objdump',['-h',wsl_path(out/'bench.o')]).splitlines():
         f=line.split()

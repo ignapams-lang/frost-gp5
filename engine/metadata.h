@@ -35,6 +35,8 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_CLEARCOAT, /* effects/clearcoat: Airwindows ClearCoat port, short studio room, 16-line Householder network (delay ring) */
        FROST_CLIPPER,   /* effects/clipper: TANH / CLIP / HEAVY clipper distortion, its own state */
        FROST_DOUBLER,   /* effects/doubler: a second guitar, randomly drifting copy (modulation ring) */
+       FROST_LINESEL,   /* effects/linesel: OFF sends the signal straight to the output, past the blocks after it */
+       FROST_RAINSEL,   /* effects/rainsel: the clean guitar (OFF), or a blend of it with the blocks before (ON) */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 8 };
 /* Original layout: nine types with at most three parameters. Version-1 preset

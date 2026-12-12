@@ -12,7 +12,7 @@ FROST_CTL_RAM static int finite_float(float x)
     return (v.u & 0x7f800000u)!=0x7f800000u;
 }
 static int signal_valid(float x){return frost_signal_valid(x);}
-void frost_side_route(const FrostChain *s,const FrostAmpStage *amp);   /* beta.14, below */
+void frost_side_route(FrostChain *s,const FrostAmpStage *amp);   /* beta.14, below */
 FROST_COLD void frost_chain_init(FrostChain *s)
 {
     unsigned i;s->faults=0;s->started=0;s->delay_workspace=0;s->modulation_pool=0;s->reverb_workspace=0;
@@ -82,16 +82,17 @@ int frost_chain_configure(FrostChain *s,const unsigned *types,unsigned count)
  * reverb or modulation and no amp stage follows it; otherwise it plays mono.
  * Decided when a route is configured or committed (the silent commit), so
  * audio blocks pay nothing. External linkage, cold flash. */
-void frost_side_route(const FrostChain *s,const FrostAmpStage *amp);
-FROST_COLD void frost_side_route(const FrostChain *s,const FrostAmpStage *amp)
+void frost_side_route(FrostChain *s,const FrostAmpStage *amp);
+FROST_COLD void frost_side_route(FrostChain *s,const FrostAmpStage *amp)
 {
     unsigned p,q,slot=FROST_SLOTS,ok=1u;
+    for(p=0;p<FROST_SLOTS;++p)if(s->slots[p].type==FROST_RAINSEL && s->slots[p].wet==1.0f)s->slots[p].wet=FROST_RAINSEL_ON;   /* effects/rainsel */
     for(p=0;p<FROST_SLOTS;++p)if(frost_type_is_stereo(s->slots[s->order[p]].type)){slot=s->order[p];break;}
     if(slot<FROST_SLOTS){
         if(p<s->pre_count && amp && amp->sample)ok=0u;
         for(q=p+1u;q<FROST_SLOTS && ok;++q){
             unsigned t=s->slots[s->order[q]].type,c;
-            if(t==FROST_EMPTY)continue;
+            if(t==FROST_EMPTY || t==FROST_RAINSEL)continue;   /* RAINSEL scales the side itself */
             c=frost_type_category(t);
             if(c!=FROST_CATEGORY_DELAY && c!=FROST_CATEGORY_REVERB && c!=FROST_CATEGORY_MODULATION)ok=0u;
         }

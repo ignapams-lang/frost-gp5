@@ -287,7 +287,7 @@ FROST_COLD int frost_ovl_fits(const unsigned *types)
 /* 9-slot work: block entries of overlay types. A block entry lives in the same module as
  * the type's sample entry, so its loaded copy is at the loaded sample entry plus the
  * same distance. Dsp-data flash (runs once per route change; DSP code flash is full). */
-#define FROST_OVL_BLOCKS(B) B(FROST_BD2,frost_bd2_sample,frost_bd2_block) B(FROST_KLON,frost_klon_sample,frost_klon_block) B(FROST_BLUESBREAKER,frost_bluesbreaker_sample,frost_bluesbreaker_block) B(FROST_RAT,frost_rat_sample,frost_rat_block) B(FROST_DISTPLUS,frost_distplus_sample,frost_distplus_block) B(FROST_TS,frost_ts_sample,frost_ts_block) B(FROST_DD3,frost_dd3_sample,frost_dd3_block) B(FROST_GE7,frost_ge7_sample,frost_ge7_block) B(FROST_OCD,frost_ocd_sample,frost_ocd_block) B(FROST_MT2,frost_mt2_sample,frost_mt2_block) B(FROST_HM2,frost_hm2_sample,frost_hm2_block) B(FROST_FZ2,frost_fz2_sample,frost_fz2_block) B(FROST_TAPE,frost_tape_sample,frost_tape_block) B(FROST_DM2,frost_dm2_sample,frost_dm2_block) B(FROST_WAH,frost_wah_sample,frost_wah_block) B(FROST_SHIMMER,frost_shimmer_sample,frost_shimmer_block) B(FROST_TAPESAT,frost_tapesat_sample,frost_tapesat_block) B(FROST_FREEZE,frost_freeze_sample,frost_freeze_block) B(FROST_REVERSE,frost_reverse_sample,frost_reverse_block) B(FROST_LOFI,frost_lofi_sample,frost_lofi_block) B(FROST_VERBITY2,frost_verbity2_sample,frost_verbity2_block) B(FROST_DUCKVERB,frost_duckverb_sample,frost_duckverb_block) B(FROST_CLEARCOAT,frost_clearcoat_sample,frost_clearcoat_block) B(FROST_CLIPPER,frost_clipper_sample,frost_clipper_block) B(FROST_DOUBLER,frost_doubler_sample,frost_doubler_block)
+#define FROST_OVL_BLOCKS(B) B(FROST_BD2,frost_bd2_sample,frost_bd2_block) B(FROST_KLON,frost_klon_sample,frost_klon_block) B(FROST_BLUESBREAKER,frost_bluesbreaker_sample,frost_bluesbreaker_block) B(FROST_RAT,frost_rat_sample,frost_rat_block) B(FROST_DISTPLUS,frost_distplus_sample,frost_distplus_block) B(FROST_TS,frost_ts_sample,frost_ts_block) B(FROST_DD3,frost_dd3_sample,frost_dd3_block) B(FROST_GE7,frost_ge7_sample,frost_ge7_block) B(FROST_OCD,frost_ocd_sample,frost_ocd_block) B(FROST_MT2,frost_mt2_sample,frost_mt2_block) B(FROST_HM2,frost_hm2_sample,frost_hm2_block) B(FROST_FZ2,frost_fz2_sample,frost_fz2_block) B(FROST_TAPE,frost_tape_sample,frost_tape_block) B(FROST_DM2,frost_dm2_sample,frost_dm2_block) B(FROST_WAH,frost_wah_sample,frost_wah_block) B(FROST_SHIMMER,frost_shimmer_sample,frost_shimmer_block) B(FROST_TAPESAT,frost_tapesat_sample,frost_tapesat_block) B(FROST_FREEZE,frost_freeze_sample,frost_freeze_block) B(FROST_REVERSE,frost_reverse_sample,frost_reverse_block) B(FROST_LOFI,frost_lofi_sample,frost_lofi_block) B(FROST_VERBITY2,frost_verbity2_sample,frost_verbity2_block) B(FROST_DUCKVERB,frost_duckverb_sample,frost_duckverb_block) B(FROST_CLEARCOAT,frost_clearcoat_sample,frost_clearcoat_block) B(FROST_CLIPPER,frost_clipper_sample,frost_clipper_block) B(FROST_DOUBLER,frost_doubler_sample,frost_doubler_block) B(FROST_POG,frost_octave_sample,frost_octave_block) B(FROST_DROP,frost_drop_sample,frost_drop_block)
 typedef struct {unsigned type;const void *sample,*block;} FrostOvlBlockRow;
 #define FROST_OVL_BLOCK_ROW(type,sample,block) {type,(const void *)sample,(const void *)block},
 static const FrostOvlBlockRow frost_ovl_block_rows[] FROST_XDATA={FROST_OVL_BLOCKS(FROST_OVL_BLOCK_ROW)};
@@ -415,6 +415,36 @@ FROST_DSP_RAM static void frost_bypass_blend(const float *dry,float *wet)
     float mix=frost_bypass_mix,step=(target-mix)/(float)GP5_BLOCK;
     for(i=0;i<GP5_BLOCK;++i){mix+=step;wet[i]+=mix*(dry[i]-wet[i]);}
     frost_bypass_mix=target;
+}
+/* After the last block: add what an OFF LINE SELECTOR sent straight to the output, with the chain's own route
+ * fade (phase and position at the start of the block, as engine/chain.c frost_chain_fade_block), then the
+ * global bypass. */
+void frost_output_blend(const float *dry,float *wet,unsigned phase,unsigned position);
+FROST_XCODE_TAIL_APPEND FROST_NOINLINE void frost_output_blend(const float *dry,float *wet,unsigned phase,unsigned position)
+{
+    unsigned i;
+    if(frost_line_used){
+        if(phase==FROST_ROUTE_IDLE)for(i=0;i<GP5_BLOCK;++i)wet[i]+=frost_line_tap[i];
+        else for(i=0;i<GP5_BLOCK;++i){
+            float g=0.0f;   /* WARM: silent */
+            if(phase==FROST_ROUTE_OUT)g=(float)(FROST_ROUTE_FADE-1u-position-i)*(1.0f/FROST_ROUTE_FADE);
+            else if(phase==FROST_ROUTE_IN)g=(float)(position+1u+i)*(1.0f/FROST_ROUTE_FADE);
+            wet[i]+=g*frost_line_tap[i];
+        }
+        frost_line_used=0;
+    }
+    if((frost_global_mode&FROST_GLOBAL_BYPASS) || frost_bypass_mix>0.0f){
+        frost_bypass_blend(dry,wet);
+        /* beta.14 stereo: the side follows the bypass (fully bypassed: fw_process drops it) */
+        if(frost_side_used && frost_bypass_mix>0.0f && frost_bypass_mix<1.0f)for(i=0;i<GP5_BLOCK;++i)frost_side[i]*=1.0f-frost_bypass_mix;
+    }
+}
+/* beta.14 stereo: the side follows processing bypass (frost_output_blend) and the output EQ. */
+void frost_output_side(void);
+FROST_XCODE_TAIL_APPEND FROST_NOINLINE void frost_output_side(void)
+{
+    if(frost_chain.faults || frost_bypass_mix>=1.0f)frost_side_used=0;
+    else if(frost_global_eq.active)frost_global_eq_side(frost_side,GP5_BLOCK);
 }
 #ifdef FROST_OVERLAYS
 /* Called by fw_init before admission is exposed. Reinitialization also
@@ -545,16 +575,17 @@ FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_pr
     if(frost_tuner.active)frost_tuner_run(dry,wet);
     else if(frost_chain.faults){for(i=0;i<GP5_BLOCK;++i)wet[i]=0.0f;}
     else {
+        frost_chain_dry=dry;   /* effects/rainsel */
         (void)frost_chain_process_guarded(&frost_chain,dry,wet,GP5_BLOCK,0);
-        if(!frost_chain.faults && ((frost_global_mode&FROST_GLOBAL_BYPASS) || frost_bypass_mix>0.0f))frost_bypass_blend(dry,wet);
-        if(!frost_chain.faults && frost_global_eq.active && !frost_global_eq_block(wet,GP5_BLOCK)){++frost_chain.faults;for(i=0;i<GP5_BLOCK;++i)wet[i]=0.0f;}
-        if(frost_side_used){   /* beta.14 stereo: the side follows processing bypass and the output EQ */
-            if(frost_chain.faults || frost_bypass_mix>=1.0f)frost_side_used=0;
-            else{
-                if(frost_bypass_mix>0.0f)for(i=0;i<GP5_BLOCK;++i)frost_side[i]*=1.0f-frost_bypass_mix;
-                if(frost_global_eq.active)frost_global_eq_side(frost_side,GP5_BLOCK);
-            }
+        if(!frost_chain.faults && ((frost_global_mode&FROST_GLOBAL_BYPASS) || frost_bypass_mix>0.0f || frost_line_used)){
+            FROST_FAR(frost_output_blend)(dry,wet,phase,position);
         }
+        if(!frost_chain.faults && frost_global_eq.active && !frost_global_eq_block(wet,GP5_BLOCK)){++frost_chain.faults;for(i=0;i<GP5_BLOCK;++i)wet[i]=0.0f;}
+        if(frost_side_used)FROST_FAR(frost_output_side)();
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+        /* Keeps fw_process at its 0x538 bytes (later LARGE code must not move); jumped over. */
+        __asm__ volatile("b 1f\n\t.rept 87\n\tnop\n\t.endr\n1:");
+#endif
     }
 #ifdef FROST_IR_LINK
     frost_irl_block_end();
@@ -848,7 +879,7 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
             else if(!v[1])status=FROST_SLOT_BAD_REQUEST_ID;
             else if(v[2]>FROST_GLOBAL_SET)status=FROST_SLOT_BAD_OPERATION;
             else if(v[2]==FROST_GLOBAL_GET)status=FROST_SLOT_APPLIED;
-            else if((int32_t)v[3]<FROST_GLOBAL_GAIN_MIN || (int32_t)v[3]>FROST_GLOBAL_GAIN_MAX || v[4]>1 || v[5]>7)status=FROST_SLOT_BAD_VALUE;
+            else if((int32_t)v[3]<FROST_GLOBAL_GAIN_MIN || (int32_t)v[3]>FROST_GLOBAL_GAIN_MAX || v[4]>1 || v[5]>FROST_GLOBAL_FLAGS)status=FROST_SLOT_BAD_VALUE;
             else if(v[4]!=frost_ir_bypass && !frost_chain_request_ir_bypass(&frost_chain,v[4]))status=FROST_SLOT_BUSY;
             else {
                 frost_global_gain_ddb=(int32_t)v[3];frost_global_mode=v[5];

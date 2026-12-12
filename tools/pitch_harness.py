@@ -1,4 +1,4 @@
-"""Offline OCTAVE / DROP / SHIMMER comparison harness (host only, never flashes).
+"""Offline OCTAVE / DROP comparison harness (host only, never flashes).
 
 Builds tools/pitch_harness.c against two source trees -- the working tree
 ("work") and a Git revision exported to build/ ("base", default HEAD) -- so the
@@ -25,7 +25,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 FS=44100
-DROP,OCTAVE,SHIMMER,SHIFTER=0,1,2,3
+DROP,OCTAVE=0,1
 
 def export_tree(rev,dest):
     """Export the paths the kernels need at a Git revision into dest."""
@@ -150,58 +150,18 @@ def run_octave(libs,out,wavs):
             rows.append(row)
     return rows
 
-def run_shifter(libs,out,wavs):
-    """SHIMMER's octave shifter alone (open loop), scored like OCTAVE up."""
-    rows=[]
-    for name,notes,decay,sec,*opt in DROP_CASES:
-        x,refs=synth(libs['work'],notes,decay,sec,[2.],vib=bool(opt));n=len(x);row=dict(effect='SHIFTER',setting='x2',case=name)
-        for tag,lib in libs.items():
-            y=lib.process(SHIFTER,x,());row[tag]=metrics(lib,y,refs[2.],n,notes,2.,vib=bool(opt))
-            if wavs:write_wav(out/'shimmer'/('shifter_%s_%s.wav'%(name,tag)),y)
-        rows.append(row)
-    return rows
-
-def run_shimmer(libs,out,wavs):
-    """Chord for 1.5 s, then the tail. harm: tail energy on the chord's partials
-    and their octaves vs between them; oct: share of tail energy on the octave-up
-    partials (the shimmer amount; keep it similar)."""
-    rows=[]
-    for name,notes in (('power_E2',[(E2,.05),(B2,.05),(E3,.05)]),('open_G',[(G2,.05),(B2,.058),(D3,.066),(G3,.074),(B3,.082),(392.,.09)]),('note_G3',[(G3,.05)])):
-        sec=7.;n=int(sec*FS);x=buf(n)
-        for k,(f,t) in enumerate(notes):libs['work'].c.ph_add_note(x,None,int(1.5*FS),int(t*FS),f,.25/len(notes)**.5,1.2,1.,k+1,.1)
-        allp=sorted({round(v*m,3) for f,_ in notes for v in inharm(f,1.) for m in (1,2,4) if v*m<9000})
-        octp=sorted({round(v*m,3) for f,_ in notes for v in inharm(f,1.) for m in (2,4) if v*m<9000}-{round(v,3) for f,_ in notes for v in inharm(f,1.)})
-        row=dict(effect='SHIMMER',setting='TIME30',case=name)
-        for tag,lib in libs.items():
-            for time in (30.,80.):
-                y=lib.process(SHIMMER,x,(100.,50.,time,4.));c=lib.c
-                a=(ct.c_double*len(allp))(*allp);o=(ct.c_double*len(octp))(*octp)
-                fr,to=int(2.*FS),int(6.5*FS)
-                m=dict(harm=round(c.ph_partial_ratio(y,n,fr,to,a,len(allp),20.),2),oct=round(c.ph_partial_ratio(y,n,fr,to,o,len(octp),20.),2),peak=round(c.ph_peak(y,n),3))
-                # grain roughness: AM of the octave-up fundamentals in the tail
-                ams=[c.ph_partial_am(y,n,fr,to,2*f) for f,_ in notes];m['am']=round(sum(ams)/len(ams),3)
-                row.setdefault(tag,{})['T%d'%time]=m
-                if wavs:write_wav(out/'shimmer'/('%s_T%d_%s.wav'%(name,time,tag)),y)
-        if wavs:write_wav(out/'shimmer'/('%s_input.wav'%name),x)
-        rows.append(row)
-    return rows
-
 def listening(libs,out,inputs):
     srcs=[('phrase',phrase(libs['work']))]+[(Path(p).stem,read_wav(p)) for p in inputs]
     for name,x in srcs:
         write_wav(out/'listen'/(name+'_input.wav'),x)
         for tag,lib in libs.items():
-            for label,k,p in (('drop-2',DROP,(1,100.)),('drop-5',DROP,(4,100.)),('oct_default',OCTAVE,(70.,40.,40.)),('oct_sub',OCTAVE,(0.,100.,0.)),('oct_up',OCTAVE,(0.,0.,100.)),('shimmer',SHIMMER,(60.,50.,60.,4.))):
+            for label,k,p in (('drop-2',DROP,(1,100.)),('drop-5',DROP,(4,100.)),('oct_default',OCTAVE,(70.,40.,40.)),('oct_sub',OCTAVE,(0.,100.,0.)),('oct_up',OCTAVE,(0.,0.,100.))):
                 write_wav(out/'listen'/('%s_%s_%s.wav'%(name,label,tag)),lib.process(k,x,p))
 
 def summarize(rows):
     keys=('lsd','harm','am','lag_ms','onset_ms','cents')
     lines=[]
     for r in rows:
-        if r['effect']=='SHIMMER':
-            for t in ('T30','T80'):
-                lines.append('%-8s %-6s %-9s %s'%(r['effect'],t,r['case'],'  '.join('%s harm %6.2f oct %6.2f am %5.2f'%(tag,r[tag][t]['harm'],r[tag][t]['oct'],r[tag][t]['am']) for tag in ('base','work') if tag in r)))
-            continue
         cells=[]
         for k in keys:
             b,w=r.get('base',{}).get(k),r.get('work',{}).get(k)
@@ -210,7 +170,6 @@ def summarize(rows):
         lines.append('%-7s %-4s %-9s %s'%(r['effect'],r['setting'],r['case'],'  '.join(cells)))
     groups={}
     for r in rows:
-        if r['effect']=='SHIMMER':continue
         for tag in ('base','work'):
             for k in ('lsd','harm','am','onset_ms'):
                 v=r.get(tag,{}).get(k)
@@ -226,19 +185,18 @@ def main():
     a.add_argument('--out',required=True,help='output folder outside the repository')
     a.add_argument('--base',default='HEAD',help='Git revision of the previous algorithms')
     a.add_argument('--input',nargs='*',default=[],help='extra mono 16-bit 44.1 kHz DI WAVs for listening renders')
-    a.add_argument('--only',choices=('drop','octave','shimmer'),nargs='*')
+    a.add_argument('--only',choices=('drop','octave'),nargs='*')
     a.add_argument('--no-wav',action='store_true')
     o=a.parse_args()
     out=Path(o.out).resolve()
     if ROOT in out.parents or out==ROOT:raise SystemExit('--out must be outside the repository')
     base=export_tree(o.base,ROOT/'build/pitch/base-src')
     libs={'base':Lib(base,'base'),'work':Lib(ROOT,'work')}
-    for k,name in enumerate(('DROP','OCTAVE','SHIMMER')):
+    for k,name in enumerate(('DROP','OCTAVE')):
         print('%-8s state %s -> %s bytes, workspace %s -> %s bytes'%(name,libs['base'].c.ph_state_bytes(k),libs['work'].c.ph_state_bytes(k),libs['base'].c.ph_workspace_bytes(k),libs['work'].c.ph_workspace_bytes(k)))
-    rows=[];only=o.only or ('drop','octave','shimmer')
+    rows=[];only=o.only or ('drop','octave')
     if 'drop' in only:rows+=run_drop(libs,out,not o.no_wav)
     if 'octave' in only:rows+=run_octave(libs,out,not o.no_wav)
-    if 'shimmer' in only:rows+=run_shifter(libs,out,not o.no_wav)+run_shimmer(libs,out,not o.no_wav)
     if not o.no_wav:listening(libs,out,o.input)
     out.mkdir(parents=True,exist_ok=True)
     (out/'pitch_report.json').write_text(json.dumps(dict(base=o.base,rows=rows),indent=1))

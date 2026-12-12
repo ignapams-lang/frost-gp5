@@ -9,24 +9,20 @@
  * (g = 10^(-3 L / (fs RT))), preceded by Schroeder allpass diffusers.
  * ROOM: short lines, 0.3..2 s. HALL: longest lines, 1..8 s. PLATE: four
  * dense diffusers, brighter damping, 0.7..5 s. MOD: hall lines with two
- * slowly modulated read taps (chorused tail). SHIMMER: an octave-up
- * dual-grain pitch shifter on the reverb output is fed back into the network
- * and mixed into the wet path, so each regeneration climbs an octave.
- * E.LEVEL is the effect level (direct sound stays at unity); TONE damping
+ * slowly modulated read taps (chorused tail).
+ * MIX is the reverb's level (direct sound stays at unity); TONE damping
  * 1.5..12 kHz, higher = brighter; TIME sets RT60 within the mode range. */
-typedef struct { unsigned short fdn[4],ap[4],pitch; float rt_min,rt_log2,ap_gain,tone,mod; } Rv6Mode;
+typedef struct { unsigned short fdn[4],ap[4]; float rt_min,rt_log2,ap_gain,tone,mod; } Rv6Mode;
 static const Rv6Mode rv6_modes[FROST_RV6_MODES]={
-    {{293,401,499,587},{113,157,0,0},0,0.3f,2.737f,0.6f,0.8f,0.0f},
-    {{1009,1151,1291,1373},{149,211,0,0},0,1.0f,3.0f,0.6f,1.0f,0.0f},
-    {{659,773,887,1013},{89,127,163,211},0,0.7f,2.837f,0.7f,1.5f,0.0f},
-    {{1009,1151,1291,1373},{149,211,0,0},0,1.0f,3.0f,0.6f,1.0f,6.0f},
-    {{787,911,1031,1153},{149,211,0,0},976,2.0f,2.322f,0.6f,1.2f,0.0f}};
-#define SHIMMER_WINDOW 900.0f
+    {{293,401,499,587},{113,157,0,0},0.3f,2.737f,0.6f,0.8f,0.0f},
+    {{1009,1151,1291,1373},{149,211,0,0},1.0f,3.0f,0.6f,1.0f,0.0f},
+    {{659,773,887,1013},{89,127,163,211},0.7f,2.837f,0.7f,1.5f,0.0f},
+    {{1009,1151,1291,1373},{149,211,0,0},1.0f,3.0f,0.6f,1.0f,6.0f}};
 unsigned frost_rv6_mode_samples(unsigned mode)
 {
     unsigned i,n=0;if(mode>=FROST_RV6_MODES)return 0;
     for(i=0;i<4;++i)n+=rv6_modes[mode].fdn[i]+rv6_modes[mode].ap[i];
-    return n+rv6_modes[mode].pitch;
+    return n;
 }
 static void model_clear(FrostReverbModelState *m)
 {unsigned i;for(i=0;i<FROST_REVERB_MODEL_LINES;++i)m->position[i]=m->valid[i]=0;for(i=0;i<32;++i)m->z[i]=0.0f;m->index=0;}
@@ -63,7 +59,7 @@ float frost_rv6_sample_reference(FrostReverbModel *s,float x,const float *p)
     if(p[2]!=m->z[8]){float rt=c->rt_min*frost_exp2(c->rt_log2*p[2]*0.01f);m->z[8]=p[2];
         for(i=0;i<4;++i)m->z[4+i]=frost_exp2(-9.9657843f*(float)c->fdn[i]/(44100.0f*rt));}
     tone=p[1]*0.01f;a=frost_onepole(frost_clampf(1500.0f*frost_exp2(3.0f*tone)*c->tone,500.0f,15000.0f));
-    in=0.35f*x+m->z[12];
+    in=0.35f*x;
     if(FROST_REVERB_VOICING)in=frost_reverb_send(&m->z[16],in);
     for(i=0;i<4;++i){offs[i]=off;off+=c->fdn[i];}
     for(i=0;i<4 && c->ap[i];++i){
@@ -82,17 +78,6 @@ float frost_rv6_sample_reference(FrostReverbModel *s,float x,const float *p)
     sum=0.5f*(r[0]+r[1]+r[2]+r[3]);
     for(i=0;i<4;++i)line_write(w,i,offs[i],c->fdn[i],r[i]-sum+in);
     wet=0.6f*(r[0]-r[1]+r[2]-r[3]);
-    m->z[12]=0.0f;
-    if(c->pitch){
-        unsigned L=c->pitch,line=8u;float ph=m->z[13],q=ph+0.5f,g=frost_sin01(0.5f*ph),shift;
-        if(q>=1.0f)q-=1.0f;
-        g*=g;
-        shift=g*line_read_frac(w,line,off,L,2.0f+SHIMMER_WINDOW*(1.0f-ph))+(1.0f-g)*line_read_frac(w,line,off,L,2.0f+SHIMMER_WINDOW*(1.0f-q));
-        line_write(w,line,off,L,wet);
-        m->z[13]=ph+1.0f/SHIMMER_WINDOW;if(m->z[13]>=1.0f)m->z[13]-=1.0f;
-        shift=frost_hp(&m->z[14],shift,frost_onepole(250.0f));
-        m->z[12]=(0.25f+0.2f*p[2]*0.01f)*shift;wet+=0.7f*shift;
-    }
     wet=frost_hp(&m->z[15],wet,frost_onepole(60.0f));
     return frost_rail(x+1.4f*p[0]*0.01f*wet,8.0f);
 }
@@ -130,22 +115,10 @@ FROST_HOT FROST_NOINLINE FROST_COLD static float rv6_get_frac(const float *b,uns
 }
 FROST_HOT FROST_ALWAYS_INLINE static inline void rv6_put(float *b,unsigned *pos,unsigned length,float v)
 {b[*pos]=frost_rail(v,8.0f);if(++*pos==length)*pos=0;}
-/* SHIMMER octave feedback (out of line: bounds DSP flash; same arithmetic). */
-FROST_HOT FROST_NOINLINE FROST_COLD static float rv6_shimmer(float *b,unsigned *pos,unsigned L,float *z,float wet,float hp250,float time)
-{
-    float ph=z[13],q=ph+0.5f,g=frost_sin01(0.5f*ph),shift;
-    if(q>=1.0f)q-=1.0f;
-    g*=g;
-    shift=g*rv6_get_frac(b,*pos,L,2.0f+SHIMMER_WINDOW*(1.0f-ph))+(1.0f-g)*rv6_get_frac(b,*pos,L,2.0f+SHIMMER_WINDOW*(1.0f-q));
-    rv6_put(b,pos,L,wet);
-    z[13]=ph+1.0f/SHIMMER_WINDOW;if(z[13]>=1.0f)z[13]-=1.0f;
-    shift=frost_hp(&z[14],shift,hp250);
-    z[12]=(0.25f+0.2f*time*0.01f)*shift;return wet+0.7f*shift;
-}
 /* MOD chorused read tap (out of line). */
 FROST_HOT FROST_NOINLINE FROST_COLD static float rv6_mod_read(const float *b,unsigned pos,unsigned length,float mod,float phase)
 {return rv6_get_frac(b,pos,length,(float)length-1.0f-mod*(1.0f+frost_sin01(phase)));}
-/* ROOM/HALL/PLATE (no modulated or pitch taps): every line is read exactly at
+/* ROOM/HALL/PLATE (no modulated taps): every line is read exactly at
  * its length, i.e. at the slot about to be written, so each sample reads and
  * then writes the same slot of each line, as the per-sample reference does.
  * 28a: the block is cut into stretches in which no line wraps; inside a
@@ -163,7 +136,7 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_REVERB_FLOAT_DSP_NOFMA static void rv6
                                                unsigned *pos,float *z,float a,float ap_gain,float hp60,float lvl,
                                                const float *x,float *out,unsigned count)
 {
-    float l0=z[0],l1=z[1],l2=z[2],l3=z[3],g0=z[4],g1=z[5],g2=z[6],g3=z[7],h=z[15],fb=z[12];
+    float l0=z[0],l1=z[1],l2=z[2],l3=z[3],g0=z[4],g1=z[5],g2=z[6],g3=z[7],h=z[15];
     float *ap[4];unsigned base,n,i,k,nap=lines-4u;
     for(base=0;base<count;base+=n){
         float *f0,*f1,*f2,*f3;const float *xs=x+base;float *os=out+base;
@@ -173,7 +146,7 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_REVERB_FLOAT_DSP_NOFMA static void rv6
         f2=samples+offs[2]+pos[2];f3=samples+offs[3]+pos[3];
         for(i=0;i<nap;++i)ap[i]=samples+offs[4+i]+pos[4+i];
         for(k=0;k<n;++k){
-            float in=0.35f*xs[k]+fb,r0,r1,r2,r3,sum,wet;
+            float in=0.35f*xs[k],r0,r1,r2,r3,sum,wet;
             if(FROST_REVERB_VOICING)in=frost_reverb_send(&z[16],in);
             for(i=0;i<nap;++i){float d=ap[i][k],y=d-ap_gain*in;ap[i][k]=rv6_rail(in+ap_gain*y);in=y;}
             r0=frost_lp(&l0,f0[k],a)*g0;
@@ -188,19 +161,18 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_REVERB_FLOAT_DSP_NOFMA static void rv6
             f0[k]=rv6_rail(r0-sum+in);f1[k]=rv6_rail(r1-sum+in);
             f2[k]=rv6_rail(r2-sum+in);f3[k]=rv6_rail(r3-sum+in);
             wet=0.6f*(r0-r1+r2-r3);
-            fb=0.0f;
             wet=frost_hp(&h,wet,hp60);
             os[k]=frost_rail(xs[k]+lvl*wet,8.0f);
         }
         for(i=0;i<lines;++i){pos[i]+=n;if(pos[i]==len[i])pos[i]=0;}
     }
-    z[0]=l0;z[1]=l1;z[2]=l2;z[3]=l3;z[15]=h;z[12]=fb;
+    z[0]=l0;z[1]=l1;z[2]=l2;z[3]=l3;z[15]=h;
 }
 FROST_HOT FROST_CORE FROST_NOINLINE FROST_COLD void frost_rv6_block(FrostReverbModel *s,const float *x,float *out,unsigned count,const float *p)
 {
     FrostReverb *w=s->ws;FrostReverbModelState *m=&w->model;
-    unsigned mode=(unsigned)(p[3]+0.5f),i,k,off=0,nap,fresh=0,offs[9],len[9],pos[9];const Rv6Mode *c;
-    float a,z[FROST_RV6_STATE_COUNT],ap_gain,hp250,hp60,lvl,mod,tone;
+    unsigned mode=(unsigned)(p[3]+0.5f),i,k,off=0,nap,fresh=0,offs[8],len[8],pos[8];const Rv6Mode *c;
+    float a,z[FROST_RV6_STATE_COUNT],ap_gain,hp60,lvl,mod,tone;
     if(!count)return;
     if(mode>=FROST_RV6_MODES)mode=FROST_RV6_HALL;
     if(mode!=m->mode){model_clear(m);m->mode=mode;m->z[8]=-1.0f;fresh=1;}
@@ -211,15 +183,14 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_COLD void frost_rv6_block(FrostReverbM
     for(i=0;i<4;++i){offs[i]=off;len[i]=c->fdn[i];off+=c->fdn[i];}
     for(nap=0;nap<4 && c->ap[nap];++nap){offs[4+nap]=off;len[4+nap]=c->ap[nap];off+=c->ap[nap];}
     for(i=nap;i<4;++i){offs[4+i]=off;len[4+i]=1u;off+=c->ap[i];}
-    offs[8]=off;len[8]=c->pitch;
-    /* off+pitch == frost_rv6_mode_samples(mode): the whole mode partition. */
-    if(fresh)for(i=0;i<off+len[8];++i)w->samples[i]=0.0f;
-    for(i=0;i<9;++i)pos[i]=m->position[i];
+    /* off == frost_rv6_mode_samples(mode): the whole mode partition. */
+    if(fresh)for(i=0;i<off;++i)w->samples[i]=0.0f;
+    for(i=0;i<8;++i)pos[i]=m->position[i];
     for(i=0;i<FROST_RV6_STATE_COUNT;++i)z[i]=m->z[i];
-    ap_gain=c->ap_gain;hp250=frost_onepole(250.0f);hp60=frost_onepole(60.0f);lvl=1.4f*p[0]*0.01f;mod=c->mod;
-    if(mod==0.0f && !c->pitch)rv6_steady(w->samples,offs,len,4u+nap,pos,z,a,ap_gain,hp60,lvl,x,out,count);
+    ap_gain=c->ap_gain;hp60=frost_onepole(60.0f);lvl=1.4f*p[0]*0.01f;mod=c->mod;
+    if(mod==0.0f)rv6_steady(w->samples,offs,len,4u+nap,pos,z,a,ap_gain,hp60,lvl,x,out,count);
     else for(k=0;k<count;++k){
-        float in=0.35f*x[k]+z[12],r[4],sum,wet;
+        float in=0.35f*x[k],r[4],sum,wet;
         if(FROST_REVERB_VOICING)in=frost_reverb_send(&z[16],in);
         for(i=0;i<nap;++i){
             float *b=w->samples+offs[4+i];unsigned L=len[4+i];
@@ -238,12 +209,10 @@ FROST_HOT FROST_CORE FROST_NOINLINE FROST_COLD void frost_rv6_block(FrostReverbM
         sum=0.5f*(r[0]+r[1]+r[2]+r[3]);
         for(i=0;i<4;++i)rv6_put(w->samples+offs[i],&pos[i],len[i],r[i]-sum+in);
         wet=0.6f*(r[0]-r[1]+r[2]-r[3]);
-        z[12]=0.0f;
-        if(c->pitch)wet=rv6_shimmer(w->samples+offs[8],&pos[8],len[8],z,wet,hp250,p[2]);
         wet=frost_hp(&z[15],wet,hp60);
         out[k]=frost_rail(x[k]+lvl*wet,8.0f);
     }
-    for(i=0;i<9;++i)m->position[i]=pos[i];
+    for(i=0;i<8;++i)m->position[i]=pos[i];
     for(i=0;i<FROST_RV6_STATE_COUNT;++i)m->z[i]=z[i];
 }
 FROST_HOT FROST_CORE float frost_rv6_sample(FrostReverbModel *s,float x,const float *p)

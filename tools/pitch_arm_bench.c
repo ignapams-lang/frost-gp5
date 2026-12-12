@@ -39,6 +39,10 @@ void bench_fill(unsigned kind)
 void bench_block(unsigned k)
 {
     unsigned i;
+#ifdef BENCH_BLOCKS   /* a tree with block entries (tools/pitch_arm_bench.py finds out) */
+    if(k==0)frost_drop_block(&bench_drop,bench_x,bench_y,64u,bench_p,0);else frost_octave_block(&bench_oct,bench_x,bench_y,64u,bench_p,0);
+    return;
+#endif
     if(k==0)for(i=0;i<64u;++i)bench_y[i]=frost_drop_sample(&bench_drop,bench_x[i],bench_p);
     else for(i=0;i<64u;++i)bench_y[i]=frost_octave_sample(&bench_oct,bench_x[i],bench_p);
 }

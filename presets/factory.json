@@ -31,7 +31,7 @@
         {
           "type": 19,
           "params": {
-            "E.LEVEL": 12,
+            "MIX": 12,
             "TONE": 43,
             "TIME": 28,
             "MODE": 0
@@ -108,7 +108,7 @@
         {
           "type": 19,
           "params": {
-            "E.LEVEL": 10,
+            "MIX": 10,
             "TONE": 43,
             "TIME": 25,
             "MODE": 0
@@ -142,7 +142,7 @@
         {
           "type": 19,
           "params": {
-            "E.LEVEL": 9,
+            "MIX": 9,
             "TONE": 36,
             "TIME": 26,
             "MODE": 0
@@ -234,7 +234,7 @@
         {
           "type": 19,
           "params": {
-            "E.LEVEL": 10,
+            "MIX": 10,
             "TONE": 43,
             "TIME": 27,
             "MODE": 0
@@ -436,7 +436,7 @@
         {
           "type": 19,
           "params": {
-            "E.LEVEL": 8,
+            "MIX": 8,
             "TONE": 40,
             "TIME": 22,
             "MODE": 0
@@ -480,7 +480,7 @@
         {
           "type": 19,
           "params": {
-            "E.LEVEL": 10,
+            "MIX": 10,
             "TONE": 40,
             "TIME": 34,
             "MODE": 2
@@ -663,7 +663,7 @@
         {
           "type": 19,
           "params": {
-            "E.LEVEL": 13,
+            "MIX": 13,
             "TONE": 39,
             "TIME": 38,
             "MODE": 2
@@ -760,7 +760,7 @@
         {
           "type": 19,
           "params": {
-            "E.LEVEL": 12,
+            "MIX": 12,
             "TONE": 38,
             "TIME": 43,
             "MODE": 1
@@ -860,7 +860,7 @@
         {
           "type": 19,
           "params": {
-            "E.LEVEL": 20,
+            "MIX": 20,
             "TONE": 36,
             "TIME": 60,
             "MODE": 1

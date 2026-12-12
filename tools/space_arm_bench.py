@@ -13,9 +13,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 import pitch_arm_bench as pab
 
-# p: E.LEVEL, TONE, TIME, MODE, TAIL
-SETTINGS=[('ROOM',(50.,50.,50.,0.)),('HALL',(50.,50.,50.,1.)),('PLATE',(50.,50.,50.,2.)),('MOD',(50.,50.,50.,3.)),
-          ('SHIMMER',(50.,50.,50.,4.)),('SHIMMER long',(100.,100.,100.,4.))]
+# p: MIX, TONE, TIME, MODE, TAIL
+SETTINGS=[('ROOM',(50.,50.,50.,0.)),('HALL',(50.,50.,50.,1.)),('PLATE',(50.,50.,50.,2.)),('MOD',(50.,50.,50.,3.))]
 def compile_tree(tc,src,out):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD)
     bench=pab.wsl_path(ROOT/'tools/space_arm_bench.c');inc=pab.wsl_path(src)

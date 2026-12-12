@@ -41,24 +41,20 @@ class Reverb16Tests(unittest.TestCase):
     def test_integer_rail_test_matches_original_float_clamp(self):
         self.assertEqual(self.lib.rv16_limit_random(2000000),0)
     def test_all_rv6_modes_block_match_reference_and_wraps(self):
-        for mode in range(5):
+        for mode in range(4):
             with self.subTest(mode=mode):self.assertEqual(self.lib.rv16_block_sample(1,mode,20000),-1)
     def test_poisoned_reset_is_silent_for_every_network(self):
-        for kind,mode,p in [(0,0,(.95,.5,1)),(0,1,(.95,.5,1)),*[(1,m,(100,50,100)) for m in range(5)],(2,0,(100,100,50))]:
+        for kind,mode,p in [(0,0,(.95,.5,1)),(0,1,(.95,.5,1)),*[(1,m,(100,50,100)) for m in range(4)],(2,0,(100,100,50))]:
             with self.subTest(kind=kind,mode=mode):self.assertEqual(self.render(1,kind,mode,[0.]*14000,p),[0.]*14000)
     def test_error_and_tail_energy_against_float_network(self):
         # Full-rate float implementation independently checks storage error.
         x=[.35*math.exp(-i/18000)*sum(math.sin(i*.0157*j)/j for j in range(1,6)) if i<44100 else 0. for i in range(132300)]
         rows=[]
-        for kind,mode,p in [(0,1,(.9,.5,1)),*[(1,m,(100,50,85)) for m in range(5)],(2,0,(50,100,50))]:
+        for kind,mode,p in [(0,1,(.9,.5,1)),*[(1,m,(100,50,85)) for m in range(4)],(2,0,(50,100,50))]:
             a=self.render(0,kind,mode,x,p);b=self.render(1,kind,mode,x,p)
             if kind==1 and mode<4:
                 # ROOM..MOD run their wet network at half rate (2026-12-01): no sample match with the
                 # full-rate float network; test_half_rate_modes_track_the_full_rate_tail checks them.
-                self.assertTrue(all(math.isfinite(v) and abs(v)<=16 for v in b));continue
-            if (kind,mode)==(1,4):
-                # 32a: compact SHIMMER aligns its grain restarts; the frozen
-                # float legacy copy does not, so only bounds are comparable.
                 self.assertTrue(all(math.isfinite(v) and abs(v)<=16 for v in b));continue
             err=math.sqrt(sum((v-w)**2 for v,w in zip(a,b))/len(a))
             peak=max(abs(v-w) for v,w in zip(a,b))
@@ -77,38 +73,9 @@ class Reverb16Tests(unittest.TestCase):
     def test_spring_block_is_bitwise_the_per_sample_reference(self):
         for seed in (1,2,3):
             with self.subTest(seed=seed):self.assertEqual(self.lib.rv16_spring_block_matches(150000,seed),-1)
-    def test_shimmer_octave_is_in_tune_for_every_note(self):
-        # 32a: with fixed grain restarts the octave landed up to ~150 cents
-        # off, depending on the note. 32b: held note, wet only, measured 3 s
-        # in, once the tank's own onset ringing has decayed (earlier, that
-        # ringing rather than the shifter dominates the low notes).
-        # beta.11: a 32768-sample window (an 8192 window is ~42 cents wide at
-        # 220 Hz) and the median over three input levels. Low notes' octave
-        # moves with level (110 Hz: -60..+51 cents over 0.2..0.4 input, before
-        # and after the beta.11 tail codec); a single level measured luck.
-        # 2026-12-09: SHIMMER is voiced like the SHIMMER effect (long equal-power grains, no
-        # splice search). Its octave is a cluster of lines 5.4 Hz apart (one per grain
-        # restart, 186 ms) around 2 f0, and the network's own resonances pick the strongest;
-        # the SHIMMER effect's STD grains measure the same (82 Hz: +42 cents = 4 Hz). So the
-        # bound is in Hz, one grain line: still far from 32a's ~150 cents (15..20 Hz).
-        fs,n=44100,32768
-        hann=[.5-.5*math.cos(2*math.pi*i/n) for i in range(n)]
-        def power(s,f):
-            c=2*math.cos(2*math.pi*f/fs);p=q=0.
-            for v,h in zip(s,hann):p,q=v*h+c*p-q,p
-            return p*p+q*q-c*p*q
-        for f0 in (82,110,147,196,262,330,392,440):
-            with self.subTest(f0=f0):
-                found=[]
-                for level in (.25,.3,.35):
-                    x=[level*math.sin(2*math.pi*f0*i/fs) for i in range(int(fs*4.0))]
-                    y=self.render(1,1,4,x,(100,50,60));s=[a-b for a,b in zip(y,x)][int(2.8*fs):int(2.8*fs)+n]
-                    c=max(range(-150,151,3),key=lambda c:power(s,2*f0*2**(c/1200)))
-                    found.append(round(abs(2*f0*(2**(c/1200)-1)),2))
-                self.assertLessEqual(sorted(found)[1],6.5,found)
     def test_high_input_stays_bounded_for_every_network(self):
         x=[16. if i%2 else -16. for i in range(20000)]
-        for kind,mode,p in [(0,0,(.95,0,1)),(0,1,(.95,0,1)),*[(1,m,(100,100,100)) for m in range(5)],(2,0,(100,100,100))]:
+        for kind,mode,p in [(0,0,(.95,0,1)),(0,1,(.95,0,1)),*[(1,m,(100,100,100)) for m in range(4)],(2,0,(100,100,100))]:
             with self.subTest(kind=kind,mode=mode):self.assertTrue(all(math.isfinite(v) and abs(v)<=16 for v in self.render(1,kind,mode,x,p)))
     def test_tail_codec_is_ieee_half_round_to_nearest_even(self):
         """The host C model must equal the DSP's VCVTB: IEEE binary16, ties to
@@ -226,7 +193,7 @@ class Reverb16Tests(unittest.TestCase):
         x=[.3*math.sin(i*.13)+.2*math.sin(i*.017) for i in range(6000)]
         expected=[ct.c_float(v).value for v in x]
         for compact in (0,1):
-            for kind,mode,p in [(0,0,(.9,.8,0)),*[(1,m,(0,50,90)) for m in range(5)],(2,0,(80,0,50))]:
+            for kind,mode,p in [(0,0,(.9,.8,0)),*[(1,m,(0,50,90)) for m in range(4)],(2,0,(80,0,50))]:
                 with self.subTest(compact=compact,kind=kind,mode=mode):
                     self.assertEqual(self.render(compact,kind,mode,x,p),expected)
 

@@ -34,7 +34,7 @@ class FactoryBankTests(unittest.TestCase):
                 self.assertEqual(record[248:252],bytes([255])*4)
                 for block in row['chain']:
                     if block['type']==3:self.assertEqual(block['params']['VOL'],80)
-                    if block['type'] in (19,20):self.assertLessEqual(block['params']['E.LEVEL' if block['type']==19 else 'MIX'],25)
+                    if block['type'] in (19,20):self.assertLessEqual(block['params']['MIX'],25)
             self.assertEqual(catalog['3']['params'][0]['initial'],80)
             for type_id in ('45','47'):
                 defaults={p['name']:p['initial'] for p in catalog[type_id]['params']}

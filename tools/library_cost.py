@@ -34,7 +34,7 @@ def measure(seconds=4.,repeats=3):
     empty=run(255) if False else 0.
     out={}
     for t,name in NAMES.items():out[name]=run(t)
-    for m,label in enumerate(('room','hall','plate','mod','shimmer')):out['rv6.'+label]=run(19,m)
+    for m,label in enumerate(('room','hall','plate','mod')):out['rv6.'+label]=run(19,m)
     ref=out['overdrive(generic)']
     return {k:dict(ns_per_sample=round(v,2),relative_to_generic_overdrive=round(v/ref,2)) for k,v in out.items()}
 

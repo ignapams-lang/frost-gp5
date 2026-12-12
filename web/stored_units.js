@@ -7,7 +7,7 @@
 // The tables below were generated from the firmware headers by a throwaway script (not written by hand):
 //   PARAMS[type][param] = [min, max, scale] (the human range and scale: FrostControlParameter, as exported to
 //     web/effects.json by tools/export_effects.py), and for the nine original types 0..8 also [.., dspLo, dspHi]
-//     (FrostParameter, FROST_PARAM_* in engine/metadata.h). 78 types, ids as in enum FROST_GAIN..FROST_DOUBLER.
+//     (FrostParameter, FROST_PARAM_* in engine/metadata.h). 80 types, ids as in enum FROST_GAIN..FROST_RAINSEL.
 //   GATE[knob] = frost_gate_knob[0..100] (human_controls.h): threshold = 10^(-5 + 4 * knob / 100).
 // If an effect is added or a range changes in the firmware, regenerate and update these tables.
 const GATE_TYPE = 1, IR = 3, REVERB = 8, LEGACY_EFFECTS = 9;
@@ -31,7 +31,7 @@ const PARAMS = [
   /* 16 */ [[0,100,1],[0,100,1]],
   /* 17 */ [[0,100,1],[0,100,1],[13,800,1],[0,1,1],[0,1,1],[0,1,1]],
   /* 18 */ [[20,300,1],[0,100,1],[0,100,1],[0,1,1]],
-  /* 19 */ [[0,100,1],[0,100,1],[0,100,1],[0,4,1],[0,1,1]],
+  /* 19 */ [[0,100,1],[0,100,1],[0,100,1],[0,3,1],[0,1,1]],
   /* 20 */ [[0,100,1],[0,100,1],[0,100,1],[0,1,1]],
   /* 21 */ [[10,1000,100],[0,1,1]],
   /* 22 */ [[10,800,100],[0,100,1],[0,100,1]],
@@ -89,7 +89,9 @@ const PARAMS = [
   /* 74 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,1,1]],
   /* 75 */ [[0,16,1],[0,100,1],[0,1,1],[0,1,1]],
   /* 76 */ [[0,100,1],[0,100,1],[0,100,1],[0,2,1]],
-  /* 77 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1]]
+  /* 77 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1]],
+  /* 78 */ [[0,150,1],[0,150,1]],
+  /* 79 */ [[0,150,1],[0,150,1]]
 ];
 const GATE = [
   1.000000000e-05,1.096478196e-05,1.202264435e-05,1.318256739e-05,1.445439771e-05,
@@ -138,6 +140,8 @@ export function storedToHuman(type, paramIndex, value) {
   if (type === GATE_TYPE) return gateKnob(value);
   // HIGH CUT stored as 0 (older presets) or below 1 kHz is off: show the maximum.
   if (type === IR && paramIndex === 2 && !(value >= 1000)) return max;
+  // SPACE's old SHIMMER mode (4, removed) loads as HALL, as on the pedal (preset_store.h).
+  if (type === 19 && paramIndex === 3 && value > max) return 1;
   let x;
   if (type >= LEGACY_EFFECTS || (type === IR && paramIndex)) x = f(value * scale);
   else {

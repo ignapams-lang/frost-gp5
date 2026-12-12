@@ -34,4 +34,9 @@ static inline unsigned frost_side_on(void){return frost_stereo_output && frost_s
 static inline void frost_side_begin(void){frost_side_pos=0;frost_side_used=0;}
 static inline void frost_side_write(float v)
 {frost_side[frost_side_pos&(FROST_SIDE_BLOCK-1u)]=v;++frost_side_pos;frost_side_used=1;}
+/* LINESEL (effects/linesel): the signal that left the chain in this block; the output stage adds it and clears the flag. */
+extern float frost_line_tap[FROST_SIDE_BLOCK];
+extern unsigned frost_line_used;
+/* RAINSEL (effects/rainsel): the chain's input in this block; 0 outside fw_process. */
+extern const float *frost_chain_dry;
 #endif

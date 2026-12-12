@@ -71,23 +71,31 @@ FROST_HOT FROST_NOINLINE FROST_OVL(pog) FROST_FCM_BENCH_OPT float frost_octave_s
 #else
 /* sub: 0.5x, the head falls behind and jumps forward a whole number of
  * periods; up: 2x, the head approaches the input and jumps back. Built per
- * sample with field stores: the constants stay in this module's code (DSP
+ * block with field stores: the constants stay in this module's code (DSP
  * code flash has no room for const tables). */
 static inline __attribute__((always_inline)) void oct_config(FrostPsConfig *c,float ratio,float dmin,float dmax,unsigned jmax,unsigned every,unsigned phase,unsigned fade_min,unsigned fade_max)
 {c->ratio=ratio;c->dmin=dmin;c->dmax=dmax;c->jmin=64u;c->jmax=jmax;c->good=FROST_OCT_GOOD;c->every=every;c->phase=phase;c->refresh=0u;c->fade_min=fade_min;c->fade_max=fade_max;}
-FROST_HOT FROST_NOINLINE FROST_OVL(pog) float frost_octave_sample(FrostOctave *s,float x,const float *p)
+FROST_HOT FROST_NOINLINE FROST_COLD FROST_OVL(pog) void frost_octave_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start)
 {
-    FrostPsHistory *h=(FrostPsHistory *)(void *)s->ring;float up=0.0f,sub=0.0f;FrostPsConfig c;
-    unsigned onset=pog_ps_input(&s->in,h,x,1u,FROST_OCT_HOLD);
-    if(onset){if(s->down.d>FROST_OCT_SUB_MIN+32.0f)frost_ps_jump(&s->down,FROST_OCT_SUB_MIN,48u);s->up.best=0;}   /* new note: the up voice rescans from the minimum jump */
-    /* A voice at level 0 is off (no work) and restarts at its minimum delay. */
-    if(p[1]!=0.0f || s->down.fade){oct_config(&c,0.5f,FROST_OCT_SUB_MIN,1600.0f,1400u,FROST_OCT_SUB_EVERY,1u,128u,FROST_OCT_SUB_FADE);sub=pog_ps_splice(&s->down,h,&c,!h->hold);}
-    else frost_ps_splicer_reset(&s->down,FROST_OCT_SUB_MIN);
-    if(p[2]!=0.0f || s->up.fade){oct_config(&c,2.0f,FROST_OCT_UP_MIN,1650.0f,1336u,FROST_OCT_UP_EVERY,0u,64u,FROST_OCT_UP_FADE);up=pog_ps_splice(&s->up,h,&c,1u);}
-    else frost_ps_splicer_reset(&s->up,FROST_OCT_UP_START);
-    sub=frost_lp(&s->sub_lp,sub,frost_onepole(2500.0f));
-    up=frost_hp(&s->up_hp,up,frost_onepole(150.0f));
-    return frost_rail(p[0]*0.01f*x+p[1]*0.01f*sub+p[2]*0.01f*up,8.0f);
+    FrostOctave *s=(FrostOctave *)state;FrostPsHistory *h=(FrostPsHistory *)(void *)s->ring;FrostPsConfig down,up;unsigned i;
+    const float dry=p[0]*0.01f,sub_level=p[1]*0.01f,up_level=p[2]*0.01f;const unsigned sub_on=p[1]!=0.0f,up_on=p[2]!=0.0f;
+    (void)p_start;
+    oct_config(&down,0.5f,FROST_OCT_SUB_MIN,1600.0f,1400u,FROST_OCT_SUB_EVERY,1u,128u,FROST_OCT_SUB_FADE);
+    oct_config(&up,2.0f,FROST_OCT_UP_MIN,1650.0f,1336u,FROST_OCT_UP_EVERY,0u,64u,FROST_OCT_UP_FADE);
+    for(i=0;i<count;++i){
+        float u=0.0f,d=0.0f;const float in=x[i];
+        if(pog_ps_input(&s->in,h,in,1u,FROST_OCT_HOLD)){if(s->down.d>FROST_OCT_SUB_MIN+32.0f)frost_ps_jump(&s->down,FROST_OCT_SUB_MIN,48u);s->up.best=0;}   /* new note: the up voice rescans from the minimum jump */
+        /* A voice at level 0 is off (no work) and restarts at its minimum delay. */
+        if(sub_on || s->down.fade)d=pog_ps_splice(&s->down,h,&down,!h->hold);
+        else frost_ps_splicer_reset(&s->down,FROST_OCT_SUB_MIN);
+        if(up_on || s->up.fade)u=pog_ps_splice(&s->up,h,&up,1u);
+        else frost_ps_splicer_reset(&s->up,FROST_OCT_UP_START);
+        d=frost_lp(&s->sub_lp,d,frost_onepole(2500.0f));
+        u=frost_hp(&s->up_hp,u,frost_onepole(150.0f));
+        y[i]=frost_rail(dry*in+sub_level*d+up_level*u,8.0f);
+    }
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(pog) float frost_octave_sample(FrostOctave *s,float x,const float *p)
+{float y;frost_octave_block(s,&x,&y,1u,p,0);return y;}
 #endif /* FROST_FCM_BENCH */
 #include "../../engine/overlay_far_off.h"

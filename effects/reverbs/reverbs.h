@@ -1,11 +1,11 @@
 #ifndef FROST_REVERBS_H
 #define FROST_REVERBS_H
 #include "../reverb/reverb.h"
-/* RV-6-inspired reverb family (ROOM/HALL/PLATE/MOD/SHIMMER) and a Fender
+/* RV-6-inspired reverb family (ROOM/HALL/PLATE/MOD) and a Fender
  * 6G15-inspired spring reverb. Both use the single exclusive reverb-class
  * workspace (sample memory + FrostReverbModelState); the slot holds only the
  * pointer. Changing RV-6 MODE re-partitions memory and restarts the tail. */
-enum { FROST_RV6_ROOM, FROST_RV6_HALL, FROST_RV6_PLATE, FROST_RV6_MOD, FROST_RV6_SHIMMER, FROST_RV6_MODES };
+enum { FROST_RV6_ROOM, FROST_RV6_HALL, FROST_RV6_PLATE, FROST_RV6_MOD, FROST_RV6_MODES };
 #define FROST_SPRING_STAGES 12u
 #define FROST_SPRING_STRETCH 5u
 typedef struct { FrostReverb *ws; } FrostReverbModel;

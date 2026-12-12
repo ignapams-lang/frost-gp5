@@ -41,4 +41,5 @@ typedef struct {
 } FrostDropTune;
 void frost_drop_reset(FrostDropTune *s);
 float frost_drop_sample(FrostDropTune *s,float x,const float *p);
+void frost_drop_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start);   /* settled block entry */
 #endif

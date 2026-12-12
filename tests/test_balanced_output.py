@@ -48,7 +48,7 @@ class BalancedOutputTests(unittest.TestCase):
         self.assertEqual(stereo,mono)                     # STEREO: unchanged (no side source in this chain)
         self.assertEqual(balanced[0],mono[0])             # BALANCED: left is the mono signal, unchanged
         self.assertEqual(balanced[1],[-v for v in mono[0]])
-        self.lib.line_init();self.assertEqual(self.set_flags(8)[0],BAD_VALUE)   # unknown flag bits rejected
+        self.lib.line_init();self.assertEqual(self.set_flags(16)[0],BAD_VALUE)   # unknown flag bits rejected
     def test_ping_chain_stereo_still_spreads_and_balanced_runs_mono(self):
         def run(flags):
             self.lib.line_init();self.assertEqual(self.lib.line_ping(),1)

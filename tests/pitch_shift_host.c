@@ -21,7 +21,7 @@ API unsigned ps_octave_bytes(void){return (unsigned)sizeof(FrostOctave);}
 API float ps_rsqrt(float x){return frost_ps_rsqrt(x);}
 API float ps_l2f(int64_t x){return frost_ps_l2f(x);}
 /* Normalized correlation of two windows of an int16 ring. */
-API float ps_ncc(const int16_t *r,unsigned mask,unsigned ia,unsigned ib,unsigned n,unsigned s){return t_ps_ncc(r,mask,ia,ib,n,s);}
+API float ps_ncc(const int16_t *r,unsigned mask,unsigned ia,unsigned ib,unsigned n,unsigned s){return t_ps_ncc(r,mask,ia,ib,n,s>>1);}   /* s = 1, 2 or 4; the kernel takes log2(s) */
 /* Writes x into a fresh history and reads it back at fractional distance d. */
 API float ps_read_after(const float *x,unsigned n,float d)
 {

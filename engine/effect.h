@@ -38,6 +38,8 @@
 #include "../effects/clearcoat/clearcoat.h"
 #include "../effects/clipper/clipper.h"
 #include "../effects/doubler/doubler.h"
+#include "../effects/linesel/linesel.h"
+#include "../effects/rainsel/rainsel.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"

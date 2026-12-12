@@ -71,25 +71,27 @@ static inline __attribute__((always_inline)) void cc_wr(int16_t *b,unsigned at,f
  if(q>32767)q=32767;if(q< -32768)q=-32768;
 #endif
  b[at]=(int16_t)q;}
-/* HQ line step: write at the position, advance (cycle of len = delay + 1 words), read back at the new
- * position: the effective delay is exactly the table's sample count. */
-static inline __attribute__((always_inline)) float cc_line(int16_t *b,unsigned base,unsigned short *pos,unsigned len,float in)
-{unsigned p=*pos;cc_wr(b,base+p,in);p=p+1u>=len?0u:p+1u;*pos=(unsigned short)p;return (float)b[base+p];}
-#define CC_LN(j,in) cc_line(b,cc_base[j],pos+(j),len[j],(in))
+/* HQ line step: write at the position, advance (cycle of delay + 1 words), read back at the new position:
+ * the effective delay is exactly the table's sample count. A line here is three ring indices: where it
+ * writes next, its end and its start (two loads and one compare a step). */
+typedef struct {unsigned short at,end,start;} CcLine;
+static inline __attribute__((always_inline)) float cc_line(int16_t *b,CcLine *l,float in)
+{unsigned q=l->at;const unsigned end=l->end;cc_wr(b,q,in);if(++q>=end)q=l->start;l->at=(unsigned short)q;return (float)b[q];}
+#define CC_LN(j,in) cc_line(b,ln+(j),(in))
 /* STD line step: one pointer t, written at (base - t), read at (base + D - t). */
 #define CC_LS(j,in) (cc_wr(b,(cc_bstd[j]-t)&CC_SM,(in)),(float)b[(rs[j]-t)&CC_SM])
 /* Orthogonal 4x4 Householder: y_i = x_i - 0.5 * sum (the original's 2 x_i - sum, halved). */
-#define CC_H4(a,y) do{float h_=0.5f*((a)[0]+(a)[1]+(a)[2]+(a)[3]);(y)[0]=(a)[0]-h_;(y)[1]=(a)[1]-h_;(y)[2]=(a)[2]-h_;(y)[3]=(a)[3]-h_;}while(0)
+#define CC_H4 do{float h_=0.5f*(a0+a1+a2+a3);c0=a0-h_;c1=a1-h_;c2=a2-h_;c3=a3-h_;}while(0)
 /* One network step in ring units (input in, line access LN): leaves wet and side, updates fb0..3 and pm. */
-#define CC_TANK(LN,in) do{float a[4],c[4];\
-    a[0]=LN(0,(in)+fb0);a[1]=LN(1,(in)+fb1);a[2]=LN(2,(in)+fb2);a[3]=LN(3,(in)+fb3);CC_H4(a,c);\
-    a[0]=LN(4,c[0]);a[1]=LN(5,c[1]);a[2]=LN(6,c[2]);a[3]=LN(7,c[3]);CC_H4(a,c);\
-    a[0]=LN(8,c[0]);a[1]=LN(9,c[1]);a[2]=LN(10,c[2]);a[3]=LN(11,c[3]);CC_H4(a,c);\
-    a[0]=LN(12,c[0]);a[1]=LN(13,c[1]);a[2]=LN(14,c[2]);a[3]=LN(15,c[3]);\
-    {float mm=0.75f*a[0]+0.25f*pm;pm=a[0];a[0]=mm;}   /* the original's mulch on M */\
-    {float h=0.5f*(a[0]+a[1]+a[2]+a[3]);\
-     fb0=CC_FB*(a[0]-h);fb1=CC_FB*(a[1]-h);fb2=CC_FB*(a[2]-h);fb3=CC_FB*(a[3]-h);wet=h+h;}\
-    side=(a[0]-a[1])+(a[2]-a[3]);}while(0)
+#define CC_TANK(LN,in) do{float a0,a1,a2,a3,c0,c1,c2,c3;\
+    a0=LN(0,(in)+fb0);a1=LN(1,(in)+fb1);a2=LN(2,(in)+fb2);a3=LN(3,(in)+fb3);CC_H4;\
+    a0=LN(4,c0);a1=LN(5,c1);a2=LN(6,c2);a3=LN(7,c3);CC_H4;\
+    a0=LN(8,c0);a1=LN(9,c1);a2=LN(10,c2);a3=LN(11,c3);CC_H4;\
+    a0=LN(12,c0);a1=LN(13,c1);a2=LN(14,c2);a3=LN(15,c3);\
+    {float mm=0.75f*a0+0.25f*pm;pm=a0;a0=mm;}   /* the original's mulch on M */\
+    {float h=0.5f*(a0+a1+a2+a3);\
+     fb0=CC_FB*(a0-h);fb1=CC_FB*(a1-h);fb2=CC_FB*(a2-h);fb3=CC_FB*(a3-h);wet=h+h;}\
+    side=(a0-a1)+(a2-a3);}while(0)
 
 FROST_HOT FROST_NOINLINE FROST_OVL(clearcoat) void frost_clearcoat_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
@@ -115,13 +117,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(clearcoat) void frost_clearcoat_block(void *s
             continue;
         }
         if((want!=s->sel || hq!=s->hq) && !s->fade)s->fade=(unsigned char)CC_FADE;
-        {const unsigned short *L=cc_len[s->sel];unsigned short pos[16];unsigned len[16],rs[16],j,fade=s->fade,t=s->t;
+        {const unsigned short *L=cc_len[s->sel];CcLine ln[16];unsigned rs[16],j,fade=s->fade,t=s->t;
          const unsigned run_hq=s->hq;
          float fb0=s->fb[0],fb1=s->fb[1],fb2=s->fb[2],fb3=s->fb[3],pm=s->pm;
          float s0=s->st[0],s1=s->st[1],s2=s->st[2],s3=s->st[3];
          FrostDelayRate rt=m->rate;float sh0=s->sh[0],sh1=s->sh[1],sh2=s->sh[2];
          float *sd=frost_side;unsigned sq=frost_side_pos;
-         if(run_hq){for(j=0;j<16u;++j){len[j]=(unsigned)L[j]+1u;pos[j]=s->pos[j];if(pos[j]>=len[j])pos[j]=0;}}
+         if(run_hq){for(j=0;j<16u;++j){unsigned at=s->pos[j];if(at>L[j])at=0;ln[j].start=cc_base[j];ln[j].at=(unsigned short)(cc_base[j]+at);ln[j].end=(unsigned short)(cc_base[j]+L[j]+1u);}}
          else{for(j=0;j<16u;++j){unsigned d=((unsigned)L[j]+1u)>>1;if(d<2u)d=2u;rs[j]=cc_bstd[j]+d;}}
          for(;i<n;){
             float xi=x[i],wet=0.0f,side=0.0f,g=1.0f;
@@ -150,7 +152,7 @@ FROST_HOT FROST_NOINLINE FROST_OVL(clearcoat) void frost_clearcoat_block(void *s
          s->fade=(unsigned char)fade;s->pm=pm;s->t=t;m->rate=rt;s->sh[0]=sh0;s->sh[1]=sh1;s->sh[2]=sh2;
          s->fb[0]=fb0;s->fb[1]=fb1;s->fb[2]=fb2;s->fb[3]=fb3;
          s->st[0]=s0;s->st[1]=s1;s->st[2]=s2;s->st[3]=s3;
-         if(run_hq)for(j=0;j<16u;++j)s->pos[j]=pos[j];}
+         if(run_hq)for(j=0;j<16u;++j)s->pos[j]=(unsigned short)(ln[j].at-cc_base[j]);}
     }
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(clearcoat) float frost_clearcoat_sample(FrostClearcoat *s,float x,const float *p)

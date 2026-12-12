@@ -31,7 +31,7 @@ def build_bank(output, header=None):
             values={p['name']:p['initial'] for p in params}
             if set(block['params'])-set(values):raise ValueError('unknown knob in '+row['name'])
             values.update(block['params'])
-            if type_id in (19,20) and values['E.LEVEL' if type_id==19 else 'MIX']>25:raise ValueError('reverb level exceeds 25')
+            if type_id in (19,20) and values['MIX']>25:raise ValueError('reverb level exceeds 25')
             record[offset:offset+4]=bytes([type_id,1,0,len(params)])
             for i,p in enumerate(params):
                 value=values[p['name']]

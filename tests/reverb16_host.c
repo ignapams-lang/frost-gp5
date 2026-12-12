@@ -83,7 +83,7 @@ API int rv16_block_sample(unsigned kind,unsigned mode,unsigned count)
         float x[16],y[16],z[16],params[16][4];unsigned n=1+(base%16);if(n>count-base)n=count-base;
         for(k=0;k<n;++k){rng=rng*1664525u+1013904223u;x[k]=((int)(rng>>16)-32768)*(1.0f/32768.0f);
             params[k][0]=p[0];params[k][1]=p[1];params[k][2]=p[2];params[k][3]=1.0f;
-            /* Every mode runs at half rate (ROOM..MOD 2026-12-01, SHIMMER 2026-12-09): the reference
+            /* Every mode runs at half rate (2026-12-01): the reference
              * is the same code fed one sample at a time (chunking independence). */
             y[k]=kind?frost_16_rv6_sample(&am,x[k],p):frost_reverb16_sample(&a,x[k],p);}
         if(kind)frost_16_rv6_block(&bm,x,z,n,p);else frost_reverb16_block(&b,x,z,n,(const float (*)[4])params);

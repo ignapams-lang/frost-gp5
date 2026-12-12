@@ -27,13 +27,13 @@ class LibraryPresetTests(unittest.TestCase):
         legacy=validate(data(['gain','gate','eq','overdrive','empty','empty'],version=1),self.folder)
         w=snapshot_words(legacy);self.assertEqual((len(w),w[0]),(WORDS,1))
         d=data(['ge7','rv6','ts','dd3','vb2','empty']);d['slots'][0]['parameters']={'6.4K':-7.5,'LEVEL':2.}
-        d['slots'][1]['parameters']={'MODE':4.};d['slots'][3]['parameters']={'FOOT':1.}
+        d['slots'][1]['parameters']={'MODE':3.};d['slots'][3]['parameters']={'FOOT':1.}
         p=validate(d,self.folder);w=snapshot_words(p);self.assertEqual((len(w),w[0]),(MAX_WORDS,2))
         f=lambda v:struct.unpack('<I',struct.pack('<f',v))[0]
         self.assertEqual(w[WORDS+3],f(-7.5));self.assertEqual(w[WORDS+4],f(2.)) # GE-7 params 6,7
-        self.assertEqual(w[L.PW_PARAMS+3*1],f(25.)) # RV-6 E.LEVEL default in the v1 region
+        self.assertEqual(w[L.PW_PARAMS+3*1],f(25.)) # RV-6 MIX default in the v1 region
         # Explicit older preset values remain valid despite subtler defaults.
-        d['slots'][1]['parameters']={'E.LEVEL':35.,'TIME':50.,'MODE':4.}
+        d['slots'][1]['parameters']={'MIX':35.,'TIME':50.,'MODE':3.}
         old=snapshot_words(validate(d,self.folder))
         self.assertEqual(old[L.PW_PARAMS+3:L.PW_PARAMS+6],[f(35.),f(50.),f(50.)])
         for bad in (data(['ts']+['empty']*5,version=1),):

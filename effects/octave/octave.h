@@ -19,4 +19,5 @@
 typedef struct { FrostModulation *ring; FrostPsInput in; FrostPsSplicer up,down; float sub_lp,up_hp; } FrostOctave;
 void frost_octave_reset(FrostOctave *s);
 float frost_octave_sample(FrostOctave *s,float x,const float *p);
+void frost_octave_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start);   /* settled block entry */
 #endif

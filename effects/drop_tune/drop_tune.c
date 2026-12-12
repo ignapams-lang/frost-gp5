@@ -32,14 +32,18 @@ void frost_drop_reset(FrostDropTune *s)
     frost_ps_zero(&s->in,sizeof *s-offsetof(FrostDropTune,in));
     s->head.d=s->head.d_old=FROST_DROP_MIN_DISTANCE;
 }
-FROST_HOT FROST_NOINLINE FROST_OVL(drop) float frost_drop_sample(FrostDropTune *s,float x,const float *p)
+FROST_HOT FROST_NOINLINE FROST_COLD FROST_OVL(drop) void frost_drop_block(void *state,const float *x,float *y,unsigned count,const float *p,const float *p_start)
 {
-    FrostPsHistory *h=(FrostPsHistory *)(void *)s->ring;unsigned k=(unsigned)(p[0]+0.5f);float y;
-    if(k>5u)k=5u;
+    FrostDropTune *s=(FrostDropTune *)state;FrostPsHistory *h=(FrostPsHistory *)(void *)s->ring;unsigned i,k=(unsigned)(p[0]+0.5f);const float mix=p[1]*0.01f;
+    (void)p_start;if(k>5u)k=5u;
     if(s->cfg.ratio!=drop_ratio[k])drop_config(&s->cfg,drop_ratio[k]);
-    if(drop_ps_input(&s->in,h,x,0u,FROST_DROP_HOLD) && s->head.d>FROST_DROP_MIN_DISTANCE+32.0f)
-        frost_ps_jump(&s->head,FROST_DROP_MIN_DISTANCE,48u);
-    y=drop_ps_splice(&s->head,h,&s->cfg,!h->hold);
-    return x+p[1]*0.01f*(y-x);
+    for(i=0;i<count;++i){
+        const float in=x[i];
+        if(drop_ps_input(&s->in,h,in,0u,FROST_DROP_HOLD) && s->head.d>FROST_DROP_MIN_DISTANCE+32.0f)
+            frost_ps_jump(&s->head,FROST_DROP_MIN_DISTANCE,48u);
+        y[i]=in+mix*(drop_ps_splice(&s->head,h,&s->cfg,!h->hold)-in);
+    }
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(drop) float frost_drop_sample(FrostDropTune *s,float x,const float *p)
+{float y;frost_drop_block(s,&x,&y,1u,p,0);return y;}
 #include "../../engine/overlay_far_off.h"

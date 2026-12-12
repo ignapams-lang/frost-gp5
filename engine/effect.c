@@ -369,6 +369,19 @@ FROST_XCODE float frost_x_clipper_sample(FrostEffectState *s,float x,const float
 #else
 FROST_XCODE float frost_x_clipper_sample(FrostEffectState *s,float x,const float *p){return frost_clipper_sample(&s->clipper,x,p);}
 #endif
+/* effects/linesel: what the OFF (or fading) selectors took out of the chain in this block. No
+ * history to reset (a route commit may come before the output stage has collected the block). */
+float frost_line_tap[FROST_SIDE_BLOCK] FROST_RAM_TAIL_APPEND;
+unsigned frost_line_used FROST_RAM_TAIL_APPEND;
+const float *frost_chain_dry FROST_RAM_TAIL_APPEND;
+FROST_XCODE_TAIL_APPEND void frost_x_linesel_reset(FrostEffectState *s);
+FROST_XCODE_TAIL_APPEND void frost_x_linesel_reset(FrostEffectState *s){(void)s;}
+FROST_XCODE_TAIL_APPEND float frost_x_linesel_sample(FrostEffectState *s,float x,const float *p);
+FROST_XCODE_TAIL_APPEND float frost_x_linesel_sample(FrostEffectState *s,float x,const float *p){(void)s;return frost_linesel_sample(x,p);}
+/* effects/rainsel: no state either; the block itself is frost_rainsel_process below. */
+FROST_XCODE_TAIL_APPEND float frost_x_rainsel_sample(FrostEffectState *s,float x,const float *p);
+FROST_XCODE_TAIL_APPEND float frost_x_rainsel_sample(FrostEffectState *s,float x,const float *p){(void)s;return frost_rainsel_sample(x,p);}
+#define frost_x_rainsel_reset frost_x_linesel_reset
 /* effects/doubler: its own overlay module; the ring is the modulation workspace (set like the modulators'). */
 FROST_XCODE void frost_x_doubler_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_doubler_reset(FrostEffectState *s){frost_doubler_reset(&s->doubler);}
@@ -572,7 +585,9 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_DUCKVERB,"DUCKVERB",0,FROST_LIB_DUCKVERB,0,frost_x_duckverb,sizeof(FrostDuckverb),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_CLEARCOAT,"CLEARCOAT",0,FROST_LIB_CLEARCOAT,0,frost_x_clearcoat,sizeof(FrostClearcoat),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_CLIPPER,"CLIPPER",0,FROST_LIB_CLIPPER,0,frost_x_clipper,sizeof(FrostClipper),0),
-    FROST_LIB_ENTRY(FROST_DOUBLER,"DOUBLER",0,FROST_LIB_DOUBLER,0,frost_x_doubler,sizeof(FrostDoubler),sizeof(FrostModulation))
+    FROST_LIB_ENTRY(FROST_DOUBLER,"DOUBLER",0,FROST_LIB_DOUBLER,0,frost_x_doubler,sizeof(FrostDoubler),sizeof(FrostModulation)),
+    FROST_LIB_ENTRY(FROST_LINESEL,"LINESEL",0,FROST_LIB_LINESEL,0,frost_x_linesel,0,0),
+    FROST_LIB_ENTRY(FROST_RAINSEL,"RAINSEL",0,FROST_LIB_RAINSEL,0,frost_x_rainsel,0,0)
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 { return type<FROST_EFFECTS?&frost_effects[type]:0; }
@@ -1047,6 +1062,62 @@ unsigned frost_ir_bypass;
 #define FROST_TAIL_STEP (1.0f/1024.0f)    /* 23 ms input fade */
 #define FROST_TAIL_BLOCK 64u
 unsigned frost_tail_process(FrostInstance *s,float *x,unsigned count);
+/* LINESEL while it is not fully ON. Every other block passes its input when off; this one passes
+ * silence on and puts its input in frost_line_tap. */
+unsigned frost_linesel_off(FrostInstance *s,float *x,unsigned count);
+FROST_XCODE_TAIL_APPEND FROST_NOINLINE unsigned frost_linesel_off(FrostInstance *s,float *x,unsigned count)
+{
+    unsigned n;float g=s->wet,target=s->wet_target,p[2],t;
+    if(count>FROST_SIDE_BLOCK)return FROST_TAIL_PASS;
+    if(!frost_line_used){for(n=0;n<FROST_SIDE_BLOCK;n+=4u){float *q=&frost_line_tap[n];q[0]=q[1]=q[2]=q[3]=0.0f;}frost_line_used=1u;}
+    p[0]=s->current[0];p[1]=s->current[1];
+    if(g==0.0f && target==0.0f && effect_smooth(p[1],s->target[1])==p[1]){   /* OFF, nothing moving */
+        const float out=p[1]*0.01f;
+        s->current[0]=s->target[0];   /* not heard while OFF */
+        for(n=0;n<count;++n){
+            t=frost_line_tap[n]+x[n]*out;frost_line_tap[n]=t;x[n]=0.0f;
+            if(!(t<=16.0f && t>=-16.0f)){frost_line_used=0;return n;}   /* a fault: nothing to collect */
+        }
+    }else for(n=0;n<count;++n){
+        if(g<target){g+=FROST_LINESEL_STEP;if(g>target)g=target;}
+        else if(g>target){g-=FROST_LINESEL_STEP;if(g<target)g=target;}
+        p[0]=effect_smooth(p[0],s->target[0]);p[1]=effect_smooth(p[1],s->target[1]);
+        t=frost_linesel_split(x[n],g,p,&frost_line_tap[n]);x[n]=t;
+        if(!(t<=16.0f && t>=-16.0f && frost_line_tap[n]<=16.0f && frost_line_tap[n]>=-16.0f)){frost_line_used=0;return n;}
+    }
+    s->current[1]=p[1];if(g!=0.0f || target!=0.0f)s->current[0]=p[0];
+    s->wet=g;s->current[FROST_PARAMETERS]=target;s->suspended=0;
+    return count;
+}
+/* RAINSEL, ON or OFF. */
+FROST_XCODE_TAIL_APPEND FROST_NOINLINE static unsigned frost_rainsel_process(FrostInstance *s,float *x,unsigned count)
+{
+    const float *in=frost_chain_dry;unsigned n;float g=s->wet,target=s->wet_target,p0=s->current[0],p1=s->current[1],dry,wet,y;
+    if(!in || count>FROST_SIDE_BLOCK)return FROST_TAIL_PASS;
+    if(g>=FROST_RAINSEL_ON)g=1.0f;
+    s->current[FROST_PARAMETERS]=target;s->suspended=0;
+    if(g==target && effect_smooth(p0,s->target[0])==p0 && effect_smooth(p1,s->target[1])==p1){   /* nothing moving */
+        dry=g!=0.0f?p0*0.01f:1.0f;wet=g!=0.0f?p1*0.01f:0.0f;
+        for(n=0;n<count;++n){y=in[n]*dry+x[n]*wet;x[n]=y;if(!(y<=16.0f && y>=-16.0f))return n;}
+        if(frost_side_used && wet!=1.0f)for(n=0;n<count;++n)frost_side[n]*=wet;
+        if(frost_line_used && wet!=1.0f)for(n=0;n<count;++n)frost_line_tap[n]*=wet;
+    }else for(n=0;n<count;++n){
+        if(g<target){g+=FROST_RAINSEL_STEP;if(g>target)g=target;}
+        else if(g>target){g-=FROST_RAINSEL_STEP;if(g<target)g=target;}
+        p0=effect_smooth(p0,s->target[0]);p1=effect_smooth(p1,s->target[1]);
+        dry=1.0f-g+g*p0*0.01f;wet=g*p1*0.01f;
+        y=in[n]*dry+x[n]*wet;x[n]=y;
+        if(!(y<=16.0f && y>=-16.0f))return n;
+        if(frost_side_used)frost_side[n]*=wet;
+        if(frost_line_used)frost_line_tap[n]*=wet;
+    }
+    s->current[0]=p0;s->current[1]=p1;s->wet=g==1.0f?FROST_RAINSEL_ON:g;
+    return count;
+}
+/* The two selectors: one call from frost_tail_process. */
+unsigned frost_selector_process(FrostInstance *s,float *x,unsigned count);
+FROST_XCODE_TAIL_APPEND FROST_NOINLINE unsigned frost_selector_process(FrostInstance *s,float *x,unsigned count)
+{return s->type==FROST_LINESEL?frost_linesel_off(s,x,count):frost_rainsel_process(s,x,count);}
 /* 1 when this block's TAIL switch is ON. */
 FROST_AUDIO_RAM static unsigned frost_tail_on(const FrostInstance *s,const FrostEffect *d)
 {
@@ -1068,12 +1139,30 @@ FROST_XCODE static unsigned frost_tail_rest(FrostInstance *s,const FrostEffect *
     d->reset(&s->state);(void)d->sample(&s->state,0.0f,s->current);
     s->wet=0.0f;s->suspended=FROST_TAIL_REST;return count;
 }
+/* The end of a ringing block: rest after half a second of silence. Dsp-data flash tail (once a block): its
+ * room in LARGE went to the LINESEL case of frost_tail_process. */
+unsigned frost_tail_quiet(FrostInstance *s,unsigned count,unsigned quiet,float peak);
+FROST_XCODE_TAIL_APPEND FROST_NOINLINE unsigned frost_tail_quiet(FrostInstance *s,unsigned count,unsigned quiet,float peak)
+{
+    if(s->wet_target!=0.0f || s->wet!=0.0f){s->suspended=0;return count;}
+    if(peak<FROST_TAIL_FLOOR){if(++quiet>=FROST_TAIL_QUIET_BLOCKS)return frost_tail_rest(s,frost_effect_find(s->type),count);}
+    else quiet=0;
+    s->suspended=quiet?FROST_TAIL_QUIET+quiet:0u;
+    return count;
+}
 FROST_AUDIO_RAM unsigned frost_tail_process(FrostInstance *s,float *x,unsigned count)
 {
     const FrostEffect *d;float g,target,peak=0.0f,in[FROST_TAIL_BLOCK],u[FROST_TAIL_BLOCK];unsigned n,r,quiet;
+    if(s->type-FROST_LINESEL<=FROST_RAINSEL-FROST_LINESEL)return FROST_FAR(frost_selector_process)(s,x,count);
     if(!frost_type_is_delay(s->type) && !frost_type_is_reverb(s->type))return FROST_TAIL_PASS;
     d=frost_effect_find(s->type);target=s->wet_target;
-    if(!d || count>FROST_TAIL_BLOCK)return FROST_TAIL_PASS;
+    if(!d || count>FROST_TAIL_BLOCK){   /* never in a normal chain */
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+        /* Keeps this function at its 0x254 bytes: later LARGE code must not move (frost_instance_process). */
+        __asm__ volatile(".rept 35\n\tnop\n\t.endr");
+#endif
+        return FROST_TAIL_PASS;
+    }
     if(!frost_tail_on(s,d)){
         if(target!=0.0f){if(s->suspended)s->suspended=0;return FROST_TAIL_PASS;}   /* on again: fresh state, wet ramps up */
         if(s->suspended==FROST_TAIL_REST)return count;
@@ -1093,11 +1182,7 @@ FROST_AUDIO_RAM unsigned frost_tail_process(FrostInstance *s,float *x,unsigned c
     s->wet=g;s->wet_target=target;
     for(n=0;n<r;++n){float w=u[n]-in[n];x[n]+=w;if(w<0.0f)w=-w;if(w>peak)peak=w;}
     if(r<count){s->suspended=0;return r;}
-    if(target!=0.0f || g!=0.0f){s->suspended=0;return count;}
-    if(peak<FROST_TAIL_FLOOR){if(++quiet>=FROST_TAIL_QUIET_BLOCKS)return frost_tail_rest(s,d,count);}
-    else quiet=0;
-    s->suspended=quiet?FROST_TAIL_QUIET+quiet:0u;
-    return count;
+    return frost_tail_quiet(s,count,quiet,peak);   /* its linker veneer takes the place of one fw_process no longer needs */
 }
 FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstance *s,float *x,unsigned count)
 {

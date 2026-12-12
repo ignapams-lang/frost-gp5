@@ -38,6 +38,14 @@ listening volume. Computer playback is mixed into the pedal outputs after
 the effects; it does not feed back into the recording. Leave headroom in
 patches: recording clips above digital full scale even with a low volume knob.
 
+To record a clean guitar together with your sound, set **GLOBAL SETTINGS → AUDIO →
+REC** to **WET+DRY**: the left channel carries the finished effects in mono and the
+right channel the dry guitar as it enters the pedal, before INPUT and the effects, in
+time with each other. Record the GP-5 as a stereo track and split it, or make one mono
+track for each input, then re-amp or mix the dry one. What you hear from the pedal does
+not change. Set it back to **STEREO** (default) for a normal recording and for the
+website's Looper, which would otherwise loop the dry guitar on one side.
+
 Bluetooth advertises as **Frost** with the BLE MIDI service. Connect through
 a BLE MIDI client; normal Bluetooth audio pairing is not the MIDI connection.
 Use the same CC/program-change mappings as USB. Firmware updates remain USB-only.
@@ -230,10 +238,10 @@ The pedal also estimates the processing load of a chain before it plays, from
 costs measured for each effect while playing guitar. A chain estimated above
 about 83% of the DSP is refused with **DSP LIMIT**, so it does not overload,
 crackle or mute. The rest is kept for the work around the effects and for
-knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are OCTAVE (about 52% on its own), NAM
+knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are OCTAVE (about 43% on its own), NAM
 capture (about 28% at ENHANCED), the UK-800, CALI and BROWN heads (about 29%) and the
 reverbs (REVERB about 24% in STD or 40% in HQ, SPRING 24%). SPACE depends on its MODE: ROOM and HALL
-about 15%, PLATE 19%, MOD 25% and SHIMMER 33%. Changing SPACE to a costlier
+about 15%, PLATE 19% and MOD 25%. Changing SPACE to a costlier
 MODE on a full chain is refused with DSP LIMIT and the old mode keeps
 playing. NAM's QUALITY and REVERB's QUALITY work the same way: STANDARD
 costs about 15%, REVERB STD (the default) about 24% against HQ's 40%,
@@ -269,7 +277,7 @@ plain reverb stays the body, with a soft halo of the octave on top), **MIX** the
 the guitar and the reverb (100 = reverb only), **TONE** how bright the tail stays (lower keeps the rising octaves
 soft), **SIZE** the size of the room. It uses the delay memory, so it cannot
 share a chain with DIGI, BBD, DELAY, TAPE or PING; it costs about 1.5 times
-TAPE's DSP (under half of SPACE in SHIMMER mode). It starts about 23 ms after you switch it on (it clears its memory first). The octave
+TAPE's DSP. It starts about 23 ms after you switch it on (it clears its memory first). The octave
 runs at twice the tank's rate, so the shimmer reaches up to 9 kHz (TONE sets how high).
 With OUTPUT MODE on STEREO the two halves of the tank and the octave's two grains are
 spread left and right; left plus right is exactly the mono sound, so a mono amp loses
@@ -759,6 +767,7 @@ and exits.
 | AUDIO | **CAB OVR** (cab override) | OFF (default), ON | ON bypasses IR blocks globally without changing presets |
 | AUDIO → GLOBAL EQ | **BASS**, **MIDDLE**, **TREBLE** | -12 to +12 dB, default +0 dB | Three-band output EQ; 0 dB is flat |
 | AUDIO | **MONITOR** (direct monitoring) | ON (default), OFF | ON (default) mixes the chain with USB playback; OFF hears USB playback alone. Recording is unchanged; without USB playback, direct sound remains audible |
+| AUDIO | **REC** (USB recording) | STEREO (default), WET+DRY | What the computer records. STEREO: the pedal's output (in BALANCED, the mono signal on both channels). WET+DRY: left the effects in mono, right the dry guitar before INPUT and the effects |
 | DISPLAY | **HOME** | CHAIN (default), STOMP | The home screen |
 | DISPLAY | **LIST** | PRESETS (default), SETLIST | What the LIST screen before block 1 shows: the preset card or the song card. With SETLIST the pedal starts on the song card |
 | DISPLAY | **CHAIN** (signal chain size) | SMALL, MEDIUM (default), LARGE | Size of the CHAIN home screen. SMALL: every block in a 3×3 grid. MEDIUM (default): the 2×3 grid; with more than six blocks, turning PARA past the last block shows the next page (dots at the bottom right). LARGE: the selected block large in the centre with its category, its neighbours either side and a dot per block below. PARA and the footswitch work the same in all three |

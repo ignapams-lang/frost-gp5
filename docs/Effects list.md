@@ -76,13 +76,11 @@ The reverbs cut the lowest bass from the reverb sound only (your dry guitar is
 untouched), so the tail stays clear. SPRING has a short tank (about 1.8 s);
 DWELL drives the tank rather than lengthening it.
 
-SPACE has five MODEs: ROOM, HALL, PLATE, MOD and SHIMMER. SHIMMER is a long hall
-(about 2 to 10 seconds with TIME) voiced like the SHIMMER pedal: the octave
-climbs from inside the reverb as the sound sustains, rather than sitting in
-front of it as a pitch-shifted copy, and stops around the second octave; TIME
-also sets how much octave climbs and TONE the brightness. The modes cost
-different amounts of DSP (ROOM and HALL least, MOD and SHIMMER most), so a
-heavy chain may refuse a costlier mode with DSP LIMIT.
+SPACE has four MODEs: ROOM, HALL, PLATE and MOD. They cost different amounts of
+DSP (ROOM and HALL least, MOD most), so a heavy chain may refuse a costlier mode
+with DSP LIMIT. Its old SHIMMER mode is gone: the SHIMMER pedal does that sound.
+A preset saved with it loads as HALL. MIX sets how much reverb is added; your dry
+guitar stays at full level, as with SPRING.
 
 A MODE change or chain reconfiguration restarts SPACE's reverb history,
 including with TAIL ON.
@@ -90,7 +88,7 @@ including with TAIL ON.
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
 | REVERB | Mono Reverb | DECAY, TONE, MIX, QUALITY (STD: lighter DSP, slightly darker tail / HQ: full rate) | — |
-| SPACE | Space Reverb 5 Modes | E.LEVEL, TONE, TIME, MODE, TAIL | Boss RV-6 |
+| SPACE | Space Reverb 4 Modes | MIX, TONE, TIME, MODE, TAIL | Boss RV-6 |
 | SPRING | Tube Spring Reverb | DWELL, MIX, TONE, TAIL | Fender 6G15 reverb unit |
 | SHIMMER | Shimmer Reverb: a dense reverb whose tail climbs an octave each time round and blooms into a high pad (SHIMMER sets how much octave, 0 = a plain reverb); uses the delay memory, so it cannot share a chain with a delay; about 1.5 TAPEs of DSP (QUALITY HQ: a steadier, cleaner octave, about the same DSP) | DECAY, SHIMMER, MIX, TONE, SIZE, TAIL, QUALITY (STD / HQ) | — |
 | FREEZE | Freeze Pad: HOLD ON freezes 186 ms of the guitar and plays it as a smooth, sustained pad (random grains, a diffused and gently moving cloud, TONE low-pass, wider in stereo) while you keep playing over it at full level; RISE and FALL fade the pad in and out; STACK layers each new freeze on the one still sounding; uses the delay memory, so it cannot share a chain with a delay or SHIMMER | HOLD (OFF / ON), RISE, FALL, TONE, LEVEL, FOOT (BYPASS / LATCH / MOMENT), STACK (OFF / ON) | — |
@@ -145,6 +143,8 @@ including with TAIL ON.
 | HPF | High Pass Filter | FREQ, Q, SLOPE | — |
 | LPF | Low Pass Filter | FREQ, Q, SLOPE | — |
 | ACOUST | Acoustic Simulator | BODY, TOP, MODE, MIX, LEVEL | Boss AC-3 |
+| LINESEL | Line Selector: a switch for everything after it. ON the signal goes on to the next blocks; OFF it goes straight to the output and the blocks after it get silence, so delays and reverbs there ring out. FX LEVEL the level into the next blocks, OUT LEVEL the level straight to the output (100 = unity) | FX LEVEL, OUT LEVEL | Zoom MS-50G LineSel |
+| RAINSEL | Rain Selector: a switch and a blend for everything before it. ON mixes the clean guitar (DRY) with what the blocks before it made (WET); OFF plays only the clean guitar. 100 = unity | DRY, WET | RainSel, the community's variation of the Zoom LineSel |
 
 ## Amp / Capture
 
@@ -213,6 +213,18 @@ cached coefficients before processing the new model.
 - **ACOUST:** choose STANDARD, JUMBO, PIEZO or ENHANCE, then adjust BODY,
   TOP and MIX. For a starting acoustic-like sound, bypass electric amp/cab
   blocks and add only a little compression and reverb.
+- **LINESEL:** place it before the blocks you want to switch together and
+  use its footswitch or a CTL group: one press takes the rest of the chain in
+  or out. It also skips an amp or cabinet placed after it, so for a delay and
+  reverb send put it after the cab. It does not save DSP: the blocks after it
+  keep running so their tails can ring out. With OUTPUT MODE STEREO, put
+  stereo effects after it; one before it plays in mono.
+- **RAINSEL:** place it after the blocks you want to switch or blend together.
+  ON is a parallel mix of the clean guitar and those blocks, for example for a
+  clean blend with a fuzz on bass. The clean guitar is the sound where the chain
+  begins, so OFF also skips an amp or cabinet placed before it: for an effects
+  blend, put the amp and cab after it. It does not save DSP, and stereo effects
+  before it keep their width.
 - **DROP:** choose the tuning shift and mix. Each pick attack plays about
   1.5 ms after you hit the string; held notes then lag by up to about one
   period of the lowest note (up to about 25 ms for a low chord). Very dense or

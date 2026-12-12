@@ -111,7 +111,7 @@ class PresetClientTests(unittest.TestCase):
         budget=c.ge_load_default()
         self.assertLessEqual(est([30,45,3,20]),budget)
         self.assertGreater(est([33,28,13,45]),budget)
-        self.assertGreater(est([33,28,13,45])/278494,1.1)
+        self.assertGreater(est([33,28,13,45])/278494,1.0)                                 # OCTAVE 145,500 -> 119,400 (2026-12-11)
         for row in json.loads((ROOT/'presets/factory.json').read_text())['presets']:
             self.assertLessEqual(est([b['type'] for b in row['chain']]),budget,row['name'])
             self.assertLessEqual(est_modes(row['chain']),budget,row['name'])          # beta.10: SPACE costed by its MODE
@@ -145,8 +145,6 @@ class PresetClientTests(unittest.TestCase):
         self.assertEqual(swap(7,42)-swap(7,17),28200-20100)
         self.assertLessEqual(swap(3,31),budget)                                           # EQ-7 block entry (222.0k measured)
         self.assertLessEqual(swap(8,19,2),budget)                                         # PLATE fits
-        # SHIMMER was refused here (251.8k); 2026-12-09 half-rate SHIMMER (56,000, pedal-measured 39.1k slot) fits (221.3k).
-        self.assertEqual(swap(8,19,4),221300);self.assertLessEqual(swap(8,19,4),budget)
     def test_space_mode_edit_is_refused_when_the_chain_would_not_fit(self):
         """beta.10: SPACE MODE costs 61-106k cycles (measured while playing). On a
         full chain a costlier MODE is refused with the DSP LIMIT popup and the
@@ -155,9 +153,9 @@ class PresetClientTests(unittest.TestCase):
         try:
             c.ge_load_budget(10**9)
             for slot,t in enumerate((57,49,3,17,19)):self.assertEqual(c.ge_type_change(slot,t),1);self.settle()
-            c.ge_load_budget(c.ge_load_chain()+5000)           # MODE 1 (default) fits, SHIMMER does not
+            c.ge_load_budget(c.ge_load_chain()+5000)           # MODE 1 (default) fits, MOD does not
             self.assertEqual(c.ge_value(4,3),1)
-            self.assertEqual(c.ge_queue(4,3,4),1);self.settle()
+            self.assertEqual(c.ge_queue(4,3,3),1);self.settle()
             self.assertEqual(c.ge_error(),5);self.assertEqual(c.ge_message(),b'DSP LIMIT');self.assertEqual(c.ge_value(4,3),1)
             self.draw();self.assertEqual(c.ge_popup(),2)
             self.assertEqual(c.ge_queue(4,3,0),1);self.settle();self.assertEqual(c.ge_value(4,3),0)   # ROOM: cheaper, accepted

@@ -43,18 +43,24 @@ typedef struct { int16_t pcm[FROST_PS_N]; int16_t dec[FROST_PS_ND]; uint32_t pos
 #define FROST_PS_INLINE static inline __attribute__((always_inline))
 
 /* ---- arithmetic helpers (no library calls) ---- */
-FROST_PS_INLINE float frost_ps_rsqrt(float x)
+FROST_PS_INLINE float frost_ps_rsqrt_pos(float x)   /* x well above 0 */
 {
     union { float f; uint32_t u; } v;float y;
-    if(!(x>1e-30f))return 0.0f;
     v.f=x;v.u=0x5f3759dfu-(v.u>>1);y=v.f;
     y=y*(1.5f-0.5f*x*y*y);y=y*(1.5f-0.5f*x*y*y);return y;
 }
+FROST_PS_INLINE float frost_ps_rsqrt(float x){return x>1e-30f?frost_ps_rsqrt_pos(x):0.0f;}
 FROST_PS_INLINE int16_t frost_ps_q(float v)
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+/* The same value: round away from zero, then clamp as an integer (the M4's conversion saturates). */
+{int32_t q;v*=FROST_PS_SCALE;q=(int32_t)(v>=0.0f?v+0.5f:v-0.5f);__asm__("ssat %0, #16, %0":"+r"(q));return (int16_t)(q==-32768?-32767:q);}
+#else
 {v*=FROST_PS_SCALE;v=v>32767.0f?32767.0f:v<-32767.0f?-32767.0f:v;return (int16_t)(v>=0.0f?v+0.5f:v-0.5f);}
+#endif
 /* int64 -> float without a library call (overlay modules may not call out). */
+FROST_PS_INLINE float frost_ps_u2f(uint64_t u){return (float)(uint32_t)(u>>32)*4294967296.0f+(float)(uint32_t)u;}
 FROST_PS_INLINE float frost_ps_l2f(int64_t x)
-{uint64_t u=x<0?(uint64_t)0-(uint64_t)x:(uint64_t)x;float f=(float)(uint32_t)(u>>32)*4294967296.0f+(float)(uint32_t)u;return x<0?-f:f;}
+{float f=frost_ps_u2f(x<0?(uint64_t)0-(uint64_t)x:(uint64_t)x);return x<0?-f:f;}
 /* Zero n bytes (a multiple of 4) with one small loop: reset functions run
  * from DSP code flash, which is full, so they stay compact. */
 FROST_PS_INLINE void frost_ps_zero(void *p,unsigned n){uint32_t *w=(uint32_t *)p;for(;n>=4u;n-=4u)*w++=0u;}

@@ -170,9 +170,9 @@ matching the number of choices:
 | 5 | **0**, **32**, **64**, **95**, **127** |
 | 6 | **0**, **25**, **51**, **76**, **102**, **127** |
 
-Example: SPACE MODE choices are ROOM, HALL, PLATE, MOD, SHIMMER.
-PLATE is the third of five choices → **MIDI value 64**.
-With SPACE in block 6, MODE is control 4 → **CC 75, value 64**.
+Example: SPACE MODE choices are ROOM, HALL, PLATE, MOD.
+PLATE is the third of four choices → **MIDI value 85**.
+With SPACE in block 6, MODE is control 4 → **CC 75, value 85**.
 For COMP+ PICKUP, **0 = SINGLE**, **127 = HUMBKR**.
 
 ### Time, frequency and other ranges
@@ -386,7 +386,7 @@ the processed sound. Input gain, global output EQ, master output controls and sa
 apply. It is software bypass, consumes the chain's normal DSP budget, and does
 not recover a DSP overload or numeric fault (the pedal resumes after a single numeric fault by itself; see the User Guide troubleshooting table). Global bypass is volatile and
 remains active across patch changes until turned off or the pedal restarts.
-The controller-to-DSP global settings word behind it is bit 0 = STEREO output, bit 1 = global bypass (CC 90), bit 2 = BALANCED output (mono chain, right output inverted; chosen in GLOBAL SETTINGS → AUDIO → OUTPUT MODE, not by MIDI).
+The controller-to-DSP global settings word behind it is bit 0 = STEREO output, bit 1 = global bypass (CC 90), bit 2 = BALANCED output (mono chain, right output inverted; chosen in GLOBAL SETTINGS → AUDIO → OUTPUT MODE, not by MIDI), bit 3 = USB recording WET+DRY (AUDIO → REC, not by MIDI).
 
 ## Preset recall, busy operations and saving
 
@@ -565,7 +565,7 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
-| SPACE | **1 E.LEVEL** (0–100); **2 TONE** (0–100); **3 TIME** (0–100); **4 MODE** (ROOM / HALL / PLATE / MOD / SHIMMER); **5 TAIL** (OFF / ON) |
+| SPACE | **1 MIX** (0–100); **2 TONE** (0–100); **3 TIME** (0–100); **4 MODE** (ROOM / HALL / PLATE / MOD); **5 TAIL** (OFF / ON) |
 | SPRING | **1 DWELL** (0–100); **2 MIX** (0–100); **3 TONE** (0–100); **4 TAIL** (OFF / ON) |
 | REVERB | **1 DECAY** (0–100); **2 TONE** (0–100); **3 MIX** (0–100); **4 QUALITY** (STD / HQ) |
 | FREEZE | **1 HOLD** (OFF / ON); **2 RISE** (0–100); **3 FALL** (0–100); **4 TONE** (0–100); **5 LEVEL** (0–100); **6 FOOT** (BYPASS / LATCH / MOMENT); **7 STACK** (OFF / ON) |
@@ -620,6 +620,8 @@ For example, COMP+ **2 LEVEL** means use the **Control 2** column.
 | HPF | **1 FREQ** (20–18000 hz); **2 Q** (0.5–2); **3 SLOPE** (12 DB / 24 DB) |
 | LPF | **1 FREQ** (20–18000 hz); **2 Q** (0.5–2); **3 SLOPE** (12 DB / 24 DB) |
 | ACOUST | **1 BODY** (0–100); **2 TOP** (0–100); **3 MODE** (STANDARD / JUMBO / PIEZO / ENHANCE); **4 MIX** (0–100); **5 LEVEL** (0–100) |
+| LINESEL | **1 FX LEVEL** (0–150); **2 OUT LEVEL** (0–150) |
+| RAINSEL | **1 DRY** (0–150); **2 WET** (0–150) |
 
 ### Amp / Capture
 

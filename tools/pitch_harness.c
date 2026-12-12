@@ -2,8 +2,8 @@
  *
  * Built once per source tree by tools/pitch_harness.py: the working tree and
  * a Git export (e.g. HEAD) of the previous algorithms. It runs the REAL
- * firmware kernels (DROP, OCTAVE, SPACE/SHIMMER) exactly as the engine calls
- * them (per sample for the overlay kernels, 64-sample blocks for RV-6) and
+ * firmware kernels (DROP, OCTAVE) exactly as the engine calls
+ * them (per sample) and
  * provides deterministic test signals with a known ideal pitch-shifted
  * reference plus the quality metrics, so old and new algorithms are compared
  * on identical input. Host arithmetic only: ARM cycle counts come from the
@@ -20,44 +20,23 @@
 #define PH_FS 44100.0
 
 /* ---------------- kernels ------------------------------------------------ */
-enum { PH_DROP=0, PH_OCTAVE=1, PH_SHIMMER=2, PH_SHIFTER=3, PH_KERNELS };
+enum { PH_DROP=0, PH_OCTAVE=1, PH_KERNELS };
 static FrostModulation ph_ring;
 static FrostDropTune ph_drop;
 static FrostOctave ph_octave;
-static FrostReverb16 ph_rv_ws;
-static FrostReverbModel16 ph_rv;
 API unsigned ph_kernels(void){return PH_KERNELS;}
 API unsigned ph_state_bytes(unsigned k)
-{return k==PH_DROP?(unsigned)sizeof(FrostDropTune):k==PH_OCTAVE?(unsigned)sizeof(FrostOctave):(unsigned)sizeof(FrostReverbModel16);}
+{return k==PH_DROP?(unsigned)sizeof(FrostDropTune):(unsigned)sizeof(FrostOctave);}
 API unsigned ph_workspace_bytes(unsigned k)
-{return k==PH_SHIMMER?(unsigned)sizeof(FrostReverb16):(unsigned)sizeof(FrostModulation);}
+{(void)k;return (unsigned)sizeof(FrostModulation);}
 API unsigned ph_slot_union_bytes(void){return (unsigned)sizeof(FrostEffectState);}
 /* Reset the kernel and process n samples with constant parameters p[0..3]. */
 API int ph_process(unsigned k,const float *x,float *y,unsigned n,const float *p)
 {
-    unsigned i,b;
+    unsigned i;
     memset(&ph_ring,0x5a,sizeof ph_ring);   /* garbage: the reset must define every byte it reads */
     if(k==PH_DROP){ph_drop.ring=&ph_ring;frost_drop_reset(&ph_drop);for(i=0;i<n;++i)y[i]=frost_drop_sample(&ph_drop,x[i],p);return 1;}
     if(k==PH_OCTAVE){memset(&ph_ring,0,sizeof ph_ring);ph_octave.ring=&ph_ring;frost_octave_reset(&ph_octave);for(i=0;i<n;++i)y[i]=frost_octave_sample(&ph_octave,x[i],p);return 1;}
-    if(k==PH_SHIMMER){
-        memset(&ph_rv_ws,0,sizeof ph_rv_ws);ph_rv.ws=&ph_rv_ws;frost_16_rv6_reset(&ph_rv);
-        for(i=0;i<n;i+=b){b=n-i<64u?n-i:64u;frost_16_rv6_block(&ph_rv,x+i,y+i,b,p);}
-        return 1;
-    }
-    if(k==PH_SHIFTER){
-        /* SHIMMER's octave shifter alone (open loop): the RV-6 pitch line
-         * (R16_SHIM_GRAIN samples, same storage) and the same grain read as the
-         * reverb uses, without the tank (here at the full rate; the reverb runs it
-         * at 22,050 Hz). */
-        static int16_t line[R16_SHIM_GRAIN];static float err,held;unsigned pos=0;
-        memset(line,0,sizeof line);err=held=0.0f;
-        for(i=0;i<n;++i){
-            if(pos&1u)line[pos>>1]=frost_reverb16_quantize_fast(frost_rail(0.5f*(held+x[i]),8.0f),4096.0f,&err);else held=x[i];
-            y[i]=r16_shim_grains(line,pos);
-            if(++pos==2u*R16_SHIM_GRAIN)pos=0;
-        }
-        return 1;
-    }
     return 0;
 }
 
