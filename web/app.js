@@ -1,29 +1,30 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.14.1';
-import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.14.1';
-import { convertIr, readWav, irWav } from './ir.js?v=1.14.1';
-import { LiveView, loadCatalog, formatValue } from './live.js?v=1.14.1';
-import { chainColor } from './color.js?v=1.14.1';
-import { niceName, gearKind } from './gear.js?v=1.14.1';
-import { initFirmware, isBusy } from './firmware.js?v=1.14.1';
-import { SetlistView } from './setlist_view.js?v=1.14.1';
-import { SetlistStore } from './setlist.js?v=1.14.1';
-import { simulatedPedal } from './sim.js?v=1.14.1';
-import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.14.1';
-import { storedValuesToHuman } from './stored_units.js?v=1.14.1';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.1';
-import { startI18n, keepName, translate } from './i18n.js?v=1.14.1';
-import { startSkins } from './skin.js?v=1.14.1';
-import { startPoster } from './poster.js?v=1.14.1';
-import { ControllerView } from './controller_view.js?v=1.14.1';
-import { LooperView } from './looper_view.js?v=1.14.1';
-import { TunerView } from './tuner_view.js?v=1.14.1';
-import { MetronomeView } from './metronome_view.js?v=1.14.1';
-import { detectFrost } from './onboarding.js?v=1.14.1';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.14.1';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.14.2';
+import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.14.2';
+import { convertIr, readWav, irWav } from './ir.js?v=1.14.2';
+import { LiveView, loadCatalog, formatValue } from './live.js?v=1.14.2';
+import { chainColor } from './color.js?v=1.14.2';
+import { niceName, gearKind } from './gear.js?v=1.14.2';
+import { initFirmware, isBusy } from './firmware.js?v=1.14.2';
+import { SetlistView } from './setlist_view.js?v=1.14.2';
+import { SetlistStore } from './setlist.js?v=1.14.2';
+import { simulatedPedal } from './sim.js?v=1.14.2';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.14.2';
+import { storedValuesToHuman } from './stored_units.js?v=1.14.2';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.14.2';
+import { startI18n, keepName, translate } from './i18n.js?v=1.14.2';
+import { startSkins } from './skin.js?v=1.14.2';
+import { startPoster } from './poster.js?v=1.14.2';
+import { ControllerView } from './controller_view.js?v=1.14.2';
+import { LooperView } from './looper_view.js?v=1.14.2';
+import { TunerPedal } from './tuner_view.js?v=1.14.2';
+import { MetronomeView } from './metronome_view.js?v=1.14.2';
+import { tempo, attachPedalTapSender } from './tempo.js?v=1.14.2';
+import { detectFrost } from './onboarding.js?v=1.14.2';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.14.2';
 
-export const VERSION = '1.14.1';
+export const VERSION = '1.14.2';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -114,8 +115,8 @@ function ask(title, text, ok = 'OK', { danger = false, input = null, selects = n
 }
 
 // ---------- navigation ----------
-const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', tuner: 'TUNER', metronome: 'METRONOME', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
-let tunerView = null;   // the standalone Tuner page (built below, once its element is in reach of show())
+const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setlists: 'SETLISTS', controller: 'CONTROLLER', looper: 'LOOPER', metronome: 'METRONOME', firmware: 'FIRMWARE', about: 'ABOUT & CREDITS' };
+let tunerPedal = null;   // the tuner pedal of the Editor's board (made below, before the board)
 let libraryKind = 'amps';
 function show(view, focus = false) {
   const route = libraryRoute(view); view = route.view;
@@ -129,7 +130,7 @@ function show(view, focus = false) {
     endCompare(true);
   }
   if (route.kind) libraryKind = route.kind;
-  if (view !== 'tuner') tunerView?.stop();   // the tuner listens only while its page is shown (the Looper keeps playing elsewhere)
+  if (view !== 'live') tunerPedal?.stop();   // the tuner listens only while the Editor is shown (the Looper keeps playing elsewhere)
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'view-' + view;
   for (const a of document.querySelectorAll('[data-view]')) { const on = a.dataset.view === view; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   for (const kind of ['amps', 'cabs']) {
@@ -144,7 +145,12 @@ addEventListener('hashchange', () => { show(location.hash.slice(1), true); scrol
 show(location.hash.slice(1));
 
 // ---------- connection ----------
+tunerPedal = new TunerPedal({ toast: (text, kind) => toast(text, kind), changed: () => { paintTuner(); live.redraw(); } });
+const paintTuner = () => $('tuner-toggle').setAttribute('aria-pressed', String(tunerPedal.shown));
+$('tuner-toggle').onclick = () => tunerPedal.toggle();
+paintTuner();
 const live = new LiveView($('chain-strip'), $('inspector'), {
+  tuner: tunerPedal,
   models: () => state.models,
   cabs: () => state.cabs,
   addFile: (kind, slot) => openImport(kind, slot),
@@ -203,8 +209,13 @@ const looper = new LooperView($('looper'), {
   controllerReady: () => !!controller?.records,
   feet: () => controller?.feet() || null,
 });
-tunerView = new TunerView($('tuner'), { toast: (text, kind) => toast(text, kind) });
 const metronome = new MetronomeView($('metronome'), { toast: (text, kind) => toast(text, kind) });
+// The one global tempo, tapped to the pedal when the "Send to pedal" option is on: on the pedal's own
+// already-open MIDI output (the same one the editor and controller use, never a second connection), and
+// only while a real pedal is connected -- in the demo (or with nothing connected) getOutput() is null and
+// nothing is sent. attachPedalTapSender debounces each change ~400 ms and sends two CC 85 taps spaced
+// exactly 60000/BPM ms; see web/tempo.js.
+attachPedalTapSender(tempo, () => state.mode === 'frost' ? state.pedal?.out : null);
 controller = new ControllerView($('controller'), {
   loop: { mode: () => looper.mode, running: () => looper.running, toggle: () => looper.toggleMode(), press: sw => looper.press(sw), release: sw => looper.release(sw), foot: (sw, down) => looper.foot(sw, down) },
   presets: () => state.presets,
@@ -507,7 +518,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
  *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
 function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
   const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.14.1', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./convert_worker.js?v=1.14.2', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
   return new Promise((resolve, reject) => {
     const end = (err, value) => {

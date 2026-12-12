@@ -3,9 +3,9 @@
 // enclosure in the category's colour, always the same knob, white labels, a small red LED, a pictogram in the middle
 // (color_icons.js) and the name at the bottom left. live.js lays the working controls over them (colorKit, cabKit).
 // Units are millimetres: an enclosure is 48, 66 or 99 mm wide and 117.5 mm tall.
-import { ICONS } from './color_icons.js?v=1.14.1';
+import { ICONS } from './color_icons.js?v=1.14.2';
 
-const V = '1.14.1', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
+const V = '1.14.2', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
 // IMGV: the pictures' own version (bump it when an enclosure or knob is repainted, so a browser that cached the old ones fetches them again)
 const IMGV = `${V}-2`, pic = n => `gear/color/${n}.webp?v=${IMGV}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp?v=${IMGV}`;
 /** The pedals of the Color skins (data-gear="color"). */
@@ -214,6 +214,13 @@ function wideDisplay(D) {
   const part = (x, w, vx, vw) => `<svg x="${x.toFixed(2)}" y="${D.y.toFixed(2)}" width="${w.toFixed(2)}" height="${D.h}" viewBox="${vx} 0 ${vw} ${PH}" preserveAspectRatio="none"><image href="${src}" width="${PW}" height="${PH}"/></svg>`;
   return part(D.x, e, 0, cap) + part(D.x + e, mid, cap, PW - 2 * cap) + part(D.x + e + mid, e, PW - cap, cap);
 }
+/** The same picture for a screen of any size (mm): its frame stays at the delays' scale, its sides and its glass are stretched. */
+function tallDisplay(D) {
+  const src = pic('display'), PW = 375, PH = 135, c = 46, v = 40, k = SCREEN.h / PH, x = [D.x, D.x + c * k, D.x + D.w - c * k, D.x + D.w], y = [D.y, D.y + v * k, D.y + D.h - v * k, D.y + D.h], X = [0, c, PW - c, PW], Y = [0, v, PH - v, PH];
+  const o = .04;   // the pieces overlap a hair, so no seam shows between them
+  // the sizes are in the style too: the library's card sizes every svg in it (rig.css .fx-mini svg)
+  return [0, 1, 2].flatMap(j => [0, 1, 2].map(i => [(x[i + 1] - x[i] + (i < 2 ? o : 0)).toFixed(2), (y[j + 1] - y[j] + (j < 2 ? o : 0)).toFixed(2), i, j])).map(([w, h, i, j]) => `<svg x="${x[i].toFixed(2)}" y="${y[j].toFixed(2)}" width="${w}" height="${h}" viewBox="${X[i]} ${Y[j]} ${X[i + 1] - X[i]} ${Y[j + 1] - Y[j]}" preserveAspectRatio="none" style="overflow:hidden;width:${w}px;height:${h}px;max-width:none;filter:none"><image href="${src}" width="${PW}" height="${PH}"/></svg>`).join('');
+}
 export function colorPedal(eff, color, on, bare, lay) {
   const F = colorFace(lay), W = F.W, cat = Math.max(0, Math.min(8, eff.category | 0)); INK = inkOf(cat); const wide = lay.size === 'W', T = CTOP;
   const S = lay.size === 'S', box = wide ? ['boxw', 115.22] : S ? ['boxs', 64.22] : ['box', 82.27];   // the pictures: 9.53 px per mm, the body 8.08 mm in
@@ -227,6 +234,7 @@ export function colorPedal(eff, color, on, bare, lay) {
   // the cabinet: its IR selector (live.js cabKit, COLOR_PICK: the top at 52 % of the width, 13 % tall) sits on the black screen
   const cabScreen = { x: SCREEN.cab, y: CTOP + 4 + SCREEN.y, w: W - 2 * SCREEN.cab, h: SCREEN.h };   // the cabinet's IR screen (live.js cabKit lays the list over it)
   if (eff.short === 'IR') art += wideDisplay(cabScreen) + (bare ? '' : `<svg x="${cabScreen.x}" y="${cabScreen.y}" width="${cabScreen.w}" height="${cabScreen.h}">${modelSvg(0, 'Built in', cabScreen.w, cabScreen.h)}</svg>`);
+  if (lay.screen) art += tallDisplay(lay.screen);   // the tuner pedal's own screen (tuner_view.js draws on it)
   if (F.display) art += lay.model || lay.pick >= 0 ? wideDisplay(F.display) : img(pic('display'), F.display.x, F.display.y, F.display.w, F.display.h);
   if (!bare) {
     art += K.map((c, j) => {
@@ -313,8 +321,8 @@ const DOTS = { A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30],
   ',': [0, 0, 0, 0, 12, 4, 8], '(': [2, 4, 8, 8, 8, 4, 2], ')': [8, 4, 2, 2, 2, 4, 8], '_': [0, 0, 0, 0, 0, 0, 31], '&': [12, 18, 20, 8, 21, 18, 13],
   '#': [10, 10, 31, 10, 31, 10, 10], ':': [0, 12, 12, 0, 12, 12, 0], '!': [4, 4, 4, 4, 4, 0, 4], '?': [14, 17, 1, 2, 4, 0, 4] };
 /** One dot-matrix letter at (x, y), `p` mm between dots, `sx` its horizontal squeeze: the lit dots bright, the others faint. */
-const dotCell = (ch, x, y, p, sx) => { const rows = DOTS[ch] || [], r = p * .46; let o = '';
-  for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) o += `<ellipse cx="${(x + (i + .5) * p * sx).toFixed(2)}" cy="${(y + (j + .5) * p).toFixed(2)}" rx="${(r * sx).toFixed(2)}" ry="${r.toFixed(2)}" fill="${(rows[j] >> (4 - i)) & 1 ? '#eaf6ff' : '#ffffff0d'}"/>`;
+export const dotCell = (ch, x, y, p, sx, lit = '#eaf6ff') => { const rows = DOTS[ch] || [], r = p * .46; let o = '';
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 5; i++) o += `<ellipse cx="${(x + (i + .5) * p * sx).toFixed(2)}" cy="${(y + (j + .5) * p).toFixed(2)}" rx="${(r * sx).toFixed(2)}" ry="${r.toFixed(2)}" fill="${(rows[j] >> (4 - i)) & 1 ? lit : '#ffffff0d'}"/>`;
   return o; };
 /** One cell of segments at (x, y), `u` mm a unit: the lit ones bright, the others faint (the delay display's look). */
 const cell = (on, paths, x, y, u) => `<g transform="translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${u.toFixed(4)}) skewX(-5)" fill="none" stroke-width="1.05" stroke-linecap="round">${Object.entries(paths).map(([k, d]) => `<path d="${d}" stroke="${on.includes(k) ? '#eaf6ff' : '#ffffff0d'}"/>`).join('')}</g>`;

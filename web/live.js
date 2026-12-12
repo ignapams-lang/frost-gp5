@@ -2,11 +2,14 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.1';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.14.1';
-import { keepName } from './i18n.js?v=1.14.1';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.1';
-import { ICONS } from './color_icons.js?v=1.14.1';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.14.2';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.14.2';
+import { keepName } from './i18n.js?v=1.14.2';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.14.2';
+import { addCost, costList, costText, loadedCost, percent, refusal, roomFor } from './dsp_cost.js?v=1.14.2';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.14.2';
+import { ICONS } from './color_icons.js?v=1.14.2';
+import { tempo as globalTempo } from './tempo.js?v=1.14.2';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -198,6 +201,27 @@ export class LiveView extends EventTarget {
     // The undo/redo/Compare/Save tools sit on the title line, beside the preset switcher.
     const bar = document.querySelector('#view-live .editor-heading .headingbuttons');
     for (const id of ['edit-tools', 'savebox']) { const t = document.getElementById(id); if (bar && t && t.parentElement !== bar) bar.append(t); }
+    this.buildTempoControl(bar);
+  }
+  /** The one global tempo (web/tempo.js), compact, in the heading beside the preset tools: the BPM, TAP, and
+   *  'Send to pedal'. The same BPM drives the Metronome and the Looper; a change here updates them live. */
+  buildTempoControl(bar) {
+    if (!bar || bar.querySelector('.edtempo')) return;
+    const store = this.ui?.tempoStore || globalTempo;
+    this.tempoStore = store;
+    const box = el('div', 'edtempo');
+    box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Tempo');
+    box.innerHTML = `<label class="edtempobpm"><span>Tempo</span><input type="number" min="30" max="300" step="1" data-role="edbpm" aria-label="Tempo in BPM" title="The tempo of the Metronome and the Looper, 30 to 300 BPM"></label><button class="edtap" type="button" data-role="edtap" title="Tap the tempo: the average of the last taps sets the BPM">TAP</button><label class="edsend" title="When on and the GP-5 is connected, a tempo change is tapped to the pedal: it sets the delay times and modulation rates of the current chain to the tap note"><input type="checkbox" data-role="edsend"><span>Send to pedal</span></label>`;
+    const input = box.querySelector('[data-role="edbpm"]'), send = box.querySelector('[data-role="edsend"]');
+    input.value = store.bpm;
+    send.checked = store.sendToPedal;
+    input.onchange = () => { store.setBpm(input.value); input.value = store.bpm; };
+    box.querySelector('[data-role="edtap"]').onclick = () => { const bpm = store.tap(performance.now()); if (bpm !== null) input.value = bpm; };
+    send.onchange = e => store.setSendToPedal(e.target.checked);
+    store.subscribe(bpm => { if (document.activeElement !== input) input.value = bpm; });
+    store.subscribeSend(on => { send.checked = on; });
+    bar.append(box);
+    this._edTempo = box;
   }
   /** Blocks in the board, sized from the room in it: every block, the amp and the cabinet included, is a pedal (a tall 100 x 175
    *  box; the Color skins have three widths). Under the minimum the row scrolls sideways inside the board instead of squeezing the pedals. */
@@ -249,7 +273,7 @@ export class LiveView extends EventTarget {
     if (!c) { this.live = null; return false; }
     this.selected = c.order[0]; this.refusalsSeen = c.refusals; await this.render(c); this.poll(); return true;
   }
-  detach() { clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.vals = {}; this.ctlMask = undefined; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
+  detach() { this.ui?.tuner?.stop(); clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.vals = {}; this.ctlMask = undefined; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
   /** Pause polling. pause(true) returns a promise that settles when a poll and queued knob values already in flight are over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */
   pause(on) { this.paused = on; return on ? Promise.allSettled([this.inflight, this.paramWork, this.ctlWork]) : undefined; }
   /** The pedal's refusal count has moved: show its popup once (website edits and pedal edits alike). */
@@ -386,6 +410,7 @@ export class LiveView extends EventTarget {
       const p = eff.params[pi], c = F.switches[j], f = this.field(s, pi, p, values[pi] ?? p.initial, true), sw = f.querySelector?.('.pswitch'), lab = f.querySelector?.('.knoblabel'), [up, down] = switchText(p);
       if (sw) sw.innerHTML = toggleHtml();
       if (lab) lab.textContent = up;
+      if (eff.loadBy?.param === pi) (sw || f).title = costList(catalog, eff);
       f.append(el('span', 'swdown', down)); place(f, c.x, c.y - (F.swH || 14) / 2);
     });
     // a lever (color.js LEVER, colorFace levers): the bat points at the choice, the choices listed beside it; a press on a
@@ -404,6 +429,7 @@ export class LiveView extends EventTarget {
         const o = el('button', 'leveropt', l), O = L.opts[k];
         o.type = 'button'; o.tabIndex = -1; o.disabled = !editable; o.style.fontSize = cq(LEVER.opt); o.style.left = cq(O.x - L.x); o.style.top = cq(O.y - L.y - LEVER.opt * .6);
         o.onclick = e => { e.stopPropagation(); set(k); };
+        if (eff.loadBy?.param === pi) o.title = costList(catalog, eff).split(', ')[k] || '';
         return o;
       });
       const show = () => {
@@ -543,6 +569,8 @@ export class LiveView extends EventTarget {
     if (yes) this.loadInto(s, EMPTY);
   }
   async renderOwned(c) { this.owned = true; try { return await this.render(c); } finally { this.owned = false; } }
+  /** Draw the board again as it is (the tuner pedal came or went). */
+  redraw() { if (this.live && this.chainState) this.render(this.chainState); }
   async render(c, detect = false) {
     const seq = this.edits || 0;
     const mark = this.renderMark = (this.renderMark || 0) + 1;
@@ -559,6 +587,7 @@ export class LiveView extends EventTarget {
     // and that free place is always the last one on the board, wherever a pedal was removed (an empty block passes the
     // sound through, so its place in the chain changes nothing); the pedals keep their order and their chain numbers
     const shown = isPoster() ? [...c.order.filter(s => catalog.effects[c.types[s]]), ...c.order.filter(s => !catalog.effects[c.types[s]])] : c.order;
+    if (this.ui.tuner?.shown) this.strip.append(this.ui.tuner.element());   // before the chain; not one of its blocks
     shown.forEach(s => {
       const pos = c.order.indexOf(s);
       const type = c.types[s], eff = catalog.effects[type], empty = !eff, on = !!c.enabled[s], kind = gearKind(type, eff);
@@ -588,6 +617,8 @@ export class LiveView extends EventTarget {
         b.append(meta, name);
         if (eff) { const icon = el('span', 'workbench-icon'); icon.innerHTML = workbenchIcon(eff); b.insertBefore(icon, name); }
       }
+      // Under the first free place: what the whole chain takes of the DSP.
+      if (empty && catalog.dsp && (isPoster() || workbench()) && s === shown.find(x => !catalog.effects[c.types[x]])) { const sum = el('span', 'block-total'); sum.append('Total ', el('span', 'block-sum')); b.append(sum); this.paintTotal(b); }
       if (empty && isPoster()) { if (spare.includes(s)) b.hidden = true; }   // the grey pedal (knob, footswitch, "empty slot") is all picture: a click opens the effects
       else if (empty) b.append(el('span', 'gear-chip', `${pos + 1}`), el('span', 'gear-name', 'Empty slot'));
       else {
@@ -618,9 +649,12 @@ export class LiveView extends EventTarget {
           const cat = Math.max(0, Math.min(8, eff.category | 0)), fam = String(catalog.categories?.[eff.category] || '').split(' /')[0], code = FAMILY_CODE[eff.category] || fam.slice(0, 3);
           b.style.setProperty('--pp-dot', SCREEN_COLORS[cat]);
           model.replaceChildren(el('span', 'block-dot'), el('span', 'block-fam', code));
-          model.title = `${niceName(eff.name)} (${fam.toLowerCase()}) - change the effect (M)`; model.setAttribute('aria-label', `${eff.name}, ${fam.toLowerCase()}: choose another effect`);
-          // where there is room the switch says CTRL too
-          const famEl = model.querySelector('.block-fam'), over = () => famEl.scrollWidth > famEl.clientWidth + 1, fit = () => { b.classList.add('tagctrl'); model.classList.remove('short'); if (over()) { b.classList.remove('tagctrl'); if (over()) model.classList.add('short'); } };   // then without the dot (.short)
+          if (catalog.dsp) { const dsp = el('span', 'block-dsp'); dsp.append(el('span', 'block-dspn'), el('span', 'block-dspu', ' DSP')); model.append(dsp); }
+          model.title = `${niceName(eff.name)} (${fam.toLowerCase()})${catalog.dsp ? `, ${costText(catalog, eff)}` : ''} - change the effect (M)`; model.setAttribute('aria-label', `${eff.name}, ${fam.toLowerCase()}: choose another effect`);
+          this.paintDsp(b, s);
+          // what the tag has room for, the fullest first: the cost with "DSP" and CTRL on the switch, without CTRL, the bare
+          // percent, that without the dot, no cost, and then the code without the dot
+          const famEl = model.querySelector('.block-fam'), over = () => famEl.scrollWidth > famEl.clientWidth + 1, fit = () => { for (const [ctrl, ...hide] of [[true], [false], [false, 'nounit'], [false, 'nounit', 'tight'], [false, 'nounit', 'nodsp'], [false, 'nounit', 'nodsp', 'short']]) { b.classList.toggle('tagctrl', ctrl); for (const k of ['nounit', 'tight', 'nodsp', 'short']) model.classList.toggle(k, hide.includes(k)); if (!over()) break; } };
           requestAnimationFrame(fit);
           if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(model);
           // then the CTL switch: the block in the preset's CTL group or not (the footswitch switches the group in FOOTSWITCH CTL)
@@ -709,8 +743,8 @@ export class LiveView extends EventTarget {
     const from = this.chainState.types[s];
     if (from === t) return;
     this.fxResults.setAttribute('aria-busy', 'true');
-    const before = this.snap(s, from);
-    try { if (await this.act(() => this.live.setType(s, t), 'effect', true)) this.record({ kind: 'type', s, p: 0, from, to: t, before }); } finally { this.fxResults.removeAttribute('aria-busy'); }
+    const before = this.snap(s, from), no = refusal(catalog, this.chainState.types, this.vals, s, t);
+    try { if (await this.act(() => this.live.setType(s, t), 'effect', true, no && this.refusalText(no, t))) this.record({ kind: 'type', s, p: 0, from, to: t, before }); } finally { this.fxResults.removeAttribute('aria-busy'); }
   }
   /** The slot's type, switch and knob values as last seen, to put back after an undo/redo of a type change. */
   snap(s, type) { const d = this.vals?.[s]; return d && d.type === type ? { type, enabled: d.enabled, values: [...d.values] } : null; }
@@ -892,7 +926,6 @@ export class LiveView extends EventTarget {
   renderLibrary() {
     if (!catalog || !this.chainState) return;
     const c=this.chainState,s=this.selected,pos=c.order.indexOf(s),current=c.types[s];
-    document.getElementById('fx-target').textContent=`Slot ${pos+1} · ${niceName(catalog.effects[current]?.name) || 'Empty'}${c.editable?'':' · Pedal busy'}`;
     const filters=document.getElementById('fx-filters');
     if (!filters.children.length) ['★ Favorites','All',...catalog.categories].forEach((name,i)=>{
       const b=el('button','fx-filter',name);b.type='button';b.dataset.category=i-2;if(i===0)b.classList.add('fx-filter-fav');
@@ -909,6 +942,7 @@ export class LiveView extends EventTarget {
     if(choosing){this.renderCategories(pos);return;}
     const ids=sortFavoritesFirst([...new Set(catalog.picker.flat())].filter(t=>{const e=catalog.effects[t];return e&&t!==EMPTY&&(favOnly?favs.includes(t):(this.fxCategory<0||e.category===this.fxCategory))&&`${e.name} ${e.short} ${catalog.categories[e.category]}`.toLowerCase().includes(q);}),favs);
     document.getElementById('fx-count').textContent=`${ids.length} effects`;
+    const room=roomFor(catalog,c.types,this.vals,s);
     this.fxResults.replaceChildren();
     for(const t of ids){
       const e=catalog.effects[t],b=el('button','fx-card'),isFav=favs.includes(t);b.type='button';b.dataset.effect=t;b.style.setProperty('--effect-color',effectColor(catalog,e.category));b.disabled=!c.editable;if(t===current){b.classList.add('current');b.setAttribute('aria-current','true');}
@@ -918,6 +952,9 @@ export class LiveView extends EventTarget {
       b.ondragend=()=>this.clearDrag();
       const art=el('span','fx-mini');art.setAttribute('aria-hidden','true');art.innerHTML=gearSvg(t,e,catalog.colors[e.category],true);
       const info=el('span','fx-info');info.append(el('strong','',niceName(e.name)),el('small','',catalog.categories[e.category]));
+      const cost=costText(catalog,e),no=refusal(catalog,c.types,this.vals,s,t),why=no&&this.refusalText(no,t,room);
+      if(cost){const load=el('span','fx-load',no?.kind==='shared'?`Shares with ${catalog.effects[no.with].short}`:no?.kind==='memory'?'No memory left':cost);if(no)load.classList.add('tight');info.append(load);}
+      if(no)b.classList.add('wontfit');
       const star=el('button','fx-star',isFav?'★':'☆');star.type='button';star.setAttribute('aria-pressed',isFav);
       star.setAttribute('aria-label',`${isFav?'Remove':'Add'} ${niceName(e.name)} ${isFav?'from':'to'} favorites`);
       if(isFav)star.classList.add('on');
@@ -926,13 +963,34 @@ export class LiveView extends EventTarget {
       star.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' ')ev.stopPropagation();};
       star.onclick=ev=>{ev.stopPropagation();ev.preventDefault();this.toggleFavoriteEffect(t,star);};
       b.append(art,info,star,el('span','fx-add',t===current?'✓':'+'));
-      b.setAttribute('aria-label',`${e.name}, ${t===current?'currently loaded':'load into slot '+(pos+1)}`);
-      b.title=t===current?'Loaded in the selected block':'Click to load into the selected block, or drag onto any block';
+      b.setAttribute('aria-label',`${e.name}, ${t===current?'currently loaded':'load into slot '+(pos+1)}${cost?`, ${cost}`:''}${why?`. ${why}`:''}`);
+      b.title=t===current?'Loaded in the selected block':why?`${why}${no.kind==='dsp'||!cost?'':` (${cost})`}`:'Click to load into the selected block, or drag onto any block';
       b.onclick=()=>{if(t!==current&&this.selected===s){this.closeLibrary();this.loadInto(s,t);}};
       this.fxResults.append(b);
     }
-    if(!ids.length)this.fxResults.append(el('p','fx-no-results',favOnly&&!favs.length&&!q?'No favorites yet. Click the ☆ on an effect to keep it here.':'No matching effects. Try another search or category.'));
+    const tuner=this.ui.tuner&&!favOnly&&(q?'adjabadja tuner utility'.includes(q):this.fxCategory<0||this.fxCategory===6);
+    if(tuner){this.fxResults.append(this.tunerCard());document.getElementById('fx-count').textContent=`${ids.length+1} effects`;}
+    if(!ids.length&&!tuner)this.fxResults.append(el('p','fx-no-results',favOnly&&!favs.length&&!q?'No favorites yet. Click the ☆ on an effect to keep it here.':'No matching effects. Try another search or category.'));
     this.paginate();
+  }
+  /** The tuner among the utilities: it goes on the board beside the chain and loads nothing on the pedal. */
+  tunerCard() {
+    const t=this.ui.tuner,b=el('button','fx-card'+(t.shown?' current':''));b.type='button';b.dataset.effect='tuner';b.style.setProperty('--effect-color',effectColor(catalog,6));
+    const art=el('span','fx-mini'),info=el('span','fx-info');art.setAttribute('aria-hidden','true');art.innerHTML=tunerArt();
+    info.append(el('strong','',niceName(TUNER_NAME)),el('small','',catalog.categories[6]),el('span','fx-load','No block, no DSP'));
+    b.append(art,info,el('span','fx-add',t.shown?'✓':'+'));
+    b.title='Adjabadja Tuner: listens to the GP-5 by USB. It takes no block of the chain and no DSP.';
+    b.onclick=()=>{this.closeLibrary();if(!t.shown)t.add();else t.start();};
+    return b;
+  }
+  /** Why the pedal would not take effect t here (dsp_cost.js refusal), in words. */
+  refusalText(no,t,room=roomFor(catalog,this.chainState.types,this.vals,this.selected)) {
+    if(no.kind==='shared'){
+      const other=niceName(catalog.effects[no.with].name),n=catalog.rooms[catalog.effects[t].room];
+      return n===1?`It uses the same memory as ${other}, and the pedal has room for only one of them. Replace ${other} to use it.`:`The pedal has room for ${n} effects of this kind, and the chain has them already.`;
+    }
+    if(no.kind==='memory')return 'It does not fit in the effect memory beside the rest of this chain. Replace one of the larger effects first.';
+    return `Probably too heavy for this chain: the pedal needs ≈${percent(catalog,addCost(t,catalog.effects[t]))}% DSP free to add it, and ≈${room.left}% is left.`;
   }
   /** The categories as cards (an empty block's first step): each shows its first effect and how many it has; a click shows them. */
   renderCategories(pos) {
@@ -1355,7 +1413,7 @@ export class LiveView extends EventTarget {
     for (const b of this.strip.children) {
       const s = Number(b.dataset.slot), d = this.vals?.[s];
       if (!d || d.type !== c.types[s]) continue;
-      this.paintSwitch(s, d.enabled);
+      this.paintSwitch(s, d.enabled); this.paintDsp(b, s);
       d.values.forEach((v, p) => {
         const inp = b.querySelector(`[data-p="${p}"]`);
         if (inp && document.activeElement !== inp && Number(inp.value) !== v) { inp.value = v; inp.dispatchEvent(new Event('sync')); }
@@ -1363,12 +1421,28 @@ export class LiveView extends EventTarget {
     }
   }
 
+  /** The block's approximate DSP percent on its tag, at its present QUALITY / MODE. */
+  paintDsp(b, s) {
+    this.paintTotal();
+    const n = b?.querySelector?.('.block-dspn'), eff = catalog?.effects[this.chainState?.types[s]]; if (!n || !eff) return;
+    const t = `≈${Math.max(1, percent(catalog, loadedCost(eff, this.vals?.[s]?.values)))}%`;
+    if (n.textContent !== t) n.textContent = t;
+  }
+  /** The chain's approximate DSP total, under the free place. */
+  paintTotal(b = this.strip.querySelector?.('.block.empty:has(.block-total)')) {
+    const n = b?.querySelector?.('.block-sum'); if (!n || !this.chainState) return;
+    const room = roomFor(catalog, this.chainState.types, this.vals, Number(b.dataset.slot)), t = `≈${room.used}%`;
+    if (n.textContent === t) return;
+    n.textContent = t; n.parentNode.title = `The whole chain uses ≈${room.used}% of the DSP; the pedal accepts up to ${room.limit}%`;
+    n.parentNode.classList.toggle('near', room.left < 5);
+  }
   queue(s, p, v, record = true) {
     if (!this.live) return;
     this.edits = (this.edits || 0) + 1;
     this.lastParamAt = Date.now();
     const d = this.vals?.[s];
     if (d) { const was = d.values[p]; if (record && was !== undefined && was !== v) this.record({ kind: 'param', s, p, from: was, to: v }); d.values[p] = v; }
+    if (catalog?.effects[d?.type]?.loadBy?.param === p) this.paintDsp(this.strip.querySelector?.(`[data-slot="${s}"]`), s);
     this.mirror(s, p, v);
     this.pending.set(`${s}:${p}`, v);
     if (this.paramWork) return;
@@ -1407,13 +1481,13 @@ export class LiveView extends EventTarget {
     // Keep the captured pointer and controls intact even if a real, persistent busy state needs reporting.
     if (failed && current()) this.ui.refused('The pedal could not apply a control value. Wait for its current operation to finish, then try again.');
   }
-  async act(fn, what, rerender = false) {
+  async act(fn, what, rerender = false, why = '') {
     if (!this.live) return;
     this.busy = true; this.edits = (this.edits || 0) + 1; let ok = false;
     try { ok = await fn(); } catch { ok = false; }
     finally { this.busy = false; this.edits++; }
     if (ok) this.ui.edited();
-    else this.ui.refused(what === 'effect' ? 'The pedal did not accept that effect in this block (it may be busy, or the chain would not fit).'
+    else this.ui.refused(what === 'effect' ? why || 'The pedal did not accept that effect in this block (it may be busy, or the chain would not fit).'
       : what === 'order' ? 'The pedal did not accept the new order (it may be busy). Reordering from the website needs Frost 32p or later.'
       : 'The pedal is busy; try again in a moment.');
     if ((rerender || !ok) && this.live) { const c = await this.live.chain(); if (c) { this.noteRefusals(c); await this.render(c); } }

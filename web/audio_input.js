@@ -1,7 +1,7 @@
-// The GP-5 as the computer's USB audio device, shared by the Looper and the standalone Tuner: which input (or output)
+// The GP-5 as the computer's USB audio device, shared by the Looper and the tuner pedal: which input (or output)
 // a page offers, the raw (no echo cancellation, no gain) stream both ask for, and what to say when the browser will
 // not open it. The Looper's device lists and start/stop flow are the originals; this only holds the pieces they and
-// the Tuner have in common, so the two pages cannot drift apart on which device is picked or how it is asked for.
+// the Tuner have in common, so the two cannot drift apart on which device is picked or how it is asked for.
 
 /** The GP-5 by USB, as an audio device label names it. */
 export const GP5_AUDIO = /GP-5|Open FW|OpenGP5/i;
@@ -20,6 +20,13 @@ export function audioError(e, { again = 'Start audio', where = 'AUDIO' } = {}) {
 export function deviceChoice(devices, kind, keep = '') {
   const list = devices.filter(d => d.kind === kind);
   return keep && list.some(d => d.deviceId === keep) ? keep : (list.find(d => GP5_AUDIO.test(d.label))?.deviceId || list[0]?.deviceId || '');
+}
+
+/** The GP-5's own input, or '' when it is not there (the tuner never falls back to another microphone). The browser's
+ *  "default" and "communications" entries repeat a device: the device itself comes first. */
+export function gp5Input(devices) {
+  const mine = devices.filter(d => d.kind === 'audioinput' && GP5_AUDIO.test(d.label));
+  return (mine.find(d => !/^(default|communications)$/.test(d.deviceId)) || mine[0])?.deviceId || '';
 }
 
 /** Fill a device select from enumerated devices, keeping its choice where it can (see deviceChoice). */

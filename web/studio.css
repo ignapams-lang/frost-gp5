@@ -139,6 +139,8 @@
 :root[data-skin="frost"] #view-live .rig .block.off { border-top-color: var(--stroke2); }
 :root[data-skin="frost"] #view-live .rig .block.off .workbench-name { color: var(--muted); }
 :root[data-skin="frost"] #view-live .rig .block.empty { background: #07121966; border: 1px dashed var(--stroke2); box-shadow: none; }
+:root[data-skin="frost"] #view-live .rig .block .block-total { margin-top: auto; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+:root[data-skin="frost"] #view-live .rig .block .block-total.near .block-sum { color: #ff8a80; }
 :root[data-skin="frost"] .block.empty .workbench-meta > :last-child { display: none; }
 :root[data-skin="frost"] .block.empty .workbench-name { margin: auto 0; font-weight: 400; }
 :root[data-skin="frost"] .block.empty .workbench-name::before { content: '+'; display: block; font-size: 30px; font-weight: 300; line-height: 1; margin-bottom: 12px; color: var(--muted); }
@@ -294,3 +296,12 @@
   :root[data-skin="frost"] .footer .stkeys { margin-left: 0; }
   :root[data-skin="frost"] .saveas { left: auto; right: 0; width: min(320px, calc(100vw - 32px)); }
 }
+
+/* The tuner (tuner_view.js): a card of the same size, its screen in the middle, the switch and the bin under it. */
+:root[data-skin="frost"] #view-live .rig .block.tunerpedal .tunerscreen { position: static; width: 100% !important; height: 84px !important; border-radius: 6px; background: #05090f; }
+:root[data-skin="frost"] #view-live .rig .block.tunerpedal .tunerref { position: relative; left: auto !important; top: auto !important; width: 78px !important; height: 18px !important; margin: -26px auto 0; }
+:root[data-skin="frost"] #view-live .rig .block.tunerpedal .block-sw { position: relative; left: auto !important; top: auto !important; width: 44px !important; height: 20px !important; transform: none; margin: auto auto 0; border-radius: 10px; }
+:root[data-skin="frost"] #view-live .rig .block.tunerpedal .block-sw-thumb { display: block; }
+:root[data-skin="frost"] #view-live .rig .block.tunerpedal .block-trash { all: unset; position: absolute; right: 8px; bottom: 8px; display: grid; cursor: pointer; color: var(--muted); }
+:root[data-skin="frost"] #view-live .rig .block.tunerpedal .block-trash:is(:hover, :focus-visible) { color: var(--txt); }
+:root[data-skin="frost"] #tuner-toggle[aria-pressed="true"] { border-color: var(--blue); color: var(--blue); }

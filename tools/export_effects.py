@@ -6,4 +6,13 @@ from host import build
 lib=ct.CDLL(str(build(ROOT/('build/export_effects'+('.dll' if os.name=='nt' else '.so')),ROOT/'tools/export_effects.c',flags=['-Wno-unused-function'])))
 out=ROOT/'web/effects.json'
 if not lib.export_effects(str(out).encode()):raise SystemExit('could not write '+str(out))
-import json;d=json.loads(out.read_text());print('wrote',out,len(d['effects']),'effects')
+# The code each effect takes of the pedal's effect memory, from the last image (tools/overlay_bytes.py): [module, bytes].
+# The amp heads share one module (firmware.h frost_ovl_type).
+import json,re
+sizes=json.loads((ROOT/'tools/overlay_bytes.json').read_text(encoding='utf-8'))
+def code(m):
+    t=int(m.group(2));module=45 if 45<=t<=51 else t;n=sizes['bytes'].get(str(module))
+    return m.group(1)+(f', "code": [{module}, {n}]' if n else '')+m.group(3)
+text=re.sub(r'(?m)^(  "(\d+)": .*?)(, "params": \[)',code,out.read_text()).replace('\n "effects": {',f'\n "codePool": {sizes["pool"]},\n "effects": {{',1)
+out.write_text(text)
+d=json.loads(text);print('wrote',out,len(d['effects']),'effects')

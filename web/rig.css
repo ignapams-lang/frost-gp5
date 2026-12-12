@@ -32,6 +32,19 @@
 #view-live .editor-heading .headingbuttons { flex: 1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 /* The drag hint sits on the title line, right above the chain: in the bar under it, it was squeezed into three
    lines on 1366px screens and made the bar taller. Shown only while the rig is. */
+/* The global tempo in the Editor heading (live.js buildTempoControl): BPM, TAP, and "Send to pedal" */
+#view-live .editor-heading .edtempo { display: inline-flex; align-items: stretch; height: 34px; box-sizing: border-box; border: 1px solid var(--stroke2, var(--stroke)); border-radius: 7px; overflow: hidden; font-size: 12px; font-weight: 600; white-space: nowrap; }
+#view-live .editor-heading .edtempo > * { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 12px; border: 0; }
+#view-live .editor-heading .edtempo > * + * { border-left: 1px solid var(--stroke2, var(--stroke)); }
+#view-live .editor-heading .edtempo input[type="number"] { width: 34px; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; font-weight: 800; font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
+#view-live .editor-heading .edtempo input[type="number"]::-webkit-inner-spin-button { display: none; }
+#view-live .editor-heading .edtempo input[type="checkbox"] { width: 14px; height: 14px; min-height: 0; margin: 0; accent-color: currentColor; }
+#view-live .editor-heading .edtap { background: none; color: inherit; font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+#view-live .editor-heading .edtap:hover, #view-live .editor-heading .edsend:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+#view-live .editor-heading .edtap:active { background: color-mix(in srgb, currentColor 22%, transparent); }
+#view-live .editor-heading .edsend { cursor: pointer; }
+#view-live .editor-heading .edtempo :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+#view-live:has(> #live-panel[hidden]) .editor-heading .edtempo { display: none; }
 #view-live .editor-heading .draghint { display: none; }
 #view-live:has(> #live-panel[hidden]) .editor-heading .draghint { display: none; }
 .savebar { display: flex; align-items: center; gap: 8px; margin-left: auto; min-width: 0; }
@@ -169,16 +182,17 @@
 .rig .noparams { margin: 0; }
 
 /* the effect library: a dialog over the rig, a page of drawn gear at a time */
-.fx-dialog { width: min(1140px, 94vw); height: min(720px, 88vh); padding: 0; border: 1px solid var(--stroke); border-radius: 16px; background: var(--surface); color: var(--txt); }
+.fx-dialog { width: min(1360px, 95vw); height: min(900px, 93vh); padding: 0; border: 1px solid var(--stroke); border-radius: 16px; background: var(--surface); color: var(--txt); }
 .fx-dialog[open] { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; overflow: hidden; }
 .fx-dialog::backdrop { background: #000c; }
 .fx-dialoghead { display: flex; align-items: center; gap: 12px; padding: 16px 20px 6px; }
-.fx-dialoghead h2 { margin: 0; font: 700 20px var(--head); }
-.fx-dialoghead p { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
+.fx-dialoghead h2 { margin: 0; font: 700 24px var(--head); }
+.fx-dialoghead p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
 .fx-dialoghead input { margin-left: auto; width: 260px; height: 36px; }
-.fx-dialog .fx-filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 20px 8px; }
-.fx-dialog .fx-results-head { display: flex; justify-content: space-between; padding: 0 20px 6px; color: var(--muted); font-size: 12px; }
-.fx-dialog .fx-results { min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); grid-auto-rows: 188px; gap: 12px 10px; padding: 6px 20px 0; align-content: start; max-height: none; }
+.fx-dialog .fx-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 6px 20px 10px; }
+.fx-dialog .fx-filter { font-size: 13px; padding: 7px 12px; }
+.fx-dialog .fx-results-head { display: flex; justify-content: space-between; padding: 0 20px 6px; color: var(--muted); font-size: 13px; }
+.fx-dialog .fx-results { min-height: 0; overflow: hidden; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(166px, calc(50% - 5px)), 1fr)); grid-auto-rows: 272px; gap: 14px 12px; padding: 6px 20px 0; align-content: start; max-height: none; }
 .fx-dialog .fx-card { all: unset; box-sizing: border-box; position: relative; cursor: pointer; display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: 6px; padding: 8px 6px 6px; border-radius: 12px; }
 /* all: unset (above, and on the chain blocks) also removes the browser's own -webkit-user-drag: element from
    draggable elements, and Chrome then never starts a drag: put it back, so a pedal can be dragged to reorder the
@@ -193,8 +207,12 @@
 .fx-dialog .fx-mini { min-height: 0; height: 100%; display: block; font-size: 0; background: none; border: 0; width: auto; }
 .fx-dialog .fx-mini svg { height: 100%; width: auto; max-width: 100%; display: block; filter: drop-shadow(0 6px 8px #000a); }
 .fx-dialog .fx-info { display: grid; justify-items: center; text-align: center; gap: 2px; }
-.fx-dialog .fx-info strong { font: 600 11px/1.15 var(--head); letter-spacing: .03em; }
-.fx-dialog .fx-info small { font-size: 9px; letter-spacing: .1em; color: var(--muted); }
+.fx-dialog .fx-info strong { font: 600 14px/1.15 var(--head); letter-spacing: .03em; }
+.fx-dialog .fx-info small { font-size: 11px; letter-spacing: .1em; color: var(--muted); }
+.fx-dialog .fx-load { font-size: 12.5px; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--muted); }
+.fx-dialog .fx-load.tight { color: #ff7b72; font-weight: 700; }
+.fx-dialog .fx-card.wontfit .fx-mini { opacity: .45; }
+.fx-dialog .fx-load.tight::before { content: "⚠ " / ""; }
 .fx-dialog .fx-add { position: absolute; top: 6px; right: 8px; color: var(--effect-color); font-weight: 700; }
 .fx-dialog .fx-no-results { grid-column: 1 / -1; color: var(--muted); }
 .fx-pager { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px; color: var(--muted); font-size: 12px; }
@@ -424,13 +442,6 @@
 .lptinfo { display: flex; gap: 16px; font: 700 15px var(--head); color: var(--muted); }
 .lptinfo [data-role="tcents"] { color: var(--tc); }
 .lpbar [data-role="tuner"][aria-pressed="true"] { box-shadow: inset 0 0 0 2px #3cf0b4; color: #fff; }
-/* The standalone Tuner page (tuner_view.js): the same tuner box (.lptuner above) on its own stage, the GP-5 input
-   chosen in the bar over it like the Looper's Audio tab chooses it. */
-.tuner { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-.tunerbar { display: flex; align-items: end; gap: 10px; flex-wrap: wrap; }
-.tunerbar label { display: grid; gap: 4px; font-size: 11px; font-weight: 700; }
-.tunerbar select { height: 32px; max-width: min(420px, 80vw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tunerbar .btn { height: 32px; }
 .tstatus { flex: 1 1 0; min-width: 150px; font-size: 12px; line-height: 1.3; color: var(--muted); }
 .tstage { position: relative; min-height: clamp(280px, 52dvh, 520px); overflow: hidden; container-type: size; border: 1px solid var(--rig-line); border-radius: 14px; background: radial-gradient(ellipse at 50% 60%, var(--rig-floor), var(--rig-bg) 72%); }
 .lpstatus { flex: 1 1 0; min-width: 150px; font-size: 12px; line-height: 1.3; color: var(--muted); }   /* wraps inside its room, so the bar stays one line */
@@ -566,7 +577,24 @@
 .mtsettings .mtvol output { min-width: 42px; font: 700 12px var(--head); }
 .mtbpmrange { flex: 1 1 180px; }
 .mtbpmrange input { width: 100%; }
-@media (min-width: 901px) { .mt { grid-template-columns: minmax(0, 1fr) minmax(320px, 31%); } }
+/* Drum loops on the Metronome page (metronome_view.js): the picker row, the mode switch, and one row per loop */
+.mtloopactions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 6px; }
+.mtloopcontrols { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin: 8px 0; }
+.mtloopmodes { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.mtdrumloops.dragging { outline: 2px dashed var(--blue); outline-offset: -6px; }
+.mtdrumloops label[hidden] { display: none; }
+.mtlooplist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.mtloop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border: 1px solid var(--rig-line); border-radius: 10px; }
+.mtloop.on { border-color: var(--blue); box-shadow: inset 4px 0 0 var(--blue); }
+.mtloopselect { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 220px; cursor: pointer; }
+.mtloopname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.mtloopmeta { font-size: 12px; color: var(--muted); min-width: 40px; }
+.mtloopbpm { display: flex; align-items: center; gap: 6px; }
+.mtloopbpm input { width: 72px; }
+.mtloopvol { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; }
+.mtloopvol input { flex: 1; }
+.mtloopvol output { min-width: 42px; font: 700 12px var(--head); }
+@media (min-width: 901px) { .mt { grid-template-columns: minmax(0, 1fr) minmax(320px, 31%); } .mtdrumloops { grid-column: 1 / -1; } }
 /* Narrow screens (tablets, phones): the chain scrolls sideways instead of squeezing the pedals until their tags
    overlap or cutting the input and output off (live.js layoutChain keeps a minimum pedal size there), and the save
    bar and the inspector wrap onto more lines instead of running off the right edge. */
@@ -1010,3 +1038,12 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 
 /* The NAM capture pedal's model screen (live.js namPick): the cabinet's screen (.cabpick) on top of its panel. */
 :root:not([data-gear="color"]) #view-live .rig .nampick select { font-size: 4.2cqw; }
+
+/* The tuner pedal on the board (tuner_view.js): its screen over the picture, in the pedal's own units. */
+.rig .block.tunerpedal { cursor: default; }
+.rig .block.tunerpedal .tunerscreen { position: absolute; pointer-events: none; font-size: 0; }
+.rig .block.tunerpedal .tunerscreen svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0 2px #bfe3ff40); }
+.rig .block.tunerpedal .tunerref { position: absolute; display: flex; justify-content: space-between; cursor: ns-resize; }
+.rig .block.tunerpedal .tunerref:focus-visible { outline: 1.5px solid #bfe3ff; outline-offset: -2px; border-radius: 4px; }
+.rig .block.tunerpedal .tunerstep { all: unset; width: 30%; height: 100%; cursor: pointer; touch-action: manipulation; }
+.rig .block.tunerpedal .tunerstep:hover { background: #ffffff1c; border-radius: 4px; }

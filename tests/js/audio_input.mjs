@@ -1,7 +1,7 @@
 // The shared USB audio input (web/audio_input.js): which device a page ends up offering, and what it says when the
-// browser will not open the input. The Looper and the standalone Tuner both ask this way.
+// browser will not open the input. The Looper and the tuner pedal both ask this way.
 import assert from 'node:assert/strict';
-import { GP5_AUDIO, RAW_AUDIO, audioError, deviceChoice } from '../../web/audio_input.js';
+import { GP5_AUDIO, RAW_AUDIO, audioError, deviceChoice, gp5Input } from '../../web/audio_input.js';
 const dev = (kind, deviceId, label = '') => ({ kind, deviceId, label });
 const inputs = [dev('audioinput', 'mic', 'USB microphone'), dev('audioinput', 'gp5', 'GP-5 guitar'), dev('audiooutput', 'out', 'GP-5')];
 assert.equal(deviceChoice(inputs, 'audioinput'), 'gp5', 'the GP-5 is preferred over the first input');
@@ -10,6 +10,9 @@ assert.equal(deviceChoice([dev('audioinput', 'a'), dev('audioinput', 'b', 'Open 
 assert.equal(deviceChoice([dev('audioinput', 'a'), dev('audioinput', 'b')], 'audioinput'), 'a', 'with no GP-5, the first input');
 assert.equal(deviceChoice(inputs, 'audiooutput'), 'out', 'outputs are chosen from outputs only');
 assert.equal(deviceChoice([], 'audioinput'), '', 'no devices, no choice');
+assert.equal(gp5Input(inputs), 'gp5', 'the tuner listens to the GP-5');
+assert.equal(gp5Input([dev('audioinput', 'mic', 'USB microphone'), dev('audiooutput', 'out', 'GP-5')]), '', 'and to nothing else when it is not there');
+assert.equal(gp5Input([dev('audioinput', 'default', 'Default - GP-5'), dev('audioinput', 'x', 'GP-5')]), 'x', 'the device itself before the default entry');
 assert.ok(GP5_AUDIO.test('OpenGP5 USB'), 'the GP-5 pedal also names itself OpenGP5');
 assert.deepEqual(RAW_AUDIO, { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }, 'the raw stream, as the Looper asks for it');
 const blocked = Object.assign(new Error('denied'), { name: 'NotAllowedError' });

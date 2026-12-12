@@ -3,24 +3,52 @@
 // volume, TAP); the sound goes to the browser's default output, or to a chosen one when the browser can set
 // it (AudioContext.setSinkId), so the clicks can play through the GP-5's USB output. It keeps playing while
 // another page is shown (only the beat dots wait for this page to be seen again).
-import { MetronomeScheduler, normalizeSettings, clampBpm, supportsSinkId } from './metronome.js?v=1.14.1';
+//
+// Drum loops live here too: drop WAV/MP3 files (or pick them), hear one in time with the clicks from beat 1.
+// They are stored in this browser's IndexedDB (the looper's database, under mtloop keys, beside its session),
+// with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
+// file name ("80 BPM") when it has one, otherwise it is estimated from its length (whole 4/4 bars, closest
+// to 100 BPM) and can be corrected by hand. The tempo itself is the app-wide one (web/tempo.js).
+import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.14.2';
+import { tempo as globalTempo } from './tempo.js?v=1.14.2';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SETTINGS_KEY = 'frost.metronome';
 const GP5 = /GP-5|Open FW|OpenGP5/i;
+// Drum loops in IndexedDB: the looper's own database and store (looper_view.js), our keys beside its session.
+const DB = 'frost', STORE = 'looper', LOOP_INDEX_KEY = 'mtloops:index';
+const loopKey = id => `mtloop:${id}`;
+function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+async function idbPut(key, value) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
+async function idbGet(key) { const db = await idb(); return new Promise((ok, no) => { const r = db.transaction(STORE).objectStore(STORE).get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+async function idbDel(key) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
+const AUDIO_FILE = /\.(wav|mp3|ogg|m4a|flac)$/i;
 
 export class MetronomeView {
-  /** hooks: toast(text, kind) */
+  /** hooks: toast(text, kind), tempoStore (defaults to the app-wide tempo in web/tempo.js) */
   constructor(root, hooks = {}) {
     this.root = root; this.hooks = hooks;
+    this.tempoStore = hooks.tempoStore || globalTempo;
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { saved = {}; }
-    this.settings = normalizeSettings(saved);
+    this.settings = normalizeSettings({ ...saved, bpm: this.tempoStore.bpm });
     this.sinkId = typeof saved.sinkId === 'string' ? saved.sinkId : '';
     this.scheduler = new MetronomeScheduler({ settings: this.settings, sinkId: this.sinkId });
+    this.loopMode = saved.loopMode === LOOP_MODE_FOLLOW_BPM ? LOOP_MODE_FOLLOW_BPM : LOOP_MODE_FOLLOW_LOOP;
+    this.loopVolume = saved.loopVolume === undefined ? 0.8 : clampVolume(saved.loopVolume);
+    this.clickOn = saved.clickOn === undefined ? true : !!saved.clickOn;
+    this.scheduler.clickOn = this.clickOn;
+    this.loops = [];
+    this.selectedLoopId = typeof saved.selectedLoopId === 'string' ? saved.selectedLoopId : null;
+    this.loopBuffers = new Map();
+    this._settingTempo = false;
     this.raf = null;
-    this.build(); this.renderDots(); this.showSettings(); this.renderStart();
+    this.build(); this.renderDots(); this.showSettings(); this.renderStart(); this.renderLoops();
     this.refreshDevices();
+    this.loadLoops();
+    // One global tempo: a change made on the Editor or the Looper lands here (and ours goes out in apply/tap).
+    this.tempoStore.subscribe(bpm => this._onGlobalTempo(bpm));
+    this.tempoStore.subscribeSend(on => { const c = this.q('sendpedal'); if (c) c.checked = on; });
     try { navigator.mediaDevices?.addEventListener?.('devicechange', () => this.refreshDevices()); } catch { /* unsupported */ }
   }
   q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
@@ -52,7 +80,26 @@ export class MetronomeView {
         </div>
         <label class="mtvol"><span class="ctllabel">Click volume</span><input type="range" min="0" max="1" step="0.05" data-role="volume"><output data-role="volv"></output></label>
         <label data-role="outrow" hidden><span class="ctllabel">Click output</span><select data-role="out"></select></label>
-        <p class="ctlnote">Beat 1 sounds higher when the accent is on. The clicks keep playing while you use other pages. Choose the GP-5's USB output above to hear them through the pedal; otherwise they play on the browser's default output.</p>
+        <label class="lpcheck mtcheck"><input type="checkbox" data-role="sendpedal"> Send tempo to pedal</label>
+        <p class="ctlnote">When this is on and the GP-5 is connected, a tempo change is tapped to the pedal a moment later (two taps): it sets the delay times and modulation rates of the current chain to the tap note. Beat 1 sounds higher when the accent is on. The clicks keep playing while you use other pages. Choose the GP-5's USB output above to hear them through the pedal; otherwise they play on the browser's default output.</p>
+      </fieldset>
+      <fieldset class="ctlpanel mtdrumloops" data-role="droploops"><legend>Drum loops</legend>
+        <div class="mtloopactions">
+          <button class="btn ghost small" type="button" data-role="addloops">Add drum loops</button>
+          <input type="file" data-role="loopfile" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac" multiple hidden>
+          <span class="ctlnote">Stereo WAV or MP3 loops, kept in this browser. Drop files anywhere on this page.</span>
+        </div>
+        <div class="mtloopcontrols">
+          <div class="mtloopmodes" role="group" aria-label="Loop tempo mode">
+            <label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-loop" data-role="modefollowloop"> Follow the loop</label>
+            <label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-bpm" data-role="modefollowbpm"> Follow the BPM</label>
+          </div>
+          <label class="lpcheck mtcheck"><input type="checkbox" data-role="clickon"> Click</label>
+          <label class="mtvol mtloopvol"><span class="ctllabel">Loop volume</span><input type="range" min="0" max="1" step="0.05" data-role="loopvolume"><output data-role="loopvolv"></output></label>
+        </div>
+        <p class="ctlnote" data-role="loopnote"></p>
+        <ul class="mtlooplist" data-role="looplist"></ul>
+        <p class="ctlnote" data-role="loopempty">No drum loops yet. Add one: its tempo comes from its name when the name says a BPM, otherwise it is estimated from its length. Pick a loop, press Start, and it plays in time with the metronome from beat 1.</p>
       </fieldset>`;
     const beats = this.q('beats');
     for (let i = 1; i <= 12; i++) beats.add(new Option(String(i), String(i)));
@@ -66,9 +113,10 @@ export class MetronomeView {
     beats.onchange = e => { this.apply({ beats: Number(e.target.value) }); this.renderDots(); this.showBeat(-1); };
     this.q('accent').onchange = e => this.apply({ accent: e.target.checked });
     this.q('volume').oninput = e => this.apply({ volume: Number(e.target.value) });
+    this.q('sendpedal').onchange = e => this.tempoStore.setSendToPedal(e.target.checked);
     this.q('tap').onclick = () => {
       const bpm2 = this.scheduler.tap(performance.now());
-      if (bpm2 !== null) { this.settings = this.scheduler.settings; this.save(); this.showSettings(); }
+      if (bpm2 !== null) { this.settings = this.scheduler.settings; this.save(); this.showSettings(); this._pushTempo(); }
     };
     this.q('start').onclick = () => this.toggle();
     this.q('out').onchange = async e => {
@@ -77,9 +125,43 @@ export class MetronomeView {
         if (!await this.scheduler.setSinkId(this.sinkId)) this.hooks.toast?.('This browser cannot change the output while the metronome plays. Stop it, choose again, then Start.', 'bad');
       } catch (err) { this.hooks.toast?.(`Could not use that output: ${err.message || err}`, 'bad'); }
     };
+    // ---- drum loops: pick files, or drop them on this page ----
+    this.q('addloops').onclick = () => this.q('loopfile').click();
+    this.q('loopfile').onchange = e => { this.addLoopFiles(e.target.files); e.target.value = ''; };
+    this.q('modefollowloop').onchange = e => { if (e.target.checked) this.setLoopMode(LOOP_MODE_FOLLOW_LOOP); };
+    this.q('modefollowbpm').onchange = e => { if (e.target.checked) this.setLoopMode(LOOP_MODE_FOLLOW_BPM); };
+    this.q('clickon').onchange = e => this.setClickOn(e.target.checked);
+    this.q('loopvolume').oninput = e => this.setLoopVolume(Number(e.target.value));
+    const zone = this.root.closest?.('section') || this.root, panel = this.q('droploops');
+    zone.addEventListener('dragover', e => { e.preventDefault(); panel?.classList.add('dragging'); });
+    zone.addEventListener('dragenter', e => { e.preventDefault(); panel?.classList.add('dragging'); });
+    zone.addEventListener('dragleave', e => { if (!zone.contains(e.relatedTarget)) panel?.classList.remove('dragging'); });
+    zone.addEventListener('drop', e => { e.preventDefault(); panel?.classList.remove('dragging'); this.addLoopFiles(e.dataTransfer?.files); });
   }
-  save() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...this.settings, sinkId: this.sinkId })); } catch { /* private mode */ } }
-  apply(partial) { this.settings = this.scheduler.setSettings(partial); this.save(); this.showSettings(); }
+  save() {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+        ...this.settings, sinkId: this.sinkId, selectedLoopId: this.selectedLoopId,
+        loopMode: this.loopMode, loopVolume: this.loopVolume, clickOn: this.clickOn,
+      }));
+    } catch { /* private mode */ }
+  }
+  /** Our tempo change, out to the one global BPM (the subscriber below ignores our own echo). */
+  _pushTempo() {
+    this._settingTempo = true;
+    try { this.tempoStore.setBpm(this.settings.bpm); } finally { this._settingTempo = false; }
+  }
+  /** A tempo change from elsewhere (Editor, Looper): the scheduler takes it from the next beat it writes. */
+  _onGlobalTempo(bpm) {
+    if (this._settingTempo) return;
+    this.settings = this.scheduler.setSettings({ bpm });
+    this.save(); this.showSettings();
+  }
+  apply(partial) {
+    this.settings = this.scheduler.setSettings(partial);
+    this.save(); this.showSettings();
+    if (partial.bpm !== undefined) this._pushTempo();
+  }
   sinkLabel() { const s = this.q('out'); return s?.selectedOptions?.[0]?.textContent || ''; }
   /** Fill the output list (only where setSinkId exists): the browser default plus every audio output. */
   async refreshDevices() {
@@ -119,6 +201,13 @@ export class MetronomeView {
       this.scheduler.stop(); this._stopPump(); this.renderStart(); this.showBeat(-1); return;
     }
     try {
+      const rec = this.selectedLoop();
+      if (rec) {
+        if (!this.scheduler.ctx) { try { await this.scheduler.ensureContext(); } catch { /* decoded offline below */ } }
+        const buffer = await this._bufferFor(rec);
+        this.scheduler.setLoop({ buffer, bpm: rec.bpm, mode: this.loopMode, volume: this.loopVolume, clickOn: this.clickOn });
+        this.settings = this.scheduler.settings; this._pushTempo(); this.showSettings();
+      }
       await this.scheduler.start();
       this.renderStart(); this._startPump();
     } catch (e) { this.hooks.toast?.(`Could not start the metronome: ${e.message || e}`, 'bad'); }
@@ -142,5 +231,167 @@ export class MetronomeView {
     this.q('accent').checked = s.accent;
     if (document.activeElement !== this.q('volume')) this.q('volume').value = s.volume;
     this.q('volv').textContent = `${Math.round(s.volume * 100)}%`;
+    this.showLoopControls();
+  }
+
+  // ---- drum loops ----
+  selectedLoop() { return this.loops.find(x => x.id === this.selectedLoopId) || null; }
+  async _saveLoopIndex() { await idbPut(LOOP_INDEX_KEY, this.loops); }
+  /** Loops saved in this browser (name, tempo, length in the index; the bytes under their own key). */
+  async loadLoops() {
+    try {
+      const index = await idbGet(LOOP_INDEX_KEY).catch(() => null);
+      this.loops = Array.isArray(index) ? index.filter(x => x && x.id) : [];
+    } catch { this.loops = []; }
+    if (!this.selectedLoop() && this.loops.length) this.selectedLoopId = this.loops[0].id;
+    this.renderLoops();
+    const rec = this.selectedLoop();
+    if (rec) this._bufferFor(rec).catch(() => { /* decoded again when Start is pressed */ });
+  }
+  /** Decode audio bytes, keeping the file's channels (stereo stays stereo): on the scheduler's context when
+   *  it exists, else on an offline one (no sound is made, so no output device is involved). */
+  async _decode(bytes) {
+    let ctx = this.scheduler.ctx;
+    if (!ctx && typeof OfflineAudioContext !== 'undefined') ctx = new OfflineAudioContext(2, 1, 44100);
+    if (!ctx) ctx = await this.scheduler.ensureContext();
+    return ctx.decodeAudioData(bytes.slice(0));   // decodeAudioData detaches what it is given
+  }
+  async _bufferFor(rec) {
+    if (this.loopBuffers.has(rec.id)) return this.loopBuffers.get(rec.id);
+    const blob = await idbGet(loopKey(rec.id));
+    if (!blob) throw new Error(`The loop "${rec.name}" is no longer in this browser. Add it again.`);
+    const buffer = await this._decode(await blob.arrayBuffer());
+    if (!rec.duration) { rec.duration = buffer.duration; this._saveLoopIndex().catch(() => {}); }
+    this.loopBuffers.set(rec.id, buffer);
+    return buffer;
+  }
+  async addLoopFiles(fileList) {
+    const files = [...(fileList || [])].filter(f => f && (/^audio\//.test(f.type || '') || AUDIO_FILE.test(f.name || '')));
+    if (!files.length) { this.hooks.toast?.('Those files are not audio loops (WAV or MP3).', 'bad'); return; }
+    let added = 0, last = null;
+    for (const file of files) {
+      try {
+        const bytes = await file.arrayBuffer();
+        const buffer = await this._decode(bytes);
+        const guess = guessLoopBpm(file.name, buffer.duration, 4);
+        const rec = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, name: file.name, bpm: guess.bpm,
+          duration: buffer.duration, type: file.type || '', size: file.size, source: guess.source,
+        };
+        await idbPut(loopKey(rec.id), new Blob([bytes], { type: file.type || 'audio/wav' }));   // the original file bytes, as picked or dropped
+        this.loops.push(rec);
+        await this._saveLoopIndex();
+        this.loopBuffers.set(rec.id, buffer);
+        added++; last = rec;
+      } catch (err) { this.hooks.toast?.(`Could not read ${file.name}: ${err.message || err}`, 'bad'); }
+    }
+    if (added && last) {
+      this.selectedLoopId = last.id; this.save();
+      await this._applySelectedLoop();
+      this.renderLoops();
+      this.hooks.toast?.(`${added} drum loop${added === 1 ? '' : 's'} added.`, 'ok');
+    }
+  }
+  async selectLoop(id) {
+    this.selectedLoopId = id; this.save(); this.renderLoops();
+    await this._applySelectedLoop();
+  }
+  async removeLoop(id) {
+    const rec = this.loops.find(x => x.id === id);
+    this.loops = this.loops.filter(x => x.id !== id);
+    this.loopBuffers.delete(id);
+    try { await idbDel(loopKey(id)); await this._saveLoopIndex(); } catch { /* the list below is still right */ }
+    if (this.selectedLoopId === id) this.selectedLoopId = this.loops[0]?.id || null;
+    this.save(); this.renderLoops();
+    await this._applySelectedLoop();
+    if (rec) this.hooks.toast?.(`Removed "${rec.name}".`);
+  }
+  /** Wire the picked loop into the scheduler (decoded on the scheduler's clock): starting it is Start's job,
+   *  but a pick, a correction or a mode change while playing takes hold at the next beat 1. */
+  async _applySelectedLoop() {
+    const rec = this.selectedLoop();
+    try {
+      if (!rec) { this.scheduler.setLoop(null); this.renderLoopNote(); return; }
+      const buffer = await this._bufferFor(rec);
+      if (this.scheduler.loop && this.scheduler.loop.buffer === buffer) {
+        this.scheduler.updateLoop({ bpm: rec.bpm, mode: this.loopMode, volume: this.loopVolume, clickOn: this.clickOn });
+      } else {
+        this.scheduler.setLoop({ buffer, bpm: rec.bpm, mode: this.loopMode, volume: this.loopVolume, clickOn: this.clickOn });
+      }
+      this.settings = this.scheduler.settings;
+      this._pushTempo();              // "follow the loop" just made the loop's tempo the global one
+      this.showSettings();
+    } catch (err) { this.hooks.toast?.(`Could not play that loop: ${err.message || err}`, 'bad'); }
+    this.renderLoopNote();
+  }
+  setLoopMode(mode) {
+    this.loopMode = mode === LOOP_MODE_FOLLOW_BPM ? LOOP_MODE_FOLLOW_BPM : LOOP_MODE_FOLLOW_LOOP;
+    this.save(); this.showLoopControls();
+    this._applySelectedLoop();
+  }
+  setClickOn(on) {
+    this.clickOn = !!on;
+    this.scheduler.setClickOn(this.clickOn);
+    this.save(); this.showLoopControls();
+  }
+  setLoopVolume(value) {
+    this.loopVolume = clampVolume(value);
+    if (this.scheduler.loop) this.scheduler.updateLoop({ volume: this.loopVolume });
+    this.save(); this.showLoopControls();
+  }
+  showLoopControls() {
+    const followLoop = this.q('modefollowloop'), followBpm = this.q('modefollowbpm');
+    if (followLoop) followLoop.checked = this.loopMode === LOOP_MODE_FOLLOW_LOOP;
+    if (followBpm) followBpm.checked = this.loopMode === LOOP_MODE_FOLLOW_BPM;
+    const click = this.q('clickon'); if (click) click.checked = this.clickOn;
+    const vol = this.q('loopvolume');
+    if (vol && document.activeElement !== vol) vol.value = this.loopVolume;
+    const volv = this.q('loopvolv'); if (volv) volv.textContent = `${Math.round(this.loopVolume * 100)}%`;
+    const send = this.q('sendpedal'); if (send) send.checked = this.tempoStore.sendToPedal;
+    this.renderLoopNote();
+  }
+  renderLoopNote() {
+    const note = this.q('loopnote');
+    if (!note) return;
+    const rec = this.selectedLoop();
+    let text = '';
+    if (!rec) text = 'Pick a loop to play it in time with the metronome.';
+    else if (this.loopMode === LOOP_MODE_FOLLOW_LOOP) text = `Follow the loop: the tempo is this loop's ${rec.bpm} BPM, played at its natural speed.`;
+    else {
+      const t = effectiveLoopTiming({ mode: this.loopMode, metronomeBpm: this.settings.bpm, loopBpm: rec.bpm, durationSeconds: rec.duration || 0 });
+      text = `Follow the BPM: this loop plays at ×${t.rate.toFixed(2)} (metronome ${this.settings.bpm} ÷ loop ${rec.bpm}), so its pitch shifts a little; the rate is limited to 0.75–1.33${t.clamped ? ' and is at that limit now' : ''}.`;
+    }
+    if (note.dataset.en !== text) { note.dataset.en = text; note.textContent = text; }
+  }
+  renderLoops() {
+    const list = this.q('looplist');
+    if (!list) return;
+    const empty = this.q('loopempty');
+    if (empty) empty.hidden = this.loops.length > 0;
+    list.replaceChildren(...this.loops.map(rec => {
+      const on = rec.id === this.selectedLoopId;
+      const li = el('li', 'mtloop' + (on ? ' on' : ''));
+      const pick = el('label', 'mtloopselect');
+      const radio = el('input'); radio.type = 'radio'; radio.name = 'mtloopselect'; radio.checked = on;
+      radio.onchange = () => { if (radio.checked) this.selectLoop(rec.id); };
+      pick.append(radio, el('span', 'mtloopname', rec.name));
+      pick.querySelector('.mtloopname').title = rec.name;
+      const meta = el('span', 'mtloopmeta', rec.duration ? `${rec.duration.toFixed(1)}s` : '');
+      const bpmLabel = el('label', 'mtloopbpm');
+      const bpmInput = el('input'); bpmInput.type = 'number'; bpmInput.min = '30'; bpmInput.max = '300'; bpmInput.step = '1'; bpmInput.value = rec.bpm;
+      bpmInput.setAttribute('aria-label', `Tempo of ${rec.name} in BPM`);
+      bpmInput.onchange = async () => {
+        rec.bpm = clampLoopBpm(bpmInput.value); bpmInput.value = rec.bpm;
+        try { await this._saveLoopIndex(); } catch { /* kept for this visit */ }
+        if (rec.id === this.selectedLoopId) await this._applySelectedLoop(); else this.renderLoopNote();
+      };
+      bpmLabel.append(el('span', 'ctllabel', 'BPM'), bpmInput);
+      const remove = el('button', 'btn ghost small mtloopremove', 'Remove');
+      remove.type = 'button';
+      remove.onclick = () => this.removeLoop(rec.id);
+      li.append(pick, meta, bpmLabel, remove);
+      return li;
+    }));
+    this.renderLoopNote();
   }
 }

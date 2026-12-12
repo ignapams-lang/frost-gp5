@@ -1,0 +1,47 @@
+// The approximate DSP cost of each effect: every effect carries one, QUALITY / MODE costs match the knob's positions,
+// and the room left follows the pedal's own admission rules (firmware/protocol/slots.c).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { addCost, chainCost, costList, costText, loadedCost, percent, refusal, roomFor } from '../../web/dsp_cost.js';
+const cat = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
+const { block, base, limit } = cat.dsp, E = 255;
+assert.ok(base > 0 && base < limit && limit < block);
+for (const [id, e] of Object.entries(cat.effects)) {
+  assert.ok(Number.isInteger(e.load) && e.load > 0 && e.load < block, `${id} ${e.short}`);
+  const quality = e.params.findIndex(p => p.name === 'QUALITY');
+  if (quality >= 0) assert.equal(e.loadBy?.param, quality, `${e.short}: QUALITY has its costs`);
+  if (e.loadBy) assert.equal(e.loadBy.costs.length, e.params[e.loadBy.param].labels.length, e.short);
+  assert.match(costText(cat, e), /≈\d+/);
+}
+const by = s => Object.entries(cat.effects).find(([, e]) => e.short === s);
+// STD before HQ whatever the switch's order; a costlier HQ.
+assert.match(costText(cat, by('REVERB')[1]), /^STD ≈24% · HQ ≈40%$/);
+assert.match(costText(cat, by('NAM')[1]), /^STD ≈15% · HQ ≈28%$/);
+assert.match(costText(cat, by('SPACE')[1]), /^≈15–25% DSP$/);
+assert.match(costList(cat, by('SPACE')[1]), /^ROOM ≈15% DSP, HALL/);
+// The chain: the empty board's cost, then each block at its present quality.
+const none = Array(9).fill(E), [rt, rev] = by('REVERB'), types = [Number(rt), ...none.slice(1)];
+assert.equal(chainCost(cat, none), base);
+const std = [...rev.params.map(p => p.initial)], hq = [...std]; hq[rev.loadBy.param] = 1;
+assert.equal(chainCost(cat, types, { 0: { type: Number(rt), values: std } }), base + rev.loadBy.costs[0]);
+assert.equal(chainCost(cat, types, { 0: { type: Number(rt), values: hq } }), base + rev.loadBy.costs[1]);
+assert.equal(chainCost(cat, types, { 0: { type: 4, values: [1] } }), base + rev.load, 'values of another effect are not used');
+assert.equal(loadedCost(rev, undefined), rev.load);
+// Room: the block being replaced gives its cost back; a NAM is admitted at STANDARD when ENHANCED does not fit.
+const [ot, oct] = by('OCTAVE'), [nt, nam] = by('NAM'), full = [Number(ot), ...none.slice(1)];
+assert.equal(roomFor(cat, full, {}, 0).left, percent(cat, limit - base));
+assert.equal(roomFor(cat, full, {}, 0).fits(ot, oct), true);
+assert.equal(roomFor(cat, full, {}, 1).fits(ot, oct), false);
+assert.equal(addCost(nt, nam), Math.min(...nam.loadBy.costs));
+// One delay-memory effect at a time (DIGI, SHIMMER, REVERSE, LOFI ...), whatever the DSP left; REVERB has its own room.
+const id = s => Number(by(s)[0]), chain = (...s) => [...s.map(id), ...Array(9 - s.length).fill(E)];
+for (const s of ['REVERSE', 'LOFI', 'DUCKVERB', 'SHIMMER', 'TAPE']) assert.deepEqual(refusal(cat, chain('DIGI'), {}, 1, id(s)), { kind: 'shared', with: id('DIGI') }, s);
+assert.equal(refusal(cat, chain('DIGI'), {}, 0, id('LOFI')), null, 'replacing the delay itself is fine');
+assert.equal(refusal(cat, chain('DIGI'), {}, 1, id('SPACE')), null);
+assert.equal(refusal(cat, chain('US-DLX', 'IR', 'OBSESS', 'ORANGE'), {}, 4, id('LOFI'))?.kind, 'memory');
+assert.equal(refusal(cat, chain('US-DLX', 'US-DBL'), {}, 2, id('CHIME')), null, 'the amp heads share their code');
+assert.equal(refusal(cat, chain('OCTAVE', 'SPACE'), {}, 2, id('CALI'))?.kind, 'dsp');
+assert.equal(costText(cat, by('SHIMMER')[1]), '≈15% DSP', 'the same cost at both qualities is said once');
+// A catalog without costs (an older effects.json) shows nothing.
+assert.equal(roomFor({ effects: {} }, none, {}, 0), null); assert.equal(costText({ effects: {} }, rev), '');
+console.log(`${Object.keys(cat.effects).length} effects carry a DSP cost; limit ${percent(cat, limit)}%`);
