@@ -319,7 +319,7 @@ export class MetronomeView {
   /** The library rows, grouped by signature; a pattern already added says so instead of offering itself again. */
   renderLibrary() {
     const box = this.q('libgroups'); if (!box) return;
-    box.replaceChildren(...['4/4', '3/4'].map(sig => {
+    box.replaceChildren(...['4/4', '3/4'].filter(sig => DRUM_LIBRARY.some(x => x.sig === sig)).map(sig => {
       const wrap = el('div', 'mtlibgroupwrap');
       wrap.append(el('div', 'mtlibgroup', `${sig} patterns`));
       const list = el('ul', 'mtlooplist mtliblist');

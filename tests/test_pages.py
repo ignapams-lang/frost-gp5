@@ -23,6 +23,7 @@ class PagesTests(unittest.TestCase):
         self.assertTrue((self.out/'LICENSE').exists());self.assertTrue((self.out/'index.html').exists())
         row=json.loads((self.out/'firmware/manifest.json').read_text(encoding='utf-8'))[0]
         self.assertEqual((row['file'],row['sha256']),('',''));self.assertFalse(list(self.out.rglob('*.bin')))
+        self.assertFalse(list(self.out.rglob('*.wav')));self.assertNotIn('.wav',(self.out/'drum_library.js').read_text(encoding='utf-8'))
     def test_existing_output_and_source_paths_are_rejected(self):
         self.out.mkdir();self.run_stage(ok=False)
         self.out=ROOT/'build/forbidden-pages';self.run_stage(ok=False);self.assertFalse(self.out.exists())

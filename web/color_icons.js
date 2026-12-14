@@ -39,6 +39,7 @@ export const ICONS = {
   NOISEX: `<path d="M24 8 L38 14 L36 28 Q34 37 24 40 Q14 37 12 28 L10 14 Z" fill="none"/><path d="M18 23 Q21 19 24 23 T30 23" fill="none"/><path d="M18 29 Q21 25 24 29 T30 29" fill="none"/>`,
   'MB-CMP': `<rect x="10" y="13" width="28" height="6" rx="3" fill="none"/><rect x="13" y="21" width="22" height="6" rx="3" fill="none"/><rect x="16" y="29" width="16" height="6" rx="3" fill="none"/>`,
   HPF: `<path d="M9 16 L39 16 Q39 34 24 34 Q9 34 9 16 Z" fill="none"/><circle cx="18" cy="22" r="1.5" fill="currentColor" stroke="none"/><circle cx="24" cy="25" r="1.5" fill="currentColor" stroke="none"/><circle cx="30" cy="22" r="1.5" fill="currentColor" stroke="none"/><line x1="18" y1="38" x2="17" y2="41" fill="none"/><line x1="28" y1="38" x2="27" y2="41" fill="none"/>`,
+  HLPF: `<path d="M6 35 L17 35 Q20 13 27 13 L30 13 Q37 13 40 35 L42 35" fill="none"/><line x1="6" y1="29" x2="42" y2="29" stroke-dasharray="2 3" fill="none"/>`,
   LPF: `<path d="M8 14 L40 14 L28 26 L28 38 L20 34 L20 26 Z" fill="none"/><line x1="12" y1="18" x2="36" y2="18" fill="none"/><circle cx="24" cy="41" r="1.4" fill="currentColor" stroke="none"/>`,
   ENVWAH: `<rect x="8" y="15" width="32" height="22" rx="3" fill="none"/><polyline points="8,17 24,29 40,17" fill="none"/><polyline points="8,35 19,25" fill="none"/><polyline points="40,35 29,25" fill="none"/>`,
   RANGER: `<polyline points="6,36 17,18 25,28 31,20 42,36" fill="none"/><line x1="31" y1="20" x2="31" y2="11" fill="none"/><polygon points="31,11 38,14 31,17" fill="none"/>`,

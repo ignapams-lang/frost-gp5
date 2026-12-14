@@ -12,6 +12,7 @@ import { SetlistView } from './setlist_view.js?v=1.17.2';
 import { SetlistStore } from './setlist.js?v=1.17.2';
 import { simulatedPedal } from './sim.js?v=1.17.2';
 import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.17.2';
+import { isOld, playedBlock, useOldPairs } from './gain_filters.js?v=1.17.2';
 import { storedValuesToHuman } from './stored_units.js?v=1.17.2';
 import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.17.2';
 import { startI18n, keepName, translate } from './i18n.js?v=1.17.2';
@@ -162,6 +163,7 @@ const live = new LiveView($('chain-strip'), $('inspector'), {
   changed: () => { if (!state.op) refreshCurrent(); },   // the chain changed (maybe a preset switched on the pedal)
   confirm: (title, text) => ask(title, text, 'Remove', { danger: true }),
   lost: () => lost(),
+  effects: () => { lib.seen = null; renderPresets(); },   // this pedal has the other GAIN and filters (gain_filters.js): show its presets with them
 });
 live.addEventListener('history', () => renderEditTools());
 function renderDirty() {
@@ -287,7 +289,8 @@ function lost() {
 async function demo(open = true) {
   if (state.op || isBusy()) return;
   disconnect(); notice('');
-  const catalog = await loadCatalog(), store = new DemoStore(catalog), sim = simulatedPedal(catalog, store);
+  const catalog = await loadCatalog(); useOldPairs(catalog, false);
+  const store = new DemoStore(catalog), sim = simulatedPedal(catalog, store);
   state.mode = 'demo'; state.store = store;   // presets in memory only (demo_store.js): the preset header, list and Save work, nothing reaches a pedal
   await live.attach(q => sim.ask(q));
   await refreshAll();
@@ -1029,7 +1032,15 @@ function libChain(i) {
   return { blocks, amp: ampName };
 }
 /** A pedal record keeps DSP-unit floats (cabinet VOL 100 is 2.0): show the knob values the pedal screen shows. The demo's are human already. */
-function libHuman(d, stored) { if (stored) d.values = d.values.map((v, k) => d.types[k] === 255 ? v : storedValuesToHuman(d.types[k], v)); return d; }
+function libHuman(d, stored) {
+  if (!stored) return d;
+  d.values = d.values.map((v, k) => {
+    if (d.types[k] === 255) return v;
+    if (isOld(lib.catalog)) return d.types[k] === 0 ? v.slice(0, 1).map(x => Math.round(Math.max(0, Math.min(4, x)) * 25)) : storedValuesToHuman(d.types[k], v);
+    const b = playedBlock(d.types[k], v); d.types[k] = b.type; return storedValuesToHuman(b.type, b.values);
+  });
+  return d;
+}
 /** Read preset i's record (cached). The demo is in memory; on a pedal only the selected row is read, one presetGet. */
 async function libRead(i) {
   if (lib.recs.has(i) || !state.store || !state.presets[i]) return;

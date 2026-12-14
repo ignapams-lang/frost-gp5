@@ -8,6 +8,7 @@ import { keepName } from './i18n.js?v=1.17.2';
 import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.17.2';
 import { addCost, costList, costText, loadedCost, percent, refusal, roomFor } from './dsp_cost.js?v=1.17.2';
 import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.17.2';
+import { oldPair, useOldPairs } from './gain_filters.js?v=1.17.2';
 import { ICONS } from './color_icons.js?v=1.17.2';
 import { tempo as globalTempo } from './tempo.js?v=1.17.2';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -387,7 +388,7 @@ export class LiveView extends EventTarget {
   }
   get attached() { return !!this.live; }
   async attach(ask) {
-    this.live = new LiveChain(ask); this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.misses = 0; this.vals = {}; this.clearHistory(); await loadCatalog();
+    this.live = new LiveChain(ask); this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.misses = 0; this.vals = {}; this.clearHistory(); if (useOldPairs(await loadCatalog(), false)) this.ui.effects?.();
     // Loading a preset replaces the whole chain: what was edited before cannot be undone onto it.
     const load = this.live.loadPreset.bind(this.live), live = this.live;
     live.loadPreset = async (...a) => { try { return await load(...a); } finally { if (this.live === live) this.clearHistory(); } };
@@ -453,7 +454,7 @@ export class LiveView extends EventTarget {
       if (this.live !== live || (this.paused && !this.owned)) return;      // paused (not by the caller) or detached mid-way: stop asking the pedal
       if (!catalog.effects[c.types[s]]) { delete this.vals[s]; continue; }
       let d = null; try { d = await live.slot(s); } catch { d = null; }
-      if (d) seen.push([s, d]);
+      if (d) { seen.push([s, d]); if (useOldPairs(catalog, oldPair(d.type, d.values.length))) this.ui.effects?.(); }   // an earlier Frost: its own GAIN, HPF, LPF and BOOST
     }
     if (this.live !== live || (detect && (seq !== (this.edits || 0) || this.busy || this.pending.size || this.controlDrag || this.paused))) return;
     // A slot the history touches that moved without this page: the pedal was edited elsewhere, undo would write stale values.

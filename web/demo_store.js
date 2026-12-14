@@ -54,7 +54,7 @@ export function readPresetRecord(rec, { floats = false } = {}) {
 
 // Eight illustrative sounds: [name, six blocks of [effect type, on, {PARAMETER NAME: value}] (255 = empty slot)].
 const SEED = [
-  ['CLEAN SPARKLE', [[29, 1, {}], [57, 0, {}], [45, 1, { GAIN: 32, TREBLE: 62, BRIGHT: 60 }], [3, 1, {}], [22, 1, { DEPTH: 40 }], [19, 1, { MIX: 22, MODE: 2 }]]],
+  ['CLEAN SPARKLE', [[29, 1, {}], [0, 0, {}], [45, 1, { GAIN: 32, TREBLE: 62, BRIGHT: 60 }], [3, 1, {}], [22, 1, { DEPTH: 40 }], [19, 1, { MIX: 22, MODE: 2 }]]],
   ['EDGE OF BREAKUP', [[1, 1, { THRESH: 30 }], [11, 1, { GAIN: 28, OUTPUT: 55 }], [46, 1, { GAIN: 48, MID: 58, MASTER: 56 }], [3, 1, {}], [5, 1, { REPEAT: 28, MIX: 22 }], [8, 1, { DECAY: 62, MIX: 18 }]]],
   ['BRIT CRUNCH', [[1, 1, { THRESH: 34 }], [12, 0, {}], [49, 1, { GAIN: 62, MID: 64, PRESENCE: 58 }], [3, 1, { VOL: 82 }], [17, 1, { 'E.LEVEL': 30, 'F.BACK': 26 }], [20, 1, { MIX: 16 }]]],
   ['BLUES DRIVE', [[29, 1, { SENS: 58 }], [10, 1, { GAIN: 46, LEVEL: 58 }], [47, 1, { GAIN: 40, TREBLE: 55, MASTER: 62 }], [3, 1, {}], [42, 1, { MIX: 24, WOW: 30 }], [20, 1, { DWELL: 46, MIX: 22 }]]],

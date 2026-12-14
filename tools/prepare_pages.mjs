@@ -35,7 +35,12 @@ export async function preparePages({ out, firmware, checksums, version }) {
     verified = { name, bytes, sha };
   }
   await mkdir(target, { recursive: true });
-  await cp(path.join(root, 'web'), target, { recursive: true });
+  const drums = path.join(root, 'web', 'drums');
+  await cp(path.join(root, 'web'), target, { recursive: true, filter: src => src !== drums });
+  // The pedal's own drum loops are Valeton's recordings: the public copy leaves them out and lists none (the player's own loops work).
+  await writeFile(path.join(target, 'drum_library.js'), '// The public copy of the editor ships no drum loops.\nexport const DRUM_LIBRARY = [];\n');
+  const page = path.join(target, 'index.html'), html = await readFile(page, 'utf8');
+  await writeFile(page, html.replace("The GP-5's drum patterns and a standalone click", 'Your drum loops and a standalone click').replace('add a built-in pattern (or your own loop)', 'add a loop'));
   await writeFile(path.join(target, '.nojekyll'), '');
   for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) await cp(path.join(root, name), path.join(target, name));
   const manifest = JSON.parse(await readFile(path.join(target, 'firmware/manifest.json'), 'utf8'));
