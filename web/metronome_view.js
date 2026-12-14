@@ -5,7 +5,7 @@
 // another page is shown (only the beat dots wait for this page to be seen again).
 //
 // Drum loops live here too: drop WAV/MP3 files (or pick them), hear one in time with the clicks from beat 1.
-// The built-in patterns are in web/drums/ (listed in drum_library.js; not in the public copy): adding one copies
+// The built-in patterns are in web/drums/ (listed in drum_library.js): adding one copies
 // it into the same loop library at its recorded tempo and signature, ready to play from beat 1.
 // They are stored in this browser's IndexedDB (the looper's database, under mtloop keys, beside its session),
 // with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
