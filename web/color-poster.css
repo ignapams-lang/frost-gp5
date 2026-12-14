@@ -127,17 +127,18 @@ html[data-palette="poster"][data-gear] #view-models:not([hidden]) {
   & .panelhead h2 { font: 800 18px/1.1 var(--pp-head); letter-spacing: -.02em; color: var(--pp-ink); }
   /* the rows as a gig list: the number in an outlined pill, the name in capitals, its line under it, a rule after each */
   & .library { margin: 0; padding: 0; }
-  & .library li, & .library li:last-child { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 9px 0; border: 0; border-bottom: 2px solid var(--pp-ink); border-radius: 0; background: none; }
+  & .library li, & .library li:last-child { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 5px 0; border: 0; border-bottom: 1.5px solid var(--pp-ink); border-radius: 0; background: none; }
   & .library li.empty { display: block; color: var(--pp-ink2); font-size: 14px; }
-  & .library .libicon { width: auto; height: auto; min-width: 42px; margin: 0; padding: 3px 10px; border: 0; border-radius: 999px; background: none; color: var(--pp-ink); box-shadow: inset 0 0 0 2px var(--pp-ink); font: 800 15px/1.2 var(--pp-head); letter-spacing: .02em; }
+  & .library .libicon { width: auto; height: auto; min-width: 34px; margin: 0; padding: 2px 8px; border: 0; border-radius: 999px; background: none; color: var(--pp-ink); box-shadow: inset 0 0 0 1.5px var(--pp-ink); font: 800 12.5px/1.2 var(--pp-head); letter-spacing: .02em; }
   & .library li.current .libicon { background: var(--pp-ink); color: var(--pp-band); }
   & .library .info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  & .library .info b { color: var(--pp-ink); font: 600 clamp(17px, 2.1vh, 22px)/1.1 var(--pp-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.01em; text-transform: uppercase; }
+  & .library .info b { color: var(--pp-ink); font: 600 clamp(13px, 1.6vh, 16px)/1.1 var(--pp-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.01em; text-transform: uppercase; }
   & .library .info small { display: none; }
   & .library.queue .info small { display: block; color: var(--pp-ink2); font-size: 13px; }
   & .library li.current .info small { color: var(--pp-ink); }
   & .library .btns { display: flex; gap: 6px; margin: 0; }
-  & .library .btns .btn { height: 28px; padding: 0 12px; font-size: 13px; }
+  & .library .btns .btn { height: 22px; padding: 0 9px; font-size: 11px; }
+  & .upload-result { box-shadow: none !important; }
   & .import-panel, & .banner { border-top: 3px solid var(--pp-ink); }
   & .drop { background: none; border: 1.5px dashed var(--pp-ink); color: var(--pp-ink); border-radius: 14px; }
   & :is(.trainbox, .queuebox) { background: none; border: 1.5px solid var(--pp-ink); color: var(--pp-ink); border-radius: 14px; }

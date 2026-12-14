@@ -39,10 +39,10 @@
 .edtempo input[type="number"] { width: 34px; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; font-weight: 800; font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
 .edtempo input[type="number"]::-webkit-inner-spin-button { display: none; }
 .edtempo input[type="checkbox"] { width: 14px; height: 14px; min-height: 0; margin: 0; accent-color: currentColor; }
-#view-live .editor-heading .edtap { background: none; color: inherit; font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation; }
-#view-live .editor-heading .edtap:hover, #view-live .editor-heading .edsend:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
-#view-live .editor-heading .edtap:active { background: color-mix(in srgb, currentColor 22%, transparent); }
-#view-live .editor-heading .edsend { cursor: pointer; }
+.edtap { background: none; color: inherit; font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation; }
+.edtap:hover, .edsend:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
+.edtap:active { background: color-mix(in srgb, currentColor 22%, transparent); }
+.edsend { cursor: pointer; }
 .edtempo :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 #view-live:has(> #live-panel[hidden]) .editor-heading .edtempo { display: none; }
 #view-live .editor-heading .draghint { display: none; }
@@ -95,8 +95,13 @@
 .rig .block.off:hover .gear-art svg { filter: saturate(.15) brightness(.65) drop-shadow(0 8px 10px #000a); }
 .rig .block:focus-visible { outline: 2px solid var(--focus); outline-offset: 8px; border-radius: 10px; }
 .rig .block.dragging { opacity: .45; }
-.rig .block.dropbefore { box-shadow: -10px 0 0 -6px var(--blue); }
-.rig .block.dropafter { box-shadow: 10px 0 0 -6px var(--blue); }
+.rig .block.dropbefore { outline: 2px dashed #0e0e0e59 !important; outline-offset: 3px; }
+.rig .block.dropafter { outline: 2px dashed #0e0e0e59 !important; outline-offset: 3px; }
+/* the insertion mark sits in the middle of the gap between pedals (the strip's own --gap), not flush on one */
+.rig .block.dropbefore::after, .rig .block.dropafter::after { content: ""; position: absolute; top: 4px; bottom: 4px; width: 6px; border-radius: 3px; background: var(--pp-band, var(--blue)); box-shadow: 0 0 0 1px #0e0e0e59; pointer-events: none; }
+.rig .block.dropafter::after { left: calc(100% + var(--gap, 18px) / 2 - 3px); }
+.rig .block.dropbefore::after { right: calc(100% + var(--gap, 18px) / 2 - 3px); }
+.rig .block.dropinto { outline: 3px dashed var(--pp-band, var(--blue)) !important; outline-offset: 4px; background: color-mix(in srgb, var(--pp-band, var(--blue)) 16%, transparent); }
 .rig .block.dropinto .gear-halo { opacity: 1; }
 
 /* The pedal edits itself: the model name above it (opens the picker), the switch and the first knobs below it.
@@ -672,6 +677,13 @@ button.presetnavname #preset-nav-name { flex: 1; min-width: 0; text-align: left;
 button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .presetmeta { display: grid; gap: 5px; justify-items: start; min-width: 0; }
 .presetstate { font-size: 12px; line-height: 1.2; color: var(--muted); }
+/* #edit-state keeps its text for tests and screen readers (role=status) but is never seen: the footer ball says it instead */
+#edit-state { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* the little ball before the footer's Live line: green when everything is saved, red with unsaved changes (app.js renderDirty) */
+.livedot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: radial-gradient(circle at 35% 30%, #ffffff59, #ffffff00 46%), var(--ok, #3da35d); box-shadow: 0 0 5px #3da35d66; }
+.livedot.dirty { background: radial-gradient(circle at 35% 30%, #ffffff59, #ffffff00 46%), #e5484d; box-shadow: 0 0 6px #e5484d99; }
+.livedot[hidden] { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .presetstate.dirty { color: var(--warn); font-weight: 600; }
 .comparebanner { display: grid; gap: 1px; padding: 5px 12px; border-radius: 10px; border: 1px solid var(--blue); background: color-mix(in srgb, var(--blue) 22%, transparent); color: var(--txt); font-size: 12px; line-height: 1.25; }
 .comparebanner b { font-size: 13px; }

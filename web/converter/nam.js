@@ -6,6 +6,29 @@
 
 export class NamError extends Error {}
 
+/** Whether a capture needs a cabinet after it, or already has one baked in.
+ *  NAM records what sat after the amp in metadata.captured_outboard (mics, cabinets,
+ *  load boxes, interfaces…): a mic/cabinet there means the capture includes the cab;
+ *  an empty list (or only DI/interface entries) means a direct amp capture that still
+ *  needs a cab IR after it. Without metadata, file-name cues ('DI', 'RAW', 'MIX', …)
+ *  are the only hint left. Returns 'needs' | 'included' | 'unknown'. */
+export function namCabFlag(json, fileName = '') {
+  const md = (json && json.metadata) || {};
+  const out = Array.isArray(md.captured_outboard) ? md.captured_outboard.map(x => String(x).toLowerCase()) : null;
+  if (out) {
+    const text = out.join(' ');
+    if (/mic|cabinet|\bcab\b|4x12|2x12|1x12|speaker|ro(yer)?\s?r-?121|sm ?57|md\s?421|e609|u ?47|u ?87|ribbon/.test(text)) return 'included';
+    if (!out.length) return 'needs';
+    if (out.every(x => /di\b|direct|interface|line out|slave out|preamp out|sound ?card|apollo|focusrite|scarlett|motu/.test(x))) return 'needs';
+    if (/load ?box|attenuator|power ?soak|reactive load/.test(text) && !/mic/.test(text)) return 'needs';
+    return 'unknown';
+  }
+  const fn = String(fileName).toLowerCase();
+  if (/\bdi\b|raw|amp only|no cab|direct/.test(fn)) return 'needs';
+  if (/cab|mic|full rig|\bmix\b|4x12|2x12/.test(fn)) return 'included';
+  return 'unknown';
+}
+
 /** Parse a .nam JSON object. Returns {net, sampleRate, info}. */
 export function loadNam(json, slim = 1.0) {
   let d = json, info = {};

@@ -10,15 +10,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.18.2">
-<link rel="stylesheet" href="rig.css?v=1.18.2">
-<link rel="stylesheet" href="color-shell.css?v=1.18.2">
-<link rel="stylesheet" href="color-kit.css?v=1.18.2">
-<link rel="stylesheet" href="color.css?v=1.18.2">
-<link rel="stylesheet" href="color-ui.css?v=1.18.2">
-<link rel="stylesheet" href="color-dark.css?v=1.18.2">
-<link rel="stylesheet" href="color-poster.css?v=1.18.2">
-<link rel="stylesheet" href="studio.css?v=1.18.2">
+<link rel="stylesheet" href="style.css?v=1.18.3">
+<link rel="stylesheet" href="rig.css?v=1.18.3">
+<link rel="stylesheet" href="color-shell.css?v=1.18.3">
+<link rel="stylesheet" href="color-kit.css?v=1.18.3">
+<link rel="stylesheet" href="color.css?v=1.18.3">
+<link rel="stylesheet" href="color-ui.css?v=1.18.3">
+<link rel="stylesheet" href="color-dark.css?v=1.18.3">
+<link rel="stylesheet" href="color-poster.css?v=1.18.3">
+<link rel="stylesheet" href="studio.css?v=1.18.3">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -91,7 +91,7 @@
             <button class="btn small ghost" id="preset-next" type="button" aria-label="Load the next preset" title="Next preset"><span class="navglyph">▶</span><svg class="preset-step" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
           </div>
           <div class="presetmeta">
-            <span id="edit-state" class="presetstate" role="status" hidden></span>
+            <span id="edit-state" class="presetstate sr-only" role="status" hidden></span>
             <span id="compare-banner" class="comparebanner" role="status" hidden><b>Playing the saved version</b><small>Your edits are kept. Press Compare to go back to them.</small></span>
             <span id="demo-badge" class="demobadge" hidden title="Nothing is sent to a pedal or stored: presets live in this page until you reload it.">Demo · simulated pedal</span>
           </div>
@@ -365,7 +365,7 @@
       </div>
     </section>
 
-    <footer class="footer"><span class="stled" id="studio-led" title="Experimental software. Not affiliated with or endorsed by Valeton. &quot;Valeton&quot; and &quot;GP-5&quot; are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI)."></span><span class="legal">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI).</span><span class="stline"><span id="studio-live-text">Live: every change plays on the pedal, nothing is stored until you save</span><i aria-hidden="true">|</i><span id="studio-device">No pedal connected</span></span><span class="stkeys" aria-label="Keyboard shortcuts"><span><kbd>&larr; &rarr;</kbd> block</span><span><kbd>Space</kbd> on/off</span><span><kbd>M</kbd> change model</span><span><kbd>Ctrl Z</kbd> undo</span></span></footer>
+    <footer class="footer"><span class="stled" id="studio-led" title="Experimental software. Not affiliated with or endorsed by Valeton. &quot;Valeton&quot; and &quot;GP-5&quot; are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI)."></span><span class="legal">Experimental software. Not affiliated with or endorsed by Valeton. "Valeton" and "GP-5" are Valeton's trademarks. Needs Chrome, Edge or Opera on a computer (Web MIDI).</span><span class="stline"><span class="livedot" id="live-dirty-dot" hidden aria-hidden="true" title="Unsaved changes"></span><span id="studio-live-text">Live: every change plays on the pedal, nothing is stored until you save</span><i aria-hidden="true">|</i><span id="studio-device">No pedal connected</span></span><span class="stkeys" aria-label="Keyboard shortcuts"><span><kbd>&larr; &rarr;</kbd> block</span><span><kbd>Space</kbd> on/off</span><span><kbd>M</kbd> change model</span><span><kbd>Ctrl Z</kbd> undo</span></span></footer>
   </main>
 </div>
 </div>
@@ -386,6 +386,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.18.2"></script>
+<script type="module" src="app.js?v=1.18.3"></script>
 </body>
 </html>

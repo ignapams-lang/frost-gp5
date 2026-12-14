@@ -38,7 +38,7 @@ jobs:
       - name: Stage editor (adds .nojekyll, editor-only firmware manifest)
         run: node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-pages"
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v4
         with:
           path: ${{ runner.temp }}/frost-pages
       - id: deployment
