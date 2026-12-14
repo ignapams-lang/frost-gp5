@@ -93,5 +93,8 @@ export const ICONS = {
   // pattern slicer: the signal chopped into steps (even/odd steps swap sides when WIDTH is up)
   SLICER: `<path d="M4 30 L14 30 L14 16 L24 16 L24 34 L34 34 L34 21 L44 21" fill="none"/><path d="M14 11 L14 39 M24 11 L24 39 M34 11 L34 39" fill="none" stroke-dasharray="3 3"/>`,
   // optical compressor: a lamp facing its photocell
-  OPTO: `<circle cx="13" cy="24" r="6" fill="none"/><path d="M21 17 L29 24 L21 31" fill="none"/><path d="M34 13 L34 35" fill="none"/><path d="M40 18 L40 30" fill="none"/>`
+  OPTO: `<circle cx="13" cy="24" r="6" fill="none"/><path d="M21 17 L29 24 L21 31" fill="none"/><path d="M34 13 L34 35" fill="none"/><path d="M40 18 L40 30" fill="none"/>`,
+  BASSAMP: `<rect x="8" y="14" width="32" height="20" rx="3" fill="none"/><line x1="16" y1="19" x2="16" y2="29" fill="none"/><line x1="24" y1="17" x2="24" y2="31" fill="none"/><line x1="32" y1="20" x2="32" y2="28" fill="none"/><circle cx="16" cy="26" r="1.6" fill="currentColor" stroke="none"/><circle cx="24" cy="21" r="1.6" fill="currentColor" stroke="none"/><circle cx="32" cy="25" r="1.6" fill="currentColor" stroke="none"/>`,
+  SUBOCT: `<path d="M6 18 Q11 10 16 18 T26 18 T36 18 T44 18" fill="none"/><path d="M6 32 Q16 24 26 32 T46 32" fill="none"/><polyline points="21,38 26,42 31,38" fill="none"/>`,
+  BASSWAH: `<path d="M10 38 L14 14 Q24 8 34 14 L38 38 Z" fill="none"/><polyline points="24,32 24,21" fill="none"/><polyline points="20,25 24,20 28,25" fill="none"/>`
 };

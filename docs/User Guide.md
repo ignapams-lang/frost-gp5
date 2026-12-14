@@ -461,6 +461,24 @@ sixteenth notes of the bar sound and RATE is the tempo in beats a second:
 - The tempo follows the clock, but the bar starts when the effect loads: it does
   not lock to the first beat of a song.
 
+### Bass effects
+
+**BASSAMP** (AMP / CAPTURE) is a bass DI preamp: **BLEND** mixes the clean
+DI (0) with the preamp (100), **DRIVE** is how hard the preamp is pushed,
+with an asymmetric soft drive that keeps the lows tight, **BASS**, **MID**
+and **TREBLE** are the EQ (50 = flat) and **LEVEL** is the output (50 = unity).
+
+**SUBOCT** (PITCH) adds one and two octaves below the note, the way the
+analog pedals do it with a flip-flop divider: **DIRECT** is the clean bass,
+**OCT 1** and **OCT 2** the two sub levels and **TONE** goes from a round
+sub (0) to a square one (100). Single notes come out cleanest.
+
+**BASSWAH** (MODULATION) is an envelope filter for funk and slap bass: a
+resonant low-pass that opens with your attack. **SENS** is how far it opens,
+**FREQ** where it rests (80 to 600 Hz), **RES** the peak (it never
+self-oscillates), **DECAY** how long it takes to close again and **BLEND**
+mixes the dry bass with the filter (100 = filter only).
+
 ### Two amps with SPLIT
 
 **SPLIT** (UTILITY / CAB) plays two chains side by side. The order of the blocks

@@ -224,7 +224,15 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      /* 84 SPLIT (effects/split): NOT pedal-measured. The linked firmware in the ARM emulator (2026-12-12), everything
       * moving, the output stage's join with a stereo side included: 3,584 instructions a block against TAPE's 8,323:
       * 28,200 x 3,584 / 8,323 = 12,144, rounded up. With a RAINSEL as the join the pair runs less than both entries. */
-     12200
+     12200,
+     /* 85 BASSAMP, 86 SUBOCT, 87 BASSWAH: no workspace, NOT pedal-measured. ARM emulator (tools/shimmer_arm_bench.py,
+      * 2026-12-14), block maximum against TAPE's 8,323 = 28,200 cycles in the same run, rounded up:
+      * BASSAMP with the EQ on and a tone knob turning 11,143 (EQ flat 9,230; the maximum is the clipper's
+      * log2 path on the attack bursts, the mean 6,700..8,800) = 37,755; SUBOCT 3,508 = 11,886;
+      * BASSWAH 1,674 = 5,672. */
+     37800,
+     11900,
+     5700
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..3 (the fifth number is the removed SHIMMER mode), measured while playing (2026-11-24): 61,400 63,500

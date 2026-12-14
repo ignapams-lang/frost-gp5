@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { storedToHuman, storedValuesToHuman, STORED_TABLE, GATE_KNOB } from '../../web/stored_units.js?v=1.17.1';
-import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.17.1';
+import { storedToHuman, storedValuesToHuman, STORED_TABLE, GATE_KNOB } from '../../web/stored_units.js?v=1.17.2';
+import { buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.17.2';
 const cat = JSON.parse(await fs.readFile(new URL('../../web/effects.json', import.meta.url), 'utf8'));
 const f = Math.fround;
 
 // Every effect type 0..83 is covered and agrees with the catalog exported from the firmware.
-assert.equal(STORED_TABLE.length, 85);
-assert.equal(Object.keys(cat.effects).length, 85);
-for (let t = 0; t < 85; t++) {
+assert.equal(STORED_TABLE.length, 88);
+assert.equal(Object.keys(cat.effects).length, 88);
+for (let t = 0; t < 88; t++) {
   const ps = cat.effects[t].params;
   assert.equal(STORED_TABLE[t].length, ps.length, `type ${t} parameter count`);
   ps.forEach((p, k) => assert.deepEqual(STORED_TABLE[t][k].slice(0, 3), [p.min, p.max, p.scale], `type ${t} param ${k}`));

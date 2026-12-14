@@ -42,6 +42,9 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_SLICER,    /* effects/slicer: tremolo in rhythmic patterns */
        FROST_OPTO,      /* effects/opto: optical studio compressor */
        FROST_SPLIT,     /* effects/split: path A so far, path B again from the clean guitar, summed later */
+       FROST_BASSAMP,   /* effects/bassamp: bass DI preamp */
+       FROST_SUBOCT,    /* effects/suboct: analog sub octave */
+       FROST_BASSWAH,   /* effects/basswah: bass envelope filter */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 10 };
 /* Original layout: nine types with at most three parameters. Version-1 preset

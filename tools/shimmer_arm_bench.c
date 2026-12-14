@@ -18,6 +18,9 @@
 #include "effects/octavia/octavia.c"
 #include "effects/slicer/slicer.c"
 #include "effects/opto/opto.c"
+#include "effects/bassamp/bassamp.c"
+#include "effects/suboct/suboct.c"
+#include "effects/basswah/basswah.c"
 /* engine/stereo.h state (engine/effect.c on the pedal); bench_stereo 1 renders the side too */
 static float bench_side[FROST_SIDE_BLOCK];
 float *frost_side=bench_side;
@@ -33,6 +36,7 @@ static FrostClipper bench_clip;   /* CLIPPER, kind 10 (mono, no workspace) */
 static FrostModulation bench_mod;static FrostDoubler bench_dbl;   /* DOUBLER, kinds 11 mono / 12 stereo */
 static FrostDualEcho bench_dual;   /* DUALECHO, kinds 13 mono / 14 stereo */
 static FrostOctavia bench_oct;static FrostSlicer bench_slc;static FrostOpto bench_opt;   /* OCTAVIA 15, SLICER 16 mono / 17 stereo, OPTO 18 */
+static FrostBassAmp bench_ba;static FrostSubOct bench_so;static FrostBassWah bench_bw;   /* BASSAMP 19 (22: a tone knob turning), SUBOCT 20, BASSWAH 21 (mono) */
 float bench_x[64],bench_y[64],bench_p[8];
 uint32_t bench_rng=1u;unsigned bench_t;
 void *memset(void *d,int c,unsigned n){unsigned char *p=d;while(n--)*p++=(unsigned char)c;return d;}
@@ -51,6 +55,9 @@ void bench_reset(unsigned k)
     else if(k==15)frost_octavia_reset(&bench_oct);
     else if(k==16||k==17)frost_slicer_reset(&bench_slc);
     else if(k==18)frost_opto_reset(&bench_opt);
+    else if(k==19||k==22)frost_bassamp_reset(&bench_ba);
+    else if(k==20)frost_suboct_reset(&bench_so);
+    else if(k==21)frost_basswah_reset(&bench_bw);
     else{bench_shim.ring=&bench_ring;frost_shimmer_reset(&bench_shim);}
 }
 /* kind 0: silence, 1: low chord, 2: the chord plus a pick-like noise burst every 0.4 s. */
@@ -81,6 +88,10 @@ void bench_block(unsigned k)
     else if(k==15)frost_octavia_block(&bench_oct,bench_x,bench_y,64u,bench_p,0);
     else if(k==16||k==17)frost_slicer_block(&bench_slc,bench_x,bench_y,64u,bench_p,0);
     else if(k==18)frost_opto_block(&bench_opt,bench_x,bench_y,64u,bench_p,0);
+    else if(k==19)frost_bassamp_block(&bench_ba,bench_x,bench_y,64u,bench_p,0);
+    else if(k==22){bench_p[2]=bench_p[2]==80.0f?81.0f:80.0f;frost_bassamp_block(&bench_ba,bench_x,bench_y,64u,bench_p,0);}   /* BASS turning: the EQ recomputed every block */
+    else if(k==20)frost_suboct_block(&bench_so,bench_x,bench_y,64u,bench_p,0);
+    else if(k==21)frost_basswah_block(&bench_bw,bench_x,bench_y,64u,bench_p,0);
     else frost_shimmer_block(&bench_shim,bench_x,bench_y,64u,bench_p,0);
 }
 void _start(void){for(;;);}

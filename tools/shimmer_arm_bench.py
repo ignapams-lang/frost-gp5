@@ -35,7 +35,10 @@ SETTINGS=[('TAPE default',0,(350.,40.,30.,35.,40.,30.,0.,0.)),('TAPE long, full'
           ('DUALECHO HQ stereo',14,(375.,500.,35.,35.,60.,35.,0.,1.)),('DUALECHO HQ stereo full',14,(500.,490.,100.,100.,100.,100.,1.,1.)),
           ('OCTAVIA default',15,(60.,70.,60.,50.)),('OCTAVIA full',15,(100.,100.,100.,100.)),('OCTAVIA low drive',15,(0.,50.,50.,50.)),
           ('SLICER default',16,(2.,2.,100.,25.,0.)),('SLICER fast',16,(3.,5.,100.,0.,100.)),('SLICER stereo',17,(2.,2.,100.,25.,100.)),('SLICER stereo fast',17,(3.,5.,100.,0.,100.)),
-          ('OPTO default',18,(50.,6.,100.,20.)),('OPTO clean',18,(50.,6.,100.,0.)),('OPTO full',18,(100.,18.,50.,100.))]
+          ('OPTO default',18,(50.,6.,100.,20.)),('OPTO clean',18,(50.,6.,100.,0.)),('OPTO full',18,(100.,18.,50.,100.)),
+          ('BASSAMP default',19,(50.,50.,50.,50.,50.,50.)),('BASSAMP EQ',19,(100.,100.,80.,30.,70.,60.)),('BASSAMP EQ moving',22,(100.,100.,80.,30.,70.,60.)),
+          ('SUBOCT default',20,(100.,70.,0.,30.)),('SUBOCT full',20,(100.,100.,100.,100.)),
+          ('BASSWAH default',21,(50.,200.,40.,150.,70.)),('BASSWAH full',21,(100.,600.,100.,40.,100.))]
 def compile_tree(tc,out,defs=()):
     out.mkdir(parents=True,exist_ok=True);(out/'bench.ld').write_text(pab.LD);defs=['-D'+d for d in defs]
     bench=pab.wsl_path(ROOT/'tools/shimmer_arm_bench.c');inc=pab.wsl_path(ROOT)

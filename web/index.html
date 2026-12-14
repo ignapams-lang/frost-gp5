@@ -10,15 +10,15 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.17.1">
-<link rel="stylesheet" href="rig.css?v=1.17.1">
-<link rel="stylesheet" href="color-shell.css?v=1.17.1">
-<link rel="stylesheet" href="color-kit.css?v=1.17.1">
-<link rel="stylesheet" href="color.css?v=1.17.1">
-<link rel="stylesheet" href="color-ui.css?v=1.17.1">
-<link rel="stylesheet" href="color-dark.css?v=1.17.1">
-<link rel="stylesheet" href="color-poster.css?v=1.17.1">
-<link rel="stylesheet" href="studio.css?v=1.17.1">
+<link rel="stylesheet" href="style.css?v=1.17.2">
+<link rel="stylesheet" href="rig.css?v=1.17.2">
+<link rel="stylesheet" href="color-shell.css?v=1.17.2">
+<link rel="stylesheet" href="color-kit.css?v=1.17.2">
+<link rel="stylesheet" href="color.css?v=1.17.2">
+<link rel="stylesheet" href="color-ui.css?v=1.17.2">
+<link rel="stylesheet" href="color-dark.css?v=1.17.2">
+<link rel="stylesheet" href="color-poster.css?v=1.17.2">
+<link rel="stylesheet" href="studio.css?v=1.17.2">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -61,7 +61,7 @@
       <label class="lang"><span class="langicon" aria-hidden="true"><span class="navglyph">🌐</span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg></span><select data-lang-select aria-label="Language"><option value="en">English</option></select></label>
       <div class="status" id="status" data-kind="off" role="status" aria-live="polite"><span class="dot"></span><b class="statusdev">GP-5</b><span id="status-text">Not connected</span></div>
       <a class="btn primary" id="install-start" href="#firmware">Install Frost</a>
-      <button class="btn ghost" id="connect">Connect GP-5</button>
+      <button class="btn ghost" id="connect" title="For a GP-5 already running Frost. Stock Valeton firmware? Use Install Frost first — it enters update mode for you.">Connect GP-5</button>
       <button class="btn ghost" data-connect-ble hidden>Bluetooth</button>
     </div>
   </header>
@@ -112,6 +112,7 @@
           <h2 class="welcome-title">Make yourself at home.</h2>
           <p>Frost is already on your pedal? Plug it in with a USB data cable and open this page in Chrome, Edge or Opera on a computer.</p>
           <div class="actions center"><button class="btn ghost" data-connect>Already installed? Connect GP-5</button><button class="btn ghost" data-connect-ble hidden>Bluetooth</button><button class="btn ghost" id="demo">Try the demo</button></div>
+          <p class="hint">On stock Valeton firmware? Do not press that — use Install Frost first; it puts the pedal into update mode for you.</p>
         </div>
       </div>
 
@@ -385,6 +386,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.17.1"></script>
+<script type="module" src="app.js?v=1.17.2"></script>
 </body>
 </html>

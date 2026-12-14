@@ -119,6 +119,7 @@ including with TAIL ON.
 | ROTARY | Rotary Speaker: SLOW/FAST rotors glide between speeds; BALANCE mixes drum and horn | SPEED, DEPTH, BALANCE, LEVEL | — |
 | RING | Ring Modulator: FREQ is the carrier in Hz | FREQ, MIX | — |
 | ENVWAH | Envelope Auto Wah | SENS, MANUAL, DECAY, MODE, VOWEL 1, VOWEL 2, RATE, MIX | Boss AW-3 |
+| BASSWAH | Bass Envelope Filter: a resonant low-pass that opens with your attack, for funk and slap bass; SENS how far it opens, FREQ where it rests, RES the peak (it never self-oscillates), DECAY the envelope release, BLEND dry to filter | SENS, FREQ, RES, DECAY, BLEND | — |
 | WAH | Classic Wah: a foot-controlled band-pass swept from about 350 Hz (heel) to 2.2 kHz (toe); with EXP ON it follows an expression pedal on MIDI CC 101 | PEDAL, Q, LEVEL, EXP | Dunlop Cry Baby |
 | FOXY | Foxy Foot Phaser | SPEED, DEPTH, REGEN, STAGES, MANUAL, MODE, MIX | Foxx foot phaser |
 
@@ -164,6 +165,7 @@ including with TAIL ON.
 | CALI | Cali High Gain | GAIN, BASS, MID, TREBLE, PRESENCE, MASTER, LEVEL | Mesa/Boogie Dual Rectifier |
 | BROWN | Brown Sound High Gain | GAIN, BASS, MID, TREBLE, PRESENCE, MASTER, LEVEL | EVH 5150 |
 | SL-100 | Super Lead 100: three channels (MODE: CLEAN, CLEAN BRT, CRUNCH, CRUNCH BRT, LEAD; BRT = bright cap) | MODE, GAIN, BASS, MID, TREBLE, PRESENCE, MASTER, LEVEL | Soldano SLO-100 |
+| BASSAMP | Bass Preamp: a bass DI preamp with a clean blend and an asymmetric soft drive that keeps the lows tight; BLEND goes from the clean DI (0) to the preamp (100), BASS / MID / TREBLE are the 3-band EQ (50 = flat) and LEVEL is the output (50 = unity) | DRIVE, BLEND, BASS, MID, TREBLE, LEVEL | — |
 
 The amp heads are amps only: add an IR block after them for the cabinet. NAM
 plays a converted capture (FCM) chosen by MODEL; captures are added on the
@@ -189,6 +191,7 @@ octave. Compare both settings by ear.
 | OCTAVE | Polyphonic Octaver | DRY, SUB OCT, OCT UP | Electro-Harmonix POG |
 | DROP | Drop Tune | DROP, MIX | — |
 | BASS | Bass Simulator: a bass line from the guitar, one octave down, as analog octave dividers do it; SUB is the octave below, DRY the guitar, TONE rounds it. Single notes only | SUB, DRY, TONE, LEVEL | Boss OC-2 style octave divider |
+| SUBOCT | Analog Sub Octave: one and two octaves down from a flip-flop divider, like the analog pedals; DIRECT is the clean bass, OCT 1 and OCT 2 the two sub levels, TONE from a round sub (0) to a square one (100). Single notes only | DIRECT, OCT 1, OCT 2, TONE | — |
 
 ## Common controls
 

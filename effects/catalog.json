@@ -563,6 +563,27 @@
       "folder": "effects/split",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "bassamp",
+      "type_id": 85,
+      "folder": "effects/bassamp",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "suboct",
+      "type_id": 86,
+      "folder": "effects/suboct",
+      "status": "implemented",
+      "physical": "not qualified"
+    },
+    {
+      "id": "basswah",
+      "type_id": 87,
+      "folder": "effects/basswah",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

@@ -45,6 +45,9 @@
 #include "../effects/linesel/linesel.h"
 #include "../effects/rainsel/rainsel.h"
 #include "../effects/split/split.h"
+#include "../effects/bassamp/bassamp.h"
+#include "../effects/suboct/suboct.h"
+#include "../effects/basswah/basswah.h"
 #include "stereo.h"
 #include "../effects/foxx/foxx.h"
 #include "../effects/tape/tape.h"
@@ -122,6 +125,9 @@ typedef union {
     FrostOctavia octavia;     /* effects/octavia */
     FrostSlicer slicer;       /* effects/slicer */
     FrostOpto opto;           /* effects/opto */
+    FrostBassAmp bassamp;     /* effects/bassamp */
+    FrostSubOct suboct;       /* effects/suboct */
+    FrostBassWah basswah;     /* effects/basswah */
 
 } FrostEffectState;
 typedef struct {

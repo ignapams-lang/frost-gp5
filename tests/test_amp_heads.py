@@ -32,10 +32,10 @@ class AmpHeadTests(unittest.TestCase):
 
     def test_seven_amp_entries_have_no_workspace_and_keep_old_ids(self):
         c = self.c
-        self.assertEqual(c.lib_effect_count(), 85)
+        self.assertEqual(c.lib_effect_count(), 88)
         self.assertEqual(c.lib_state_bytes(), 144)   # SHIMMER (2026-12-08) sets the shared state size
         d = json.loads((ne.ROOT/'web/effects.json').read_text())
-        self.assertEqual(d['picker'][7], list(HEADS)+[61,33])   # beta.14: SL-100 after the seven heads
+        self.assertEqual(d['picker'][7], list(HEADS)+[61,85,33])   # beta.14: SL-100 after the seven heads, then BASSAMP, then NAM
         self.assertEqual(d['effects']['33']['short'], 'NAM')
         for t in HEADS:
             self.assertEqual((c.lib_parameter_count(t), c.lib_workspace(t), c.lib_category(t)), (7, 0, 7))

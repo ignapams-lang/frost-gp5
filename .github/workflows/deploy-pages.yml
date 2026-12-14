@@ -1,0 +1,45 @@
+name: Deploy web app (GitHub Pages)
+
+# Automatic editor deployment on every web change merged to main.
+# Release deployments with a bundled, verified firmware image stay in the
+# manual pages.yml workflow; this one publishes the editor only (the
+# "Install Frost" button reports the firmware as not bundled, by design).
+# All web paths are relative, so the site works under the /<repo>/ subpath.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'tools/prepare_pages.mjs'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Stage editor (adds .nojekyll, editor-only firmware manifest)
+        run: node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-pages"
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/frost-pages
+      - id: deployment
+        uses: actions/deploy-pages@v4

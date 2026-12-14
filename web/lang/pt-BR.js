@@ -119,6 +119,7 @@ export default {
     // ---- connection status and banner
     'Not connected': 'Desconectado',
     'Connect GP-5': 'Conectar GP-5',
+    'For a GP-5 already running Frost. Stock Valeton firmware? Use Install Frost first — it enters update mode for you.': 'Para uma GP-5 que já roda o Frost. Firmware original da Valeton? Use Instalar o Frost primeiro — ele entra no modo de atualização para você.',
     'Reconnect': 'Reconectar',
     'Connecting…': 'Conectando…',
     'Connected · Frost': 'Conectado · Frost',
@@ -146,6 +147,7 @@ export default {
     'Using the original Valeton firmware? Install Frost on your GP-5 to unlock the live editor, amp models and preset tools. Start on the Firmware page; no editor connection is needed.': 'Está com o firmware original da Valeton? Instale o Frost na sua GP-5 para liberar o editor ao vivo, os modelos de amp e as ferramentas de preset. Comece pela página Firmware; não é preciso conectar o editor.',
     'Review the installation steps and back up your sounds. Nothing is installed until you confirm.': 'Confira os passos da instalação e faça backup dos seus timbres. Nada é instalado antes de você confirmar.',
     'Frost is already on your pedal? Plug it in with a USB data cable and open this page in Chrome, Edge or Opera on a computer.': 'O Frost já está no seu pedal? Ligue-o com um cabo USB de dados e abra esta página no Chrome, no Edge ou no Opera num computador.',
+    'On stock Valeton firmware? Do not press that — use Install Frost first; it puts the pedal into update mode for you.': 'Com o firmware original da Valeton? Não pressione isso — use Instalar o Frost primeiro; ele coloca o pedal no modo de atualização para você.',
     'Coming from Valeton stock firmware?': 'Vindo do firmware original da Valeton?',
     "Start here: plug in your powered GP-5 with a USB data cable, back up stock presets in Valeton's editor, then close that editor. Use Install Frost below, or choose your Frost .bin file. You do not need to press Connect GP-5 first; that button connects the live editor after Frost is installed.": 'Comece aqui: ligue a GP-5 na energia e no computador com um cabo USB de dados, faça backup dos presets originais no editor da Valeton e feche esse editor. Use Instalar o Frost abaixo ou escolha o seu arquivo .bin do Frost. Não precisa clicar em Conectar GP-5 antes: esse botão conecta o editor ao vivo depois que o Frost estiver instalado.',
     'OK': 'OK',

@@ -74,7 +74,7 @@ API void ne_render_duckverb_block(const float *x,float *y,unsigned n)
 /* effects/doubler: the settled block entry in 64-sample blocks, as on the pedal. */
 API void ne_render_doubler_block(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_doubler_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}
-/* effects/octavia, slicer, opto: the settled block entry in any chunk size up to 64, left and right = mid +/- side. */
+/* effects/octavia, slicer, opto, bassamp, suboct, basswah: the settled block entry in any chunk size up to 64, left and right = mid +/- side. */
 API void ne_render_octavia_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
 {unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_octavia_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
  for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
@@ -83,6 +83,15 @@ API void ne_render_slicer_chunked(const float *x,float *l,float *r,unsigned n,un
  for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
 API void ne_render_opto_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
 {unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_opto_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
+ for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
+API void ne_render_bassamp_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
+{unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_bassamp_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
+ for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
+API void ne_render_suboct_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
+{unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_suboct_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
+ for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
+API void ne_render_basswah_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
+{unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_basswah_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
  for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
 /* effects/clipper: the settled block entry in 64-sample blocks, as on the pedal. */
 API void ne_render_clipper_block(const float *x,float *y,unsigned n)

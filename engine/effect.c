@@ -360,6 +360,33 @@ FROST_XCODE float frost_x_opto_sample(FrostEffectState *s,float x,const float *p
 #else
 FROST_XCODE float frost_x_opto_sample(FrostEffectState *s,float x,const float *p){return frost_opto_sample(&s->opto,x,p);}
 #endif
+/* effects/bassamp: its own overlay module, the same wrapper pattern (no workspace). */
+FROST_XCODE void frost_x_bassamp_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_bassamp_reset(FrostEffectState *s){frost_bassamp_reset(&s->bassamp);}
+FROST_XCODE float frost_x_bassamp_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_bassamp_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->bassamp,x,p,FROST_BASSAMP);}
+#else
+FROST_XCODE float frost_x_bassamp_sample(FrostEffectState *s,float x,const float *p){return frost_bassamp_sample(&s->bassamp,x,p);}
+#endif
+/* effects/suboct: its own overlay module, the same wrapper pattern (no workspace). */
+FROST_XCODE void frost_x_suboct_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_suboct_reset(FrostEffectState *s){frost_suboct_reset(&s->suboct);}
+FROST_XCODE float frost_x_suboct_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_suboct_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->suboct,x,p,FROST_SUBOCT);}
+#else
+FROST_XCODE float frost_x_suboct_sample(FrostEffectState *s,float x,const float *p){return frost_suboct_sample(&s->suboct,x,p);}
+#endif
+/* effects/basswah: its own overlay module, the same wrapper pattern (no workspace). */
+FROST_XCODE void frost_x_basswah_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_basswah_reset(FrostEffectState *s){frost_basswah_reset(&s->basswah);}
+FROST_XCODE float frost_x_basswah_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_basswah_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->basswah,x,p,FROST_BASSWAH);}
+#else
+FROST_XCODE float frost_x_basswah_sample(FrostEffectState *s,float x,const float *p){return frost_basswah_sample(&s->basswah,x,p);}
+#endif
 /* effects/lofi: its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s){frost_lofi_reset(&s->lofi);}
@@ -634,6 +661,9 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_SLICER,"SLICER",0,FROST_LIB_SLICER,0,frost_x_slicer,sizeof(FrostSlicer),0),
     FROST_LIB_ENTRY(FROST_OPTO,"OPTO",0,FROST_LIB_OPTO,0,frost_x_opto,sizeof(FrostOpto),0),
     FROST_LIB_ENTRY(FROST_SPLIT,"SPLIT",0,FROST_LIB_SPLIT,0,frost_x_split,0,0),
+    FROST_LIB_ENTRY(FROST_BASSAMP,"BASSAMP",0,FROST_LIB_BASSAMP,0,frost_x_bassamp,sizeof(FrostBassAmp),0),
+    FROST_LIB_ENTRY(FROST_SUBOCT,"SUBOCT",0,FROST_LIB_SUBOCT,0,frost_x_suboct,sizeof(FrostSubOct),0),
+    FROST_LIB_ENTRY(FROST_BASSWAH,"BASSWAH",0,FROST_LIB_BASSWAH,0,frost_x_basswah,sizeof(FrostBassWah),0),
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 { return type<FROST_EFFECTS?&frost_effects[type]:0; }

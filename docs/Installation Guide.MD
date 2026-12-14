@@ -32,6 +32,12 @@ unsaved live edits, so save those to a preset first.
 
 ## 3. Connect
 
+**Coming from stock Valeton firmware?** Do not press **Connect GP-5** —
+that button connects the live editor to a GP-5 *already running Frost*.
+From stock, skip it and use **Firmware → Install Frost** below; the
+installer asks the pedal to restart into update mode itself (holding the
+footswitch + PARA is only the recovery path if that fails).
+
 1. Turn listening volume down and power the GP-5 normally.
 2. Connect the pedal directly to the computer with the data cable.
 3. Close other pedal editors and browser tabs using the GP-5.
@@ -62,8 +68,9 @@ does not require a firmware download on the site.
 
 1. Click the install button for your selected image.
 2. Read and approve the confirmation for the intended GP-5.
-3. Leave power and USB connected. Update mode is entered automatically when
-   possible. Allow around 90 seconds for the complete image.
+3. Leave power and USB connected. The installer asks the pedal to restart
+   into update mode itself — no buttons to hold. Allow around 90 seconds
+   for the complete image.
 4. Wait for completion and the pedal's restart.
 5. Reconnect in the website; reload the page if needed.
 
@@ -113,6 +120,7 @@ into Valeton presets by changing firmware.
 | Problem | Check |
 |---|---|
 | No pedal listed | Desktop Chrome/Edge, data cable, MIDI permission and competing editors closed |
+| **Connect GP-5** does nothing / pedal doesn't answer the editor | You may still be on stock firmware — it cannot answer the Frost editor. Install Frost from the Firmware page first; **Connect GP-5** is only for a GP-5 already running Frost |
 | File rejected | Extract the ZIP and select its GP-5 `.bin`; copy/download again if corrupted |
 | Old website information | Hard reload with Ctrl+Shift+R and select the file again |
 | Interrupted update | Use the factory update-mode procedure above |

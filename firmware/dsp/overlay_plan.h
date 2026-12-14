@@ -16,6 +16,8 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD __attribute__((aligned(8))) void fros
     }
     /* the amp heads share DELUXE's module (frost_ovl_type) */
     for(i=FROST_TWIN;i<=FROST_5150;++i)frost_ovl_units[i]=frost_ovl_units[FROST_DELUXE];
+    /* and BASSAMP, SUBOCT, BASSWAH share BASS's (frost_ovl_type) */
+    for(i=FROST_BASSAMP;i<=FROST_BASSWAH;++i)frost_ovl_units[i]=frost_ovl_units[FROST_BASS];
     frost_ovl_plan_cache.first=FROST_OVL_MODULE_COUNT;
 #if defined(FROST_LOAD_ADMIT) && defined(__arm__) && defined(GP5_FIRMWARE)
     /* Retain the original flash tables and their addresses. */
@@ -142,6 +144,11 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
             frost_ovl_kernel[o->type]=(FrostOvlKernel)(uintptr_t)(at_pos+((uintptr_t)o->entry-(uintptr_t)o->start));
             if(o->type==FROST_DELUXE)for(i=FROST_TWIN;i<=FROST_5150;++i)frost_ovl_kernel[i]=frost_ovl_kernel[o->type];
             if(o->type==FROST_DELUXE)frost_amphead_block_kernel=(FrostBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_amphead_block-(uintptr_t)o->start));
+            if(o->type==FROST_BASS){   /* the bass family: one module, an entry per type */
+                frost_ovl_kernel[FROST_BASSAMP]=(FrostOvlKernel)(uintptr_t)(at_pos+((uintptr_t)frost_bassamp_sample-(uintptr_t)o->start));
+                frost_ovl_kernel[FROST_SUBOCT]=(FrostOvlKernel)(uintptr_t)(at_pos+((uintptr_t)frost_suboct_sample-(uintptr_t)o->start));
+                frost_ovl_kernel[FROST_BASSWAH]=(FrostOvlKernel)(uintptr_t)(at_pos+((uintptr_t)frost_basswah_sample-(uintptr_t)o->start));
+            }
             if(o->type==FROST_FCM)frost_fcm_block_kernel=(FrostFcmBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_fcm_block-(uintptr_t)o->start));
             if(o->type==FROST_SL100)frost_sl100_block_kernel=(FrostBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_sl100_block-(uintptr_t)o->start));
             n=frost_ovl_plan_cache.at[m]+((n+7u)&~7u);if(n>top)top=n;
