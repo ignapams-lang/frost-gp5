@@ -127,9 +127,7 @@ log; if it did nothing, run it again (or do the work) from the brief. Then revie
 code, run the JS tests (`metronome`, `looper`, `tuner`, `web_modules`, plus any new ones),
 open the page in a browser, merge `web/metronome-drums` into `web/poster`, and bump the
 site version (1.14.1 -> 1.14.2) everywhere at once.
-The user's own drum loops: two Neo Soul loops (80 and 110 BPM) in `E:\Guitarra\BackingTracks`;
-the NUX Loop Core backup (`C:\Users\Nacho\Documents\NUX-LoopCoreStereo-Backup-2026-11-30`)
-holds only the user's recordings, not drum samples: ask the user where those are.
+The user's own drum loops: two Neo Soul loops (80 and 110 BPM) in `E:\Guitarra\BackingTracks`.
 
 Still open from the community list: metronome on the pedal, USB recording with a dry/wet
 split, harmonizer, LineSel / RainSel / L-R splitter. Things to confirm on the pedal:

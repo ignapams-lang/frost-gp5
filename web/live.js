@@ -2,15 +2,15 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.0';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.0';
-import { keepName } from './i18n.js?v=1.18.0';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.0';
-import { addCost, costList, costText, loadedCost, percent, refusal, roomFor } from './dsp_cost.js?v=1.18.0';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.0';
-import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.0';
-import { ICONS } from './color_icons.js?v=1.18.0';
-import { tempo as globalTempo } from './tempo.js?v=1.18.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.1';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.1';
+import { keepName } from './i18n.js?v=1.18.1';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.1';
+import { addCost, costList, costText, loadedCost, percent, refusal, roomFor } from './dsp_cost.js?v=1.18.1';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.1';
+import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.1';
+import { ICONS } from './color_icons.js?v=1.18.1';
+import { tempo as globalTempo } from './tempo.js?v=1.18.1';
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -329,7 +329,8 @@ export class LiveView extends EventTarget {
   /** The one global tempo (web/tempo.js), compact, in the heading beside the preset tools: the BPM, TAP, and
    *  'Send to pedal'. The same BPM drives the Metronome and the Looper; a change here updates them live. */
   buildTempoControl(bar) {
-    if (!bar || bar.querySelector('.edtempo')) return;
+    const host = isPoster() ? document.querySelector('.topright') : bar;   // poster: the tempo pill up top with the status/skin pills; other skins: in the heading beside the preset tools
+    if (!host || host.querySelector('.edtempo')) return;
     const store = this.ui?.tempoStore || globalTempo;
     this.tempoStore = store;
     const box = el('div', 'edtempo');
@@ -343,7 +344,7 @@ export class LiveView extends EventTarget {
     send.onchange = e => store.setSendToPedal(e.target.checked);
     store.subscribe(bpm => { if (document.activeElement !== input) input.value = bpm; });
     store.subscribeSend(on => { send.checked = on; });
-    bar.append(box);
+    if (host === bar) bar.append(box); else host.prepend(box);
     this._edTempo = box;
   }
   /** Blocks in the board, sized from the room in it: every block, the amp and the cabinet included, is a pedal (a tall 100 x 175

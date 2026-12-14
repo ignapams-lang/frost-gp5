@@ -33,17 +33,17 @@
 /* The drag hint sits on the title line, right above the chain: in the bar under it, it was squeezed into three
    lines on 1366px screens and made the bar taller. Shown only while the rig is. */
 /* The global tempo in the Editor heading (live.js buildTempoControl): BPM, TAP, and "Send to pedal" */
-#view-live .editor-heading .edtempo { display: inline-flex; align-items: stretch; height: 34px; box-sizing: border-box; border: 1px solid var(--stroke2, var(--stroke)); border-radius: 7px; overflow: hidden; font-size: 12px; font-weight: 600; white-space: nowrap; }
-#view-live .editor-heading .edtempo > * { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 12px; border: 0; }
-#view-live .editor-heading .edtempo > * + * { border-left: 1px solid var(--stroke2, var(--stroke)); }
-#view-live .editor-heading .edtempo input[type="number"] { width: 34px; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; font-weight: 800; font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
-#view-live .editor-heading .edtempo input[type="number"]::-webkit-inner-spin-button { display: none; }
-#view-live .editor-heading .edtempo input[type="checkbox"] { width: 14px; height: 14px; min-height: 0; margin: 0; accent-color: currentColor; }
+.edtempo { display: inline-flex; align-items: stretch; height: 34px; box-sizing: border-box; border: 1px solid var(--stroke2, var(--stroke)); border-radius: 7px; overflow: hidden; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.edtempo > * { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 12px; border: 0; }
+.edtempo > * + * { border-left: 1px solid var(--stroke2, var(--stroke)); }
+.edtempo input[type="number"] { width: 34px; height: 100%; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: inherit; font: inherit; font-weight: 800; font-size: 14px; text-align: center; font-variant-numeric: tabular-nums; appearance: textfield; }
+.edtempo input[type="number"]::-webkit-inner-spin-button { display: none; }
+.edtempo input[type="checkbox"] { width: 14px; height: 14px; min-height: 0; margin: 0; accent-color: currentColor; }
 #view-live .editor-heading .edtap { background: none; color: inherit; font: inherit; font-weight: 800; cursor: pointer; touch-action: manipulation; }
 #view-live .editor-heading .edtap:hover, #view-live .editor-heading .edsend:hover { background: color-mix(in srgb, currentColor 10%, transparent); }
 #view-live .editor-heading .edtap:active { background: color-mix(in srgb, currentColor 22%, transparent); }
 #view-live .editor-heading .edsend { cursor: pointer; }
-#view-live .editor-heading .edtempo :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.edtempo :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 #view-live:has(> #live-panel[hidden]) .editor-heading .edtempo { display: none; }
 #view-live .editor-heading .draghint { display: none; }
 #view-live:has(> #live-panel[hidden]) .editor-heading .draghint { display: none; }

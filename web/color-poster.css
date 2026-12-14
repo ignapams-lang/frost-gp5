@@ -42,15 +42,15 @@ html[data-palette="poster"] .main { display: flex; flex-direction: column; min-h
 html[data-palette="poster"] .main > .topbar { order: 0; }
 html[data-palette="poster"] .main > .container { order: 1; flex: 1 0 auto; }
 
-/* the top row: 38px tall logo and pills, 14px from the top, 28px from the sides (10px on the right, as on the Editor) */
+/* the top row: 32px tall logo and pills, 14px from the top, 28px from the sides (10px on the right, as on the Editor) */
 html[data-palette="poster"] .topbar { position: static; height: auto; min-height: 0; margin: 0 28px; padding: 14px 0; gap: 8px; background: none; border: 0; box-shadow: none; flex-wrap: nowrap; align-items: center; }
 html[data-palette="poster"] .studiobrand { position: static; height: auto; display: flex; }
-html[data-palette="poster"] .studiobrand img { height: 38px; width: auto; max-width: none; padding: 0; filter: invert(1) grayscale(1) contrast(1.4); }
-html[data-palette="poster"] .topright :is(.studiosearch, .status, .skinpick, .lang, #connect) { height: 38px; border-radius: 19px; font-size: 15px; font-weight: 700; }
+html[data-palette="poster"] .studiobrand img { height: 32px; width: auto; max-width: none; padding: 0; filter: invert(1) grayscale(1) contrast(1.4); }
+html[data-palette="poster"] .topright :is(.studiosearch, .status, .skinpick, .lang, #connect) { height: 32px; min-height: 32px; border-radius: 16px; font-size: 13px; font-weight: 700; }
 html[data-palette="poster"] .topright .studiosearch { width: 218px; padding: 0 6px 0 14px; gap: 8px; }
 html[data-palette="poster"] .topright .studiosearch kbd { margin-left: auto; font-size: 11px; }
-html[data-palette="poster"] .topright .status { padding: 0 14px; gap: 8px; max-width: none; }
-html[data-palette="poster"] .topright .status :is(b, #status-text) { font-size: 15px; font-weight: 700; }
+html[data-palette="poster"] .topright .status { padding: 0 11px; gap: 8px; max-width: none; }
+html[data-palette="poster"] .topright .status :is(b, #status-text) { font-size: 13px; font-weight: 700; }
 html[data-palette="poster"] .topright .skinpick { padding: 0 12px 0 16px; font-size: 15px; font-weight: 700; }
 html[data-palette="poster"] .topright .lang { padding: 0 8px 0 4px; }
 html[data-palette="poster"] .topright .lang select { font-size: 15px; font-weight: 700; }
@@ -278,6 +278,8 @@ html[data-palette="poster"] #view-live .editor-heading #savebox { grid-column: 3
 /* the tempo: a pill under the tools, as tall as they are */
 html[data-palette="poster"] #view-live .editor-heading .edtempo { grid-column: 2 / span 2; grid-row: 1; align-self: end; justify-self: start; height: 30px; margin: 42px 0 18px; border: 0; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--pp-ink); color: var(--pp-ink); font: 600 12px/1 var(--pp-head); text-transform: uppercase; }
 html[data-palette="poster"] #view-live .editor-heading .edtempo > * + * { border-left: 1.5px solid var(--pp-ink); }
+/* the tempo sits in the top-right pills on the Editor (live.js buildTempoControl); elsewhere it stays hidden */
+html[data-palette="poster"] .topright .edtempo { display: none; }
 html[data-palette="poster"] #edit-tools .btn { color: var(--pp-ink); }
 html[data-palette="poster"] #edit-tools .btn:hover:not(:disabled) { background: var(--pp-cream2); color: var(--pp-ink); }
 html[data-palette="poster"] #edit-tools #compare-saved { background: none; box-shadow: 0 0 0 1.5px var(--pp-ink); }
@@ -325,7 +327,7 @@ html[data-palette="poster"] .version { background: none; color: var(--pp-ink2); 
 html[data-palette="poster"] .topright :is(#connect, #install-start) { display: none; }
 html[data-palette="poster"] .topright:has(.status:is([data-kind="off"], [data-kind="error"])) #connect { display: inline-flex; }
 html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright { position: fixed; top: 14px; right: 18px; z-index: 30; margin: 0; }
-html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.studiosearch, .status, .skinpick, .lang, #connect) {
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo) {
   color: #fff; background: #ffffff12; box-shadow: 0 0 0 1px #ffffff3d; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
 html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.status b, .lang select, .skinpick) { color: #fff; }
@@ -337,21 +339,35 @@ html[data-palette="poster"] .skinpick option, html[data-palette="poster"] .lang 
 html[data-palette="poster"] .rig .rigbar { padding-right: 520px; }
 
 
-/* ---- Editor, top of the board: the GP-5 logo in the left corner and the pills in the right one, all 38px tall ---- */
+/* ---- Editor, top of the board: the GP-5 logo in the left corner and the pills in the right one, all 32px tall ---- */
 html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) {
   & .topbar { padding: 0; }
   & .studiobrand { position: fixed; top: 14px; left: 28px; z-index: 30; }
-  & .studiobrand img { height: 38px; max-width: none; width: auto; filter: grayscale(1) contrast(1.25) brightness(1.35); }
+  & .studiobrand img { height: 32px; max-width: none; width: auto; filter: grayscale(1) contrast(1.25) brightness(1.35); }
   & .rig .rigbar #live-state { visibility: hidden; }
-  & .topright { top: 14px; right: 28px; gap: 8px; }
-  & .topright :is(.studiosearch, .status, .skinpick, .lang, #connect) { height: 38px; border-radius: 19px; font-size: 15px; font-weight: 700; }
+  & .topright { top: 14px; right: 28px; gap: 6px; }
+  & .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo) { height: 32px; min-height: 32px; border-radius: 16px; font-size: 13px; font-weight: 700; }
+  & .topright .edtempo { display: inline-flex; border: 0; text-transform: uppercase; }
+  & .topright .edtempo > * + * { border-left-color: #ffffff3d; }
+  & .topright .edtempo > * { padding: 0 9px; }
+  & .topright .edtempo input[type="number"] { background: none; box-shadow: none; color: inherit; font-size: 13px; width: 30px; border: 0; outline: none; }
+  & .topright .edtempo input[type="number"]:focus-visible { outline: none; }
+  & .topright .edtempo input[type="checkbox"] { width: 12px; height: 12px; }
+  & .topright :is(#skin, .lang select) { appearance: base-select; }
+  & .topright :is(#skin, .lang select)::picker-icon { color: #fff; }
+  /* their lists like the preset list (see .presetpick below): paper panel, ink picked bar, thin ink scrollbar */
+  & .topright select::picker(select) { border-radius: 16px; padding: 6px; scrollbar-width: thin; scrollbar-color: var(--pp-ink) transparent; }
+  & .topright select::picker(select)::-webkit-scrollbar { width: 6px; }
+  & .topright select::picker(select)::-webkit-scrollbar-thumb { background: var(--pp-ink); border-radius: 3px; }
+  & .topright select option { padding: 7px 10px; border-radius: 8px; }
+  & .topright select option:checked { background: var(--pp-ink); color: var(--pp-cream); font-weight: 900; }
   & .topright .studiosearch { width: 218px; padding: 0 6px 0 14px; gap: 8px; }
   & .topright .studiosearch kbd { margin-left: auto; font-size: 11px; }
-  & .topright .status { padding: 0 14px; gap: 8px; max-width: none; }
-  & .topright .status :is(b, #status-text) { font-size: 15px; font-weight: 700; }
-  & .topright .skinpick { padding: 0 12px 0 16px; font-size: 15px; font-weight: 700; }
+  & .topright .status { padding: 0 11px; gap: 8px; max-width: none; }
+  & .topright .status :is(b, #status-text) { font-size: 13px; font-weight: 700; }
+  & .topright .skinpick { padding: 0 12px 0 16px; font-size: 13px; font-weight: 700; }
   & .topright .lang { padding: 0 8px 0 4px; }
-  & .topright .lang select { font-size: 15px; font-weight: 700; }
+  & .topright .lang select { font-size: 13px; font-weight: 700; }
   & .topright .langicon { display: none; }
 }
 
