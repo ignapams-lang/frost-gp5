@@ -131,7 +131,7 @@ export class PedalFiles {
     const out = new Uint8Array(n);
     for (let o = 0; o < n; o += 64) {
       const k = Math.min(64, n - o), r = await this.ask([0x7e, 0x05, ...le32(addr + o), k]);
-      if (!r || r.length !== 3 + k || r[2] !== 1) throw new Error(`flash read failed at 0x${(addr + o).toString(16)}`);
+      if (!r || r.length !== 3 + k || r[2] !== 1) throw new Error(`flash read failed at 0x${(addr + o).toString(16)} (${r ? 'bad reply' : 'no reply'})`);
       out.set(r.subarray(3), o);
     }
     return out;

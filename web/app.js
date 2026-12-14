@@ -1,6 +1,7 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
 import { MidiPedal, PedalFiles, checkRecord, recordLabel } from './pedal.js?v=1.17.1';
+import { BlePedal } from './ble.js?v=1.17.1';
 import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.17.1';
 import { convertIr, readWav, irWav } from './ir.js?v=1.17.1';
 import { LiveView, loadCatalog, formatValue } from './live.js?v=1.17.1';
@@ -238,17 +239,18 @@ const diagnosticHooks = {
   looper: () => ({ mode: looper.mode, running: looper.running, drums: !!looper.state?.drumMode, audio: !!looper.ctx }),
 };
 for (const id of ['diag-open', 'diag-open-controller']) { const b = $(id); if (b) b.onclick = () => openDiagnostic(diagnosticHooks, toast); }
-async function connect() {
+async function connect(link) {
+  const ble = link === 'ble';   // anything else (a click event, nothing) is USB
   if (state.checking || state.mode === 'connecting') return;
   if (state.op || isBusy()) { toast('Wait until the running operation finishes.', 'bad'); return; }
   disconnect(); notice(''); state.mode = 'connecting'; showStatus(); updateButtons();
   try {
-    const pedal = await MidiPedal.connect(), files = new PedalFiles(p => pedal.ask(p));
+    const pedal = await (ble ? BlePedal : MidiPedal).connect(), files = new PedalFiles(p => pedal.ask(p));
     const who = await files.who();
     if (!who || who.firmware !== 'frost') {
       pedal.close(); state.mode = 'off';
       status('error', who ? 'Frost not installed' : 'Frost not detected');
-      notice(who
+      notice(!who && ble ? 'The pedal did not answer over Bluetooth. Check that it runs Frost with SYSTEM > BLUETOOTH on, close other apps connected to it, then try again.' : who
         ? 'This pedal is not running Frost. Open Firmware to install it, then return here to connect the editor. Nothing is installed until you confirm.'
         : 'The pedal did not answer the Frost editor. Still using Valeton stock firmware? Open Firmware to install Frost first. If Frost is already installed, check power and USB, close other pedal editors, then reconnect.',
         { firmware: true, title: who ? 'Install Frost to use the editor' : 'Need help connecting?' });
@@ -256,6 +258,7 @@ async function connect() {
       return;
     }
     pedal.onlost = () => lost();
+    state.link = ble ? 'ble' : 'usb';
     Object.assign(state, { pedal, files, store: who.storage >= 2 ? new Store(files, who.storage) : null, mode: 'frost', dirty: false });
     showStatus(); toast('Connected to the GP-5.', 'ok');
     if (state.store) await state.store.migrate();
@@ -291,7 +294,8 @@ async function demo(open = true) {
   setLivePanel(); renderLists(); showStatus(); updateButtons(); if (open) go('live');
   toast('Demo: a simulated pedal. Presets stay in this page only; nothing is sent to a real GP-5.');
 }
-$('connect').onclick = connect;
+$('connect').onclick = () => connect(state.mode === 'frost' ? state.link : 'usb');   // Reconnect keeps the link
+for (const b of document.querySelectorAll('[data-connect-ble]')) b.onclick = () => connect('ble');
 document.querySelector('[data-connect]').onclick = connect;
 $('demo').onclick = () => demo();
 
@@ -1491,6 +1495,10 @@ function updateButtons() {
   $('connect').textContent = state.mode === 'frost' ? 'Reconnect' : 'Connect GP-5';
   $('connect').className = 'btn ' + (returning ? 'primary' : 'ghost');
   $('install-start').hidden = returning;
+  for (const b of document.querySelectorAll('[data-connect-ble]')) {
+    b.hidden = !BlePedal.supported() || state.mode === 'frost';
+    b.disabled = $('connect').disabled;
+  }
   $('onboarding-title').textContent = returning ? 'Frost detected on your GP-5' : 'Start by installing Frost';
   $('onboarding-install').hidden = $('onboarding-install-note').hidden = returning;
   $('onboarding-intro').hidden = returning;

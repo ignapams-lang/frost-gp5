@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const source = readFileSync(new URL('../../web/app.js', import.meta.url), 'utf8');
 const notice = source.slice(source.indexOf('function notice('), source.indexOf("$('notice-close').onclick"));
-const connect = source.slice(source.indexOf('async function connect()'), source.indexOf('function disconnect()'));
+const connect = source.slice(source.indexOf('async function connect('), source.indexOf('function disconnect()'));
 
 async function attempt(identity, error = null) {
   const nodes = new Map();

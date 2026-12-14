@@ -9,6 +9,8 @@ class WebModuleTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_ten_parameter_addresses_and_storage(self):
         subprocess.run(['node',str(ROOT/'tests/js/ten_parameters.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
+    def test_bluetooth_transport(self):
+        subprocess.run(['node',str(ROOT/'tests/js/ble.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=30)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_selected_block_workbench(self):

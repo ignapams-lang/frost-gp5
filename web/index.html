@@ -62,6 +62,7 @@
       <div class="status" id="status" data-kind="off" role="status" aria-live="polite"><span class="dot"></span><b class="statusdev">GP-5</b><span id="status-text">Not connected</span></div>
       <a class="btn primary" id="install-start" href="#firmware">Install Frost</a>
       <button class="btn ghost" id="connect">Connect GP-5</button>
+      <button class="btn ghost" data-connect-ble hidden>Bluetooth</button>
     </div>
   </header>
 
@@ -110,7 +111,7 @@
           <div class="welcome-label">Your workspace</div>
           <h2 class="welcome-title">Make yourself at home.</h2>
           <p>Frost is already on your pedal? Plug it in with a USB data cable and open this page in Chrome, Edge or Opera on a computer.</p>
-          <div class="actions center"><button class="btn ghost" data-connect>Already installed? Connect GP-5</button><button class="btn ghost" id="demo">Try the demo</button></div>
+          <div class="actions center"><button class="btn ghost" data-connect>Already installed? Connect GP-5</button><button class="btn ghost" data-connect-ble hidden>Bluetooth</button><button class="btn ghost" id="demo">Try the demo</button></div>
         </div>
       </div>
 

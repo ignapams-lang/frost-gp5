@@ -595,3 +595,10 @@ The maintainer's release and GitHub Pages steps are in
 The manual Pages workflow can bundle the single verified release image by
 its GitHub tag, enabling **Install Frost**. Selecting a local `.bin` remains
 available. Website deployment does not update a connected pedal.
+
+## Connect by Bluetooth
+
+The editor also connects over Bluetooth LE in Chrome or Edge on a computer or
+Android (not on iPhone or iPad). On the GP-5 turn on **SYSTEM > BLUETOOTH**,
+open the page, press **Bluetooth** and choose **Frost**. It is slower than USB.
+Firmware installation still needs a USB cable.

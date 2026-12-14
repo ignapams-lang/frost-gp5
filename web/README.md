@@ -12,6 +12,7 @@ does not provide a supported Web MIDI connection.
 | model_library.js | Combined model/IR routing, file detection, search and explicit block selection |
 | live.js | Live chain, selected-block workbench, drawn-gear skins and preset recall/status |
 | pedal.js, store.js | USB-MIDI transport and packed pedal storage |
+| ble.js | The same editor protocol over Bluetooth LE MIDI (Web Bluetooth) |
 | setlist.js, setlist_view.js | Song library, performance order and browser drafts |
 | ir.js | WAV cabinet import and conversion |
 | convert_worker.js, converter/ | Browser-local capture conversion |
