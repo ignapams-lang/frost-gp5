@@ -1,8 +1,8 @@
 // The page follows the pedal: merged GAIN / HLPF, or the separate GAIN, BOOST, HPF and LPF of an earlier Frost (web/gain_filters.js).
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { isOld, oldPair, playedBlock, useOldPairs } from '../../web/gain_filters.js?v=1.17.2';
-import { storedValuesToHuman } from '../../web/stored_units.js?v=1.17.2';
+import { fitSwitch, isOld, oldPair, playedBlock, useOldPairs, wholeCatalog } from '../../web/gain_filters.js?v=1.18.0';
+import { storedValuesToHuman } from '../../web/stored_units.js?v=1.18.0';
 const read = async () => JSON.parse(await fs.readFile(new URL('../../web/effects.json', import.meta.url), 'utf8'));
 const cat = await read(), fresh = await read();
 
@@ -24,4 +24,11 @@ assert.deepEqual(human(0, [-6, 1]), [0, -60, 1]); assert.deepEqual(human(57, [6,
 assert.deepEqual(human(37, [120, 0.71, 1]), [37, 120, 71, 18000, 71, 1, 1]);
 assert.deepEqual(human(38, [5000, 1, 1]), [37, 20, 71, 5000, 100, 0, 1]);
 assert.deepEqual(human(9, [10, 20, 30]), [9, 10, 20, 30]);
+// BREAK and MOUSE: the switch shows only on a pedal that has it, and comes back for the next one
+for (const t of [12, 15]) {
+  assert.equal(cat.effects[t].params.length, 4); assert.equal(fitSwitch(cat, t, 4), false);
+  assert.equal(fitSwitch(cat, t, 3), true); assert.equal(fitSwitch(cat, t, 3), false); assert.equal(cat.effects[t].params.length, 3);
+  assert.equal(fitSwitch(cat, t, 0), false);
+}
+wholeCatalog(cat); assert.deepEqual(cat, fresh); assert.equal(fitSwitch(cat, 9, 3), false);
 console.log('gain and filter variants ok');

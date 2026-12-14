@@ -97,5 +97,8 @@ export const ICONS = {
   OPTO: `<circle cx="13" cy="24" r="6" fill="none"/><path d="M21 17 L29 24 L21 31" fill="none"/><path d="M34 13 L34 35" fill="none"/><path d="M40 18 L40 30" fill="none"/>`,
   BASSAMP: `<rect x="8" y="14" width="32" height="20" rx="3" fill="none"/><line x1="16" y1="19" x2="16" y2="29" fill="none"/><line x1="24" y1="17" x2="24" y2="31" fill="none"/><line x1="32" y1="20" x2="32" y2="28" fill="none"/><circle cx="16" cy="26" r="1.6" fill="currentColor" stroke="none"/><circle cx="24" cy="21" r="1.6" fill="currentColor" stroke="none"/><circle cx="32" cy="25" r="1.6" fill="currentColor" stroke="none"/>`,
   SUBOCT: `<path d="M6 18 Q11 10 16 18 T26 18 T36 18 T44 18" fill="none"/><path d="M6 32 Q16 24 26 32 T46 32" fill="none"/><polyline points="21,38 26,42 31,38" fill="none"/>`,
-  BASSWAH: `<path d="M10 38 L14 14 Q24 8 34 14 L38 38 Z" fill="none"/><polyline points="24,32 24,21" fill="none"/><polyline points="20,25 24,20 28,25" fill="none"/>`
+  BASSWAH: `<path d="M10 38 L14 14 Q24 8 34 14 L38 38 Z" fill="none"/><polyline points="24,32 24,21" fill="none"/><polyline points="20,25 24,20 28,25" fill="none"/>`,
+  CLEARDRV: `<circle cx="24" cy="24" r="13" fill="none"/><path d="M14 24 Q19 18 24 24 T34 24" fill="none"/><circle cx="24" cy="24" r="2" fill="currentColor" stroke="none"/>`,
+  DEESS: `<path d="M8 28 Q8 18 24 18 Q40 18 40 28 Q40 38 24 38 Q8 38 8 28 Z" fill="none"/><line x1="32" y1="18" x2="32" y2="38" fill="none"/><polyline points="11,28 16,21 21,28 26,28" fill="none"/>`,
+  EXCITER: `<line x1="8" y1="38" x2="40" y2="38" fill="none"/><rect x="10" y="30" width="4" height="8" rx="1" fill="none"/><rect x="17" y="26" width="4" height="12" rx="1" fill="none"/><rect x="24" y="21" width="4" height="17" rx="1" fill="none"/><rect x="31" y="16" width="4" height="22" rx="1" fill="none"/><path d="M39 8 L40 12 L44 13 L40 14 L39 18 L38 14 L34 13 L38 12 Z" fill="currentColor" stroke="none"/>`
 };

@@ -32,6 +32,19 @@ export function useOldPairs(catalog, old) {
   }
   return true;
 }
+// BREAK (12) and MOUSE (15) got a switch as their fourth setting: a pedal with an earlier Frost answers with three.
+const SWITCHED = { 12: 3, 15: 3 };
+const whole = new WeakMap();   // the entry without its switch -> the whole one
+/** Show the switch of BREAK or MOUSE only if the pedal's block has it (count = its settings). Returns whether anything changed. */
+export function fitSwitch(catalog, type, count) {
+  const e = catalog?.effects[type], without = SWITCHED[type];
+  if (!e || !without || !count || (count === without) === whole.has(e)) return false;
+  if (whole.has(e)) catalog.effects[type] = whole.get(e);
+  else { const old = { ...e, params: e.params.slice(0, without) }; whole.set(old, e); catalog.effects[type] = old; }
+  return true;
+}
+/** Back to the effects of effects.json, before another pedal is read. */
+export function wholeCatalog(catalog) { for (const t in SWITCHED) fitSwitch(catalog, t, SWITCHED[t] + 1); return useOldPairs(catalog, false); }
 /** What a pedal with the merged effects plays for a block of an earlier preset: { type, values }, floats as stored
  *  (firmware/controller/preset_store.h store_record_to_words does the same when it loads one). */
 export function playedBlock(type, v) {
