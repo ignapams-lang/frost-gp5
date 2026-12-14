@@ -562,6 +562,7 @@
 [data-skin="color"] .topright > #studio-search { order: 1; }
 [data-skin="color"] .topright > #status { order: 2; }
 [data-skin="color"] .topright > #connect { order: 3; }
+[data-skin="color"] .topright > [data-connect-ble] { order: 3; }
 [data-skin="color"] .topright > #skin { order: 4; }
 [data-skin="color"] .topright > .lang { order: 5; }
 [data-skin="color"] .topright .skinpick { min-width: 0; max-width: 104px; }
@@ -606,7 +607,7 @@
  * the Connect button steps aside (the Editor's empty state still offers "Connect GP-5"). */
 [data-skin="color"] .status { max-width: 230px; }
 @media (max-width: 1180px) {
-  [data-skin="color"] .topright > #connect { display: none; }
+  [data-skin="color"] .topright > #connect, [data-skin="color"] .topright > [data-connect-ble] { display: none; }
   [data-skin="color"] .studiosearch kbd { display: inline-block; }
   [data-skin="color"] .studiosearch span { display: none; }
   [data-skin="color"] .status #status-text { display: inline; }

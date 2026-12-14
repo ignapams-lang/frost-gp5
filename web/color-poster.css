@@ -46,7 +46,7 @@ html[data-palette="poster"] .main > .container { order: 1; flex: 1 0 auto; }
 html[data-palette="poster"] .topbar { position: static; height: auto; min-height: 0; margin: 0 28px; padding: 14px 0; gap: 8px; background: none; border: 0; box-shadow: none; flex-wrap: nowrap; align-items: center; }
 html[data-palette="poster"] .studiobrand { position: static; height: auto; display: flex; }
 html[data-palette="poster"] .studiobrand img { height: 32px; width: auto; max-width: none; padding: 0; filter: invert(1) grayscale(1) contrast(1.4); }
-html[data-palette="poster"] .topright :is(.studiosearch, .status, .skinpick, .lang, #connect) { height: 32px; min-height: 32px; border-radius: 16px; font-size: 13px; font-weight: 700; }
+html[data-palette="poster"] .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, [data-connect-ble]) { height: 32px; min-height: 32px; border-radius: 16px; font-size: 13px; font-weight: 700; }
 html[data-palette="poster"] .topright .studiosearch { width: 218px; padding: 0 6px 0 14px; gap: 8px; }
 html[data-palette="poster"] .topright .studiosearch kbd { margin-left: auto; font-size: 11px; }
 html[data-palette="poster"] .topright .status { padding: 0 11px; gap: 8px; max-width: none; }
@@ -164,9 +164,9 @@ html[data-palette="poster"] .studiopreset #preset-nav:not([hidden]) { position: 
 html[data-palette="poster"] .studiopreset #preset-nav > .btn, html[data-palette="poster"] .studiopreset .presetnavname { color: var(--pp-ink); background: none; }
 html[data-palette="poster"] .studiopreset #preset-nav > .btn:hover:not(:disabled), html[data-palette="poster"] .studiopreset .presetnavname:hover { background: var(--pp-cream2); }
 html[data-palette="poster"] .topright { margin-left: auto; gap: 8px; }
-html[data-palette="poster"] :is(.studiosearch, .status, .skinpick, .lang, #connect, #install-start) { background: none; color: var(--pp-ink); border: 0; box-shadow: 0 0 0 1.5px var(--pp-ink); border-radius: 19px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-palette="poster"] :is(.studiosearch, .status, .skinpick, .lang, #connect, #install-start, [data-connect-ble]) { background: none; color: var(--pp-ink); border: 0; box-shadow: 0 0 0 1.5px var(--pp-ink); border-radius: 19px; -webkit-backdrop-filter: none; backdrop-filter: none; }
 html[data-palette="poster"] .lang select { color: var(--pp-ink); background: none; }
-html[data-palette="poster"] :is(.studiosearch, #connect, #install-start, .skinpick, .lang):hover { background: var(--pp-ink); color: var(--pp-cream); }
+html[data-palette="poster"] :is(.studiosearch, #connect, #install-start, .skinpick, .lang, [data-connect-ble]):hover { background: var(--pp-ink); color: var(--pp-cream); }
 html[data-palette="poster"] .lang:hover select { color: var(--pp-cream); }
 html[data-palette="poster"] .studiosearch kbd, html[data-palette="poster"] .studiosearch .kbd { background: none; color: inherit; box-shadow: 0 0 0 1px currentColor; }
 html[data-palette="poster"] .status, html[data-palette="poster"] .status b { color: var(--pp-ink); }
@@ -327,12 +327,12 @@ html[data-palette="poster"] .version { background: none; color: var(--pp-ink2); 
 html[data-palette="poster"] .topright :is(#connect, #install-start) { display: none; }
 html[data-palette="poster"] .topright:has(.status:is([data-kind="off"], [data-kind="error"])) #connect { display: inline-flex; }
 html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright { position: fixed; top: 14px; right: 18px; z-index: 30; margin: 0; }
-html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo) {
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo, [data-connect-ble]) {
   color: #fff; background: #ffffff12; box-shadow: 0 0 0 1px #ffffff3d; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
 html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.status b, .lang select, .skinpick) { color: #fff; }
 html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .status #status-text { color: #ffffffb3; }
-html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.studiosearch, .skinpick, .lang, #connect):hover { background: #ffffff2e; color: #fff; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.studiosearch, .skinpick, .lang, #connect, [data-connect-ble]):hover { background: #ffffff2e; color: #fff; }
 html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .lang:hover select { color: #fff; }
 html[data-palette="poster"] .skinpick option, html[data-palette="poster"] .lang option { color: #0E0E0E; background: #fff; }
 /* the board's own line in its top left corner stays clear of them */
@@ -346,7 +346,7 @@ html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidd
   & .studiobrand img { height: 32px; max-width: none; width: auto; filter: grayscale(1) contrast(1.25) brightness(1.35); }
   & .rig .rigbar #live-state { visibility: hidden; }
   & .topright { top: 14px; right: 28px; gap: 6px; }
-  & .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo) { height: 32px; min-height: 32px; border-radius: 16px; font-size: 13px; font-weight: 700; }
+  & .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo, [data-connect-ble]) { height: 32px; min-height: 32px; border-radius: 16px; font-size: 13px; font-weight: 700; }
   & .topright .edtempo { display: inline-flex; border: 0; text-transform: uppercase; }
   & .topright .edtempo > * + * { border-left-color: #ffffff3d; }
   & .topright .edtempo > * { padding: 0 9px; }
