@@ -1,6 +1,6 @@
-// GP-5 drum patterns for the looper page (the Beat menu in looper_view.js).
+// Drum patterns for the looper page (the Beat menu in looper_view.js).
 //
-// Step sequences transcribed from the pedal's drum-machine loops: 50 patterns in 4/4 and
+// Step sequences transcribed from the loops in web/drums/: 50 patterns in 4/4 and
 // 20 in 3/4, four bars each, matched sample by sample against the kit one-shots the loops
 // are rendered from. Each pattern is reduced to the bars it repeats (1, 2 or 4) and keeps
 // the tempo, signature and swing it was recorded at. Rows follow PIECES in looper_engine.js

@@ -5,7 +5,7 @@
 // another page is shown (only the beat dots wait for this page to be seen again).
 //
 // Drum loops live here too: drop WAV/MP3 files (or pick them), hear one in time with the clicks from beat 1.
-// The GP-5's own patterns ship with the page (web/drums/, listed in drum_library.js): adding one copies
+// The built-in patterns are in web/drums/ (listed in drum_library.js; not in the public copy): adding one copies
 // it into the same loop library at its recorded tempo and signature, ready to play from beat 1.
 // They are stored in this browser's IndexedDB (the looper's database, under mtloop keys, beside its session),
 // with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
@@ -300,7 +300,7 @@ export class MetronomeView {
     await this._applySelectedLoop();
     if (rec) this.hooks.toast?.(`Removed "${rec.name}".`);
   }
-  // ---- built-in library: the GP-5 patterns shipped in web/drums/ (drum_library.js) ----
+  // ---- built-in library: the patterns in web/drums/ (drum_library.js) ----
   /** Clicking a pattern: add it if needed, then play it in time with the click; clicking the playing one stops. */
   async toggleLibraryPattern(entry, btn) {
     const rec = this.loops.find(x => x.lib === entry.file);

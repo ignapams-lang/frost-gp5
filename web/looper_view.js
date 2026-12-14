@@ -196,7 +196,7 @@ export class LooperView {
     beat.onchange = () => {
       if (!beat.value) return;
       if (beat.value.startsWith('pat:')) {
-        // A transcribed GP-5 pattern arrives with its own tempo and signature: set them, its length in
+        // A built-in pattern arrives with its own tempo and signature: set them, its length in
         // bars, then the steps (the drum bars command only counts before a loop exists, as drumStart needs).
         const p = DRUM_PATTERNS[Number(beat.value.slice(4))];
         this.tempo.bpm = p.bpm; this.tempo.beats = p.sig === '3/4' ? 3 : 4; this.tempo.stepsPerBar = stepsForBeats(this.tempo.beats);

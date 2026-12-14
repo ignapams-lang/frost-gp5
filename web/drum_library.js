@@ -1,5 +1,5 @@
-// Built-in drum patterns for the Drums page (metronome_view.js): the GP-5's own loops,
-// shipped as WAV files under web/drums/ (50 in 4/4, 20 in 3/4, four bars each). Adding one
+// Built-in drum patterns for the Drums page (metronome_view.js): short loops,
+// WAV files under web/drums/ (50 in 4/4, 20 in 3/4, four bars each). Adding one
 // copies it into this browser's loop library at the tempo it was recorded at (bpm), to play
 // in time with the click. Names drop the files' "01_" numbering; sig is the time signature.
 export const DRUM_LIBRARY = [
