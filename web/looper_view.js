@@ -5,20 +5,22 @@
 // play the looper); holding D in Loop mode enters drum mode, where A, B and C play drums. Loops keep running in Effects
 // mode, so you can change presets and come back to overdub. Sections (A, B, C), a drum machine, track effects, WAV
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
-import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.17.0';
-import { detectPitch, noteOf } from './tuner.js?v=1.17.0';
+import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.17.1';
+import { detectPitch, noteOf } from './tuner.js?v=1.17.1';
+import { DRUM_PATTERNS } from './drum_patterns.js?v=1.17.1';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.17.1';
+import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.17.1';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
 const LED_STATE = { count: 5, arm: 5, rec: 2, dub: 3, play: 4 };
 const TEMPO_KEY = 'frost.looper.tempo';
-const TEMPO_DEFAULT = { bpm: 100, beats: 4, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false };
-const GP5 = /GP-5|Open FW|OpenGP5/i;
-/** What to do when the audio does not start, in words (the browser's own messages say little). */
-const audioError = e => e?.name === 'NotAllowedError' ? 'The browser blocked the audio input. Allow the microphone for this page (the icon at the left of the address bar, and Windows Settings → Privacy → Microphone), then choose Start audio again.'
-  : e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError' ? 'The chosen audio input is not there. Plug the GP-5 in by USB, choose it in AUDIO, then Start audio again.'
-  : e?.name === 'NotReadableError' ? 'Another program is using the audio input. Close it (DAW, Valeton Suite), then Start audio again.'
-  : e?.message || String(e);
+const TEMPO_DEFAULT = { bpm: 100, beats: 4, stepsPerBar: 16, countBars: 1, quantize: true, metro: false, clickGain: 0.3, qstart: true, decay: 1, fadeStop: false };
+// Sixteenth steps in each signature offered below (4/4: 16, 3/4 and 6/8: 12, 5/4: 20, 7/8: 14), for the drum grid.
+const STEPS_FOR_BEATS = { 3: 12, 4: 16, 5: 20, 6: 12, 7: 14 };
+const stepsForBeats = b => STEPS_FOR_BEATS[b] || 16;
+// The GP-5 as a USB audio device (its label pattern, the raw stream, the device lists and the start-failure words)
+// live in web/audio_input.js, shared with the tuner pedal; what is said here stays exactly as it was.
 const OFFSET_KEY = 'frost.looper.offset';
 const RING = 2 * Math.PI * 42;
 const SECTION_NAMES = ['A', 'B', 'C'];
@@ -56,9 +58,17 @@ export class LooperView {
     this.root = root; this.hooks = hooks; this.mode = 'effects';
     this.ctx = null; this.node = null; this.stream = null; this.state = null; this.ledSent = -1; this.lat = null; this.screenAt = 0; this.screenSent = '';
     this.offset = Number(localStorage.getItem(OFFSET_KEY) || 0) || 0;
+    this.tempoStore = hooks.tempoStore || globalTempo;   // the one app-wide tempo (web/tempo.js)
     try { this.tempo = { ...TEMPO_DEFAULT, ...JSON.parse(localStorage.getItem(TEMPO_KEY) || '{}') }; } catch { this.tempo = { ...TEMPO_DEFAULT }; }
+    this.tempo.bpm = this.tempoStore.bpm;
+    if (!this.tempo.stepsPerBar) this.tempo.stepsPerBar = stepsForBeats(this.tempo.beats);
     this.taps = []; this.gridPage = 0; this.waiting = {};
     this.build(); this.render();
+    this._settingTempo = false;
+    this.tempoStore.subscribe(bpm => {   // a tempo set on the Metronome or the Editor lands here at once
+      if (this._settingTempo) return;
+      this.tempo.bpm = bpm; this.showTempo(); this.send({ cmd: 'tempo', ...this.tempo });
+    });
     setInterval(() => { this.keepLight(); if (!this.ctx) this.renderFeet(); }, 1000);   // with the audio off nothing else redraws it
   }
   q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
@@ -99,7 +109,7 @@ export class LooperView {
         </div>
         <fieldset class="ctlpanel lptempo" data-panel="tempo"><legend>Tempo and count-in</legend>
           <div class="lptemporow">
-            <label><span class="ctllabel">BPM</span><input type="number" min="40" max="240" step="1" data-role="bpm"></label>
+            <label><span class="ctllabel">BPM</span><input type="number" min="30" max="300" step="1" data-role="bpm"></label>
             <button class="btn ghost small" type="button" data-role="tap">TAP</button>
             <label><span class="ctllabel">Time signature</span><select data-role="beats"><option value="4">4/4</option><option value="3">3/4</option><option value="6">6/8</option><option value="5">5/4</option><option value="7">7/8</option></select></label>
             <label><span class="ctllabel">Count-in</span><select data-role="countBars"><option value="0">Off</option><option value="1">1 bar</option><option value="2">2 bars</option></select></label>
@@ -179,11 +189,25 @@ export class LooperView {
       return map;
     };
     this.q('map').append(table('Loop mode', FOOT_MAP), table('Drum mode', DRUM_MAP));
-    const beat = this.q('beat'); for (const name of Object.keys(BEATS)) beat.add(new Option(name, name));
+    const beat = this.q('beat');
+    const group = (label, entries) => { const g = el('optgroup'); g.label = label; for (const [value, text] of entries) g.append(new Option(text, value)); beat.append(g); };
+    group('Frost beats', Object.keys(BEATS).map(n => [n, n]));
+    for (const sig of ['4/4', '3/4']) group(`${sig} patterns`, DRUM_PATTERNS.map((p, i) => [p, i]).filter(([p]) => p.sig === sig).map(([p, i]) => [`pat:${i}`, p.name]));
     beat.onchange = () => {
       if (!beat.value) return;
-      const b = BEATS[beat.value], rows = Array.isArray(b) ? b : b.rows, swing = Array.isArray(b) ? 0.5 : b.swing;
-      this.send({ cmd: 'drumPreset', rows, swing }); this.send({ cmd: 'drumStart' }); beat.value = '';
+      if (beat.value.startsWith('pat:')) {
+        // A transcribed GP-5 pattern arrives with its own tempo and signature: set them, its length in
+        // bars, then the steps (the drum bars command only counts before a loop exists, as drumStart needs).
+        const p = DRUM_PATTERNS[Number(beat.value.slice(4))];
+        this.tempo.bpm = p.bpm; this.tempo.beats = p.sig === '3/4' ? 3 : 4; this.tempo.stepsPerBar = stepsForBeats(this.tempo.beats);
+        this.saveTempo();
+        this.send({ cmd: 'drumBars', v: p.bars });
+        this.send({ cmd: 'drumPreset', rows: p.rows, swing: p.swing });
+      } else {
+        const b = BEATS[beat.value], rows = Array.isArray(b) ? b : b.rows, swing = Array.isArray(b) ? 0.5 : b.swing;
+        this.send({ cmd: 'drumPreset', rows, swing });
+      }
+      this.send({ cmd: 'drumStart' }); beat.value = '';
     };
     this.q('drumSwing').oninput = e => this.send({ cmd: 'drumSwing', v: Number(e.target.value) });
     this.q('drumPlay').onclick = () => this.send({ cmd: this.state?.drum.play ? 'drumStop' : 'drumStart' });
@@ -225,8 +249,10 @@ export class LooperView {
     off.oninput = () => { this.offset = Number(off.value); localStorage.setItem(OFFSET_KEY, String(this.offset)); this.sendLatency(); this.render(); };
     this.q('in').onchange = this.q('out').onchange = () => { if (this.ctx) this.startAudio(); };
     const tempoField = (role, read) => { const f = this.q(role); f.onchange = () => { this.tempo[role] = read(f); this.saveTempo(); }; };
-    tempoField('bpm', f => Math.max(40, Math.min(240, Math.round(Number(f.value) || 100))));
-    tempoField('beats', f => Number(f.value)); tempoField('countBars', f => Number(f.value));
+    tempoField('bpm', f => clampTempoBpm(f.value));
+    tempoField('countBars', f => Number(f.value));
+    const beatsField = this.q('beats');   // the signature also sets how many steps a bar has on the drum grid
+    beatsField.onchange = () => { this.tempo.beats = Number(beatsField.value); this.tempo.stepsPerBar = stepsForBeats(this.tempo.beats); this.saveTempo(); };
     for (const role of ['quantize', 'metro', 'qstart', 'fadeStop']) tempoField(role, f => f.checked);
     tempoField('clickGain', f => Number(f.value)); tempoField('decay', f => Number(f.value));
     this.q('clickGain').oninput = this.q('clickGain').onchange; this.q('decay').oninput = this.q('decay').onchange;
@@ -244,15 +270,15 @@ export class LooperView {
   // ---- tempo: kept in this browser and sent to the engine
   showTempo() {
     const t = this.tempo;
-    this.q('bpm').value = t.bpm; this.q('beats').value = String(t.beats); this.q('countBars').value = String(t.countBars);
+    if (document.activeElement !== this.q('bpm')) this.q('bpm').value = t.bpm; this.q('beats').value = String(t.beats); this.q('countBars').value = String(t.countBars);
     for (const role of ['quantize', 'metro', 'qstart', 'fadeStop']) this.q(role).checked = !!t[role];
     this.q('clickGain').value = t.clickGain; this.q('decay').value = t.decay;
   }
-  saveTempo() { try { localStorage.setItem(TEMPO_KEY, JSON.stringify(this.tempo)); } catch { /* private mode */ } this.showTempo(); this.send({ cmd: 'tempo', ...this.tempo }); }
+  saveTempo() { try { localStorage.setItem(TEMPO_KEY, JSON.stringify(this.tempo)); } catch { /* private mode */ } this.showTempo(); this.send({ cmd: 'tempo', ...this.tempo }); this._settingTempo = true; try { this.tempoStore.setBpm(this.tempo.bpm); } finally { this._settingTempo = false; } }
   tapTempo() {
     const now = performance.now(); if (this.taps.length && now - this.taps[this.taps.length - 1] > 2000) this.taps = [];
     this.taps.push(now); if (this.taps.length > 5) this.taps.shift();
-    if (this.taps.length > 1) { this.tempo.bpm = Math.max(40, Math.min(240, Math.round(60000 * (this.taps.length - 1) / (now - this.taps[0])))); this.saveTempo(); }
+    if (this.taps.length > 1) { this.tempo.bpm = clampTempoBpm(60000 * (this.taps.length - 1) / (now - this.taps[0])); this.saveTempo(); }
   }
 
   // ---- modes: Effects (the GP-5 gets the presses), Loop (the looper gets them) and drum mode (Loop with A, B and C
@@ -278,36 +304,30 @@ export class LooperView {
 
   // ---- audio: the GP-5 USB input in, the GP-5 USB output out, nothing monitored here (the pedal already plays the guitar)
   async devices() {
-    const all = await navigator.mediaDevices.enumerateDevices();
-    const fill = (sel, kind) => {
-      const list = all.filter(d => d.kind === kind), keep = sel.value;
-      sel.replaceChildren(...list.map(d => new Option(d.label || d.deviceId, d.deviceId)));
-      sel.value = keep && list.some(d => d.deviceId === keep) ? keep : (list.find(d => GP5.test(d.label))?.deviceId || list[0]?.deviceId || '');
-    };
-    fill(this.q('in'), 'audioinput'); fill(this.q('out'), 'audiooutput');
+    const all = await listAudioDevices();
+    fillDeviceSelect(this.q('in'), all, 'audioinput'); fillDeviceSelect(this.q('out'), all, 'audiooutput');
   }
   async startAudio() {
     try {
       await this.stopAudio(true);
       if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) throw new Error('This browser cannot run the looper. Use Chrome or Edge on a computer.');
-      const raw = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 };
-      if (!this.q('in').value) { const s = await navigator.mediaDevices.getUserMedia({ audio: raw }); s.getTracks().forEach(t => t.stop()); await this.devices(); }
+      if (!this.q('in').value) { await probeAudioInput(); await this.devices(); }
       const inId = this.q('in').value, outId = this.q('out').value;
-      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...raw, deviceId: inId ? { exact: inId } : undefined } });
+      this.stream = await navigator.mediaDevices.getUserMedia({ audio: { ...RAW_AUDIO, deviceId: inId ? { exact: inId } : undefined } });
       // The context runs at the input's own rate: Chrome cannot connect an input to a context at another rate (the GP-5 is
       // 44.1 kHz, many interfaces 48 kHz). The engine and the worklet take whatever rate they get.
       const rate = this.stream.getAudioTracks()[0]?.getSettings?.().sampleRate || 44100;
       let ctx;
       try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate, sinkId: outId || '' }); }
       catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
-      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.17.0', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.17.1', import.meta.url));
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = ({ data }) => this.receive(data);
       ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);
       await ctx.resume();
       this.ctx = ctx; this.node = node;
       const inLabel = this.q('in').selectedOptions[0]?.textContent || '', outLabel = this.q('out').selectedOptions[0]?.textContent || '';
-      this.warn = GP5.test(inLabel) && GP5.test(outLabel) ? '' : 'Choose the GP-5 for both input and output.';
+      this.warn = GP5_AUDIO.test(inLabel) && GP5_AUDIO.test(outLabel) ? '' : 'Choose the GP-5 for both input and output.';
       this.send({ cmd: 'tempo', ...this.tempo });
       this.sendLatency(); setTimeout(() => this.sendLatency(), 1000);   // Chrome reports the output latency once it runs
       this.render();
@@ -316,7 +336,7 @@ export class LooperView {
   receive(data) {
     if (data.state) {
       this.state = data.state;
-      if (data.state.bpm && data.state.bpm !== this.tempo.bpm) { this.tempo.bpm = data.state.bpm; try { localStorage.setItem(TEMPO_KEY, JSON.stringify(this.tempo)); } catch { /* private */ } this.showTempo(); }
+      if (data.state.bpm && data.state.bpm !== this.tempo.bpm) { this.tempo.bpm = data.state.bpm; try { localStorage.setItem(TEMPO_KEY, JSON.stringify(this.tempo)); } catch { /* private */ } this.showTempo(); this._settingTempo = true; try { this.tempoStore.setBpm(this.tempo.bpm); } finally { this._settingTempo = false; } }   // the engine's tempo (a foot-tap, a restored session) is the global one too
       this.render(); this.keepLight(); this.sendScreen();
     }
     if (data.event === 'tuner') this.pedal([3, 86, 0, 0]);

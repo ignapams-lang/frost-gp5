@@ -3,14 +3,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 const web = new URL('../../web/', import.meta.url);
-const { isGraphicEq } = await import('../../web/gear.js?v=1.17.0');
+const { isGraphicEq } = await import('../../web/gear.js?v=1.17.1');
 const { effects, colors } = JSON.parse(readFileSync(new URL('effects.json', web), 'utf8'));
 const pictures = new Set();
-const C = await import('../../web/color.js?v=1.17.0'), { ICONS } = await import('../../web/color_icons.js?v=1.17.0');
+const C = await import('../../web/color.js?v=1.17.1'), { ICONS } = await import('../../web/color_icons.js?v=1.17.1');
 for (const [t, eff] of Object.entries(effects)) {
   const lay = C.colorLayout(eff, isGraphicEq(eff)), F = C.colorFace(lay), name = `color ${t} ${eff.short} (${lay.size})`;
   assert.ok(ICONS[eff.short], `${name}: no pictogram`);
-  const all = [...lay.knobs, ...lay.toggles, ...(lay.selectors ?? []), ...lay.rest, ...lay.sliders];   // selectors: the levers of a multi-way choice
+  const all = [...lay.knobs, ...lay.toggles, ...(lay.selectors ?? []), ...lay.rest, ...lay.sliders, ...(lay.pick >= 0 ? [lay.pick] : [])];   // selectors: the levers of a multi-way choice; pick: a long list on the screen (CLEARCOAT's rooms)
   assert.equal(new Set(all).size, all.length, name); assert.equal(all.length, eff.params.length - (eff.short === 'NAM' ? 1 : 0), name);
   if (eff.short !== 'IR') {
     // wide pedals without a screen: the LED sits beside the footswitch (checked below), and the knobs are checked by their rings of dots;

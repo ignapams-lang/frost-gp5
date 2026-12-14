@@ -136,7 +136,7 @@ function gateKnob(value) {
 export function storedParamCount(type) { return PARAMS[type]?.length || 0; }
 /**
  * The knob integer (as effects.json params show it) for the stored float32 `value` of parameter `paramIndex` of an
- * effect `type` (0..70). Unknown types or parameter numbers (not in the firmware catalog) return the value rounded.
+ * effect `type` (0..73). Unknown types or parameter numbers (not in the firmware catalog) return the value rounded.
  */
 export function storedToHuman(type, paramIndex, value) {
   const c = PARAMS[type]?.[paramIndex];

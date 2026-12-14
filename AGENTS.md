@@ -69,6 +69,7 @@ metadata enum, `library.h` (FROST_LIB + `M(...)`), `effect.h` (include + union m
 six letters, or the picker uses a smaller font), `web/stored_units.js`, then
 `tools/export_effects.py`, the effect-count asserts in `tests/` (grep the old count) and
 the docs (`docs/User Guide.md`, `docs/Effects list.md`, `docs/MIDI Command.md`).
+the docs (`docs/User Guide.md`, `docs/Effects list.md`, `docs/Midi Command.md`).
 For the web pedal also add a pictogram to `web/color_icons.js` on `web/poster`.
 
 ## Running things
