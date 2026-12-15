@@ -1,0 +1,38 @@
+/* Presets page, "Effect usage" (usage_view.js): a panel that takes the library's place while it is open. Drawn in the
+   page's own ink (currentColor) so it follows every skin; each effect family keeps its colour in a small dot. */
+#view-presets .usage { padding: 4px 6px 32px; }
+#view-presets .usagehead { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+#view-presets .usagetitle { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.02em; }
+#view-presets :is(.usagesub, .usagenote) { margin: 0; }
+#view-presets .usagenote { margin: 6px 0 14px; font-size: 13px; opacity: .8; max-width: 70ch; }
+#view-presets .usagetools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#view-presets .usageseg { display: inline-flex; gap: 6px; }
+#view-presets .usagesec { margin-top: 22px; }
+#view-presets .usagesectitle { margin: 0 0 8px; font-size: 15px; font-weight: 800; letter-spacing: .02em; }
+#view-presets .usagebar { position: relative; display: block; height: 8px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px currentColor; overflow: hidden; }
+#view-presets .usagebar > i { position: absolute; inset: 0 auto 0 0; background: currentColor; }
+#view-presets .usagefams { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+#view-presets .usagefam { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px currentColor; }
+#view-presets .usagefamname { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+#view-presets :is(.usagefamname, .usagechips li)::before, #view-presets .usagedot { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--fx); box-shadow: 0 0 0 1.5px currentColor; }
+#view-presets .usagelist { list-style: none; margin: 0; padding: 0; }
+#view-presets .usagelist > li { border-bottom: 1.5px solid currentColor; }
+#view-presets .usagelist summary { display: grid; grid-template-columns: 10px 36px minmax(110px, 1.2fr) minmax(80px, 2fr) minmax(150px, auto); gap: 10px; align-items: center; padding: 8px 4px; cursor: pointer; list-style: none; }
+#view-presets .usagelist summary::-webkit-details-marker { display: none; }
+#view-presets .usagelist summary:hover { background: color-mix(in srgb, currentColor 8%, transparent); }
+#view-presets .usagelist li.off .usagename { text-decoration: line-through; text-decoration-thickness: 1.5px; }
+#view-presets :is(.usagecode, .usageslot) { font-size: 11px; font-weight: 700; opacity: .75; font-variant-numeric: tabular-nums; }
+#view-presets .usagename { font-weight: 700; }
+#view-presets .usagecount { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+#view-presets .usageuses { list-style: none; margin: 0 0 10px 56px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
+#view-presets .usageuses li { display: inline-flex; gap: 6px; align-items: baseline; }
+#view-presets .usageuses li.off { opacity: .6; }
+#view-presets .usagechips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+#view-presets .usagechips li { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px currentColor; font-size: 12px; font-weight: 600; }
+#view-presets .usagenone { display: flex; flex-direction: column; gap: 12px; }
+#view-presets .usagegroup { display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 640px) {
+  #view-presets .usagelist summary { grid-template-columns: 10px 32px 1fr auto; }
+  #view-presets .usagelist summary .usagebar { display: none; }
+  #view-presets .usageuses { margin-left: 0; }
+}

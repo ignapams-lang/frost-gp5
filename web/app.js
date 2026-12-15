@@ -22,6 +22,7 @@ import { ControllerView } from './controller_view.js?v=1.18.3';
 import { LooperView } from './looper_view.js?v=1.18.3';
 import { TunerPedal } from './tuner_view.js?v=1.18.3';
 import { MetronomeView } from './metronome_view.js?v=1.18.3';
+import { UsageView } from './usage_view.js?v=1.18.3';
 import { tempo, attachPedalTapSender } from './tempo.js?v=1.18.3';
 import { detectFrost } from './onboarding.js?v=1.18.3';
 import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.18.3';
@@ -1084,6 +1085,7 @@ document.addEventListener('pointerdown', e => { if (!pick.el.hidden && !$('prese
 $('preset-prev').onclick = () => { const i = presetStep(-1); if (i != null) loadPreset(i); };
 $('preset-next').onclick = () => { const i = presetStep(1); if (i != null) loadPreset(i); };
 /* ---------- Presets: the Library (table of all slots, detail of the selected one) ---------- */
+const usage = new UsageView($('usage'), $('usage-open'), document.querySelector('#view-presets .lib'));   // Presets: Effect usage
 const lib = { sel: null, anchor: null, checked: new Set(), filter: 'all', recs: new Map(), seen: null, token: 0, catalog: null, reading: null, pending: null };
 // A new order being made by dragging the rows (lib.pending[position] = the slot whose preset goes there): the list shows it
 // at once, the pedal gets it only on "Send to pedal" (sendOrder), "Discard" drops it.
@@ -1425,7 +1427,7 @@ function renderPresets() {
   $('presets-summary').textContent = s ? `${used} used, ${PRESETS - used} empty` : 'Not connected';
   for (const b of document.querySelectorAll('.libseg button')) b.setAttribute('aria-pressed', b.dataset.f === lib.filter);
   $('preset-search').disabled = !s;
-  libHead(); libPaintSel(); libDetail();
+  libHead(); libPaintSel(); libDetail(); usage.update(s, state.presets);
   if (!s) return;
   const want = state.mode === 'demo' ? Object.keys(state.presets).map(Number) : lib.sel != null && state.presets[lib.sel] ? [lib.sel] : [];
   for (const i of want) if (!lib.recs.has(i)) libRead(i).then(() => { if (state.store && lib.recs.get(i)) { libRefreshRow(i); if (i === lib.sel) libDetail(); } });
