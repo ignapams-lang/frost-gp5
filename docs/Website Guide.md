@@ -456,6 +456,13 @@ browser: nothing is written to the pedal and nothing is sent anywhere.
 sounds are built from, not how long you played each one. **Back to presets**
 returns to the list.
 
+When the site's maintainer has set up the usage collector (`tools/telemetry/`),
+the website asks once, after you connect, whether to share anonymous effect
+usage. With your yes it sends, at most once a week: which effects your presets
+use, the firmware and website versions, and a random number that counts your
+browser once. Preset names, files and knob values are never sent. The checkbox
+on **Effect usage** turns it off again.
+
 ### Back up everything
 
 Click **Back up everything** and keep the downloaded `.frostbackup` file.

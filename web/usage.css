@@ -36,3 +36,5 @@
   #view-presets .usagelist summary .usagebar { display: none; }
   #view-presets .usageuses { margin-left: 0; }
 }
+#view-presets .usageshare { display: flex; gap: 8px; align-items: flex-start; margin: -6px 0 14px; font-size: 13px; max-width: 70ch; cursor: pointer; }
+#view-presets .usageshare input { margin-top: 2px; }

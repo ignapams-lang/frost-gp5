@@ -4,6 +4,7 @@ import { effectUsage, presetBlocks, usageCsv } from './effect_usage.js?v=1.18.3'
 import { loadCatalog } from './live.js?v=1.18.3';
 import { chainColor } from './color.js?v=1.18.3';
 import { keepName } from './i18n.js?v=1.18.3';
+import { TELEMETRY_URL, consent, setConsent } from './telemetry.js?v=1.18.3';
 
 const CODE = ['DRV', 'DST', 'DLY', 'RVB', 'MOD', 'DYN', 'UTL', 'AMP', 'PIT'];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -71,7 +72,14 @@ export class UsageView {
       a.href = url; a.download = 'frost-effect-usage.csv'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
     };
     tools.append(seg, csv); r.append(tools);
-    r.append(el('p', 'usagenote', 'Counted from the presets saved on the pedal, here in this browser: it shows what your sounds are built from, not how long you played each one. Nothing is sent anywhere.'));
+    r.append(el('p', 'usagenote', `Counted from the presets saved on the pedal, here in this browser: it shows what your sounds are built from, not how long you played each one.${TELEMETRY_URL ? '' : ' Nothing is sent anywhere.'}`));
+    if (TELEMETRY_URL) {   // the opt-in for the anonymous weekly report (telemetry.js)
+      const l = el('label', 'usageshare'), box = el('input');
+      box.type = 'checkbox'; box.checked = consent(localStorage) === 'on';
+      box.onchange = () => setConsent(localStorage, box.checked);
+      l.append(box, el('span', '', 'Share anonymous effect usage with the Frost developer (once a week: which effects your presets use and the firmware version; no names, no files)'));
+      r.append(l);
+    }
 
     // families: how much of each the presets use
     const fam = el('div', 'usagefams');

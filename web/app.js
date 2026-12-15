@@ -23,6 +23,7 @@ import { LooperView } from './looper_view.js?v=1.18.3';
 import { TunerPedal } from './tuner_view.js?v=1.18.3';
 import { MetronomeView } from './metronome_view.js?v=1.18.3';
 import { UsageView } from './usage_view.js?v=1.18.3';
+import { afterConnect as reportUsage } from './telemetry.js?v=1.18.3';
 import { tempo, attachPedalTapSender } from './tempo.js?v=1.18.3';
 import { detectFrost } from './onboarding.js?v=1.18.3';
 import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.18.3';
@@ -331,8 +332,16 @@ async function refreshAll() {
     state.presets = await state.store.presets();
     try { state.current = (await live.live?.presetStatus())?.current; } catch { state.current = null; }
     await attachSetlists();
+    shareUsage();
   } catch (e) { notice('Could not read the pedal: ' + (e.message || e)); }
   renderLists();
+}
+/** The opt-in, anonymous, at most weekly usage report (telemetry.js), after a pedal's presets are read; off while
+ * TELEMETRY_URL is empty, never in the demo. */
+function shareUsage() {
+  const pedal = state.pedal;
+  if (state.mode !== 'frost' || !pedal) return;
+  loadCatalog().then(catalog => reportUsage({ storage: localStorage, confirm: ask, pedalAsk: p => pedal.ask(p), catalog, records: state.presets?.records, store: state.store, site: VERSION })).catch(() => {});
 }
 /** The setlist editor reads the pedal's storage: never in the demo (it only learns the preset names). */
 const attachSetlists = () => setlists.attach(state.mode === 'demo' ? null : state.store, state.presets);
