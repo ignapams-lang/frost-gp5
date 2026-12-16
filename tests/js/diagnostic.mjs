@@ -6,7 +6,7 @@ globalThis.location = { origin: 'http://localhost:8095', hash: '#about' };
 globalThis.document = { documentElement: { lang: 'pt-BR', dataset: { skin: 'frost' } } };
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'test', requestMIDIAccess: () => {} }, configurable: true });
 globalThis.addEventListener = () => {};
-const { collect, midiText } = await import('../../web/diagnostic.js?v=1.18.5');
+const { collect, midiText, bluetoothPart } = await import('../../web/diagnostic.js?v=1.18.5');
 
 assert.equal(midiText([0x0c, 0xc0, 0, 0]), 'PC 0 ch1 (preset 01)');
 assert.equal(midiText([0x0b, 0xbf, 28, 1]), 'CC 28 = 1 ch16');
@@ -49,4 +49,13 @@ assert.equal(rep.site.version, '1.18.5'); assert.deepEqual(rep.controller, { fou
 // A firmware without the log at all: said so, the rest still comes.
 const none = { async ask(q) { return q[1] === 0x22 ? new Uint8Array([0x7e, 0x22, 0]) : null; } };
 assert.match((await collect({ pedal: () => none, mode: () => 'frost' })).pedal.midi.unsupported, /no MIDI log/);
+// 7E 5A: the pedal's Bluetooth report (tools/bt_diag.py) in words, read with the 2-byte form only.
+const bt = new Uint8Array(64); bt.set([0x7e, 0x5a, 1, 1, 0x1a, 0x1a, 1, 0x1a, 1, 2, 0x13, 0xa1]);
+[900, 3, 1, 0, 800, 2, 4, 3, 24, 700, 0, 0, 1].forEach((v, i) => bt.set(le(v), 12 + 4 * i));
+const btPart = bluetoothPart(bt);
+assert.deepEqual([btPart.state, btPart.lastEnd, btPart.intervalMs, btPart.fastInterval, btPart.retried15ms, btPart.updated], ['connected', '0x13', 15, 'rejected', true, false]);
+assert.deepEqual([btPart.counters.connects, btPart.counters.txDrop, btPart.counters.stalls, btPart.trim.factory], [4, 0, 1, true]);
+assert.match(bluetoothPart(null).unsupported, /no Bluetooth report/);
+assert.deepEqual(rep.pedal.bluetooth, { unsupported: 'this firmware has no Bluetooth report' });
+assert.deepEqual(pedal.asked.find(q => q[1] === 0x5a), [0x7e, 0x5a], 'Bluetooth report: only the 2-byte read');
 console.log('Diagnostic: the live MIDI log and the copy kept when the website connected, MIDI in words.');

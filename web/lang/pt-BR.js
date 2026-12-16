@@ -123,6 +123,8 @@ export default {
     'Reconnect': 'Reconectar',
     'Connecting…': 'Conectando…',
     'Connected · Frost': 'Conectado · Frost',
+    'Bluetooth dropped · reconnecting…': 'Bluetooth caiu · reconectando…',
+    'Bluetooth connection back.': 'Conexão Bluetooth de volta.',
     'Demo · simulated pedal': 'Demo · pedal simulado',
     'Installing firmware…': 'Instalando firmware…',
     'Stock firmware': 'Firmware original',
@@ -191,6 +193,7 @@ export default {
     'This browser has no Web MIDI. Use Chrome, Edge or Opera on a computer (Firefox asks to install a site permission add-on).': 'Este navegador não tem Web MIDI. Use o Chrome, o Edge ou o Opera num computador (o Firefox pede para instalar um complemento de permissão).',
     'This browser has no Web MIDI. Use Chrome, Edge or Opera on a computer.': 'Este navegador não tem Web MIDI. Use o Chrome, o Edge ou o Opera num computador.',
     'No GP-5 found on USB. Connect the pedal (powered on, running Frost) and try again.': 'Nenhuma GP-5 encontrada no USB. Conecte o pedal (ligado e com o Frost) e tente de novo.',
+    'The GP-5 USB MIDI port is in use by another program (another tab with the Frost editor or installer, Valeton\'s app, backup.py or bt_diag.py). Close it, then connect again.': 'A porta MIDI USB da GP-5 está em uso por outro programa (outra aba com o editor ou o instalador do Frost, o app da Valeton, o backup.py ou o bt_diag.py). Feche-o e conecte de novo.',
     // ---- live editor
     'Live editor': 'Editor ao vivo',
     'No preset': 'Nenhum preset',

@@ -13,6 +13,10 @@ class WebModuleTests(unittest.TestCase):
         subprocess.run(['node',str(ROOT/'tests/js/ble.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=30)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_usb_connect_opens_ports_and_names_a_busy_one(self):
+        subprocess.run(['node',str(ROOT/'tests/js/usb_connect.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=30)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_selected_block_workbench(self):
         subprocess.run(['node',str(ROOT/'tests/js/live_workbench.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
 

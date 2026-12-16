@@ -29,6 +29,18 @@ export function midiText(p) {
 const u32 = (b, o) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
 
 /** Everything the pedal can tell, each part on its own: a part that fails is noted and the rest still comes. */
+const BT_COUNTERS = ['events', 'missed', 'late', 'errors', 'rxOk', 'rxErr', 'connects', 'disconnects', 'interval', 'txOk', 'txDrop', 'portDrop', 'stalls'];
+const BT_STATES = ['off', 'advertising', 'connected'];
+/** 7E 5A, the pedal's Bluetooth state and counters (firmware/controller/media_io.c), in words; the raw reply otherwise. */
+export function bluetoothPart(r) {
+  if (!(r instanceof Uint8Array) || r.length < 64 || r[2] !== 1) return r?.error ? r : { unsupported: 'this firmware has no Bluetooth report' };
+  const ask = r[11], c = Object.fromEntries(BT_COUNTERS.map((k, i) => [k, u32(r, 12 + 4 * i)]));
+  return {
+    state: BT_STATES[r[9]] ?? r[9], lastEnd: '0x' + r[10].toString(16).padStart(2, '0'), intervalMs: c.interval * 0.625,
+    fastInterval: !(ask & 0x80) ? 'not answered' : ask & 1 ? 'rejected' : 'accepted', retried15ms: !!(ask & 0x20), updated: !!(ask & 0x40),
+    trim: { now: r[4], boot: r[5], factory: !!r[6] }, counters: c,
+  };
+}
 async function pedalPart(pedal) {
   const ask = async (q, ms = 1500) => { try { return await pedal.ask(new Uint8Array(q), ms); } catch (e) { return { error: e.message || String(e) }; } };
   const out = {};
@@ -65,6 +77,8 @@ async function pedalPart(pedal) {
   }
   const media = await ask([0x7e, 0x21]);   // the 2-byte form only reads
   out.media = media?.length ? hex(media) : media;
+  out.bluetooth = bluetoothPart(await ask([0x7e, 0x5a]));   // the 2-byte form only reads (tools/bt_diag.py)
+  if (pedal.device) out.bluetoothLink = { readSize: pedal.readSize, reconnects: pedal.reconnects || 0, drops: pedal.drops || 0, writeRetries: pedal.writeRetries || 0 };
   return out;
 }
 

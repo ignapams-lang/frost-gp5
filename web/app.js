@@ -55,6 +55,7 @@ function status(kind, text, ready = false) { const el = $('status'); el.dataset.
 function showStatus() {
   studioDevice();
   dispatchEvent(new Event('frost:status'));   // pages that follow the connection (the Controller's light picker)
+  if (state.mode === 'frost' && state.reconnecting) return status('busy', 'Bluetooth dropped · reconnecting…');
   if (state.op) return status('busy', state.op === 'firmware' ? 'Installing firmware…' : state.op + '…');
   if (state.mode === 'connecting') return status('busy', 'Connecting…');
   if (state.mode === 'frost') return status('ok', 'Connected · Frost');
@@ -263,6 +264,9 @@ async function connect(link) {
       return;
     }
     pedal.onlost = () => lost();
+    // Bluetooth: a link that drops by itself is opened again (ble.js); meanwhile the requests wait and are retried.
+    pedal.onreconnecting = () => { state.reconnecting = true; showStatus(); };
+    pedal.onresumed = () => { state.reconnecting = false; showStatus(); toast('Bluetooth connection back.', 'ok'); };
     state.link = ble ? 'ble' : 'usb';
     Object.assign(state, { pedal, files, store: who.storage >= 2 ? new Store(files, who.storage) : null, mode: 'frost', dirty: false });
     showStatus(); toast('Connected to the GP-5.', 'ok');
@@ -280,7 +284,7 @@ function disconnect() {
     delete importTargets[kind]; delete uploadedTargets[kind]; $(libraryPrefix(kind) + '-result').hidden = true;
   }
   state.compare = null; live.locked = false;
-  Object.assign(state, { pedal: null, files: null, store: null, mode: 'off', detectedFrost: false, models: {}, cabs: {}, presets: {}, dirty: false });
+  Object.assign(state, { pedal: null, files: null, store: null, mode: 'off', reconnecting: false, detectedFrost: false, models: {}, cabs: {}, presets: {}, dirty: false });
   setlists.attach(null, {}); setLivePanel(); renderLists(); updateButtons();
 }
 function lost() {

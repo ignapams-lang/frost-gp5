@@ -23,6 +23,7 @@ export function parseSysex(msg) {
 }
 
 // ---- Web MIDI transport ----
+export const PORT_BUSY = 'The GP-5 USB MIDI port is in use by another program (another tab with the Frost editor or installer, Valeton\'s app, backup.py or bt_diag.py). Close it, then connect again.';
 export class MidiPedal {
   static async connect() {
     if (!navigator.requestMIDIAccess) throw new Error('This browser has no Web MIDI. Use Chrome, Edge or Opera on a computer (Firefox asks to install a site permission add-on).');
@@ -30,7 +31,12 @@ export class MidiPedal {
     const outs = [...access.outputs.values()].filter(p => /GP-5/.test(p.name)), ins = [...access.inputs.values()].filter(p => /GP-5/.test(p.name));
     if (!outs.length || !ins.length) throw new Error('No GP-5 found on USB. Connect the pedal (powered on, running Frost) and try again.');
     const pick = list => list.find(p => /Open FW/.test(p.name)) || list[0];
-    const pedal = new MidiPedal(pick(outs), pick(ins));
+    const out = pick(outs), inp = pick(ins);
+    // Open both ports first: on Windows only one program can hold a MIDI port, and a port held elsewhere
+    // otherwise looks like a pedal that does not answer.
+    try { await Promise.all([out.open?.(), inp.open?.()]); }
+    catch { throw new Error(PORT_BUSY); }
+    const pedal = new MidiPedal(out, inp);
     // Unplugging the pedal: tell the page (pedal.onlost), so it does not keep editing a pedal that is gone.
     pedal.access = access;
     access.onstatechange = e => { if (e.port.state === 'disconnected' && (e.port.id === pedal.out.id || e.port.id === pedal.inp.id)) pedal.onlost?.(); };
