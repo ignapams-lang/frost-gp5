@@ -22,6 +22,8 @@ import { ControllerView } from './controller_view.js?v=1.18.5';
 import { LooperView } from './looper_view.js?v=1.18.5';
 import { TunerPedal } from './tuner_view.js?v=1.18.5';
 import { MetronomeView } from './metronome_view.js?v=1.18.5';
+import { UsageView } from './usage_view.js?v=1.18.5';
+import { afterConnect as reportUsage } from './telemetry.js?v=1.18.5';
 import { tempo, attachPedalTapSender } from './tempo.js?v=1.18.5';
 import { detectFrost } from './onboarding.js?v=1.18.5';
 import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.18.5';
@@ -330,8 +332,16 @@ async function refreshAll() {
     state.presets = await state.store.presets();
     try { state.current = (await live.live?.presetStatus())?.current; } catch { state.current = null; }
     await attachSetlists();
+    shareUsage();
   } catch (e) { notice('Could not read the pedal: ' + (e.message || e)); }
   renderLists();
+}
+/** The opt-in, anonymous, at most weekly usage report (telemetry.js), after a pedal's presets are read; off while
+ * TELEMETRY_URL is empty, never in the demo. */
+function shareUsage() {
+  const pedal = state.pedal;
+  if (state.mode !== 'frost' || !pedal) return;
+  loadCatalog().then(catalog => reportUsage({ storage: localStorage, confirm: ask, pedalAsk: p => pedal.ask(p), catalog, records: state.presets?.records, store: state.store, site: VERSION })).catch(() => {});
 }
 /** The setlist editor reads the pedal's storage: never in the demo (it only learns the preset names). */
 const attachSetlists = () => setlists.attach(state.mode === 'demo' ? null : state.store, state.presets);
@@ -1084,6 +1094,7 @@ document.addEventListener('pointerdown', e => { if (!pick.el.hidden && !$('prese
 $('preset-prev').onclick = () => { const i = presetStep(-1); if (i != null) loadPreset(i); };
 $('preset-next').onclick = () => { const i = presetStep(1); if (i != null) loadPreset(i); };
 /* ---------- Presets: the Library (table of all slots, detail of the selected one) ---------- */
+const usage = new UsageView($('usage'), $('usage-open'), document.querySelector('#view-presets .lib'));   // Presets: Effect usage
 const lib = { sel: null, anchor: null, checked: new Set(), filter: 'all', recs: new Map(), seen: null, token: 0, catalog: null, reading: null, pending: null };
 // A new order being made by dragging the rows (lib.pending[position] = the slot whose preset goes there): the list shows it
 // at once, the pedal gets it only on "Send to pedal" (sendOrder), "Discard" drops it.
@@ -1425,7 +1436,7 @@ function renderPresets() {
   $('presets-summary').textContent = s ? `${used} used, ${PRESETS - used} empty` : 'Not connected';
   for (const b of document.querySelectorAll('.libseg button')) b.setAttribute('aria-pressed', b.dataset.f === lib.filter);
   $('preset-search').disabled = !s;
-  libHead(); libPaintSel(); libDetail();
+  libHead(); libPaintSel(); libDetail(); usage.update(s, state.presets);
   if (!s) return;
   const want = state.mode === 'demo' ? Object.keys(state.presets).map(Number) : lib.sel != null && state.presets[lib.sel] ? [lib.sel] : [];
   for (const i of want) if (!lib.recs.has(i)) libRead(i).then(() => { if (state.store && lib.recs.get(i)) { libRefreshRow(i); if (i === lib.sel) libDetail(); } });
