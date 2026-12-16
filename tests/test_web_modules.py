@@ -87,3 +87,7 @@ class WebModuleTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_app_pedal_failure_paths(self):
         subprocess.run(['node',str(ROOT/'tests/js/app_pedal_faults.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=170)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_single_upload_offers_a_free_number(self):
+        subprocess.run(['node',str(ROOT/'tests/js/app_free_slot.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=90)
