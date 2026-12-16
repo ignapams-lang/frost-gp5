@@ -14,7 +14,7 @@ import { simulatedPedal } from './sim.js?v=1.18.5';
 import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.18.5';
 import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.18.5';
 import { storedValuesToHuman } from './stored_units.js?v=1.18.5';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.18.5';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.18.5';
 import { startI18n, keepName, translate } from './i18n.js?v=1.18.5';
 import { startSkins } from './skin.js?v=1.18.5';
 import { startPoster } from './poster.js?v=1.18.5';
@@ -519,16 +519,30 @@ function renderAmps() {
   }, `Remove MODEL ${pad2(i)}`]] })), hardware() ? (all.length ? 'No matching models.' : 'No amp models yet. Choose Add model to import one.') : offlineText());
   $('amps-summary').textContent = hardware() ? `${all.length} of 63 used · MODEL 00 is the built-in amp` : state.mode === 'demo' ? 'Not in the demo' : 'Not connected';
 }
+/** The MODEL/CAB number the user chose for the file being added (null: none, so the first free one is offered).
+ *  Cleared for every new file and after each write, so the next single upload never defaults to replacing
+ *  the one just written. */
+const slotPicked = { amp: null, cab: null };
+const slotRange = kind => kind === 'amp' ? { n: 64, first: 1, used: state.models, what: 'MODEL', num: i => pad2(i) }
+  : { n: state.store?.irSlots ?? 63, first: 0, used: state.cabs, what: 'CAB', num: i => pad2(i + 1) };
 function fillSlots() {
-  const fill = (sel, n, first, used, fmt) => {
-    const keep = sel.value; sel.textContent = '';
-    for (let i = first; i < n; i++) sel.add(new Option(`${fmt(i)}${used[i] ? ' — replaces ' + used[i].label : ' — free'}`, i));
-    const free = [...Array(n).keys()].find(i => i >= first && !used[i]);
-    sel.value = keep && sel.querySelector(`option[value="${keep}"]`) ? keep : (free ?? first);
-  };
-  fill($('amp-slot'), 64, 1, state.models, pad2);
-  fill($('cab-slot'), state.store?.irSlots ?? 63, 0, state.cabs, i => pad2(i + 1));
+  for (const kind of ['amp', 'cab']) {
+    const { n, first, used, num } = slotRange(kind), sel = $(kind + '-slot'); sel.textContent = '';
+    for (let i = first; i < n; i++) sel.add(new Option(`${num(i)}${used[i] ? ' — replaces ' + used[i].label : ' — free'}`, i));
+    sel.value = String(suggestedSlot(used, n, first, slotPicked[kind]));
+    slotNote(kind);
+  }
 }
+/** Under the number: says so plainly when writing there replaces a stored model or cabinet. */
+function slotNote(kind) {
+  const { n, first, used, what, num } = slotRange(kind), i = Number($(kind + '-slot').value), old = used[i], note = $(kind + '-slot-note');
+  note.hidden = !old;
+  if (!old) { note.textContent = ''; return; }
+  note.textContent = used[suggestedSlot(used, n, first)]
+    ? `Every ${what} number is taken: writing replaces "${old.label}" in ${what} ${num(i)}.`
+    : `${what} ${num(i)} holds "${old.label}": writing replaces it. Choose a free number to keep it.`;
+}
+for (const kind of ['amp', 'cab']) $(kind + '-slot').onchange = () => { slotPicked[kind] = Number($(kind + '-slot').value); slotNote(kind); };
 function dropZone(zone, input, take) {
   for (const ev of ['dragenter', 'dragover']) zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.add('over'); });
   for (const ev of ['dragleave', 'drop']) zone.addEventListener(ev, e => { e.preventDefault(); zone.classList.remove('over'); });
@@ -538,6 +552,7 @@ function dropZone(zone, input, take) {
 async function takeAmpFile(f) {
   if (state.worker && !queueBusy()) { toast('A conversion is running. Cancel it first.', 'bad'); return; }
   state.record = null; state.nam = null; state.converted = false; $('amp-quality').hidden = true; $('amp-progress').hidden = true;
+  slotPicked.amp = null; fillSlots();   // a new file: offer the first free MODEL again
   $('amp-dropname').textContent = f.name;
   const info = $('amp-info'); info.hidden = false;
   try {
@@ -748,6 +763,7 @@ async function writeCabBatch(wavs) {
   if (!ready.length) return;
   if (!hardware()) {   // offline: keep the first one in the cabinet form, the rest are ready to drop again
     const first = ready[0];
+    slotPicked.cab = null; fillSlots();
     cabSource = first.bytes; state.cab = first.cab; $('cab-name').value = first.name;
     $('cab-dropname').textContent = first.file; $('cab-info').hidden = false;
     $('cab-info').textContent = `${first.cab.info.sourceRate} Hz → 44.1 kHz, 512 taps. Ready to write.`;
@@ -823,8 +839,9 @@ $('amp-download').onclick = () => {
 };
 $('amp-write').onclick = async () => {
   const i = Number($('amp-slot').value), old = state.models[i], label = recordLabel(state.record);
-  if (!(await ask(`Write MODEL ${pad2(i)}?`, `"${label}" is written to the pedal as MODEL ${pad2(i)}${old ? `, replacing "${old.label}"` : ''}.`, 'Write'))) return;
-  const ok = await exclusive(`Writing MODEL ${pad2(i)}`, () => state.store.ampPut(i, state.record));
+  if (!(await ask(`Write MODEL ${pad2(i)}?`, `"${label}" is written to the pedal as MODEL ${pad2(i)}${old ? `, replacing "${old.label}"` : ''}.`, old ? 'Replace' : 'Write', { danger: !!old }))) return;
+  // Written: forget the number before the lists are read again, so the next model is offered a free one.
+  const ok = await exclusive(`Writing MODEL ${pad2(i)}`, async () => { await state.store.ampPut(i, state.record); slotPicked.amp = null; });
   if (ok) { state.record = null; state.nam = null; state.converted = false; $('amp-info').textContent = `Written as MODEL ${pad2(i)}.`; $('amp-quality').hidden = true; $('amp-progress').hidden = true; $('amp-dropname').textContent = 'Drop .nam or .fcm files'; toast(`"${label}" is now MODEL ${pad2(i)}.`, 'ok'); uploaded('amps', i, label); }
   updateButtons();
 };
@@ -849,6 +866,7 @@ function processCab() {
   $('cab-info').hidden = false; updateButtons();
 }
 async function takeCabFile(f) {
+  slotPicked.cab = null; fillSlots();   // a new file: offer the first free CAB again
   $('cab-dropname').textContent = f.name;
   cabSource = new Uint8Array(await f.arrayBuffer()); $('cab-name').value = f.name.replace(/\.wav$/i, '').slice(0, 15).toUpperCase(); processCab();
   if (!state.cab) toast('That file is not a usable impulse response.', 'bad');
@@ -858,8 +876,9 @@ $('cab-name').onchange = () => { if (cabSource) processCab(); };
 $('cab-write').onclick = async () => {
   if(!await live.live?.hasCabControl()){notice('Update the pedal to the IR-control firmware (31z5 or later) before writing level-calibrated cabinets.');return;}
   const i = Number($('cab-slot').value), old = state.cabs[i], label = recordLabel(state.cab.record);
-  if (!(await ask(`Write CAB ${pad2(i + 1)}?`, `"${label}" is written to the pedal as CAB ${pad2(i + 1)}${old ? `, replacing "${old.label}"` : ''}.`, 'Write'))) return;
-  const ok = await exclusive(`Writing CAB ${pad2(i + 1)}`, () => state.store.irPut(i, state.cab.record));
+  if (!(await ask(`Write CAB ${pad2(i + 1)}?`, `"${label}" is written to the pedal as CAB ${pad2(i + 1)}${old ? `, replacing "${old.label}"` : ''}.`, old ? 'Replace' : 'Write', { danger: !!old }))) return;
+  // Written: forget the number before the lists are read again, so the next cabinet is offered a free one.
+  const ok = await exclusive(`Writing CAB ${pad2(i + 1)}`, async () => { await state.store.irPut(i, state.cab.record); slotPicked.cab = null; });
   if (ok) { state.cab = null; cabSource = null; $('cab-info').textContent = `Written as CAB ${pad2(i + 1)}.`; $('cab-dropname').textContent = 'Drop a .wav impulse response'; toast(`"${label}" is now CAB ${pad2(i + 1)}.`, 'ok'); uploaded('cabs', i + 1, label); }
   updateButtons();
 };

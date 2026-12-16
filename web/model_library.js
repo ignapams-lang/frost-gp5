@@ -17,6 +17,15 @@ export function matchingSlots(stored, query, offset = 0) {
     !text || `${String(i + offset).padStart(2, '0')} ${stored[i].label || ''}`.toLowerCase().includes(text));
 }
 
+// Where one model or cabinet added on its own is written by default: the number the user picked for this
+// file, else the first free one, so it never replaces what was there. Only when every number is taken does
+// it fall back to the first one (the page then says that writing replaces it).
+export function suggestedSlot(used, n, first = 0, picked = null) {
+  if (Number.isInteger(picked) && picked >= first && picked < n) return picked;
+  for (let i = first; i < n; i++) if (!used[i]) return i;
+  return first;
+}
+
 // The explicit post-upload action only changes the originating block's choice.
 // Never create/replace an effect, or reuse a target from another connection.
 export async function useLibraryFile(view, target, kind, number) {
