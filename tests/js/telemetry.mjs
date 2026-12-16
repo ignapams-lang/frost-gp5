@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { KEYS, EVERY, TELEMETRY_URL, consent, setConsent, installId, due, firmwareVersion, usageReport, reportLine, sendReport, afterConnect } from '../../web/telemetry.js?v=1.18.3';
+import { KEYS, EVERY, TELEMETRY_URL, consent, setConsent, installId, due, firmwareVersion, usageReport, reportLine, sendReport, afterConnect, COUNTER, FIRMWARE_VERSIONS, counterKeys, sendCounts, readCounts, countsCsv } from '../../web/telemetry.js?v=1.18.3';
 import { buildPresetRecord } from '../../web/demo_store.js?v=1.18.3';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 const E = 255;
 const rec = (name, types, enabled) => buildPresetRecord(name, { types, enabled, values: types.map(() => []), order: types.map((_, i) => i), cabs: types.map(() => 0) });
 const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), m }; };
 
-assert.equal(TELEMETRY_URL, '', 'the collector stays off until its URL is set on purpose');
+assert.ok(TELEMETRY_URL === '' || COUNTER.test(TELEMETRY_URL), 'the collector is off or the free public counters');
 
 // consent, id, weekly
 const s = mem();
@@ -43,6 +43,31 @@ assert.equal(await sendReport(r, { url: 'https://example.invalid/exec', storage:
 assert.equal(calls[0].o.method, 'POST'); assert.equal(calls[0].o.mode, 'no-cors'); assert.match(calls[0].o.headers['Content-Type'], /^text\/plain/);
 assert.deepEqual(JSON.parse(calls[0].o.body), r); assert.equal(t.getItem(KEYS.sent), '5000');
 
+// public counters: each browser adds 1 to a counter at most once; nothing else (no id, no names) goes out
+const cu = 'https://abacus.jasoncameron.dev/frost-test', rep = { ...r, firmware: '9.9.9', fx: [[1, 'A', 2, 1], [5, 'B', 1, 0]] };
+assert.deepEqual(counterKeys(rep), ['people', 'fw-9.9.9', 'fw-other', 'fx-1', 'on-1', 'fx-5']);
+assert.deepEqual(counterKeys({ ...rep, firmware: FIRMWARE_VERSIONS[0], fx: [] }), ['people', 'fw-' + FIRMWARE_VERSIONS[0]]);
+assert.deepEqual(counterKeys({ ...rep, firmware: '', fx: [] }), ['people', 'fw-unknown']);
+const hits = [], hitFn = async u => (hits.push(u), { ok: true }), c1 = mem(), nowait = async () => {};
+assert.equal(await sendCounts(rep, { url: cu, storage: c1, fetchFn: hitFn, wait: nowait, now: 3 }), true);
+assert.deepEqual(hits, counterKeys(rep).map(k => 'https://abacus.jasoncameron.dev/hit/frost-test/' + k));
+assert.ok(!hits.join().includes(rep.id)); assert.equal(c1.getItem(KEYS.sent), '3');
+hits.length = 0; await sendCounts({ ...rep, fx: [[1, 'A', 2, 1], [7, 'C', 1, 1]] }, { url: cu, storage: c1, fetchFn: hitFn, wait: nowait });
+assert.deepEqual(hits, ['fx-7', 'on-7'].map(k => 'https://abacus.jasoncameron.dev/hit/frost-test/' + k));
+let n = 0; const flaky = async () => (++n === 3 ? { ok: false, status: 429 } : { ok: true }), c2 = mem();
+await assert.rejects(sendCounts(rep, { url: cu, storage: c2, fetchFn: flaky, wait: nowait }));
+assert.deepEqual(JSON.parse(c2.getItem(KEYS.counted)), ['people', 'fw-9.9.9']); assert.equal(c2.getItem(KEYS.sent), null);
+assert.equal(await sendCounts(rep, { url: 'https://example.invalid/x', storage: mem(), fetchFn: hitFn, wait: nowait }), false);
+const vals = { people: 4, 'fw-0.2.1': 3, 'fw-unknown': 1, 'fx-1': 2, 'on-1': 1 };
+const getFn = async u => { const k = u.split('/').pop(); return k in vals ? { ok: true, status: 200, json: async () => ({ value: vals[k] }) } : { ok: false, status: 404 }; };
+const cnt = await readCounts(catalog, { url: cu, fetchFn: getFn, wait: nowait });
+assert.equal(cnt.people, 4); assert.deepEqual(cnt.firmware, [['0.2.1', 3], ['unknown', 1]]);
+assert.equal(cnt.effects[0].type, 1); assert.equal(cnt.effects[0].presets, 2); assert.equal(cnt.effects[0].on, 1);
+assert.match(countsCsv(cnt), /^effect,people with it in a preset,people with it switched on\n/); assert.match(countsCsv(cnt), /\npeople,4\n$/);
+const ca = mem(); hits.length = 0; ca.setItem(KEYS.consent, 'on');
+assert.equal(await afterConnect({ pedalAsk: reply('FROST_FW:0.2.1'), catalog, records, store: { slots: 6, layout: { storage: 4 } }, site: '1.18.3', url: cu, storage: ca, confirm: async () => true, fetchFn: hitFn, wait: nowait }), 'sent');
+assert.equal(hits[0], 'https://abacus.jasoncameron.dev/hit/frost-test/people'); assert.equal(hits[1], 'https://abacus.jasoncameron.dev/hit/frost-test/fw-0.2.1');
+
 // a Google Form: the report as one line in the question's field; no field, nothing sent
 const line = reportLine({ ...r, site: '1.18|x;y\n', fx: [[1, 'NOISE GATE', 2, 2], [0, 'GAIN|BOOST', 1, 0]] });
 assert.match(line, /^v1\|[0-9a-f-]{36}\|1\.18 x y\|/); assert.ok(line.endsWith('|NOISE GATE;GAIN BOOST|NOISE GATE'));
@@ -57,7 +82,7 @@ assert.equal(new URLSearchParams(calls[0].o.body).get('entry.123'), reportLine(r
 const base = { pedalAsk: reply('FROST_FW:0.2.1'), catalog, records, store: { slots: 6, layout: { storage: 4 } }, site: '1.18.3', fetchFn };
 let asked = 0; const yes = async () => (asked++, true), no = async () => (asked++, false);
 calls.length = 0;
-assert.equal(await afterConnect({ ...base, storage: mem(), confirm: yes }), 'off'); assert.equal(asked, 0);
+assert.equal(await afterConnect({ ...base, url: '', storage: mem(), confirm: yes }), 'off'); assert.equal(asked, 0);
 const a = mem(), url = 'https://example.invalid/exec';
 assert.equal(await afterConnect({ ...base, url, storage: a, confirm: no }), 'off');
 assert.equal(await afterConnect({ ...base, url, storage: a, confirm: yes }), 'off'); assert.equal(asked, 1); assert.equal(calls.length, 0);

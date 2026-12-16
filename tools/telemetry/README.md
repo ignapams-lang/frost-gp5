@@ -1,4 +1,18 @@
-# Frost usage collector (Google Sheets)
+# Usage report collectors
+
+## Default: free public counters (no account, nothing to set up)
+
+`TELEMETRY_URL` in web/telemetry.js points at https://abacus.jasoncameron.dev/frost-gp5-usage, a free counting
+service with no sign-up. Each browser that said yes adds 1, once, to: `people`, `fw-<version>` (and `fw-other` for a
+version not in `FIRMWARE_VERSIONS`), `fx-<effect id>` (the effect is in one of its presets) and `on-<effect id>`
+(switched on in one). No id, preset names or anything else leaves the browser. The counts are public.
+
+Read them on the website's `stats.html` (people, firmware, effects ranking, Download CSV). It reads about 200
+counters slowly, because the service allows 30 requests per 10 seconds; it takes about a minute.
+
+Add each new firmware version to `FIRMWARE_VERSIONS` when it is released, or it shows as "other".
+
+## Other: Frost usage collector (Google Sheets)
 
 The website can send, only with the person's yes and at most once a week per browser, an anonymous
 report: which effects the presets on the pedal use, the pedal's firmware version (7E 1E) and the
