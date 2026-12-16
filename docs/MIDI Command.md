@@ -595,6 +595,9 @@ For example, DELAY **3 MIX** is the third control, so use the **Param 3** row.
 | OPTO | **1 PEAK** (0–100); **2 GAIN** (-6–18 dB); **3 MIX** (0–100); **4 WARMTH** (0–100) |
 | DEESS | **1 FREQ** (0–100); **2 THRESH** (0–100); **3 DEPTH** (0–100); **4 MODE** (SPLIT / WIDE) |
 | EXCITER | **1 TUNE** (0–100); **2 DRIVE** (0–100); **3 MIX** (0–100); **4 MODE** (AIR / CRISP) |
+| POINT | **1 POINT** (-100–100); **2 SPEED** (0–100); **3 LEVEL** (0–100) |
+| GATELOPE | **1 THRESH** (0–100); **2 TREBLE** (0–100); **3 BASS** (0–100); **4 ATTACK** (0–100); **5 MIX** (0–100) |
+| POWERSAG | **1 RANGE** (0–100); **2 SAG** (-100–100); **3 LEVEL** (0–100) |
 
 ### Utility / Cab
 
