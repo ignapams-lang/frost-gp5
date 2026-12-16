@@ -496,20 +496,22 @@ For example, DELAY **3 MIX** is the third control, so use the **Param 3** row.
 | SCREAM | **1 DRIVE** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100); **4 MODEL** (CLASSIC / BRIGHT) |
 | BLUESY | **1 GAIN** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100) |
 | HORSE | **1 GAIN** (0–100); **2 TREBLE** (0–100); **3 OUTPUT** (0–100) |
-| BREAK | **1 GAIN** (0–100); **2 TONE** (0–100); **3 VOLUME** (0–100) |
+| BREAK | **1 GAIN** (0–100); **2 TONE** (0–100); **3 VOLUME** (0–100); **4 MODE** (OD / BOOST / DIST) |
 | OBSESS | **1 DRIVE** (0–100); **2 TONE** (0–100); **3 VOLUME** (0–100); **4 PEAK** (LP / HP) |
 | YELLOW | **1 DRIVE** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100) |
 | DRIVE | **1 GAIN** (0–100); **2 TONE** (0–100); **3 VOL** (0–100) |
 | RANGER | **1 BOOST** (0–100); **2 RANGE** (0–100); **3 LEVEL** (0–100) |
 | BOOST | **1 GAIN** (0–20 dB); **2 BRIGHT** (OFF / ON) |
 | TAPESAT | **1 DRIVE** (0–100); **2 BIAS** (0–100); **3 TONE** (0–100); **4 MIX** (0–100); **5 LEVEL** (0–100) |
+| CLEARDRV | **1 GAIN** (0–100); **2 BASS** (0–100); **3 TREBLE** (0–100); **4 LEVEL** (0–100); **5 MODE** (CLEAR / ASYM / RAY) |
+| BASSDRV | **1 PRESENCE** (0–100); **2 HIGH** (0–100); **3 MID** (0–100); **4 LOW** (0–100); **5 DRIVE** (0–100); **6 LEVEL** (0–100) |
 
 ### Distortion
 
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
 | ORANGE | **1 DIST** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100) |
-| MOUSE | **1 DIST** (0–100); **2 FILTER** (0–100); **3 VOLUME** (0–100) |
+| MOUSE | **1 DIST** (0–100); **2 FILTER** (0–100); **3 VOLUME** (0–100); **4 CLIP** (STD / TURBO / DIRTY) |
 | PLUS | **1 DIST** (0–100); **2 OUTPUT** (0–100) |
 | MEGA | **1 DIST** (0–100); **2 LOW** (-15–15 dB); **3 MIDDLE** (-15–15 dB); **4 MID FREQ** (200–5000 hz); **5 HIGH** (-15–15 dB); **6 LEVEL** (0–100) |
 | SAW | **1 DIST** (0–100); **2 LOW** (0–100); **3 HIGH** (0–100); **4 LEVEL** (0–100) |
@@ -519,6 +521,7 @@ For example, DELAY **3 MIX** is the third control, so use the **Param 3** row.
 | CLIPPER | **1 DRIVE** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100); **4 TYPE** (TANH / CLIP / HEAVY) |
 | OCTAVIA | **1 DRIVE** (0–100); **2 OCTAVE** (0–100); **3 TONE** (0–100); **4 LEVEL** (0–100) |
 | CRUSH | **1 BITS** (2–16); **2 RATE** (1–44.1 khz); **3 MIX** (0–100) |
+| FRACTURE | **1 DRIVE** (0–100); **2 FRACTURE** (OFF / 1 / 2 / 3 / 4); **3 THRESH** (0–100); **4 TONE** (0–100); **5 MIX** (0–100); **6 LEVEL** (0–100) |
 
 ### Delay
 
@@ -530,6 +533,7 @@ For example, DELAY **3 MIX** is the third control, so use the **Param 3** row.
 | TAPE | **1 TIME** (20–800 ms); **2 REPEAT** (0–100); **3 MIX** (0–100); **4 WOW** (0–100); **5 AGE** (0–100); **6 DRIVE** (0–100); **7 TAIL** (OFF / ON); **8 QUALITY** (HQ / STD) |
 | PING | **1 TIME** (20–400 ms); **2 F.BACK** (0–100); **3 E.LEVEL** (0–100); **4 WIDTH** (0–100); **5 TAIL** (OFF / ON) |
 | DUALECHO | **1 TIME A** (20–1000 ms); **2 TIME B** (20–1000 ms); **3 FBACK A** (0–100); **4 FBACK B** (0–100); **5 TONE** (0–100); **6 MIX** (0–100); **7 TAIL** (OFF / ON); **8 QUALITY** (STD / HQ) |
+| PITCHDLY | **1 TIME** (0–100); **2 REGEN** (0–100); **3 FREQ** (0–100); **4 RESO** (0–100); **5 PITCH** (0–100); **6 MIX** (0–100) |
 
 ### Reverb
 
@@ -544,6 +548,7 @@ For example, DELAY **3 MIX** is the third control, so use the **Param 3** row.
 | VERBITY2 | **1 SIZE** (0–100); **2 DECAY** (0–100); **3 TONE** (0–100); **4 MIX** (0–100); **5 TAIL** (OFF / ON); **6 QUALITY** (HQ / STD) |
 | DUCKVERB | **1 DECAY** (0–100); **2 TONE** (0–100); **3 DUCK** (0–100); **4 RELEASE** (0–100); **5 MIX** (0–100); **6 TAIL** (OFF / ON) |
 | CLEARCOAT | **1 SELECT** (0–16: 96 ROOM, 107 CLUB, 135 CLUB, 143 CLUB, 166 CLUB, 189 CLUB, 225 CLUB, 252 CLUB, 255 CLUB, 323 CLUB, 427 THTR, 470 THTR, 606 THTR, 643 THTR, 809 HALL, 984 HALL, 1541 HALL); **2 MIX** (0–100); **3 TAIL** (OFF / ON); **4 QUALITY** (STD / HQ) |
+| SHIMMER | **1 DECAY** (0–100); **2 SHIMMER** (0–100); **3 MIX** (0–100); **4 TONE** (0–100); **5 SIZE** (0–100); **6 TAIL** (OFF / ON); **7 QUALITY** (STD / HQ) |
 
 ### Modulation
 
@@ -567,6 +572,13 @@ For example, DELAY **3 MIX** is the third control, so use the **Param 3** row.
 | BASSWAH | **1 SENS** (0–100); **2 FREQ** (80–600 hz); **3 RES** (0–100); **4 DECAY** (40–600 ms); **5 BLEND** (0–100) |
 | WAH | **1 PEDAL** (0–100, heel to toe); **2 Q** (0–100); **3 LEVEL** (0–100); **4 EXP** (OFF, ON) |
 | FOXY | **1 SPEED** (0.05–8 hz); **2 DEPTH** (0–100); **3 REGEN** (0–100); **4 STAGES** (6 STAGE / 10 STAGE); **5 MANUAL** (0–100); **6 MODE** (AUTO / MANUAL); **7 MIX** (0–100) |
+| STUTTER | **1 HOLD** (OFF / ON); **2 RATE** (0–100); **3 DUTY** (0–100); **4 SLEW** (0–100); **5 MODE** (STEADY / RAMP UP / RAMP DN); **6 FOOT** (BYPASS / LATCH / MOMENT) |
+| TAPESTOP | **1 HOLD** (OFF / ON); **2 STOP** (40–1200 ms); **3 START** (0–1000 ms); **4 TONE** (0–100); **5 CURVE** (VINYL / LINEAR); **6 FOOT** (BYPASS / LATCH / MOMENT) |
+| GLITCH | **1 HOLD** (OFF / ON); **2 SIZE** (8–90 ms); **3 PITCH** (0–100); **4 SLIP** (0–100); **5 MIX** (0–100); **6 FOOT** (BYPASS / LATCH / MOMENT) |
+| AUTOPAN | **1 RATE** (0.05–10 hz); **2 DEPTH** (0–100); **3 PHASE** (0–100); **4 DRIFT** (0–100) |
+| RICOCHET | **1 PITCH** (-2 OCT / -1 OCT / -5TH / +1 OCT / +2 OCT); **2 RISE** (20–1500 ms); **3 FALL** (20–1500 ms); **4 MIX** (0–100); **5 HOLD** (OFF / ON); **6 FOOT** (BYPASS / LATCH / MOMENT) |
+| FILTRAMP | **1 SWEEP** (0–100); **2 RES** (0–100); **3 SPEED** (25–1200 ms); **4 MODE** (WAH / LOWPASS / HIGHPASS); **5 HOLD** (OFF / ON); **6 FOOT** (BYPASS / LATCH / MOMENT) |
+| HAVOC | **1 TIME** (20–90 ms); **2 CHAOS** (0–100); **3 TONE** (0–100); **4 TAIL** (0–100); **5 HOLD** (OFF / ON); **6 FOOT** (BYPASS / LATCH / MOMENT) |
 
 ### Dynamics / Eq
 
@@ -581,16 +593,18 @@ For example, DELAY **3 MIX** is the third control, so use the **Param 3** row.
 | MB-CMP | **1 LOW THR** (-60–0 dB); **2 MID THR** (-60–0 dB); **3 HI THR** (-60–0 dB); **4 RATIO** (1–10); **5 ATTACK** (1–100 ms); **6 RELEASE** (20–1000 ms); **7 MIX** (0–100); **8 LEVEL** (0–100) |
 | SWELL | **1 ATTACK** (50–3000 ms); **2 SENS** (0–100); **3 LEVEL** (0–100) |
 | OPTO | **1 PEAK** (0–100); **2 GAIN** (-6–18 dB); **3 MIX** (0–100); **4 WARMTH** (0–100) |
+| DEESS | **1 FREQ** (0–100); **2 THRESH** (0–100); **3 DEPTH** (0–100); **4 MODE** (SPLIT / WIDE) |
+| EXCITER | **1 TUNE** (0–100); **2 DRIVE** (0–100); **3 MIX** (0–100); **4 MODE** (AIR / CRISP) |
 
 ### Utility / Cab
 
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
-| GAIN | **1 GAIN** (0–100) |
+| GAIN | **1 GAIN** (-24–24 dB); **2 BRIGHT** (OFF / ON) |
 | GATE | **1 THRESH** (0–100) |
 | EQ | **1 BASS** (0–100); **2 MID** (0–100); **3 TREBLE** (0–100) |
 | IR | **1 VOL** (0–100); **2 LOW CUT** (0–400 hz); **3 HIGH CUT** (1000–20000 hz) |
-| HPF | **1 FREQ** (20–18000 hz); **2 Q** (0.5–2); **3 SLOPE** (12 DB / 24 DB) |
+| HLPF | **1 HP FREQ** (20–18000 hz); **2 HP Q** (0.5–2); **3 LP FREQ** (20–18000 hz); **4 LP Q** (0.5–2); **5 HP SLOPE** (12 DB / 24 DB); **6 LP SLOPE** (12 DB / 24 DB) |
 | LPF | **1 FREQ** (20–18000 hz); **2 Q** (0.5–2); **3 SLOPE** (12 DB / 24 DB) |
 | ACOUST | **1 BODY** (0–100); **2 TOP** (0–100); **3 MODE** (STANDARD / JUMBO / PIEZO / ENHANCE); **4 MIX** (0–100); **5 LEVEL** (0–100) |
 | LINESEL | **1 FX LEVEL** (0–150); **2 OUT LEVEL** (0–150) |
@@ -619,6 +633,8 @@ For example, DELAY **3 MIX** is the third control, so use the **Param 3** row.
 | DROP | **1 DROP** (1/2 STEP / 1 STEP / 3/2 STEP / 2 STEP / 5/2 STEP / 3 STEP); **2 MIX** (0–100) |
 | OCTAVE | **1 DRY** (0–100); **2 SUB OCT** (0–100); **3 OCT UP** (0–100) |
 | SUBOCT | **1 DIRECT** (0–100); **2 OCT 1** (0–100); **3 OCT 2** (0–100); **4 TONE** (0–100) |
+| BASS | **1 SUB** (0–100); **2 DRY** (0–100); **3 TONE** (0–100); **4 LEVEL** (0–100) |
+| FREQOUT | **1 GAIN** (0–100); **2 ONSET** (0–100); **3 TYPE** (SUB / 1ST / 2ND / 3RD / 5TH / NAT LO / NAT HI); **4 DRY** (ON / OFF) |
 
 ## Raw MIDI examples (advanced)
 
