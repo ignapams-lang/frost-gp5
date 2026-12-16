@@ -32,3 +32,21 @@ the visitor's IP address when the report arrives, as for any request; the sheet 
 A change to `Code.gs` needs Deploy > Manage deployments > Edit > New version, or the old code keeps
 answering. The URL is public: anyone could post made-up reports. The script accepts only
 well-formed ones and keeps one row per id, which is enough for a hobby project.
+
+## Simpler: a Google Form (works from a phone)
+
+No Apps Script needed. The website can post the report as the one answer of a Google Form.
+
+1. At forms.google.com, make a form with one **Paragraph** question (any title, e.g. "report").
+2. In Settings, leave "Collect email addresses" and "Limit to 1 response" off, so nobody has to sign in.
+3. In Responses, link it to a new spreadsheet.
+4. Put the form's `.../formResponse` address in `TELEMETRY_URL` and the question's `entry.N` id in `TELEMETRY_FIELD`
+   (web/telemetry.js), bump the site version, publish.
+
+Each answer is one line: `v1|id|website|firmware|storage|slots|presets|effects in presets (;)|effects switched on (;)`.
+A tab with one row per person (newest report wins) and the counts:
+
+    Latest!A1:  =ARRAYFORMULA(SORTN(SORT(FILTER({IFERROR(SPLIT('Form responses 1'!B2:B,"|",FALSE,FALSE)),'Form responses 1'!A2:A},'Form responses 1'!B2:B<>""),10,FALSE),9^9,2,2,TRUE))
+    People:     =COUNTA(Latest!B:B)
+    Firmware:   =QUERY(Latest!A:J,"select Col4, count(Col2) where Col2 is not null group by Col4 order by count(Col2) desc label Col4 'Firmware', count(Col2) 'People'",0)
+    Effects:    =QUERY(FLATTEN(ARRAYFORMULA(IFERROR(SPLIT(Latest!H:H,";")))),"select Col1, count(Col1) where Col1 is not null group by Col1 order by count(Col1) desc label Col1 'Effect', count(Col1) 'People'",0)

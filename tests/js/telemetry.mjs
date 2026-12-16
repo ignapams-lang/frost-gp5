@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { KEYS, EVERY, TELEMETRY_URL, consent, setConsent, installId, due, firmwareVersion, usageReport, sendReport, afterConnect } from '../../web/telemetry.js?v=1.18.3';
+import { KEYS, EVERY, TELEMETRY_URL, consent, setConsent, installId, due, firmwareVersion, usageReport, reportLine, sendReport, afterConnect } from '../../web/telemetry.js?v=1.18.3';
 import { buildPresetRecord } from '../../web/demo_store.js?v=1.18.3';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 const E = 255;
@@ -42,6 +42,16 @@ assert.equal(await sendReport(r, { url: '', storage: t, fetchFn }), false); asse
 assert.equal(await sendReport(r, { url: 'https://example.invalid/exec', storage: t, fetchFn, now: 5000 }), true);
 assert.equal(calls[0].o.method, 'POST'); assert.equal(calls[0].o.mode, 'no-cors'); assert.match(calls[0].o.headers['Content-Type'], /^text\/plain/);
 assert.deepEqual(JSON.parse(calls[0].o.body), r); assert.equal(t.getItem(KEYS.sent), '5000');
+
+// a Google Form: the report as one line in the question's field; no field, nothing sent
+const line = reportLine({ ...r, site: '1.18|x;y\n', fx: [[1, 'NOISE GATE', 2, 2], [0, 'GAIN|BOOST', 1, 0]] });
+assert.match(line, /^v1\|[0-9a-f-]{36}\|1\.18 x y\|/); assert.ok(line.endsWith('|NOISE GATE;GAIN BOOST|NOISE GATE'));
+assert.equal(line.split('|').length, 9);
+const form = 'https://docs.google.com/forms/d/e/abc/formResponse', f = mem(); calls.length = 0;
+assert.equal(await sendReport(r, { url: form, field: '', storage: f, fetchFn }), false); assert.equal(calls.length, 0);
+assert.equal(await sendReport(r, { url: form, field: 'entry.123', storage: f, fetchFn, now: 7 }), true);
+assert.match(calls[0].o.headers['Content-Type'], /^application\/x-www-form-urlencoded/);
+assert.equal(new URLSearchParams(calls[0].o.body).get('entry.123'), reportLine(r)); assert.equal(f.getItem(KEYS.sent), '7');
 
 // after connecting: off without a URL; asks once; a no sends nothing and is not asked again
 const base = { pedalAsk: reply('FROST_FW:0.2.1'), catalog, records, store: { slots: 6, layout: { storage: 4 } }, site: '1.18.3', fetchFn };
