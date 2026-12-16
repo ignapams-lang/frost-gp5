@@ -449,6 +449,14 @@ carries (`tools/fork_release_image.mjs`).
 release. If they fail, it turns the release back into a draft, so neither the
 site nor users pick up a build with broken tests; fix, tag again and publish.
 
+**Actions → Firmware build and size** builds the release image with the
+pinned compilers on every `frost-screen-*` or `v*` tag (or by hand with
+**Run workflow**), uploads it as an artifact and reports used and free DSP
+resident flash, DSP variables and GP5_LARGE (`tools/flash_report.py`). It
+fails when resident flash has under 256 bytes free. The same report works on
+a local log: `python tools/build.py release 2>&1 | tee build.log`, then
+`python tools/flash_report.py build.log`.
+
 A blank **release_tag** deploys the editor without bundled firmware; users
 can still select a local `.bin`. A missing release asset, bad checksum or
 version mismatch fails the workflow before upload/deployment. Do not weaken

@@ -1,0 +1,36 @@
+name: Firmware build and size
+# Builds the release image with the pinned compilers (tools/build.py; nothing is flashed or
+# published) and reports free DSP flash and RAM. Fails when resident flash has under 256 bytes.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['frost-screen-*', 'v*']
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Linux prerequisites (docs/Build Firmware.md, section 1)
+        run: sudo apt-get update && sudo apt-get install -y clang cmake build-essential tar xz-utils curl ca-certificates libc6-i386
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/frost-work/compiler-archives
+          key: compilers-${{ hashFiles('dependencies.lock.json') }}
+      - name: Build the release image
+        shell: bash
+        run: |
+          set -o pipefail
+          python tools/build.py release --work "$RUNNER_TEMP/frost-work" 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Flash and RAM report
+        run: python tools/flash_report.py "$RUNNER_TEMP/build.log" --min-free 256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: frost-image
+          path: build/frost-*/
+          if-no-files-found: error
