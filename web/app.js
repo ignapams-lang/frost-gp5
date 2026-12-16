@@ -1,34 +1,34 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.18.5';
-import { BlePedal } from './ble.js?v=1.18.5';
-import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.18.5';
-import { convertIr, readWav, irWav } from './ir.js?v=1.18.5';
-import { LiveView, loadCatalog, formatValue } from './live.js?v=1.18.5';
-import { chainColor } from './color.js?v=1.18.5';
-import { niceName, gearKind } from './gear.js?v=1.18.5';
-import { initFirmware, isBusy } from './firmware.js?v=1.18.5';
-import { SetlistView } from './setlist_view.js?v=1.18.5';
-import { SetlistStore } from './setlist.js?v=1.18.5';
-import { simulatedPedal } from './sim.js?v=1.18.5';
-import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.18.5';
-import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.18.5';
-import { storedValuesToHuman } from './stored_units.js?v=1.18.5';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.18.5';
-import { startI18n, keepName, translate } from './i18n.js?v=1.18.5';
-import { startSkins } from './skin.js?v=1.18.5';
-import { startPoster } from './poster.js?v=1.18.5';
-import { ControllerView } from './controller_view.js?v=1.18.5';
-import { LooperView } from './looper_view.js?v=1.18.5';
-import { TunerPedal } from './tuner_view.js?v=1.18.5';
-import { MetronomeView } from './metronome_view.js?v=1.18.5';
-import { UsageView } from './usage_view.js?v=1.18.5';
-import { afterConnect as reportUsage } from './telemetry.js?v=1.18.5';
-import { tempo, attachPedalTapSender } from './tempo.js?v=1.18.5';
-import { detectFrost } from './onboarding.js?v=1.18.5';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.18.5';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.18.8';
+import { BlePedal } from './ble.js?v=1.18.8';
+import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.18.8';
+import { convertIr, readWav, irWav } from './ir.js?v=1.18.8';
+import { LiveView, loadCatalog, formatValue } from './live.js?v=1.18.8';
+import { chainColor } from './color.js?v=1.18.8';
+import { niceName, gearKind } from './gear.js?v=1.18.8';
+import { initFirmware, isBusy } from './firmware.js?v=1.18.8';
+import { SetlistView } from './setlist_view.js?v=1.18.8';
+import { SetlistStore } from './setlist.js?v=1.18.8';
+import { simulatedPedal } from './sim.js?v=1.18.8';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.18.8';
+import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.18.8';
+import { storedValuesToHuman } from './stored_units.js?v=1.18.8';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.18.8';
+import { startI18n, keepName, translate } from './i18n.js?v=1.18.8';
+import { startSkins } from './skin.js?v=1.18.8';
+import { startPoster } from './poster.js?v=1.18.8';
+import { ControllerView } from './controller_view.js?v=1.18.8';
+import { LooperView } from './looper_view.js?v=1.18.8';
+import { TunerPedal } from './tuner_view.js?v=1.18.8';
+import { MetronomeView } from './metronome_view.js?v=1.18.8';
+import { UsageView } from './usage_view.js?v=1.18.8';
+import { afterConnect as reportUsage } from './telemetry.js?v=1.18.8';
+import { tempo, attachPedalTapSender } from './tempo.js?v=1.18.8';
+import { detectFrost } from './onboarding.js?v=1.18.8';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.18.8';
 
-export const VERSION = '1.18.5';
+export const VERSION = '1.18.8';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -577,7 +577,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
  *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
 function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
   const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.18.5', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./convert_worker.js?v=1.18.8', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
   return new Promise((resolve, reject) => {
     const end = (err, value) => {
