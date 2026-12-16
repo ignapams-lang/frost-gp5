@@ -440,6 +440,15 @@ include the supplied release notes and mark the GitHub release as a prerelease.
    test USB connection and the intended explicitly authorized installation.
    A successful Pages deployment does not qualify physical audio behavior.
 
+A fork release tagged `frost-screen-YYYYMMDD` (or `frost-screen-YYYYMMDD-N`)
+works too: the workflow takes its single `Frost_GP5_*.bin`, checks it against
+the release's `SHA256SUMS.txt` and stages it under the version the image
+carries (`tools/fork_release_image.mjs`).
+
+**Actions → Release gate** runs the host checks on the tag of every published
+release. If they fail, it turns the release back into a draft, so neither the
+site nor users pick up a build with broken tests; fix, tag again and publish.
+
 A blank **release_tag** deploys the editor without bundled firmware; users
 can still select a local `.bin`. A missing release asset, bad checksum or
 version mismatch fails the workflow before upload/deployment. Do not weaken

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Published firmware tag from the build manifest (blank: editor only)'
+        description: 'Published firmware tag: vX.Y.Z[-beta.N] or frost-screen-YYYYMMDD[-N] (blank: editor only)'
         required: false
         default: ''
         type: string
@@ -57,11 +57,21 @@ jobs:
           RELEASE_TAG: ${{ inputs.release_tag }}
         shell: bash
         run: |
-          if [ -n "$RELEASE_TAG" ]; then
-            [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || { echo 'Expected vX.Y.Z or vX.Y.Z-beta.N'; exit 1; }
-            version="${RELEASE_TAG#v}"
+          if [[ "$RELEASE_TAG" =~ ^frost-screen-[0-9]{8}(-[0-9]+)?$ ]]; then
+            # The fork's releases: one Frost_GP5_screen_*.bin; stage it under the version it carries.
+            gh release download "$RELEASE_TAG" --repo "$GH_REPO" --pattern 'Frost_GP5_*.bin' --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/fork-release"
+            images=("$RUNNER_TEMP"/fork-release/Frost_GP5_*.bin)
+            [ "${#images[@]}" -eq 1 ] || { echo 'Expected exactly one Frost_GP5_*.bin in the release'; exit 1; }
+            version="$(node tools/fork_release_image.mjs "${images[0]}" "$RUNNER_TEMP/fork-release/SHA256SUMS.txt" "$RUNNER_TEMP/frost-release")"
             image="Frost_GP5_${version}.bin"
-            gh release download "$RELEASE_TAG" --repo "$GH_REPO" --pattern "$image" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/frost-release"
+          fi
+          if [ -n "$RELEASE_TAG" ]; then
+            if [ -z "${version:-}" ]; then
+              [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?$ ]] || { echo 'Expected vX.Y.Z, vX.Y.Z-beta.N or frost-screen-YYYYMMDD[-N]'; exit 1; }
+              version="${RELEASE_TAG#v}"
+              image="Frost_GP5_${version}.bin"
+              gh release download "$RELEASE_TAG" --repo "$GH_REPO" --pattern "$image" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/frost-release"
+            fi
             node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-pages" --firmware "$RUNNER_TEMP/frost-release/$image" --checksums "$RUNNER_TEMP/frost-release/SHA256SUMS.txt" --version "$version"
             FROST_TEST_FIRMWARE="$RUNNER_TEMP/frost-release/$image" FROST_TEST_VERSION="$version" PYTHONPATH=tests PYTHONDONTWRITEBYTECODE=1 python -m unittest test_web_flasher test_pages -v
           else

@@ -1,0 +1,38 @@
+name: Release gate
+# A published release whose tag fails the host checks goes back to draft, so the web and
+# users do not pick up a build with known-broken tests. Nothing is deleted: fix, re-tag, publish.
+on:
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  host-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Native compiler prerequisites
+        run: sudo apt-get update && sudo apt-get install -y clang cmake
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Source layout and documentation
+        run: python tools/check_repository.py --require-empty-build
+      - name: DSP, UI and protocol tests
+        env:
+          CC: clang
+        run: python -m unittest discover -s tests
+      - name: Back to draft when a check fails
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          gh release edit "$TAG" --repo "$GH_REPO" --draft=true
+          echo "::error::Release $TAG failed the host checks and is a draft again."
