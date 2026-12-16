@@ -7,7 +7,7 @@
 // The tables below were generated from the firmware headers by a throwaway script (not written by hand):
 //   PARAMS[type][param] = [min, max, scale] (the human range and scale: FrostControlParameter, as exported to
 //     web/effects.json by tools/export_effects.py), and for the nine original types 0..8 also [.., dspLo, dspHi]
-//     (FrostParameter, FROST_PARAM_* in engine/metadata.h). 91 types, ids as in enum FROST_GAIN..FROST_EXCITER.
+//     (FrostParameter, FROST_PARAM_* in engine/metadata.h). 102 types, ids as in enum FROST_GAIN..FROST_FREQOUT.
 //   GATE[knob] = frost_gate_knob[0..100] (human_controls.h): threshold = 10^(-5 + 4 * knob / 100).
 // If an effect is added or a range changes in the firmware, regenerate and update these tables.
 const GATE_TYPE = 1, IR = 3, REVERB = 8, LEGACY_EFFECTS = 9;
@@ -103,6 +103,17 @@ const PARAMS = [
   /* 88 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,2,1]],
   /* 89 */ [[0,100,1],[0,100,1],[0,100,1],[0,1,1]],
   /* 90 */ [[0,100,1],[0,100,1],[0,100,1],[0,1,1]],
+  /* 91 */ [[0,1,1],[0,100,1],[0,100,1],[0,100,1],[0,2,1],[0,2,1]],
+  /* 92 */ [[0,1,1],[40,1200,1],[0,1000,1],[0,100,1],[0,1,1],[0,2,1]],
+  /* 93 */ [[0,1,1],[8,90,1],[0,100,1],[0,100,1],[0,100,1],[0,2,1]],
+  /* 94 */ [[0,100,1],[0,4,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1]],
+  /* 95 */ [[5,1000,100],[0,100,1],[0,100,1],[0,100,1]],
+  /* 96 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1]],
+  /* 97 */ [[0,4,1],[20,1500,1],[20,1500,1],[0,100,1],[0,1,1],[0,2,1]],
+  /* 98 */ [[0,100,1],[0,100,1],[25,1200,1],[0,2,1],[0,1,1],[0,2,1]],
+  /* 99 */ [[20,90,1],[0,100,1],[0,100,1],[0,100,1],[0,1,1],[0,2,1]],
+  /* 100 */ [[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1],[0,100,1]],
+  /* 101 */ [[0,100,1],[0,100,1],[0,6,1],[0,1,1]],
 ];
 const GATE = [
   1.000000000e-05,1.096478196e-05,1.202264435e-05,1.318256739e-05,1.445439771e-05,

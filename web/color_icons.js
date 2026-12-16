@@ -100,5 +100,16 @@ export const ICONS = {
   BASSWAH: `<path d="M10 38 L14 14 Q24 8 34 14 L38 38 Z" fill="none"/><polyline points="24,32 24,21" fill="none"/><polyline points="20,25 24,20 28,25" fill="none"/>`,
   CLEARDRV: `<circle cx="24" cy="24" r="13" fill="none"/><path d="M14 24 Q19 18 24 24 T34 24" fill="none"/><circle cx="24" cy="24" r="2" fill="currentColor" stroke="none"/>`,
   DEESS: `<path d="M8 28 Q8 18 24 18 Q40 18 40 28 Q40 38 24 38 Q8 38 8 28 Z" fill="none"/><line x1="32" y1="18" x2="32" y2="38" fill="none"/><polyline points="11,28 16,21 21,28 26,28" fill="none"/>`,
-  EXCITER: `<line x1="8" y1="38" x2="40" y2="38" fill="none"/><rect x="10" y="30" width="4" height="8" rx="1" fill="none"/><rect x="17" y="26" width="4" height="12" rx="1" fill="none"/><rect x="24" y="21" width="4" height="17" rx="1" fill="none"/><rect x="31" y="16" width="4" height="22" rx="1" fill="none"/><path d="M39 8 L40 12 L44 13 L40 14 L39 18 L38 14 L34 13 L38 12 Z" fill="currentColor" stroke="none"/>`
+  EXCITER: `<line x1="8" y1="38" x2="40" y2="38" fill="none"/><rect x="10" y="30" width="4" height="8" rx="1" fill="none"/><rect x="17" y="26" width="4" height="12" rx="1" fill="none"/><rect x="24" y="21" width="4" height="17" rx="1" fill="none"/><rect x="31" y="16" width="4" height="22" rx="1" fill="none"/><path d="M39 8 L40 12 L44 13 L40 14 L39 18 L38 14 L34 13 L38 12 Z" fill="currentColor" stroke="none"/>`,
+  STUTTER: `<path d="M6 32 V16 H12 V32 H20 V16 H26 V32 H34 V16 H40 V32" fill="none"/>`,
+  TAPESTOP: `<circle cx="18" cy="24" r="11" fill="none"/><circle cx="18" cy="24" r="2" fill="currentColor" stroke="none"/><path d="M31 16 Q40 18 42 36" fill="none"/><polyline points="37,32 42,37 45,30" fill="none"/>`,
+  GLITCH: `<rect x="8" y="14" width="14" height="8" fill="none"/><rect x="26" y="14" width="14" height="8" fill="none"/><rect x="14" y="27" width="14" height="8" fill="none"/><rect x="32" y="27" width="8" height="8" fill="none"/>`,
+  FRACTURE: `<polyline points="6,24 12,12 16,20 20,8 24,24 28,40 32,28 36,36 42,24" fill="none"/><line x1="6" y1="10" x2="42" y2="10" fill="none" stroke-dasharray="2 3"/>`,
+  AUTOPAN: `<circle cx="10" cy="24" r="4" fill="none"/><circle cx="38" cy="24" r="4" fill="none"/><path d="M16 24 Q24 12 32 24 Q24 36 16 24" fill="none"/><circle cx="24" cy="18" r="1.8" fill="currentColor" stroke="none"/>`,
+  PITCHDLY: `<circle cx="10" cy="30" r="3" fill="none"/><circle cx="22" cy="24" r="3" fill="none"/><circle cx="34" cy="18" r="3" fill="none"/><path d="M6 38 L42 10" fill="none"/>`,
+  RICOCHET: `<path d="M6 12 Q20 14 24 36 Q28 18 42 14" fill="none"/><polyline points="19,31 24,36 29,31" fill="none"/>`,
+  FILTRAMP: `<path d="M6 38 Q20 38 28 28 Q34 8 38 22 L42 34" fill="none"/><line x1="6" y1="42" x2="42" y2="42" fill="none"/>`,
+  HAVOC: `<path d="M24 24 q4 -2 4 2 q-1 6 -8 4 q-8 -4 -3 -12 q8 -9 17 -2 q9 10 -1 20 q-13 10 -24 -3" fill="none"/>`,
+  BASSDRV: `<rect x="8" y="30" width="6" height="10" rx="1" fill="none"/><rect x="17" y="24" width="6" height="16" rx="1" fill="none"/><rect x="26" y="18" width="6" height="22" rx="1" fill="none"/><rect x="35" y="12" width="6" height="28" rx="1" fill="none"/><path d="M6 10 Q16 4 24 10 Q32 16 42 8" fill="none"/>`,
+  FREQOUT: `<path d="M6 34 Q12 34 14 24 Q16 14 18 24 Q20 34 22 24 Q24 14 26 24" fill="none"/><path d="M30 20 Q36 14 42 20" fill="none"/><path d="M30 26 Q38 18 44 26" fill="none"/><circle cx="8" cy="12" r="3" fill="none"/>`
 };
