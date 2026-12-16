@@ -50,15 +50,42 @@ export class LiveChain {
   async setCtl(mask) { const r = await this.ask([0x7e, 0x23, mask & 255, (mask >> 8) & 255]); return !!(r && r[1] === 0x23 && r[2] === 1); }
   async setEnabled(s, on) { const r = await this.ask([0x7e, 0x16, s, on ? 1 : 0]); return !!(r && r[2]); }
   /** Replace block `s`. A queued route can still report ready before the DSP starts rebuilding it.
-   *  Wait until editing resumes, then verify the resulting type (an accepted queue can still hit a DSP limit). */
-  async setType(s, type, { timeout = 3000, delay = ms => new Promise(r => setTimeout(r, ms)) } = {}) {
-    const r = await this.ask([0x7e, 0x17, s, type]);
-    if (!(r && r[2])) return false;
-    for (const until = Date.now() + timeout; Date.now() < until;) {
-      const c = await this.chain();
-      if (c?.ready && c.editable) return c.types[s] === type;
-      await delay(40);
+   *  Wait until editing resumes, then verify the resulting type (an accepted queue can still hit a DSP limit).
+   *  A lost reply (Bluetooth drops one now and then, and each costs the whole reply time-out: 4 s there, more than
+   *  the 3 s this used to wait) says nothing about the effect: the chain is read instead of reporting a refusal, and
+   *  the time a lost reply took is not counted against `timeout`, which only bounds a pedal that keeps answering
+   *  "busy". 7E 17 is safe to send again while the block still holds the old effect.
+   *  On false, `why` says the cause (typeRefusalText): busy, limit (DSP LIMIT), memory (CHAIN TOO BIG), link (the
+   *  replies kept going missing) or other (the block holds something else: another controller changed it). */
+  async setType(s, type, { timeout = 6000, delay = ms => new Promise(r => setTimeout(r, ms)), lostMax = 4 } = {}) {
+    this.why = null;
+    let until = Date.now() + timeout, lost = 0, sends = 0, accepted = false, busy = false;
+    const read = async () => {   // the chain, or null when its reply went missing (that time is given back)
+      const t = Date.now(), c = await this.chain();
+      if (!c) { lost++; until += Date.now() - t; }
+      return c;
+    };
+    const seen = (await read())?.refusals;   // the refusal counter before: a new refusal names DSP LIMIT or CHAIN TOO BIG
+    while (lost < lostMax) {
+      if (!accepted && sends < 3) {
+        sends++;
+        const t = Date.now(), r = await this.ask([0x7e, 0x17, s, type]);
+        if (r && r[2]) accepted = true;
+        else if (r) busy = true;                      // not editable this moment: wait until it is, then send again
+        else { lost++; until += Date.now() - t; }     // reply lost: the chain read tells whether it landed
+      }
+      let c = null;
+      while (lost < lostMax && Date.now() < until) {
+        c = await read();
+        if (c?.ready && c.editable) break;
+        c = null; await delay(40);
+      }
+      if (!c) break;
+      if (c.types[s] === type) return true;
+      if (seen != null && c.refusals != null && c.refusals !== seen && c.refused) { this.why = c.refused === 2 ? 'limit' : 'memory'; return false; }
+      if (accepted || sends >= 3) { this.why = accepted ? 'other' : busy ? 'busy' : 'link'; return false; }
     }
+    this.why = lost >= lostMax ? 'link' : 'busy';
     return false;
   }
   /** order[position] = slot, a permutation of 0..N-1 (7E 1F; Frost 32p or later). */
@@ -115,6 +142,18 @@ export class LiveChain {
   }
   async setCab(s,cab) { if(!Number.isInteger(cab) || cab<0 || cab>63)return false;const r=await this.ask([0x7e,0x1a,s,cab]);return !!(r && r[2]); }
   async hasCabControl() { const r=await this.ask([0x7e,0x19,255]);return !!(r && r.length===3 && r[0]===0x7e && r[1]===0x19); }
+}
+
+/** What the page says when the pedal did not keep an effect in a block, by LiveChain.why (setType's cause). */
+export function typeRefusalText(why) {
+  switch (why) {
+    case 'limit': return 'The pedal refused that effect: with it the chain would overload the audio processor (DSP LIMIT). Remove or change a heavy block first.';
+    case 'memory': return 'The pedal refused that effect: it does not fit in the effect memory next to the other blocks (CHAIN TOO BIG). Remove a large block first.';
+    case 'busy': return 'The pedal stayed busy (a preset loading, the tuner or another edit) and did not take that effect. Try again in a moment.';
+    case 'link': return 'The pedal did not answer in time, so the website could not confirm the new effect (USB or Bluetooth replies went missing). The chain was read again; check the block and the connection.';
+    case 'other': return 'The pedal did not keep that effect in this block: the block holds something else now (another edit may have changed it). Try again.';
+    default: return 'The pedal did not take that change. The chain was read again; try once more.';
+  }
 }
 
 export function formatValue(p, v) {
@@ -1670,10 +1709,12 @@ export class LiveView extends EventTarget {
   async act(fn, what, rerender = false, why = '') {
     if (!this.live) return;
     this.busy = true; this.edits = (this.edits || 0) + 1; let ok = false;
+    this.live.why = null;   // setType names the cause of a refusal here
     try { ok = await fn(); } catch { ok = false; }
     finally { this.busy = false; this.edits++; }
     if (ok) this.ui.edited();
-    else this.ui.refused(what === 'effect' ? why || 'The pedal did not accept that effect in this block (it may be busy, or the chain would not fit).'
+    // The page's own estimate (why) explains a DSP LIMIT or CHAIN TOO BIG best; a lost link or a busy pedal is said as such.
+    else this.ui.refused(what === 'effect' ? (/^(link|busy)$/.test(this.live?.why) ? typeRefusalText(this.live.why) : why || typeRefusalText(this.live?.why))
       : what === 'order' ? 'The pedal did not accept the new order (it may be busy). Reordering from the website needs Frost 32p or later.'
       : 'The pedal is busy; try again in a moment.');
     if ((rerender || !ok) && this.live) { const c = await this.live.chain(); if (c) { this.noteRefusals(c); await this.render(c); } }
