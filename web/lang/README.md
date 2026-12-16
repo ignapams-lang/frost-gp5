@@ -8,6 +8,7 @@ using one file per language in this folder:
 |---|---|
 | `index.js` | the list of languages offered in the menu |
 | `pt-BR.js` | Portuguese (Brazil) |
+| `es.js` | Spanish (made from `pt-BR.js`) |
 
 ## Adding a language
 

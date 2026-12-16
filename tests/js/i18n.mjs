@@ -112,4 +112,11 @@ for (const line of ['The pedal is running the stock firmware; asking it to resta
 assert.equal(pt('The pedal stopped acknowledging at the erase of the dsp section (error code 01).'),
   'O pedal parou de confirmar no apagamento da seção dsp (código de erro 01).');
 
+// Spanish (2026-12-16): the same keys as Portuguese, so every sentence the page has in pt-BR has one in es too.
+const ES = TABLES['es'];const es = makeTranslator(ES);
+assert.deepEqual(Object.keys(ES.text), Object.keys(PT.text));assert.deepEqual(Object.keys(ES.patterns), Object.keys(PT.patterns));
+assert.equal(es('Connect GP-5'), 'Conectar GP-5');
+assert.equal(es('Preset 05 loaded.'), 'Preset 05 cargado.');
+assert.equal(es('Waiting for "Saving a preset" to finish.'), 'Esperando a que termine "Guardando un preset".');
+assert.equal(es('"MY CLEAN" is now preset 04.'), '"MY CLEAN" ahora es el preset 04.');
 console.log(`Version ${version}: ${Object.keys(PT.text).length} texts and ${Object.keys(PT.patterns).length} patterns checked; ${names.size} pedal and preset names left untouched`);
