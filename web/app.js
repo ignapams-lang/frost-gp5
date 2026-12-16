@@ -1,32 +1,34 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.18.4';
-import { BlePedal } from './ble.js?v=1.18.4';
-import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.18.4';
-import { convertIr, readWav, irWav } from './ir.js?v=1.18.4';
-import { LiveView, loadCatalog, formatValue } from './live.js?v=1.18.4';
-import { chainColor } from './color.js?v=1.18.4';
-import { niceName, gearKind } from './gear.js?v=1.18.4';
-import { initFirmware, isBusy } from './firmware.js?v=1.18.4';
-import { SetlistView } from './setlist_view.js?v=1.18.4';
-import { SetlistStore } from './setlist.js?v=1.18.4';
-import { simulatedPedal } from './sim.js?v=1.18.4';
-import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.18.4';
-import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.18.4';
-import { storedValuesToHuman } from './stored_units.js?v=1.18.4';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.18.4';
-import { startI18n, keepName, translate } from './i18n.js?v=1.18.4';
-import { startSkins } from './skin.js?v=1.18.4';
-import { startPoster } from './poster.js?v=1.18.4';
-import { ControllerView } from './controller_view.js?v=1.18.4';
-import { LooperView } from './looper_view.js?v=1.18.4';
-import { TunerPedal } from './tuner_view.js?v=1.18.4';
-import { MetronomeView } from './metronome_view.js?v=1.18.4';
-import { tempo, attachPedalTapSender } from './tempo.js?v=1.18.4';
-import { detectFrost } from './onboarding.js?v=1.18.4';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.18.4';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.18.5';
+import { BlePedal } from './ble.js?v=1.18.5';
+import { Store, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.18.5';
+import { convertIr, readWav, irWav } from './ir.js?v=1.18.5';
+import { LiveView, loadCatalog, formatValue } from './live.js?v=1.18.5';
+import { chainColor } from './color.js?v=1.18.5';
+import { niceName, gearKind } from './gear.js?v=1.18.5';
+import { initFirmware, isBusy } from './firmware.js?v=1.18.5';
+import { SetlistView } from './setlist_view.js?v=1.18.5';
+import { SetlistStore } from './setlist.js?v=1.18.5';
+import { simulatedPedal } from './sim.js?v=1.18.5';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.18.5';
+import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.18.5';
+import { storedValuesToHuman } from './stored_units.js?v=1.18.5';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile } from './model_library.js?v=1.18.5';
+import { startI18n, keepName, translate } from './i18n.js?v=1.18.5';
+import { startSkins } from './skin.js?v=1.18.5';
+import { startPoster } from './poster.js?v=1.18.5';
+import { ControllerView } from './controller_view.js?v=1.18.5';
+import { LooperView } from './looper_view.js?v=1.18.5';
+import { TunerPedal } from './tuner_view.js?v=1.18.5';
+import { MetronomeView } from './metronome_view.js?v=1.18.5';
+import { UsageView } from './usage_view.js?v=1.18.5';
+import { afterConnect as reportUsage } from './telemetry.js?v=1.18.5';
+import { tempo, attachPedalTapSender } from './tempo.js?v=1.18.5';
+import { detectFrost } from './onboarding.js?v=1.18.5';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.18.5';
 
-export const VERSION = '1.18.4';
+export const VERSION = '1.18.5';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -330,8 +332,16 @@ async function refreshAll() {
     state.presets = await state.store.presets();
     try { state.current = (await live.live?.presetStatus())?.current; } catch { state.current = null; }
     await attachSetlists();
+    shareUsage();
   } catch (e) { notice('Could not read the pedal: ' + (e.message || e)); }
   renderLists();
+}
+/** The opt-in, anonymous, at most weekly usage report (telemetry.js), after a pedal's presets are read; off while
+ * TELEMETRY_URL is empty, never in the demo. */
+function shareUsage() {
+  const pedal = state.pedal;
+  if (state.mode !== 'frost' || !pedal) return;
+  loadCatalog().then(catalog => reportUsage({ storage: localStorage, confirm: ask, pedalAsk: p => pedal.ask(p), catalog, records: state.presets?.records, store: state.store, site: VERSION })).catch(() => {});
 }
 /** The setlist editor reads the pedal's storage: never in the demo (it only learns the preset names). */
 const attachSetlists = () => setlists.attach(state.mode === 'demo' ? null : state.store, state.presets);
@@ -552,7 +562,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
  *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
 function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
   const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.18.4', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./convert_worker.js?v=1.18.5', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
   return new Promise((resolve, reject) => {
     const end = (err, value) => {
@@ -1084,6 +1094,7 @@ document.addEventListener('pointerdown', e => { if (!pick.el.hidden && !$('prese
 $('preset-prev').onclick = () => { const i = presetStep(-1); if (i != null) loadPreset(i); };
 $('preset-next').onclick = () => { const i = presetStep(1); if (i != null) loadPreset(i); };
 /* ---------- Presets: the Library (table of all slots, detail of the selected one) ---------- */
+const usage = new UsageView($('usage'), $('usage-open'), document.querySelector('#view-presets .lib'));   // Presets: Effect usage
 const lib = { sel: null, anchor: null, checked: new Set(), filter: 'all', recs: new Map(), seen: null, token: 0, catalog: null, reading: null, pending: null };
 // A new order being made by dragging the rows (lib.pending[position] = the slot whose preset goes there): the list shows it
 // at once, the pedal gets it only on "Send to pedal" (sendOrder), "Discard" drops it.
@@ -1425,7 +1436,7 @@ function renderPresets() {
   $('presets-summary').textContent = s ? `${used} used, ${PRESETS - used} empty` : 'Not connected';
   for (const b of document.querySelectorAll('.libseg button')) b.setAttribute('aria-pressed', b.dataset.f === lib.filter);
   $('preset-search').disabled = !s;
-  libHead(); libPaintSel(); libDetail();
+  libHead(); libPaintSel(); libDetail(); usage.update(s, state.presets);
   if (!s) return;
   const want = state.mode === 'demo' ? Object.keys(state.presets).map(Number) : lib.sel != null && state.presets[lib.sel] ? [lib.sel] : [];
   for (const i of want) if (!lib.recs.has(i)) libRead(i).then(() => { if (state.store && lib.recs.get(i)) { libRefreshRow(i); if (i === lib.sel) libDetail(); } });

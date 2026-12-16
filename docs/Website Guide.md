@@ -437,6 +437,32 @@ To save live edits, use **Save to slot** or **Save as…** in the Editor, or the
 controls described in the [User Guide](User%20Guide.md). MIDI controllers can also recall patches and
 control every effect: see [MIDI commands](MIDI%20Command.md).
 
+### Effect usage
+
+**Effect usage**, at the top of the Presets page, shows which effects your stored
+presets use. It counts the presets the page has already read, here in the
+browser: nothing is written to the pedal and nothing is sent anywhere.
+
+- **By family**: for each effect family, how many of its effects appear in a
+  preset, and in how many presets.
+- **Most used**: every effect found, the most used first, with how many presets
+  have it and in how many it is switched on. Open a row to see those presets.
+- **In presets, always switched off**: effects that sit in presets but are off
+  in every one of them.
+- **In no preset**: the effects no preset uses, by family.
+
+**Only blocks switched on** counts a block only when it is on in the preset.
+**Download CSV** saves the table for a spreadsheet. The counts show what your
+sounds are built from, not how long you played each one. **Back to presets**
+returns to the list.
+
+After you connect, the website asks once whether to share anonymous effect
+usage. With your yes it adds 1, once per browser, to public counters
+(`tools/telemetry/`): one for people, one for your firmware version and one for
+each effect your presets use or switch on. No id, preset names, files or knob
+values are sent. The checkbox on **Effect usage** turns it off again. Everyone's
+counts are on the website's `stats.html` page, with **Download CSV**.
+
 ### Back up everything
 
 Click **Back up everything** and keep the downloaded `.frostbackup` file.
