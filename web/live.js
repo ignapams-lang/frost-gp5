@@ -417,11 +417,18 @@ export class LiveView extends EventTarget {
     const ends = [...row.children].filter(e => e !== strip).reduce((t, e) => t + (e.offsetWidth || 0), 0);
     const shape = b => gearShape(b.dataset.kind, b.dataset.size), n = blocks.length;
     const sum = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0), tallest = Math.max(...blocks.map(b => shape(b)[1]));
-    const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = isPoster() && phone() ? 250 : 196;   // on a phone the poster's pedals stay large and the board slides sideways (mobile.css)
+    const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = 196;
     let U = minU, gapPx = 18;
     for (let i = 0; i < 3; i++) {   // the gap follows the pedal size, and the size follows the room left after the gaps
       gapPx = isColor() ? Math.max(28, Math.round(0.14 * U)) : Math.max(14, Math.min(26, Math.round(0.07 * U)));   // the Color pedals stand apart, no jacks between them
       U = Math.max(minU, Math.min(H / tallest, (W - gapPx * (n + 1)) / sum, isPoster() ? Infinity : 380));   // the poster: as big as the board allows
+    }
+    // On a phone the poster shows about one pedal at a time and the board slides sideways (mobile.css): a normal pedal takes
+    // 80 % of the width, the widest one in the chain still fits the screen, and none is taller than 60 % of it.
+    if (isPoster() && phone()) {
+      const vw = window.innerWidth, vh = window.innerHeight, widest = Math.max(...blocks.map(b => shape(b)[0] * shape(b)[1]));
+      U = Math.max(minU, Math.min(vw * 0.8 / (66 / 119.3), (vw - 24) / widest, vh * 0.6));
+      gapPx = Math.max(28, Math.round(0.1 * U));
     }
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
     for (const b of blocks) { const [a, h] = shape(b); const w = Math.floor(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
