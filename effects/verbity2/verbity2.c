@@ -153,8 +153,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(void *sta
      unsigned ph=s->ph;float za0=s->za[0],za1=s->za[1],uh=s->uh,ol=s->ol,zi=s->zi;
      FrostDelayRate rt=m->rate;
      float *sd=frost_side;unsigned sq=frost_side_pos;
+     /* While a knob moves the engine calls the sample entry, a one-sample block, 64 times a block
+      * (engine/effect.c frost_instance_edit): setting up all 25 lines on every call cost 90,659
+      * instructions a block in HQ against 18,909 settled (ARM emulator, 2026-12-17), near the block
+      * deadline on the pedal. Half of those calls take no core step (frost_dr_in: only on an odd phase)
+      * and need no line: they skip the set-up and leave the positions as they are (the next step
+      * normalizes them the same way). Blocks of two samples or more always step: unchanged. */
+     const unsigned lines=n>1u || m->rate.phase;
      for(j=0;j<5u;++j){fb[j]=s->fb[j];pv[j]=s->pv[j];}
-     for(j=0;j<25u;++j){   /* HQ: the line's ring indices; STD: where it writes (less t) and its length */
+     if(lines)for(j=0;j<25u;++j){   /* HQ: the line's ring indices; STD: where it writes (less t) and its length */
         const unsigned most=hq?vb_len[j]:vb_len[j]/2u;unsigned L=(unsigned)(size*rate_scale*(float)vb_len[j]),at=s->pos[j],base=hq?vb_base[j]:vb_bstd[j];
         if(L<VB_SAFE)L=VB_SAFE;if(L>most)L=most;
         if(at>=L)at=0;
@@ -215,8 +222,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) void frost_verbity2_block(void *sta
      m->rate=rt;s->hp=hp;s->lp=lp;s->sl=sl;
      s->ph=ph;s->za[0]=za0;s->za[1]=za1;s->uh=uh;s->ol=ol;s->zi=zi;
      for(j=0;j<5u;++j){s->fb[j]=fb[j];s->pv[j]=pv[j];}
-     if(hq)for(j=0;j<25u;++j)s->pos[j]=(unsigned short)(ln[j].at-ln[j].start);
-     else s->pos[0]=(unsigned short)(t&VB_SM);}
+     if(lines){if(hq)for(j=0;j<25u;++j)s->pos[j]=(unsigned short)(ln[j].at-ln[j].start);
+     else s->pos[0]=(unsigned short)(t&VB_SM);}}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(verbity2) float frost_verbity2_sample(FrostVerbity2 *s,float x,const float *p)
 {float y;frost_verbity2_block(s,&x,&y,1u,p,0);return y;}

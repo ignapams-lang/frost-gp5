@@ -68,6 +68,28 @@ class Verbity2Tests(unittest.TestCase):
         p={SIZE:80.,DECAY:60.,TONE:30.}
         a,b=self.render(x,p,True),self.render(x,p,False)   # same arithmetic; the host compiler may fuse differently
         self.assertLess(max(abs(u-v) for u,v in zip(a,b)),1e-4)
+    def test_quality_and_size_changes_keep_block_equal_to_sample(self):
+        """2026-12-17: one-sample calls without a core step skip the line set-up (the edit path's cost).
+        QUALITY flips HQ <-> STD and SIZE / DECAY move between 64-sample chunks: the block entry and
+        the sample entry must still give the same output, and every switch clears and comes back."""
+        c=self.c;x=[.5*math.sin(2*math.pi*147*i/FS)+.2*math.sin(2*math.pi*1210*i/FS) for i in range(64*600)]
+        plan=[]
+        for k in range(600):
+            q=1. if (k//150)%2 else 0.                     # QUALITY every 150 chunks: HQ, STD, HQ, STD
+            plan.append({SIZE:40.+60.*((k*7)%23)/22.,DECAY:30.+(k%17)*4.,MIX:80.,QUALITY:q})
+        def run(block):
+            c.ne_reset(VERBITY2);out=[]
+            for k,p in enumerate(plan):
+                for i,v in p.items():self.assertEqual(c.ne_set(i,v),1,(i,v))
+                a=(ct.c_float*64)(*x[64*k:64*k+64]);b=(ct.c_float*64)()
+                (c.ne_render_verbity2_block if block else c.ne_render)(a,b,64);out+=list(b)
+            return out
+        a,b=run(True),run(False)
+        self.assertTrue(all(math.isfinite(v) and abs(v)<=16.0 for v in a+b))
+        self.assertLess(max(abs(u-v) for u,v in zip(a,b)),1e-4)
+        for k in (0,150,300,450):   # after each switch the ring clears (1,024 samples), then the five groups fill: wet again
+            seg=a[64*k+64*100:64*k+64*149];dry=x[64*k+64*100:64*k+64*149]
+            self.assertGreater(max(abs(u-.2*v) for u,v in zip(seg,dry)),1e-3,k)
     def test_extremes_stay_bounded_and_die_away(self):
         # Bounded at every extreme; DECAY 0 and SIZE 0 die completely, and
         # the default settings decay to silence. (At DECAY 100 the original
