@@ -314,7 +314,11 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      /* FORMANT pedal 2026-12-17 (alone in slot 1, silent): settled 19,759 (TOUCH) / 16,718 (ON), but
       * 76,664-80,034 for about 1.5 s after every parameter change, in both modes (a knob or an
       * expression pedal on VOWEL plays it): that peak +2%. */
-     81700
+     81700,
+     /* 109 BASSCHO: NOT measured (no emulator or pedal here). Static count of the Cortex-M4 -O2 block loop (clang,
+      * thumbv7em): about 105 instructions a sample with every branch (no division, no call), times 64 samples at
+      * 4 cycles each, rounded up. Measure with tools/block_arm_bench.py and on the pedal before trusting it. */
+     27000
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..3 (the fifth number is the removed SHIMMER mode), measured while playing (2026-11-24): 61,400 63,500

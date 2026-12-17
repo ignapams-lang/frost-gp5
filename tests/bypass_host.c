@@ -73,6 +73,7 @@
 #include "../effects/ensemble/ensemble.c"
 #include "../effects/flutter/flutter.c"
 #include "../effects/formant/formant.c"
+#include "../effects/basscho/basscho.c"
 #include "../effects/lofi/lofi.c"
 #include "../effects/verbity2/verbity2.c"
 #include "../effects/duckverb/duckverb.c"

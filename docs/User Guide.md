@@ -673,6 +673,18 @@ faster, rate at random, so it never sounds like a steady vibrato) and
 All three use one of the modulation memories, so they can share a chain with
 a delay or a reverb.
 
+### Bass chorus
+
+**BASSCHO** (MODULATION, BASS CHORUS) is a chorus made for bass, after the
+Boss CEB-3. Only the part of the signal above **LOW FILT** goes through the
+chorus, so the low end stays dry and in tune; the direct signal always passes
+unchanged and the chorus voice is added on top. **RATE** is the speed
+(0.1 to 8 Hz), **DEPTH** how far the pitch wavers, **E.LEVEL** how loud the
+chorus voice is (100: as loud as the filtered bass), **LOW FILT** where the
+chorus starts (20 Hz: everything is chorused, 200 Hz is a good start on bass)
+and **HI FILT** the top of the chorus voice. It uses a modulation memory, like
+the other choruses.
+
 ### Slicer
 
 **SLICER** (MODULATION) cuts the guitar in a rhythm. PATTERN picks which

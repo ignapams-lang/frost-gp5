@@ -566,6 +566,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | HAVOC | **0 TIME** (20–90 ms); **1 CHAOS** (0–100); **2 TONE** (0–100); **3 TAIL** (0–100); **4 HOLD** (OFF / ON); **5 FOOT** (BYPASS / LATCH / MOMENT) |
 | ENSEMBLE | **0 SPEED** (0–100); **1 DEPTH** (0–100); **2 MIX** (0–100) |
 | FLUTTER | **0 FLUTTER** (0–100); **1 SPEED** (0–100); **2 MIX** (0–100) |
+| BASSCHO | **0 RATE** (0.10–8.00 Hz); **1 DEPTH** (0–100); **2 E.LEVEL** (0–100); **3 LOW FILT** (20–800 Hz); **4 HI FILT** (1000–10000 Hz) |
 
 ### Dynamics / Eq
 

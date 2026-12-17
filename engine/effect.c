@@ -562,6 +562,15 @@ FROST_XCODE float frost_x_formant_sample(FrostEffectState *s,float x,const float
 #else
 FROST_XCODE float frost_x_formant_sample(FrostEffectState *s,float x,const float *p){return frost_formant_sample(&s->formant,x,p);}
 #endif
+/* effects/basscho: its own overlay module, the same wrapper pattern; the ring is the modulation workspace (mod.ring). */
+FROST_XCODE void frost_x_basscho_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_basscho_reset(FrostEffectState *s){frost_basscho_reset(&s->basscho);}
+FROST_XCODE float frost_x_basscho_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_basscho_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->basscho,x,p,FROST_BASSCHO);}
+#else
+FROST_XCODE float frost_x_basscho_sample(FrostEffectState *s,float x,const float *p){return frost_basscho_sample(&s->basscho,x,p);}
+#endif
 /* effects/lofi: its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s){frost_lofi_reset(&s->lofi);}
@@ -860,12 +869,14 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_ENSEMBLE,"ENSEMBLE",0,FROST_LIB_ENSEMBLE,0,frost_x_ensemble,sizeof(FrostEnsemble),sizeof(FrostModulation)),
     FROST_LIB_ENTRY(FROST_FLUTTER,"FLUTTER",0,FROST_LIB_FLUTTER,0,frost_x_flutter,sizeof(FrostFlutter),sizeof(FrostModulation)),
     FROST_LIB_ENTRY(FROST_FORMANT,"FORMANT",0,FROST_LIB_FORMANT,0,frost_x_formant,sizeof(FrostFormant),0),
+    FROST_LIB_ENTRY(FROST_BASSCHO,"BASSCHO",0,FROST_LIB_BASSCHO,0,frost_x_basscho,sizeof(FrostBassCho),sizeof(FrostModulation)),
 };
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)
 { return type<FROST_EFFECTS?&frost_effects[type]:0; }
 void frost_instance_init(FrostInstance *s,unsigned type,FrostIR *ir_workspace)
 {frost_instance_init_workspace(s,type,type==FROST_IR?ir_workspace:0);}
-typedef char frost_ring_at_start[(offsetof(FrostModulation,line)==0u && offsetof(FrostDelay,line)==0u)?1:-1];   /* RICOCHET, HAVOC, NASTY, ENSEMBLE, FLUTTER: buf */
+typedef char frost_ring_at_start[(offsetof(FrostModulation,line)==0u && offsetof(FrostDelay,line)==0u)?1:-1];
+typedef char frost_basscho_ring_first[(offsetof(FrostBassCho,ring)==offsetof(FrostModState,ring))?1:-1];   /* BASSCHO is bound as mod.ring */   /* RICOCHET, HAVOC, NASTY, ENSEMBLE, FLUTTER: buf */
 FROST_COLD void frost_instance_init_workspace(FrostInstance *s,unsigned type,void *workspace)
 {
     unsigned j;const FrostEffect *d=frost_effect_find(type);
@@ -904,7 +915,7 @@ const void *frost_instance_workspace(const FrostInstance *s)
     case FROST_POG:return s->state.octave.ring;
     case FROST_DROP:return s->state.drop.ring;
     case FROST_FCM:return s->state.fcm.ring;
-    case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:case FROST_NASTY:case FROST_ENSEMBLE:case FROST_FLUTTER:return s->state.mod.ring;
+    case FROST_CE2:case FROST_MISTRESS:case FROST_M117:case FROST_VB2:case FROST_DOUBLER:case FROST_GLITCH:case FROST_RICOCHET:case FROST_NASTY:case FROST_ENSEMBLE:case FROST_FLUTTER:case FROST_BASSCHO:return s->state.mod.ring;
     case FROST_REVERB:return s->state.reverb;
     case FROST_RV6:case FROST_SPRING:return s->state.reverb_model.ws;
     default:return 0;

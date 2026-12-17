@@ -731,6 +731,13 @@
       "folder": "effects/formant",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "basscho",
+      "type_id": 109,
+      "folder": "effects/basscho",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

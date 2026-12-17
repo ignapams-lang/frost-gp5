@@ -123,6 +123,9 @@ API void ne_render_havoc_chunked(const float *x,float *l,float *r,unsigned n,uns
 API void ne_render_formant_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
 {unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_formant_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
  for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
+API void ne_render_basscho_chunked(const float *x,float *l,float *r,unsigned n,unsigned chunk)
+{unsigned i,k;if(!chunk || chunk>FROST_SIDE_BLOCK)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_side_begin();frost_basscho_block(&ne_instance.state,x+i,l+i,m,ne_instance.current,0);
+ for(k=0;k<m;++k){float v=frost_side_used?frost_side[k]:0.0f;r[i+k]=l[i+k]-v;l[i+k]+=v;}}}
 /* effects/hlpf + gain (merged GAIN/BOOST): the settled block entries in 64-sample blocks, as on the pedal. */
 API void ne_render_hlpf_block(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;i+=64u){unsigned m=n-i<64u?n-i:64u;frost_hlpf_block(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}}

@@ -20,7 +20,7 @@ class MidiTests(live_tests.LiveHostTests):
         c=self.c;c.ge_to_dsp.argtypes=[ct.c_uint,ct.c_uint,ct.c_int];c.ge_to_dsp.restype=ct.c_float
         for slot in range(N):
             self.assertEqual(self.host([0x7e,0x17,slot,255])[2],1);self.settle(60)
-        for effect in range(109):
+        for effect in range(110):
             self.assertEqual(self.host([0x7e,0x17,0,effect])[2],1);self.settle(60)
             self.assertEqual(c.ge_actual_type(0),effect)
             for param in range(self.slot(0)['count']):

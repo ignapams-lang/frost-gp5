@@ -137,6 +137,7 @@ including with TAIL ON.
 | HAVOC | Feedback Havoc (momentary, HOLD): runaway-feedback noise wash; uses the delay memory | TIME, CHAOS, TONE, TAIL, HOLD, FOOT | — |
 | ENSEMBLE | Chorus Ensemble: adapted from Airwindows ChorusEnsemble; four chorus voices at one to four times a base delay, swept a radian apart, for a thick string-machine chorus. SPEED 0.9 Hz at 50, 7 Hz at 100; DEPTH spreads the voices (base delay up to 400 samples, 9 ms); MIX 0 dry, 100 voices only. Uses a modulation memory | SPEED, DEPTH, MIX | Airwindows ChorusEnsemble |
 | FLUTTER | Tape Flutter: adapted from Airwindows Flutter2; the wobble of a worn tape transport on its own, without echo or reverb. FLUTTER is the depth (up to 4 ms), SPEED the fastest rate, and each cycle picks a new random rate below it; MIX 0 dry, 100 wobble only. Uses a modulation memory | FLUTTER, SPEED, MIX | Airwindows Flutter2 |
+| BASSCHO | Bass Chorus: a chorus made for bass, after the Boss CEB-3. Only the part of the signal above LOW FILT goes through the chorus, so the low end stays dry and solid; the direct signal is never changed and the chorus voice is added on top. HI FILT trims the top of the voice. Uses a modulation memory | RATE (0.1–8 Hz), DEPTH, E.LEVEL, LOW FILT (20–800 Hz), HI FILT (1,000–10,000 Hz) | Boss CEB-3 |
 
 ## Dynamics / EQ
 
