@@ -86,7 +86,7 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_head_clip2b(float *u,float *v,float 
  * 0.2 dB. */
 #define FROST_HEAD_A1(z) ((z)*(0.33509916f+(z)*(0.1721681f+(z)*0.26165375f)))
 /* Mean over [t0,t1] when an end is beyond a knee (cold: rails, knee crossings). */
-FROST_NOINLINE FROST_OVL(ampheads) FROST_AMP_CLIP_OPT static float frost_head_mean_slow(float t0,float t1)
+FROST_NOINLINE FROST_OVL(ampleads) FROST_AMP_CLIP_OPT static float frost_head_mean_slow(float t0,float t1)
 {
     float c0,c1,q0,q1,r,z,m,d,l;
     if(t0>3.0f && t1>3.0f)return 1.0f;             /* both on one rail */
@@ -184,6 +184,43 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_amphead_run(FrostAmpHead *s,const fl
     s->tight=zt;s->hp[0]=h0;s->hp[1]=h1;s->hp[2]=h2;s->miller[0]=m0;s->miller[1]=m1;s->miller[2]=m2;
     s->low=zl;s->mid=zm;s->presence=zp;s->bass=zb;s->aa[0]=a0;s->aa[1]=a1;s->dc=zd;s->envelope=env;s->previous=prev;s->power_last=pl;
 }
+#ifdef FROST_OVERLAYS
+/* Clean and lead in their own modules (2026-12-17): ampheads (US-DLX, US-DBL, CHIME, JAZZ) and ampleads
+ * (UK-800, CALI, BROWN, with the lead ADAA and frost_head_mean_slow), so a chain with a clean amp copies
+ * about 1.5 KB instead of 4.4 KB. The engine has one amp block pointer (frost_amphead_block_kernel, VARS
+ * code): the planner points it at the clean block when ampheads is loaded, else at the lead block; each
+ * block hands a voice of the other kind to the other module's loaded copy (frost_ovl_block), so a chain
+ * with both kinds runs each through its own module. Same arithmetic, same output. */
+extern FrostBlockFn frost_ovl_block[];
+static inline __attribute__((always_inline)) void frost_amphead_other(unsigned type,void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+{FrostBlockFn f=frost_ovl_block[type];volatile float *o=out;unsigned i;if(f)f(state,x,out,n,p,p_start);else for(i=0;i<n;++i)o[i]=0.0f;}   /* volatile: no memset call (a relative branch out of the pool copy) */
+/* One hand-over per module (a call out of a module must not leave its pool copy). */
+FROST_NOINLINE FROST_OVL(ampheads) static void frost_amphead_to_lead(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+{frost_amphead_other(49u,state,x,out,n,p,p_start);}   /* FROST_JCM800: ampleads */
+FROST_NOINLINE FROST_OVL(ampleads) static void frost_amphead_to_clean(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+{frost_amphead_other(45u,state,x,out,n,p,p_start);}   /* FROST_DELUXE: ampheads */
+/* The hand-over is a call of its own and the clean block is built without tree-PRE: alone in its function the clean loop otherwise
+ * kept more on the stack than in the old shared block (ARM, 64 samples: 12,207 instructions shared, 12,317
+ * split, 12,126 now; lead 28,284 -> 28,068; same arithmetic, output bit for bit as before). */
+FROST_NOINLINE FROST_OVL(ampheads) __attribute__((optimize("fp-contract=off","no-tree-pre"))) void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+{
+    FrostAmpHead *s=(FrostAmpHead *)state;
+    if(s->voice<4u){frost_amphead_run(s,x,out,n,p,0u);return;}
+    frost_amphead_to_lead(state,x,out,n,p,p_start);
+}
+FROST_NOINLINE FROST_OVL(ampleads) FROST_AMP_CLIP_OPT void frost_amplead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
+{
+    FrostAmpHead *s=(FrostAmpHead *)state;
+    if(s->voice<4u){frost_amphead_to_clean(state,x,out,n,p,p_start);return;}
+    frost_amphead_run(s,x,out,n,p,1u);
+}
+/* The per-sample entries (knob ramps, CUT policy) are the block kernels with one
+ * sample, so both paths produce identical output by construction. */
+FROST_NOINLINE FROST_OVL(ampheads) float frost_amphead_sample(FrostAmpHead *s,float x,const float *p)
+{float y;frost_amphead_block(s,&x,&y,1u,p,0);return y;}
+FROST_NOINLINE FROST_OVL(ampleads) float frost_amplead_sample(FrostAmpHead *s,float x,const float *p)
+{float y;frost_amplead_block(s,&x,&y,1u,p,0);return y;}
+#else
 FROST_NOINLINE FROST_OVL(ampheads) FROST_AMP_CLIP_OPT void frost_amphead_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostAmpHead *s=(FrostAmpHead *)state;(void)p_start;
@@ -195,12 +232,15 @@ FROST_NOINLINE FROST_OVL(ampheads) FROST_AMP_CLIP_OPT void frost_amphead_block(v
  * sample, so both paths produce identical output by construction. */
 FROST_NOINLINE FROST_OVL(ampheads) float frost_amphead_sample(FrostAmpHead *s,float x,const float *p)
 {float y;frost_amphead_block(s,&x,&y,1u,p,0);return y;}
+#endif
 #if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
 /* Layout gap (2026-12-08): lead ADAA made this module 1,800 bytes larger; the
  * gap after its end (.ovl_gap.ampheads: not part of the module, not copied into
  * the pool) makes the shift of every later dsp-data module 2,048 bytes, a
- * multiple of 512, so their alignment is the same as before (see fcm_effect.c). */
-__attribute__((section(".ovl_gap.ampheads"),used,noinline,naked)) void frost_amphead_layout_gap(void){ __asm__ volatile(".space 248"); }   /* never called */
+ * multiple of 512, so their alignment is the same as before (see fcm_effect.c).
+ * 2026-12-17: the lead voices moved to ampleads (module 4,436 -> 1,596 bytes); the gap
+ * grows by the 2,840 bytes, so every later module keeps its address (ampleads is last). */
+__attribute__((section(".ovl_gap.ampheads"),used,noinline,naked)) void frost_amphead_layout_gap(void){ __asm__ volatile(".space 3088"); }   /* never called */
 #endif
 #include "../../engine/overlay_far_off.h"
 

@@ -33,10 +33,13 @@ class CatalogSizesTest(unittest.TestCase):
         block = re.search(r'#define FROST_OVL_MODULES\(M\)(?:[^\n]*\\\n)+[^\n]*', source).group(0)
         ids = enum_ids()
         self.modules = [ids[n] for n in re.findall(r'M\(\w+,(FROST_\w+),', block)]
-        self.amp_heads = range(ids['FROST_DELUXE'], ids['FROST_5150'] + 1)   # frost_ovl_type: they share DELUXE's module
+        self.amp_heads = range(ids['FROST_DELUXE'], ids['FROST_5150'] + 1)   # frost_ovl_type: clean ones DELUXE's module,
+        self.lead = ids['FROST_JCM800']   # the lead ones (JCM800 on) JCM800's (ampleads, 2026-12-17)
 
     def module_of(self, kind):
-        return self.amp_heads[0] if kind in self.amp_heads else kind
+        if kind in self.amp_heads:
+            return self.lead if kind >= self.lead and self.lead in self.modules else self.amp_heads[0]
+        return kind
 
     def test_every_effect_has_a_cost(self):
         missing = [v['short'] for v in self.catalog.values() if not v.get('load')]

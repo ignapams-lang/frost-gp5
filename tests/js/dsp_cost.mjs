@@ -38,12 +38,13 @@ const id = s => Number(by(s)[0]), chain = (...s) => [...s.map(id), ...Array(9 - 
 for (const s of ['REVERSE', 'LOFI', 'DUCKVERB', 'SHIMMER', 'TAPE']) assert.deepEqual(refusal(cat, chain('DIGI'), {}, 1, id(s)), { kind: 'shared', with: id('DIGI') }, s);
 assert.equal(refusal(cat, chain('DIGI'), {}, 0, id('LOFI')), null, 'replacing the delay itself is fine');
 assert.equal(refusal(cat, chain('DIGI'), {}, 1, id('SPACE')), null);
-assert.equal(refusal({ ...cat, codePool2: undefined }, chain('US-DLX', 'IR', 'OBSESS', 'ORANGE'), {}, 4, id('LOFI'))?.kind, 'memory');
-assert.equal(refusal(cat, chain('US-DLX', 'NAM', 'OCTAVE', 'MOUSE'), {}, 4, id('LOFI'))?.kind, 'memory', 'both pools full');
+// 2026-12-17: the clean amps' code is 1,600 bytes and the lead amps' 3,472 (was 4,440 for all seven): the full chains use a lead amp
+assert.equal(refusal({ ...cat, codePool2: undefined }, chain('UK-800', 'IR', 'OBSESS', 'MOUSE'), {}, 4, id('LOFI'))?.kind, 'memory');
+assert.equal(refusal(cat, chain('UK-800', 'NAM', 'OCTAVE', 'MOUSE'), {}, 4, id('LOFI'))?.kind, 'memory', 'both pools full');
 assert.equal(refusal(cat, chain('US-DLX', 'US-DBL'), {}, 2, id('CHIME')), null, 'the amp heads share their code');
 // The second pool (firmware with codePool2): the same chain fits, but an effect never crosses from one pool to the other.
 const two = { ...cat, codePool: 10496, codePool2: 7168 };
-assert.equal(refusal(two, chain('US-DLX', 'IR', 'OBSESS', 'ORANGE'), {}, 4, id('LOFI')), null);
+assert.equal(refusal(two, chain('UK-800', 'IR', 'OBSESS', 'MOUSE'), {}, 4, id('LOFI')), null);
 const sized = (pool, pool2, ...sizes) => ({ rooms: [], codePool: pool, codePool2: pool2, effects: Object.fromEntries(sizes.map((n, i) => [i, { code: [i, n] }])) });
 assert.equal(refusal(sized(100, 60, 60, 60, 40), [0, 1, E], {}, 2, 2), null, 'an uneven split that fits');
 assert.equal(refusal(sized(100, 60, 70, 70), [0, E], {}, 1, 1)?.kind, 'memory', '140 of 160, but neither fits the second pool');

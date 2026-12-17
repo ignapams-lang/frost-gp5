@@ -15,8 +15,9 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD __attribute__((aligned(8))) void fros
         dst->entry=(uint16_t)((uintptr_t)src->entry-start);
         frost_ovl_plan_cache.index[dst->type]=(uint8_t)(i+1u);
     }
-    /* the amp heads share DELUXE's module (frost_ovl_type) */
-    for(i=FROST_TWIN;i<=FROST_5150;++i)frost_ovl_plan_cache.index[i]=frost_ovl_plan_cache.index[FROST_DELUXE];
+    /* the clean amp heads share DELUXE's module, the lead ones JCM800's (frost_ovl_type) */
+    for(i=FROST_TWIN;i<=FROST_JC120;++i)frost_ovl_plan_cache.index[i]=frost_ovl_plan_cache.index[FROST_DELUXE];
+    for(i=FROST_RECTIFIER;i<=FROST_5150;++i)frost_ovl_plan_cache.index[i]=frost_ovl_plan_cache.index[FROST_JCM800];
     frost_ovl_plan_cache.first=FROST_OVL_MODULE_COUNT;
 #if defined(FROST_LOAD_ADMIT) && defined(__arm__) && defined(GP5_FIRMWARE)
     /* Retain the original flash tables and their addresses. */
@@ -147,8 +148,11 @@ FROST_XCODE_TAIL FROST_NOINLINE FROST_COLD void frost_ovl_plan_load(const void *
             o=&frost_ovl_plan_cache.modules[m];n=o->size;start=(uintptr_t)o->start8<<3;at_pos=frost_ovl_at(frost_ovl_plan_cache.at[m]);
             if(n && FROST_OVL_HAS(fresh,m) && frost_ovl_plan_cache.first==FROST_OVL_MODULE_COUNT)frost_ovl_plan_cache.first=m;
             frost_ovl_kernel[o->type]=(FrostOvlKernel)(uintptr_t)(at_pos+o->entry);
-            if(o->type==FROST_DELUXE)for(i=FROST_TWIN;i<=FROST_5150;++i)frost_ovl_kernel[i]=frost_ovl_kernel[o->type];
+            if(o->type==FROST_DELUXE)for(i=FROST_TWIN;i<=FROST_JC120;++i)frost_ovl_kernel[i]=frost_ovl_kernel[o->type];
+            if(o->type==FROST_JCM800)for(i=FROST_RECTIFIER;i<=FROST_5150;++i)frost_ovl_kernel[i]=frost_ovl_kernel[o->type];
+            /* one amp block pointer: the clean block if ampheads is loaded (it hands lead voices to ampleads), else the lead block */
             if(o->type==FROST_DELUXE)frost_amphead_block_kernel=(FrostBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_amphead_block-start));
+            if(o->type==FROST_JCM800 && !FROST_OVL_HAS(want,frost_ovl_plan_cache.index[FROST_DELUXE]-1u))frost_amphead_block_kernel=(FrostBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_amplead_block-start));
             if(o->type==FROST_FCM)frost_fcm_block_kernel=(FrostFcmBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_fcm_block-start));
             if(o->type==FROST_SL100)frost_sl100_block_kernel=(FrostBlockFn)(uintptr_t)(at_pos+((uintptr_t)frost_sl100_block-start));
             n+=frost_ovl_plan_cache.at[m];if(n>top)top=n;

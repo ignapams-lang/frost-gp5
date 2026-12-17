@@ -12,7 +12,7 @@ if not lib.export_effects(str(out).encode()):raise SystemExit('could not write '
 import json,re
 sizes=json.loads((ROOT/'tools/overlay_bytes.json').read_text(encoding='utf-8'))
 def code(m):
-    t=int(m.group(2));module=45 if 45<=t<=51 else t;n=sizes['bytes'].get(str(module))
+    t=int(m.group(2));module=45 if 45<=t<=48 else 49 if 49<=t<=51 else t;n=sizes['bytes'].get(str(module))
     return m.group(1)+(f', "code": [{module}, {n}]' if n else '')+m.group(3)
 pool2=f'\n "codePool2": {sizes["pool2"]},' if 'pool2' in sizes else ''   # a firmware with the second effect memory
 text=re.sub(r'(?m)^(  "(\d+)": .*?)(, "params": \[)',code,out.read_text()).replace('\n "effects": {',f'\n "codePool": {sizes["pool"]},{pool2}\n "effects": {{',1)

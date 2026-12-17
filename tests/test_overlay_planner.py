@@ -50,13 +50,15 @@ class OverlayPlannerTest(unittest.TestCase):
         # 2026-12-16: FORMANT (108) has its own module again and FILTRAMP's (98) shrank: both count as rebuilt below
         shape = lambda rs: {(row[0], row[2] - row[1], row[3] - row[1]) for row in rs}
         family |= {kind for kind, _size, _entry in shape(rows) ^ shape(old_rows)}   # modules added, gone or rebuilt to another size
+        if family & set(range(45, 52)):   # 2026-12-17: the clean amps play from ampheads (45), the lead ones from ampleads (49)
+            family |= set(range(45, 52))
         index = bytearray(effects)
         for i, (kind, *_rest) in enumerate(rows):
             index[kind] = i + 1
         if layouts[new].compact:   # types that share a module have its index too
-            # the amp heads always; BASSAMP..BASSWAH and EXCITER only in builds where they share BASS's and
-            # DEESS's module (before 2026-12-17: since then each has its own row)
-            for owner, members in ((45, range(46, 52)), (66, range(85, 88)), (89, (90,))):
+            # the amp heads always (since 2026-12-17 the lead ones 50, 51 share JCM800's row 49, the clean ones DELUXE's);
+            # BASSAMP..BASSWAH and EXCITER only in builds where they share BASS's and DEESS's module (before 2026-12-17)
+            for owner, members in ((49, (50, 51)), (45, range(46, 52)), (66, range(85, 88)), (89, (90,))):
                 for kind in members:
                     if not index[kind]:
                         index[kind] = index[owner]
@@ -240,7 +242,8 @@ class OverlayKeepTest(unittest.TestCase):
 
         def module_set(route):   # frost_ovl_type: amp heads share the DELUXE module
             # and, in builds before 2026-12-17 (no rows of their own), the bass and voice families
-            kinds = {k if k in own else deluxe if deluxe <= k <= last_amp else 66 if 85 <= k <= 87 else 89 if k == 90 else k
+            kinds = {k if k in own else deluxe + 4 if deluxe + 4 in own and deluxe + 4 <= k <= last_amp else deluxe if deluxe <= k <= last_amp
+                     else 66 if 85 <= k <= 87 else 89 if k == 90 else k
                      for k in route if k < effects}
             return {module_of[k] for k in kinds if k in module_of}
 
@@ -303,6 +306,18 @@ class OverlayKeepTest(unittest.TestCase):
                         k = struct.unpack("<I", t.uc.mem_read(kernels + 4 * other, 4))[0]
                         if k:
                             self.assertEqual(k, address_of(at[m]) + (sym[fn]["address"] + thumb - start), (step, other))
+            # the amp heads (2026-12-17, two modules): each type plays from its module's entry, and the one amp block
+            # pointer is the clean block when ampheads is wanted, else the lead block (each hands the other kind over)
+            if deluxe + 4 in own and set(route) & set(range(deluxe, last_amp + 1)):
+                kern = lambda kind: struct.unpack("<I", t.uc.mem_read(kernels + 4 * kind, 4))[0]
+                for owner, members in ((deluxe, range(deluxe + 1, deluxe + 4)), (deluxe + 4, range(deluxe + 5, last_amp + 1))):
+                    for kind in members:
+                        self.assertEqual(kern(kind), kern(owner), (step, kind))
+                block = struct.unpack("<I", read("frost_amphead_block_kernel"))[0]
+                clean = any(deluxe <= k < deluxe + 4 for k in route)
+                owner, fn = (deluxe, "frost_amphead") if clean else (deluxe + 4, "frost_amplead")
+                if kern(owner):
+                    self.assertEqual(block - kern(owner), sym[fn + "_block"]["address"] - sym[fn + "_sample"]["address"], (step, route))
             want = module_set(route)
             if fits([sizes[m] for m in want]):   # admissible: everything loads
                 self.assertEqual(struct.unpack("<I", read("frost_ovl_overflows"))[0], overflows, step)

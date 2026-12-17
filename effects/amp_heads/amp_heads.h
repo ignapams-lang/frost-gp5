@@ -16,5 +16,10 @@ typedef struct {
 void frost_amphead_reset(FrostAmpHead *s,unsigned voice);
 float frost_amphead_sample(FrostAmpHead *s,float x,const float *p);
 void frost_amphead_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+#ifdef FROST_OVERLAYS
+/* Overlay builds: the lead voices (4-6) in their own module, ampleads (amp_heads.c). */
+float frost_amplead_sample(FrostAmpHead *s,float x,const float *p);
+void frost_amplead_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start);
+#endif
 extern FrostBlockFn frost_amphead_block_kernel;
 #endif

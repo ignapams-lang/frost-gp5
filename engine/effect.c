@@ -709,7 +709,7 @@ FROST_AMP_RESET(frost_5150_reset,6)
 FROST_LARGE_ONLY float frost_ampheads_sample(FrostEffectState *s,float x,const float *p);
 FROST_LARGE_ONLY float frost_ampheads_sample(FrostEffectState *s,float x,const float *p){
 #ifdef FROST_OVERLAYS
-return frost_ovl_call(&s->amphead,x,p,FROST_DELUXE);
+return frost_ovl_call(&s->amphead,x,p,s->amphead.voice>=4u?FROST_JCM800:FROST_DELUXE);   /* clean / lead modules */
 #else
 return frost_amphead_sample(&s->amphead,x,p);
 #endif
