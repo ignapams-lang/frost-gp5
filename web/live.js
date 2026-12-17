@@ -11,6 +11,8 @@ import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.10';
 import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.10';
 import { ICONS } from './color_icons.js?v=1.18.10';
 import { tempo as globalTempo } from './tempo.js?v=1.18.10';
+/** A phone-sized window (the layout of mobile.css). */
+const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -415,7 +417,7 @@ export class LiveView extends EventTarget {
     const ends = [...row.children].filter(e => e !== strip).reduce((t, e) => t + (e.offsetWidth || 0), 0);
     const shape = b => gearShape(b.dataset.kind, b.dataset.size), n = blocks.length;
     const sum = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0), tallest = Math.max(...blocks.map(b => shape(b)[1]));
-    const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = 196;
+    const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = isPoster() && phone() ? 250 : 196;   // on a phone the poster's pedals stay large and the board slides sideways (mobile.css)
     let U = minU, gapPx = 18;
     for (let i = 0; i < 3; i++) {   // the gap follows the pedal size, and the size follows the room left after the gaps
       gapPx = isColor() ? Math.max(28, Math.round(0.14 * U)) : Math.max(14, Math.min(26, Math.round(0.07 * U)));   // the Color pedals stand apart, no jacks between them

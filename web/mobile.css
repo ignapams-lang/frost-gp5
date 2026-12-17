@@ -1,0 +1,154 @@
+/* Frost web on a phone (<= 760px wide): the page behaves like an app. The pages sit in a tab bar at the bottom, the top bar
+   is one short row, page headings and panels are compact so a page's text fits on about one screen, and the pedals of the
+   chain stay large in a row that scrolls sideways. Every rule is inside the phone query: tablets and computers are untouched. */
+@media (max-width: 760px) {
+  :root { --m-tabbar: 58px; --m-safe-b: env(safe-area-inset-bottom, 0px); }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
+  /* inputs under 16px make iOS zoom the page in when they get focus */
+  input, select, textarea { font-size: max(16px, 1em); }
+
+  /* ---------------- Skin · Frost ---------------- */
+  html:root[data-skin="frost"] {
+    /* the pages: a tab bar fixed at the bottom, icon over a short name, sliding sideways when they do not all fit */
+    & .sidebar { position: fixed; inset: auto 0 0 0; z-index: 60; display: flex; flex-direction: row; align-items: stretch; width: 100%; height: calc(var(--m-tabbar) + var(--m-safe-b)); padding: 0 0 var(--m-safe-b); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; border: 0; border-top: 1px solid var(--stroke); background: color-mix(in srgb, var(--bg, #080d16) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    & .sidebar::-webkit-scrollbar { display: none; }
+    & .sidebar .brand, & .sidebar .navlabel, & .sidebar .sidebarfoot { display: none; }
+    & .sidebar .nav, & .sidebar #nav, & .sidebar .utilitynav { order: 0; flex: none; display: flex; flex-direction: row; flex-wrap: nowrap; gap: 0; margin: 0; padding: 0; border: 0; overflow: visible; }
+    & .sidebar .nav a, & .sidebar #nav a, & .sidebar .utilitynav a { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 64px; height: var(--m-tabbar); padding: 4px 2px; border: 0; border-radius: 0; font-size: 10.5px; line-height: 1.1; text-align: center; white-space: normal; background: none; box-shadow: none; }
+    & .sidebar :is(#nav, .utilitynav) a .navicon { display: grid; place-items: center; width: 22px; height: 22px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
+    & .sidebar :is(#nav, .utilitynav) a .navicon svg { width: 20px; height: 20px; }
+    & .sidebar :is(#nav, .utilitynav) a.active { color: var(--accent, #4ec3ff); box-shadow: inset 0 2px 0 currentColor; }
+    & .main { padding-bottom: calc(var(--m-tabbar) + var(--m-safe-b)); }
+
+    /* the top bar: one row (logo, status, the buttons) that slides sideways instead of wrapping */
+    & .topbar { position: sticky; top: 0; z-index: 50; min-height: 0; padding: 8px 10px; padding-top: max(8px, env(safe-area-inset-top, 0px)); gap: 8px; background: color-mix(in srgb, var(--bg, #080d16) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    & .topbar .studiobrand { display: flex; flex: none; }
+    & .topbar .studiobrand img { width: 30px; height: 30px; }
+    & .topright { flex: 1 1 auto; flex-wrap: nowrap; justify-content: flex-start; gap: 6px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+    & .topright::-webkit-scrollbar { display: none; }
+    & .topright > * { flex: none; }
+    & .topright .status { order: -2; height: 32px; }
+    & .topright .btn, & .topright .skinpick, & .topright .lang, & .topright .ghlink { height: 32px; min-height: 32px; padding-block: 0; font-size: 13px; }
+    & .topright .ghlink { width: 32px; }
+
+    /* pages: less air around the content, smaller titles, the intro paragraph in two lines' worth of type */
+    & .container { padding: 12px 12px 20px; }
+    & .view > .heading { gap: 6px; margin-bottom: 12px; }
+    & .view > .heading h1 { font-size: 26px; line-height: 1.1; margin: 0; }
+    & .view > .heading .eyebrow { font-size: 10.5px; margin: 0 0 2px; }
+    & .view > .heading p { font-size: 13.5px; line-height: 1.4; margin: 4px 0 0; }
+    & .panel, & .panel.pad, & .inspector, & .side { padding: 14px; border-radius: 14px; }
+    & .footer { padding: 12px 4px; font-size: 11.5px; }
+
+    /* ---- the editor ---- */
+    & #view-live > .editor-heading { margin-bottom: 10px; }
+    & #view-live .draghint, & .rigbar .boardhint { display: none; }
+    /* preset, tools, save and tempo: rows of 34px, 8px apart; the tools are icons (Compare keeps its name for screen readers) */
+    & #view-live .headingbuttons { gap: 8px; }
+    & #view-live .editor-heading .presetnavname { height: 46px; }
+    & #view-live .presetmeta:not(:has(> :not([hidden], .sr-only))) { display: none; }
+    & #view-live #edit-tools { gap: 4px; }
+    & #view-live #edit-tools .btn { height: 34px; min-height: 34px; min-width: 34px; padding-inline: 8px; }
+    & #view-live #compare-saved { font-size: 0; gap: 0; }
+    & #view-live #compare-saved .ico { width: 18px; height: 18px; }
+    & #view-live #savebox .btn { height: 34px; min-height: 34px; font-size: 13px; }
+    & #view-live .edtempo { height: 34px; font-size: 13px; }
+    /* the chain's title and its live line share one row */
+    & #view-live .rigbar { flex-wrap: nowrap; align-items: baseline; gap: 10px; padding: 8px 12px; }
+    & #view-live .rigbar .boardtitle { flex: none; font-size: 14px; }
+    & #view-live .rigbar #live-state { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; background: none; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    & .rig { display: flex; flex-direction: column; gap: 12px; }
+    & .rig > .rigstage { order: 0; }
+    & .rig > .inspector { order: 1; }
+    & .rig > .fx-palette { order: 2; height: auto; max-height: none; }
+    & .fx-palette .fxp-list { max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
+    /* the chain: big pedals in one row that scrolls sideways, each one stops in the middle */
+    & #view-live .rig .signal { min-height: 0; padding: 14px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 14px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    & #view-live .rig .signal::-webkit-scrollbar { display: none; }
+    & #view-live .rig .chainstrip { display: flex; flex-wrap: nowrap; gap: 16px; width: max-content; min-width: 100%; padding-inline: 14px; }
+    & #view-live .rig .chainstrip .block { flex: none; width: min(44vw, 176px); max-width: none; min-width: 0; height: 216px; min-height: 216px; padding: 12px 10px; scroll-snap-align: center; }
+    & #view-live .rig .chainstrip .block:not(:last-child)::after { right: -17px; width: 16px; }
+    & #view-live .rig .chainstrip .block.tail { flex: none; width: min(44vw, 176px); min-width: 0; }
+    & #view-live .rig .chainstrip .block .icon, & #view-live .rig .chainstrip .block .gear-icon { transform: scale(1.25); }
+  }
+
+  /* ---------------- every skin: rows that slide sideways instead of stacking ---------------- */
+  /* a sideways row: cards stop at the edge of the screen, no scroll bar, the page itself never slides */
+  html :is(#view-looper .lptracks, #view-looper .lpside, #view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) { display: flex !important; flex-wrap: nowrap; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  html :is(#view-looper .lptracks, #view-looper .lpside, #view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2)::-webkit-scrollbar { display: none; }
+  /* the looper: its four tracks side by side (two on screen), its settings as cards you swipe through */
+  html #view-looper .lptracks > * { flex: 0 0 calc(50% - 6px); min-width: 0; scroll-snap-align: start; }
+  html #view-looper .lpside { align-items: flex-start; }
+  html #view-looper .lpside > * { flex: 0 0 88%; min-width: 0; margin: 0; scroll-snap-align: start; }
+  /* the drum patterns: one card per time signature; Setlists and About: their two columns become two cards */
+  html :is(#view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) { align-items: flex-start; }
+  html :is(#view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) > * { flex: 0 0 88%; min-width: 0; margin: 0; scroll-snap-align: start; }
+  /* the controller page was 13px wider than the phone */
+  html #view-controller .ctl > * { min-width: 0; max-width: 100%; }
+
+  /* ---------------- Skins · Flat Lite and Flat Noir (data-palette="poster") ----------------
+     On a computer the poster is laid out to the window: fixed bands, the pills floating on the board, the headline docked
+     over the line-up. On a phone everything returns to the page's flow: a top row that slides sideways, the board with its
+     pedals sliding sideways, the headline and the edit tools under it, and the line-up turned into the tab bar. */
+  html[data-palette="poster"] {
+    --pp-foot: calc(var(--m-tabbar) + var(--m-safe-b));
+    & .main, &:has(#view-live:not([hidden])) .main, & .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) { height: auto; min-height: 100dvh; padding-bottom: calc(var(--m-tabbar) + var(--m-safe-b)); }
+    /* the top row: logo, then the pills in one line that slides sideways */
+    & .main > .topbar { position: sticky !important; top: 0; z-index: 40; display: flex; margin: 0; padding: 8px 12px !important; padding-top: max(8px, env(safe-area-inset-top, 0px)) !important; gap: 8px; background: var(--pp-band, var(--pp-cream)); }
+    &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .main > .topbar { background: #0a0a0b; }
+    & .studiobrand { position: static !important; flex: none; }
+    & .studiobrand img { height: 28px !important; }
+    & .topright { position: static !important; flex: 1 1 auto; min-width: 0; margin: 0 !important; gap: 6px !important; flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
+    & .topright::-webkit-scrollbar { display: none; }
+    & .topright > * { flex: none; }
+    & .topright .studiosearch { width: auto !important; }
+    & .topright .studiosearch kbd { display: none; }
+    /* the board: as wide as the phone, its pedals in a row that slides sideways */
+    & .rig .rigbar { padding: 6px 14px 0 !important; }
+    & #view-live .rig .signal { padding: 16px 0 64px !important; height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding-inline: 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    & #view-live .rig .signal::-webkit-scrollbar { display: none; }
+    & #view-live .rig .chainstrip { flex-wrap: nowrap; width: max-content; padding-inline: 16px; }
+    & #view-live .rig .chainstrip .block { flex: none; scroll-snap-align: center; }
+    /* the headline sheet under the board: the preset's name, then the tools, save and tempo, each row as wide as it needs */
+    & #view-live:not([hidden]) .editor-heading { position: static !important; display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 !important; padding: 12px 14px 14px !important; }
+    & #view-live:not([hidden]) { display: flex; flex-direction: column; }
+    & #view-live:not([hidden]) .editor-heading .studiotitle { flex: 1 0 100%; min-width: 0; max-width: 100%; font-size: clamp(32px, 11vw, 44px) !important; padding-bottom: 6px; gap: 10px; overflow: hidden; }
+    & #view-live:not([hidden]) .editor-heading .studiotitle .stname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & #view-live:not([hidden]) .editor-heading .edtempo { max-width: 100%; height: 32px !important; font-size: 11px !important; }
+    & #view-live:not([hidden]) .editor-heading .edtempo > * { padding-inline: 8px; white-space: nowrap; }
+    & #view-live:not([hidden]) .editor-heading > :not(.studiotitle) { grid-column: auto !important; grid-row: auto !important; margin: 0 !important; align-self: center !important; justify-self: auto !important; }
+    & #view-live:not([hidden]) .editor-heading .postersearch { display: none; }
+    /* the other pages: the Editor's sheet (the preset's name, the tools and Save) stays docked as one slim row over the tab
+       bar, which slides sideways; the page keeps that row clear */
+    & #view-live[hidden] { bottom: calc(var(--m-tabbar) + var(--m-safe-b)) !important; box-shadow: 0 -1px 0 var(--pp-line); }
+    & #view-live[hidden] > .editor-heading { display: flex !important; flex-wrap: nowrap; align-items: center; gap: 8px; height: 52px; margin: 0 !important; padding: 0 12px !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    & #view-live[hidden] > .editor-heading::-webkit-scrollbar { display: none; }
+    & #view-live[hidden] > .editor-heading > * { flex: none; grid-column: auto !important; grid-row: auto !important; margin: 0 !important; align-self: center !important; }
+    & #view-live[hidden] > .editor-heading .studiotitle { max-width: 60vw; font-size: 22px !important; padding: 0 !important; overflow: hidden; }
+    & #view-live[hidden] > .editor-heading :is(.posterstep, .postersearch, .presetstate, .comparebanner) { display: none !important; }
+    &:is(:has(#view-live[hidden]), :has(#view-live:not([hidden]) > #live-panel[hidden])) .main { padding-bottom: calc(var(--m-tabbar) + var(--m-safe-b) + 56px) !important; }
+    /* pages that were wider than a phone: their rows wrap, the presets table slides inside its own box, the controller's photo
+       sits over its settings in one column */
+    & .library-toolbar, & .libhead, & .libbackup { flex-wrap: wrap; }
+    & .libscroll { max-width: 100%; overflow-x: auto; }
+    &:has(#view-controller:not([hidden])) { --ctl-r: 100%; }
+    &:has(#view-controller:not([hidden])) .main > .topbar { background: var(--pp-band); }
+    &[data-gear] .main > .container > #view-controller:not([hidden]) .ctl { grid-template-columns: minmax(0, 1fr) !important; column-gap: 0; }
+    &[data-gear] .main > .container > #view-controller:not([hidden]) .ctl > :not(.ctlstage) { grid-column: 1 !important; grid-row: auto; min-width: 0; }
+    &[data-gear] .main > .container > #view-controller:not([hidden]) .ctl > .ctlstage { grid-column: 1 !important; grid-row: auto !important; order: -1; width: 100%; }
+    & #view-controller:not([hidden]) .ctlstage { overflow: visible !important; }
+    & #view-controller:not([hidden]) .ctlbody { --s: calc((100vw - 28px) / 1200); position: relative !important; inset: auto !important; width: 100% !important; height: auto !important; aspect-ratio: 1200 / 896; margin: 0 0 72px !important; border-radius: 14px !important; }
+    & #view-controller:not([hidden]) :is(.ctlglow, .ctlglowrow, .ctlglownote) { max-width: 100%; min-width: 0; flex-wrap: wrap; }
+    /* the line-up becomes the tab bar: the pages in one row that slides sideways */
+    & .posterfoot { position: fixed; inset: auto 0 0 0; z-index: 60; padding: 0 0 var(--m-safe-b); background: var(--pp-cream); box-shadow: 0 -1px 0 var(--pp-line); }
+    & .posternav { display: flex; flex-wrap: nowrap; gap: 0; height: var(--m-tabbar); margin: 0; padding: 0 6px; border: 0; overflow-x: auto; scrollbar-width: none; font: 700 12.5px/1.1 var(--pp-head); letter-spacing: 0; }
+    & .posternav::-webkit-scrollbar { display: none; }
+    & .posternav a { flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 64px; padding: 4px 8px; background-position: 50% calc(100% - 6px); }
+    & .posternav a .pnicon { margin: 0; }
+    /* the legal line: in the page, after the content (not fixed under the line-up) */
+    & .container > .footer { position: static !important; display: block; height: auto; margin: 16px 14px 8px; padding: 0; }
+    & .footer .stline { display: none; }
+    & .footer .legal { white-space: normal; }
+  }
+}
