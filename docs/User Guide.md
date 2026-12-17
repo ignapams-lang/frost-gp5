@@ -685,6 +685,14 @@ chorus starts (20 Hz: everything is chorused, 200 Hz is a good start on bass)
 and **HI FILT** the top of the chorus voice. It uses a modulation memory, like
 the other choruses.
 
+### Bass compressor
+
+**BLEND** (DYNAMICS / EQ, BLEND COMP) has a third **PICKUP** setting for
+bass: **BASS** gives a slower attack (about 20 ms, so the pluck comes
+through) and a longer release (about 600 ms, so the low notes don't pump or
+buzz), with no input pad. SUSTAIN, BLEND and TONE work as on guitar; a
+**BLEND** around 50 to 70 keeps the bass's own attack under the squeeze.
+
 ### Bass EQ
 
 **BASSEQ** (DYNAMICS / EQ, 7-BAND BASS EQ) has the seven bands of a bass EQ

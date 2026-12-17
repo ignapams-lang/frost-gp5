@@ -165,6 +165,14 @@ class LibraryTests(unittest.TestCase):
         self.assertGreater(brightness(bright),brightness(dark)*1.1)
         sc=self.render(COMPPLUS,x,{2:100.,4:0.});hb=self.render(COMPPLUS,x,{2:100.,4:1.})
         self.assertNotEqual(sc,hb)
+    def test_comp_plus_bass_pickup_keeps_the_low_e_clean(self):
+        """PICKUP BASS (2): a slower detector, so the gain follows a low E's waveform less. With SUSTAIN 100 and
+        BLEND 100 on a 41.18 Hz tone (1,071 samples a cycle, measured over whole cycles) the third harmonic the gain
+        ripple adds is well under SINGLE's (python model: 0.18 % against 0.47 %, HUMBKR 0.29 %)."""
+        period=1071;x=sine(FS/period,period*40,.5)
+        def h3(mode):y=self.render(COMPPLUS,x,{0:100.,2:100.,4:mode})[period*20:];return tone_amp(y,3*FS/period)/tone_amp(y,FS/period)
+        single,humbkr,bass=h3(0.),h3(1.),h3(2.)
+        self.assertLess(bass,.5*single,(single,humbkr,bass));self.assertLess(bass,.8*humbkr,(single,humbkr,bass))
     def test_ns2_threshold_decay_hysteresis_and_mute(self):
         noise=[.0005*math.sin(i*1.3) for i in range(22050)]
         played=[.3*math.sin(2*math.pi*196*i/FS) for i in range(22050)]

@@ -20,13 +20,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dynacomp) float frost_dynacomp_sample(FrostDy
 /* Compressor Plus-style: feed-forward smooth-knee compressor (SUSTAIN sets
  * threshold and ratio together), parallel BLEND with the dry signal, TONE high
  * shelf at ~2 kHz (+/-9 dB, higher = brighter) and LEVEL make-up. PICKUP
- * selects detector timing: SINGLE 3/250 ms, HUMBKR 8/400 ms with a pad. */
+ * selects detector timing: SINGLE 3/250 ms, HUMBKR 8/400 ms with a pad, BASS
+ * 20/600 ms without one (a slower attack lets the pluck through and a release
+ * longer than a low E's period keeps the gain from following the waveform,
+ * which on bass is heard as pumping and a buzzy low end). */
 void frost_compplus_reset(FrostCompPlus *s){s->env=s->tone=s->shelf=0.0f;s->gain=1.0f;s->n=0;}
 FROST_HOT FROST_NOINLINE FROST_OVL(compplus) float frost_compplus_sample(FrostCompPlus *s,float x,const float *p)
 {
     float blend=p[2]*0.01f,c,hi;
-    unsigned hb=p[4]>0.5f;float in=hb?0.7f*x:x,r=frost_absf(in);
-    s->env+=(r-s->env)*(r>s->env?time_coef(hb?8.0f:3.0f):time_coef(hb?400.0f:250.0f));
+    unsigned mode=p[4]>1.5f?2u:p[4]>0.5f?1u:0u;float in=mode==1u?0.7f*x:x,r=frost_absf(in);
+    s->env+=(r-s->env)*(r>s->env?(mode==2u?time_coef(20.0f):mode==1u?time_coef(8.0f):time_coef(3.0f))
+                                 :(mode==2u?time_coef(600.0f):mode==1u?time_coef(400.0f):time_coef(250.0f)));
     /* Gain computer and shelf factor at a 4-sample control rate. */
     if(!(s->n++&3u)){
         float sus=p[0]*0.01f,thr=-12.0f-30.0f*sus,ratio=2.0f+8.0f*sus,over=frost_gain_to_db(s->env)-thr,gdb;

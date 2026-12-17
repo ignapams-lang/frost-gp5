@@ -123,7 +123,7 @@ static inline const char *frost_library_hint(unsigned type,unsigned p)
     if(type==FROST_TS && p==3)return "TS9: HOTTER BRIGHTER OUT";
     if(type==FROST_PHASE90 && p==1)return "BLOCK ADDS FEEDBACK";
     if(type==FROST_UNIVIBE && p==2)return "VIBRATO = WET ONLY";
-    if(type==FROST_COMPPLUS && p==4)return "ATTACK/RELEASE BY PICKUP";
+    if(type==FROST_COMPPLUS && p==4)return "SINGLE / HUMBKR / BASS";
     if(type==FROST_POG)return p==0?"DRY LEVEL":p==1?"SUB OCTAVE / EXPERIMENTAL":"OCTAVE UP / EXPERIMENTAL";
     if(type==FROST_DROP)return p==0?"DOWN BY HALF STEPS":"100 = DROPPED ONLY";
     if(type==FROST_HLPF)return p==0?"HP CUTOFF HZ":p==1?"HP Q (0.71 = BUTTERWORTH)":p==2?"LP CUTOFF HZ":p==3?"LP Q (0.71 = BUTTERWORTH)":p==4?"HP DB PER OCTAVE":"LP DB PER OCTAVE";

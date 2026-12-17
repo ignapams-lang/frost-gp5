@@ -37,7 +37,7 @@ static const char *const frost_labels_p90[]={"SCRIPT","BLOCK"};
 static const char *const frost_labels_vibe[]={"CHORUS","VIBRATO"};
 static const char *const frost_labels_vb2[]={"LATCH","UNLATCH"};
 static const char *const frost_labels_freeze_foot[]={"BYPASS","LATCH","MOMENT"};
-static const char *const frost_labels_pickup[]={"SINGLE","HUMBKR"};
+static const char *const frost_labels_pickup[]={"SINGLE","HUMBKR","BASS"};
 static const char *const frost_labels_ns2[]={"REDUCE","MUTE"};
 static const char *const frost_labels_rotary[]={"SLOW","FAST"};
 static const char *const frost_labels_fcm_quality[]={"ENHANCED","STANDARD"};   /* 0 = 2x oversampled, 1 = 1x with ADAA (was 2X, LITE) */
@@ -73,7 +73,7 @@ static const char *const frost_labels_drop[]={"1/2 STEP","1 STEP","3/2 STEP","2 
 #define FROST_LIB_POG(X) FROST_KNOB(X,"DRY",70),FROST_KNOB(X,"SUB OCT",40),FROST_KNOB(X,"OCT UP",40)
 #define FROST_LIB_DYNACOMP(X) FROST_KNOB(X,"OUTPUT",50),FROST_KNOB(X,"SENS",50)
 #define FROST_LIB_COMPPLUS(X) FROST_KNOB(X,"SUSTAIN",50),FROST_KNOB(X,"LEVEL",50),FROST_KNOB(X,"BLEND",70),FROST_KNOB(X,"TONE",50), \
-    FROST_SWITCH(X,"PICKUP",1,0,frost_labels_pickup)
+    FROST_SWITCH(X,"PICKUP",2,0,frost_labels_pickup)
 #define FROST_LIB_GE9(X) FROST_BAND(X,"62.5"),FROST_BAND(X,"125"),FROST_BAND(X,"250"),FROST_BAND(X,"500"),FROST_BAND(X,"1K"),FROST_BAND(X,"2K"),FROST_BAND(X,"4K"),FROST_BAND(X,"8K"),FROST_BAND(X,"16K"),FROST_BAND(X,"LEVEL")
 /* 32l: effects/extras */
 #define FROST_LIB_ROTARY(X) FROST_SWITCH(X,"SPEED",1,0,frost_labels_rotary),FROST_KNOB(X,"DEPTH",70),FROST_KNOB(X,"BALANCE",50),FROST_KNOB(X,"LEVEL",50)
