@@ -4,7 +4,9 @@
 /* the effect library's category chips carry the pedal's short tag too (OD, DLY, REV…): only a phone shows it */
 .fx-filter .fxf-short { display: none; }
 @media (max-width: 760px) {
-  :root { --m-tabbar: 96px; --m-safe-b: env(safe-area-inset-bottom, 0px); }
+  :root { --m-tabbar: 96px; --m-safe-b: env(safe-area-inset-bottom, 0px); --m-gap: 14px; }   /* --m-gap: the one side margin of every page */
+  /* nothing may make the page wider than the phone: Android then widens the whole page and it slides sideways */
+  html, body { overflow-x: clip; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   body { overscroll-behavior-y: none; -webkit-tap-highlight-color: transparent; }
   /* inputs under 16px make iOS zoom the page in when they get focus */
@@ -13,10 +15,10 @@
   /* ---------------- Skin · Frost ---------------- */
   html:root[data-skin="frost"] {
     /* the pages: a tab bar fixed at the bottom in two rows (five and four), icon over the page's name */
-    & .sidebar { position: fixed; inset: auto 0 0 0; z-index: 60; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(46px, auto); align-items: stretch; width: 100%; height: auto; padding: 2px 2px var(--m-safe-b); overflow: visible; border: 0; border-top: 1px solid var(--stroke); background: color-mix(in srgb, var(--bg, #080d16) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    & .sidebar { position: fixed; inset: auto 0 0 0; z-index: 60; display: grid; grid-template-columns: repeat(5, minmax(min-content, 1fr)); column-gap: 2px; grid-auto-rows: minmax(46px, auto); align-items: stretch; width: 100%; height: auto; padding: 2px var(--m-gap) var(--m-safe-b); overflow: visible; border: 0; border-top: 1px solid var(--stroke); background: color-mix(in srgb, var(--bg, #080d16) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
     & .sidebar .brand, & .sidebar .navlabel, & .sidebar .sidebarfoot { display: none; }
     & .sidebar .nav, & .sidebar #nav, & .sidebar .utilitynav { display: contents; }
-    & .sidebar .nav a, & .sidebar #nav a, & .sidebar .utilitynav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: auto; min-width: 0; min-height: 46px; height: auto; padding: 4px 2px; border: 0; border-radius: 8px; font-size: 10px; line-height: 1.1; text-align: center; white-space: normal; overflow-wrap: anywhere; background: none; box-shadow: none; }
+    & .sidebar .nav a, & .sidebar #nav a, & .sidebar .utilitynav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: auto; min-width: 0; min-height: 46px; height: auto; padding: 4px 2px; border: 0; border-radius: 8px; font-size: 10px; line-height: 1.1; text-align: center; white-space: normal; overflow-wrap: normal; background: none; box-shadow: none; }
     & .sidebar :is(#nav, .utilitynav) a .navicon { display: grid; place-items: center; flex: none; width: 20px; height: 20px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; }
     & .sidebar :is(#nav, .utilitynav) a .navicon svg { width: 19px; height: 19px; }
     & .sidebar :is(#nav, .utilitynav) a.active { color: var(--accent, #4ec3ff); background: color-mix(in srgb, currentColor 12%, transparent); }
@@ -24,14 +26,17 @@
 
     /* the top bar in two lines that fit the screen: the pedal's status and Connect, then Bluetooth, skin, language and GitHub
        (the logo stays off it: the Editor tab goes home) */
-    & .topbar { position: sticky; top: 0; z-index: 50; display: block; min-height: 0; padding: 6px 10px; padding-top: max(6px, env(safe-area-inset-top, 0px)); background: color-mix(in srgb, var(--bg, #080d16) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+    & .topbar { position: sticky; top: 0; z-index: 50; display: block; min-height: 0; padding: 6px var(--m-gap); padding-top: max(6px, env(safe-area-inset-top, 0px)); background: color-mix(in srgb, var(--bg, #080d16) 94%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
     & .topbar .studiobrand { display: none; }
     & .topright { display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; gap: 6px; width: 100%; min-width: 0; overflow: visible; }
     & .topright > * { flex: 0 1 auto; min-width: 0; margin: 0 !important; }
-    & .topright .status { order: -2; flex: 1 1 90px; min-height: 34px; height: auto; max-width: none; padding: 2px 8px; font-size: 12px; line-height: 1.1; white-space: normal; overflow: visible; text-overflow: clip; }
+    & .topright > * { order: 1; }
+    & .topright .status { order: 5; flex: 1 1 0; min-width: 0; min-height: 34px; height: auto; max-width: none; padding: 2px 10px; font-size: 12px; line-height: 1.1; white-space: normal; overflow: visible; text-overflow: clip; }
     & .topright .status :is(span, b) { white-space: normal; overflow: visible; text-overflow: clip; min-width: 0; }
-    & .topright :is(#connect, #install-start) { padding-inline: 10px; }
-    & .topright #connect, & .topright #install-start { order: -1; }
+    & .topright :is(#connect, #install-start) { padding-inline: 8px; font-size: 12px; }
+    & .topright .status #status-text { font-size: 11px; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
+    & .topright .status { padding-inline: 8px; gap: 5px; }
+    & .topright #connect, & .topright #install-start { order: 6; }
     & .topright .btn, & .topright .skinpick, & .topright .lang, & .topright .ghlink { min-height: 34px; height: auto; padding-block: 4px; font-size: 13px; }
     & .topright #skin { flex: 0 1 auto; width: auto; min-width: 0; max-width: 128px; padding-inline: 10px 6px; }
     & .topright .lang { flex: 0 1 auto; max-width: 88px; padding-inline: 4px 0; }
@@ -41,7 +46,7 @@
     & .topright .ghlink { flex: none; width: 32px; min-height: 32px; }
 
     /* pages: less air around the content, smaller titles, the intro paragraph in two lines' worth of type */
-    & .container { padding: 12px 12px 20px; }
+    & .container { padding: 12px var(--m-gap) 20px; }
     & .view > .heading { gap: 6px; margin-bottom: 12px; }
     & .view > .heading h1 { font-size: 26px; line-height: 1.1; margin: 0; }
     & .view > .heading .eyebrow { font-size: 10.5px; margin: 0 0 2px; }
@@ -73,10 +78,10 @@
     & .rig > .fx-palette { order: 2; height: auto; max-height: none; }
     & .fx-palette .fxp-list { max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
     /* the chain: one big pedal per screen, the next one peeking at the edge; the row slides sideways and stops on each pedal */
-    & #view-live .rig .signal { min-height: 0; padding: 14px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 36px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    & #view-live .rig .signal { min-height: 0; padding: 14px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: var(--m-gap); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     & #view-live .rig .signal::-webkit-scrollbar { display: none; }
-    & #view-live .rig .chainstrip { display: flex; flex-wrap: nowrap; gap: 20px; width: max-content; min-width: 100%; padding-inline: 36px; }
-    & #view-live .rig .chainstrip .block, & #view-live .rig .chainstrip .block.tail { flex: none; width: calc(100vw - 96px); max-width: 340px; min-width: 0; height: auto; min-height: min(56vh, 340px); padding: 16px 14px; gap: 14px; font-size: 16px; scroll-snap-align: center; }
+    & #view-live .rig .chainstrip { display: flex; flex-wrap: nowrap; gap: 20px; width: max-content; min-width: 100%; padding-inline: var(--m-gap); }
+    & #view-live .rig .chainstrip .block, & #view-live .rig .chainstrip .block.tail { flex: none; width: calc(100vw - 2 * var(--m-gap) - 40px); max-width: 340px; min-width: 0; height: auto; min-height: min(56vh, 340px); padding: 16px 14px; gap: 14px; font-size: 16px; scroll-snap-align: start; }
     & #view-live .rig .chainstrip .block:not(:last-child)::after { right: -21px; width: 20px; }
     & #view-live .rig .chainstrip .block :is(.icon, .gear-icon) { transform: scale(2); margin: 28px auto; }
     & #view-live .rig .chainstrip .block :is(.block-name, .name, .gear-name, strong) { font-size: 20px; line-height: 1.15; }
@@ -107,24 +112,32 @@
   /* the effect library: the whole screen, the search under the title, the categories in one row that slides, three
      effects a row (the pages hold as many as fit) */
   html .fx-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
-  html .fx-dialog .fx-dialoghead { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; width: auto; min-width: 0; padding: 12px 12px 6px !important; }
+  html .fx-dialog .fx-dialoghead { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; width: auto; min-width: 0; padding: 12px var(--m-gap) 6px !important; }
   html .fx-dialog .fx-dialoghead > div { min-width: 0; }
   html .fx-dialog .fx-dialoghead h2 { font-size: 20px !important; line-height: 1.1; overflow-wrap: anywhere; }
   html .fx-dialog .fx-dialoghead input { grid-column: 1 / -1; grid-row: 2; width: 100% !important; max-width: none; min-width: 0; margin: 0 !important; }
   html .fx-dialog .fx-dialoghead > button { grid-column: 2; grid-row: 1; }
-  html .fx-dialog .fx-filters { display: flex !important; flex-wrap: nowrap !important; width: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 4px 12px 8px !important; }
+  html .fx-dialog .fx-filters { display: flex !important; flex-wrap: nowrap !important; width: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 4px var(--m-gap) 8px !important; }
   html .fx-dialog .fx-filters::-webkit-scrollbar { display: none; }
   html .fx-dialog .fx-filters > * { flex: none; }
   html .fx-dialog .fx-filter .fxf-long { display: none; }
   html .fx-dialog .fx-filter .fxf-short { display: inline; }
   html .fx-dialog .fx-filters { flex-wrap: wrap !important; overflow: visible; gap: 6px !important; }
   html .fx-dialog .fx-filter { padding: 6px 10px !important; font-size: 12px !important; min-height: 0; }
-  html .fx-dialog .fx-results-head { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 12px 4px !important; font-size: 12px; }
+  html .fx-dialog .fx-results-head { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 var(--m-gap) 4px !important; font-size: 12px; }
   html .fx-dialog .fx-results-head > :first-child { flex: none; white-space: nowrap; }
   html .fx-dialog .fx-results-head > :not(:first-child) { flex: 1 1 160px; min-width: 0; }
-  html .fx-dialog .fx-results { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: 130px !important; gap: 6px 8px !important; padding: 4px 12px 0 !important; }
+  html .fx-dialog .fx-results { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: 130px !important; gap: 6px 8px !important; padding: 4px var(--m-gap) 0 !important; }
   html .fx-dialog .fx-info strong { font-size: 12px !important; }
   html .fx-dialog .fx-load { font-size: 11px; }
+  /* the home page's headline (Start by installing Frost): as big as the phone's width allows, a long word breaks with a hyphen */
+  html #onboarding-title, html .welcome-main :is(h1, h2) { font-size: clamp(30px, 12vw, 52px) !important; line-height: .98 !important; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+  html .view :is(h1, h2, h3) { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: break-word; }
+  /* a phone has no pointer: a tapped pill must not stay in its hover colours (black, its words unreadable) */
+  @media (hover: none) {
+    html .topright > :is(#status, .status, .ghlink, .skinpick, .lang, #connect, #install-start, [data-connect-ble], .studiosearch):hover { background: transparent !important; color: inherit !important; }
+    html .topright > :is(#status, .status):hover :is(b, #status-text) { color: inherit !important; }
+  }
   /* the controller page was 13px wider than the phone */
   html #view-controller .ctl > * { min-width: 0; max-width: 100%; }
 
@@ -135,34 +148,41 @@
   html[data-palette="poster"] {
     --pp-foot: calc(var(--m-tabbar) + var(--m-safe-b));
     & .main, &:has(#view-live:not([hidden])) .main, & .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) { height: auto; min-height: 100dvh; padding-bottom: calc(var(--m-tabbar) + var(--m-safe-b)); }
-    /* the top row: the pills in two lines that fit the screen (the logo stays off it: the Editor tab goes home) */
-    & .main > .topbar { position: sticky !important; top: 0; z-index: 40; display: block; margin: 0; padding: 6px 10px !important; padding-top: max(6px, env(safe-area-inset-top, 0px)) !important; background: var(--pp-band, var(--pp-cream)); }
+    /* the top row in two lines: skin, language, Bluetooth and GitHub; then the pedal's pill (Connect, Demo, the pedal's
+       state: it changes length) alone across the second line, so it can grow (the logo stays off it: the Editor tab goes home) */
+    & .main > .topbar { position: sticky !important; top: 0; z-index: 40; display: block; margin: 0; padding: 6px var(--m-gap) !important; padding-top: max(6px, env(safe-area-inset-top, 0px)) !important; background: var(--pp-band, var(--pp-cream)); }
     &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .main > .topbar { background: #0a0a0b; }
     & .studiobrand { display: none !important; }
     & .topright { position: static !important; display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; gap: 6px !important; width: 100%; min-width: 0; margin: 0 !important; overflow: visible; }
     & .topright > * { flex: 0 1 auto; min-width: 0; margin: 0 !important; }
-    & .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo, [data-connect-ble]) { height: auto !important; min-height: 32px !important; font-size: 12px !important; }
-    /* line 1: the tempo and the pedal's status (Connect when there is one); line 2: skin, language, Bluetooth and GitHub */
-    & .topright .edtempo { order: -3; flex: none; }
-    & .topright .status { order: -2; flex: 1 1 40px; padding-inline: 8px !important; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    & .topright :is(#connect, #install-start) { order: -1; padding-inline: 10px !important; }
-    & .topright #skin { flex: 1 1 auto; width: auto; min-width: 0; max-width: 106px; padding-inline: 8px 2px; font-size: 11px !important; text-overflow: ellipsis; }
-    & .topright .lang { flex: 1 1 auto; min-width: 0; max-width: 90px; padding-inline: 2px !important; }
-    & .topright .lang select { font-size: 11px !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; padding-inline: 8px 18px !important; }
-    & .topright [data-connect-ble] { max-width: 84px; padding-inline: 8px !important; font-size: 11px !important; }
+    & .topright > .studiosearch { order: 0 !important; }
+    & .topright > #skin { order: 1 !important; }
+    & .topright > .lang { order: 2 !important; }
+    & .topright > [data-connect-ble] { order: 3 !important; }
+    & .topright > .ghlink { order: 7 !important; }
+    & .topright > .status { order: 5 !important; }
+    & .topright > :is(#connect, #install-start) { order: 6 !important; }
+    /* the home page (no pedal yet): the same side margin as the bars */
+    & #view-live:not([hidden]):has(> #live-panel[hidden]) { padding-inline: var(--m-gap) !important; }
+    &[data-gear] .main > .container > .view:not(#view-live):not([hidden]) { padding-inline: var(--m-gap) !important; }
+    & .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo, [data-connect-ble]) { height: auto !important; min-height: 32px !important; font-size: 11px !important; }
+    & .topright .status { order: 5; flex: 1 1 200px; justify-content: flex-start; padding: 4px 12px !important; white-space: normal; text-overflow: clip; }
+    & .topright :is(#connect, #install-start) { order: 6; }
+    & .topright #skin { flex: 1 1 auto; width: auto; min-width: 0; max-width: 132px; padding: 0 22px 0 10px !important; font-size: 11px !important; text-overflow: ellipsis; background-position: right 8px center; }
+    & .topright .lang { flex: 1 1 auto; min-width: 0; max-width: 104px; padding: 0 !important; }
+    & .topright .lang select { font-size: 11px !important; width: 100% !important; min-width: 0 !important; max-width: 100% !important; padding: 0 22px 0 10px !important; text-overflow: ellipsis; }
+    & .topright [data-connect-ble] { max-width: 96px; padding-inline: 10px !important; font-size: 11px !important; }
     & .topright .ghlink { flex: none; width: 32px !important; height: 32px !important; }
-    & .topright .edtempo > * { padding-inline: 6px !important; }
-    & .topright .edtempo .edsend span { display: block; max-width: 52px; font-size: 9.5px; line-height: 1.05; white-space: normal; }
     & .topright .studiosearch { width: auto !important; }
     & .topright .studiosearch kbd { display: none; }
     /* the board: as wide as the phone, its pedals in a row that slides sideways */
-    & .rig .rigbar { padding: 6px 14px 0 !important; }
-    & #view-live .rig .signal { padding: 16px 0 64px !important; height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding-inline: 16px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    & .rig .rigbar { padding: 6px var(--m-gap) 0 !important; }
+    & #view-live .rig .signal { padding: 16px 0 64px !important; height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding-inline: var(--m-gap); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     & #view-live .rig .signal::-webkit-scrollbar { display: none; }
-    & #view-live .rig .chainstrip { flex-wrap: nowrap; width: max-content; padding-inline: 16px; }
-    & #view-live .rig .chainstrip .block { flex: none; scroll-snap-align: center; }
+    & #view-live .rig .chainstrip { flex-wrap: nowrap; width: max-content; padding-inline: var(--m-gap); }
+    & #view-live .rig .chainstrip .block { flex: none; scroll-snap-align: start; }
     /* the headline sheet under the board: the preset's name, then the tools, save and tempo, each row as wide as it needs */
-    & #view-live:not([hidden]) .editor-heading { position: static !important; display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 !important; padding: 12px 14px 14px !important; }
+    & #view-live:not([hidden]) .editor-heading { position: static !important; display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 !important; padding: 12px var(--m-gap) 14px !important; }
     & #view-live:not([hidden]) { display: flex; flex-direction: column; }
     & #view-live:not([hidden]) .editor-heading .studiotitle { flex: 1 0 100%; min-width: 0; max-width: 100%; font-size: clamp(26px, 8.4vw, 36px) !important; line-height: 1 !important; padding-bottom: 6px; gap: 10px; overflow: visible; }
     & #view-live:not([hidden]) .editor-heading .studiotitle .stname { min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
@@ -170,10 +190,12 @@
     & #view-live:not([hidden]) .editor-heading .edtempo > * { padding-inline: 8px; white-space: nowrap; }
     & #view-live:not([hidden]) .editor-heading > :not(.studiotitle) { grid-column: auto !important; grid-row: auto !important; margin: 0 !important; align-self: center !important; justify-self: auto !important; }
     & #view-live:not([hidden]) .editor-heading .postersearch { display: none; }
+    /* the home page (no pedal yet): the Editor's sheet has no preset to name, only a cream box saying FROST GP-5; it goes */
+    & #view-live:not([hidden]):has(> #live-panel[hidden]) > .editor-heading { display: none !important; }
     /* the other pages: the Editor's sheet (the preset's name, the tools and Save) stays docked as one slim row over the tab
        bar, which slides sideways; the page keeps that row clear */
     & #view-live[hidden] { bottom: calc(var(--m-tabbar) + var(--m-safe-b)) !important; box-shadow: 0 -1px 0 var(--pp-line); }
-    & #view-live[hidden] > .editor-heading { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center; gap: 8px; height: 52px; margin: 0 !important; padding: 0 12px !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    & #view-live[hidden] > .editor-heading { display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center; gap: 8px; height: 52px; margin: 0 !important; padding: 0 var(--m-gap) !important; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
     & #view-live[hidden] > .editor-heading::-webkit-scrollbar { display: none; }
     & #view-live[hidden] > .editor-heading > * { flex: none; grid-column: auto !important; grid-row: auto !important; margin: 0 !important; align-self: center !important; }
     & #view-live[hidden] > .editor-heading :is(#edit-tools, #savebox) { flex: none; flex-wrap: nowrap; margin: 0 !important; }
@@ -188,13 +210,6 @@
     & .main > .container > .view:not(#view-live) :is(h2, .libdname) { font-size: clamp(20px, 6.6vw, 26px) !important; line-height: 1.05 !important; overflow-wrap: anywhere; }
     & .main > .container > .view:not(#view-live) .paneltitle { font-size: clamp(17px, 5.4vw, 21px) !important; line-height: 1.1 !important; }
     & #view-models .model-tabs .btn { font-size: 15px !important; line-height: 1.1 !important; white-space: normal; }
-    /* the top row without the tempo pill (other pages): the status gets line 1 with Bluetooth */
-    & .topright .status { flex: 1 1 170px; }
-    &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright:has(> .edtempo) .status { flex: 1 1 80px; }
-    /* beside the tempo the status is narrow: its words wrap in two short lines instead of being cut */
-    &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright:has(> .edtempo) .status { display: flex; align-items: center; gap: 5px; white-space: normal !important; text-overflow: clip !important; line-height: 1.05; font-size: 9.5px !important; padding-block: 2px !important; }
-    &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright:has(> .edtempo) .status .statusdev { display: none; }
-    &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright:has(> .edtempo) .status #status-text { font-size: 10px !important; line-height: 1.05 !important; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; min-width: 0; }
     /* NAMs & IRs: its two tabs side by side in one row (they set the page's two columns on a computer) */
     &[data-gear] #view-models:not([hidden]) .model-tabs { display: flex !important; gap: 8px; grid-column: 1 !important; }
     &[data-gear] #view-models:not([hidden]) .model-tabs > * { flex: 1 1 0; min-width: 0; grid-column: auto !important; }
@@ -212,7 +227,7 @@
     & #view-controller:not([hidden]) :is(.ctlglow, .ctlglowrow, .ctlglownote) { max-width: 100%; min-width: 0; flex-wrap: wrap; }
     /* the line-up becomes the tab bar: the pages in two rows (five and four) */
     & .posterfoot { position: fixed; inset: auto 0 0 0; z-index: 60; padding: 0 0 var(--m-safe-b); background: var(--pp-cream); box-shadow: 0 -1px 0 var(--pp-line); }
-    & .posternav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) !important; grid-template-rows: repeat(2, 46px) !important; grid-auto-flow: row; gap: 0; height: auto !important; margin: 0; padding: 2px; border: 0; overflow: visible; font: 700 9.5px/1.1 var(--pp-head); letter-spacing: -.01em; }
+    & .posternav { display: grid; grid-template-columns: repeat(5, minmax(min-content, 1fr)) !important; column-gap: 2px; grid-template-rows: repeat(2, 46px) !important; grid-auto-flow: row; gap: 0; height: auto !important; margin: 0; padding: 2px var(--m-gap); border: 0; overflow: visible; font: 700 9.5px/1.1 var(--pp-head); letter-spacing: -.01em; }
     & .posternav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: auto; min-width: 0; padding: 4px 1px; white-space: normal; text-align: center; overflow-wrap: normal; border-radius: 8px; background: none; }
     & .posternav a.active { background: var(--pp-ink); color: var(--pp-cream); }
     & .posternav a .pnicon { margin: 0; }
