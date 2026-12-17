@@ -31,6 +31,7 @@ void frost_formant_reset(FrostFormant *s)
     unsigned k;
     for(k=0;k<3u;++k){s->low[k]=0.0f;s->band[k]=0.0f;s->f[k]=0.0f;s->g[k]=0.0f;}
     s->ramp=0.0f;s->blend=0.0f;s->env=0.0f;s->tick=0u;s->armed=0;
+    s->k_res=s->k_shift=s->k_glide=s->k_e=s->k_scale=s->k_rstep=0.0f;s->k_valid=0u;
 }
 /* One block. Everything that depends only on the knobs is computed once a call; the formant
  * coefficients every 16 samples by the state's count. The per-sample entry is a one-sample
@@ -41,13 +42,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(formant) void frost_formant_block(void *state
     if(p[4]<=0.5f)s->armed=1;
     const int hold=p[4]>0.5f && s->armed;
     int mode=(int)(p[7]+0.5f);if(mode<0)mode=0;else if(mode>2)mode=2;
+    /* the same values as before, recomputed only when their knob changed (k_* in formant.h) */
+    if(!s->k_valid || p[3]!=s->k_res || p[6]!=s->k_shift || p[2]!=s->k_glide){   /* one check: any of the three moved */
+        s->k_res=p[3];s->k_shift=p[6];s->k_glide=p[2];s->k_valid=1u;
+        s->k_e=frost_exp2(frost_clampf(p[3],0.0f,100.0f)*-0.0125f);
+        s->k_scale=frost_exp2(frost_clampf(p[6],-12.0f,12.0f)*(1.0f/12.0f))*(0.5f/(2.0f*FROST_FS));
+        s->k_rstep=1.0f/(frost_clampf(p[2],10.0f,2000.0f)*0.001f*FROST_FS);}
     const float vowel=frost_clampf(p[0],0.0f,100.0f)*0.04f,                 /* 0..4 */
         span=frost_clampf(p[1],0.0f,100.0f)*0.04f-vowel,
-        e=frost_exp2(frost_clampf(p[3],0.0f,100.0f)*-0.0125f),               /* 1 .. 0.42 */
+        e=s->k_e,                                                            /* 1 .. 0.42 */
         q=0.33f*e*e,                                                         /* damping 0.33 .. 0.058 (Q 3 .. 17) */
         mk=FM_MAKEUP*0.574456f*e,                                            /* q x 1/sqrt(q) x makeup */
-        scale=frost_exp2(frost_clampf(p[6],-12.0f,12.0f)*(1.0f/12.0f))*(0.5f/(2.0f*FROST_FS)),   /* Hz -> sin01 phase at 88.2 kHz */
-        rstep=1.0f/(frost_clampf(p[2],10.0f,2000.0f)*0.001f*FROST_FS),
+        scale=s->k_scale,                                                    /* Hz -> sin01 phase at 88.2 kHz */
+        rstep=s->k_rstep,
         rel=2.0f*rstep,
         xstep=1.0f/(FM_XFADE*FROST_FS),
         mix=frost_clampf(p[8],0.0f,100.0f)*0.01f,

@@ -13,6 +13,24 @@ class FormantTests(Momentary,unittest.TestCase):
           {VOWEL:0.,TARGET:100.,GLIDE:10.,RES:100.,SHIFT:12.,MODE:ENGAGE},
           {VOWEL:50.,TARGET:0.,GLIDE:2000.,RES:0.,SHIFT:-12.,MODE:MORPH,MIX:50.},
           {VOWEL:0.,TARGET:100.,GLIDE:10.,RES:100.,MODE:TOUCH,LEVEL:100.}]
+    def test_moving_knobs_keep_block_equal_to_sample(self):
+        """2026-12-17: RES, SHIFT and GLIDE's derived values are kept in the state, keyed by the knob, so the
+        sample entry (64 one-sample calls a block while a knob moves) stops recomputing them. With those knobs
+        and VOWEL changing every 64 samples, the block entry and the sample entry stay identical."""
+        x=self.signal(64*300);n=64
+        def render(sample):
+            self.setup_effect({MODE:TOUCH,TARGET:100.});out=[]
+            for k in range(300):
+                for i,v in {VOWEL:float(k%101),RES:float((k*13)%101),SHIFT:float(k%25-12),GLIDE:10.+(k*37)%1990,HOLD:float((k//60)%2)}.items():
+                    self.assertEqual(self.c.ne_set(i,v),1)
+                a=(ct.c_float*n)(*x[n*k:n*k+n]);l=(ct.c_float*n)();r=(ct.c_float*n)()
+                if sample:self.c.ne_render_stereo(a,l,r,n)
+                else:type(self).chunked(a,l,r,n,64)
+                out+=list(l)
+            return out
+        want=render(True)
+        self.assertTrue(all(math.isfinite(v) for v in want))
+        self.assertEqual(render(False),want)
     def test_registry(self):
         self.check_registry(b'FORMANT',['VOWEL','TARGET','GLIDE','RES','HOLD','FOOT','SHIFT','MODE','MIX','LEVEL'],'MODULATION',workspace=False)
         self.assertEqual(self.c.lib_parameter_count(self.TYPE),10)

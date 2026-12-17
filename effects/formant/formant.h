@@ -35,6 +35,13 @@ typedef struct {
     float env;              /* picking envelope (TOUCH) */
     unsigned tick;          /* samples, for the refresh and the 64-sample flush */
     int armed;              /* HOLD has been seen off since the reset */
+    /* 2026-12-17: the knob-derived values of the last call, keyed by the knobs. While a knob moves
+     * the engine calls the sample entry, a one-sample block, 64 times a block with the same
+     * parameters (engine/effect.c frost_instance_edit); recomputing two exp2 and a divide on each
+     * call took FORMANT from ~20k to ~80k cycles a block for ~1.5 s after every edit (pedal). */
+    float k_res,k_shift,k_glide;   /* p[3], p[6], p[2] the values below were made from */
+    float k_e,k_scale,k_rstep;
+    unsigned k_valid;              /* bit 0 RES, 1 SHIFT, 2 GLIDE: 0 after a reset */
 } FrostFormant;
 void frost_formant_reset(FrostFormant *s);
 float frost_formant_sample(FrostFormant *s,float x,const float *p);

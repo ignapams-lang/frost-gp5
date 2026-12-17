@@ -56,7 +56,10 @@ class OverlayAdmissionTest(unittest.TestCase):
         expected_sizes = [0] * len(sizes)
         for index, (kind, *_row) in enumerate(rows):
             expected_sizes[kind] = index + 1
-        expected_sizes[45:52] = [expected_sizes[45]] * 7   # the amp heads share one module
+        lead = expected_sizes[49]   # since 2026-12-17 the lead amps have their own module (ampleads, row of JCM800)
+        expected_sizes[45:52] = [expected_sizes[45]] * 7   # the amp heads share one module (until 2026-12-17)
+        if lead:
+            expected_sizes[49:52] = [lead] * 3
         # BASSAMP, SUBOCT, BASSWAH shared BASS's and EXCITER DEESS's until 2026-12-17; since then each has its own row
         for owner, members in ((BASS, range(85, 88)), (VOICE, (90,))):
             for kind in members:
@@ -72,7 +75,7 @@ class OverlayAdmissionTest(unittest.TestCase):
         def canonical(kind):   # the module a type plays from (BASSAMP..BASSWAH and EXCITER have their own since 2026-12-17)
             if kind in own:
                 return kind
-            return 45 if 45 <= kind <= 51 else BASS if 85 <= kind <= 87 else VOICE if kind == 90 else kind
+            return (49 if 49 in own and kind >= 49 else 45) if 45 <= kind <= 51 else BASS if 85 <= kind <= 87 else VOICE if kind == 90 else kind
 
         def need(route):
             used = set(map(canonical, route))
@@ -116,6 +119,11 @@ class OverlayAdmissionTest(unittest.TestCase):
         uc.hook_add(target.unicorn.UC_HOOK_MEM_READ, read_hook)
         scratch = 0x20009000
         bass_refused = []
+        amps_refused, grown_refused, gained = [], [], []
+        base_size = {k: (e - s + 7) & ~7 for k, s, e, _ in Layout(baseline).rows} if baseline else {}
+
+        def base_need(route):   # the bytes the baseline copies for a route (its amp heads share DELUXE's module)
+            return sum(base_size.get(k, 0) for k in {45 if 45 <= k <= 51 and 49 not in base_size else k for k in route})
         same_modules = baseline and ([(k, e - s) for k, s, e, _ in Layout(baseline).rows] == [(k, e - s) for k, s, e, _ in rows])
         for route in routes:
             uc.mem_write(scratch, struct.pack("<9I", *route))
@@ -128,10 +136,20 @@ class OverlayAdmissionTest(unittest.TestCase):
                 self.assertTrue(old["returned"], old)
                 if same_modules:
                     self.assertEqual(result["r0"], old["r0"], route)
+                elif result["r0"] < old["r0"] and sum(need(route)) > base_need(route):
+                    # a route that now needs more bytes: modules that grew (VERBITY2 +88, FORMANT +160 on 2026-12-17) or,
+                    # since 2026-12-17, a clean and a lead amp (two modules, 1,600 + 3,472 bytes, were one of 4,440)
+                    mixed = {k for k in route if 45 <= k <= 48} and {k for k in route if 49 <= k <= 51}
+                    (amps_refused if mixed else grown_refused).append(route)
                 elif BASS in route and result["r0"] < old["r0"]:   # a baseline from 2026-12-14..16, where BASS's module held the bass family (648 -> ~4.2 KB)
                     bass_refused.append(route)
                 else:
                     self.assertGreaterEqual(result["r0"], old["r0"], route)   # two pools never refuse what one took
+                if result["r0"] > old["r0"]:
+                    gained.append(route)
+        if baseline:
+            print("\nroutes the baseline refused and this build takes: %d of %d; refused now, needing more bytes: %d with a clean"
+                  " and a lead amp, %d others" % (len(gained), len(routes), len(amps_refused), len(grown_refused)))
         if bass_refused:
             print("\nroutes with BASS the baseline took and the bass family refuses: %d of %d" % (len(bass_refused), len(routes)))
         # Every type and mode boundary, then random nine-slot mode mixtures.
