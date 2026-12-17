@@ -26,7 +26,8 @@
     & .topbar .studiobrand { display: none; }
     & .topright { display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; gap: 6px; width: 100%; min-width: 0; overflow: visible; }
     & .topright > * { flex: 0 1 auto; min-width: 0; margin: 0 !important; }
-    & .topright .status { order: -2; flex: 1 1 70px; min-height: 34px; height: auto; max-width: none; padding-inline: 8px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    & .topright .status { order: -2; flex: 1 1 90px; min-height: 34px; height: auto; max-width: none; padding: 2px 8px; font-size: 12px; line-height: 1.1; white-space: normal; overflow: visible; text-overflow: clip; }
+    & .topright .status :is(span, b) { white-space: normal; overflow: visible; text-overflow: clip; min-width: 0; }
     & .topright :is(#connect, #install-start) { padding-inline: 10px; }
     & .topright #connect, & .topright #install-start { order: -1; }
     & .topright .btn, & .topright .skinpick, & .topright .lang, & .topright .ghlink { min-height: 34px; height: auto; padding-block: 4px; font-size: 13px; }
@@ -52,6 +53,7 @@
     /* preset, tools, save and tempo: rows of 34px, 8px apart; the tools are icons (Compare keeps its name for screen readers) */
     & #view-live .headingbuttons { gap: 8px; }
     & #view-live .editor-heading .presetnavname { height: 46px; }
+    & #view-live .editor-heading #preset-nav-name { font-size: 14px; line-height: 1.1; white-space: normal; overflow: hidden; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     & #view-live .presetmeta:not(:has(> :not([hidden], .sr-only))) { display: none; }
     & #view-live #edit-tools { gap: 4px; }
     & #view-live #edit-tools .btn { height: 34px; min-height: 34px; min-width: 34px; padding-inline: 8px; }
@@ -60,9 +62,9 @@
     & #view-live #savebox .btn { height: 34px; min-height: 34px; font-size: 13px; }
     & #view-live .edtempo { height: 34px; font-size: 13px; }
     /* the chain's title and its live line share one row */
-    & #view-live .rigbar { flex-wrap: nowrap; align-items: baseline; gap: 10px; padding: 8px 12px; }
+    & #view-live .rigbar { flex-wrap: nowrap; align-items: center; gap: 10px; padding: 8px 12px; }
     & #view-live .rigbar .boardtitle { flex: none; font-size: 14px; }
-    & #view-live .rigbar #live-state { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; background: none; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    & #view-live .rigbar #live-state { flex: 1 1 auto; min-width: 0; margin: 0; padding: 0; border: 0; background: none; font-size: 11.5px; line-height: 1.25; white-space: normal; overflow: visible; text-overflow: clip; }
     & .rig { display: flex; flex-direction: column; gap: 12px; }
     & .rig > .rigstage { order: 0; }
     & .rig > .inspector { order: 1; }
@@ -89,6 +91,17 @@
   /* the drum patterns: one card per time signature; Setlists and About: their two columns become two cards */
   html :is(#view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) { align-items: flex-start; }
   html :is(#view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) > * { flex: 0 0 88%; min-width: 0; margin: 0; scroll-snap-align: start; }
+  /* the drum patterns: the name gets the row's room (it wraps instead of being cut), its tempo goes under it */
+  html .mtlibrow { grid-template-columns: 20px 22px minmax(0, 1fr) auto; grid-template-areas: "chk num name add" "chk num meta add"; gap: 0 8px; padding-block: 6px; }
+  html .mtlibrow > .mtlibcheck { grid-area: chk; }
+  html .mtlibrow > .mtlibnum { grid-area: num; }
+  html .mtlibrow > .mtloopname { grid-area: name; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
+  html .mtlibrow > .mtloopmeta { grid-area: meta; font-size: 11.5px; }
+  html .mtlibrow > .mtlibadd { grid-area: add; }
+  /* the effects of a preset's chain (Presets page): a long name wraps instead of being cut */
+  html #view-presets .fx { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; line-height: 1.15; }
+  /* the looper's drum grid: a long sound name (Hi-hat abierto) wraps in its column */
+  html .lpgrid .lpgname { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; font-size: 11px; line-height: 1.05; }
   /* the controller page was 13px wider than the phone */
   html #view-controller .ctl > * { min-width: 0; max-width: 100%; }
 
@@ -116,7 +129,7 @@
     & .topright [data-connect-ble] { max-width: 84px; padding-inline: 8px !important; font-size: 11px !important; }
     & .topright .ghlink { flex: none; width: 32px !important; height: 32px !important; }
     & .topright .edtempo > * { padding-inline: 6px !important; }
-    & .topright .edtempo .edsend span { font-size: 10.5px; }
+    & .topright .edtempo .edsend span { display: block; max-width: 52px; font-size: 9.5px; line-height: 1.05; white-space: normal; }
     & .topright .studiosearch { width: auto !important; }
     & .topright .studiosearch kbd { display: none; }
     /* the board: as wide as the phone, its pedals in a row that slides sideways */
@@ -128,8 +141,8 @@
     /* the headline sheet under the board: the preset's name, then the tools, save and tempo, each row as wide as it needs */
     & #view-live:not([hidden]) .editor-heading { position: static !important; display: flex !important; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 !important; padding: 12px 14px 14px !important; }
     & #view-live:not([hidden]) { display: flex; flex-direction: column; }
-    & #view-live:not([hidden]) .editor-heading .studiotitle { flex: 1 0 100%; min-width: 0; max-width: 100%; font-size: clamp(32px, 11vw, 44px) !important; padding-bottom: 6px; gap: 10px; overflow: hidden; }
-    & #view-live:not([hidden]) .editor-heading .studiotitle .stname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    & #view-live:not([hidden]) .editor-heading .studiotitle { flex: 1 0 100%; min-width: 0; max-width: 100%; font-size: clamp(26px, 8.4vw, 36px) !important; line-height: 1 !important; padding-bottom: 6px; gap: 10px; overflow: visible; }
+    & #view-live:not([hidden]) .editor-heading .studiotitle .stname { min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
     & #view-live:not([hidden]) .editor-heading .edtempo { max-width: 100%; height: 32px !important; font-size: 11px !important; }
     & #view-live:not([hidden]) .editor-heading .edtempo > * { padding-inline: 8px; white-space: nowrap; }
     & #view-live:not([hidden]) .editor-heading > :not(.studiotitle) { grid-column: auto !important; grid-row: auto !important; margin: 0 !important; align-self: center !important; justify-self: auto !important; }
@@ -141,12 +154,24 @@
     & #view-live[hidden] > .editor-heading::-webkit-scrollbar { display: none; }
     & #view-live[hidden] > .editor-heading > * { flex: none; grid-column: auto !important; grid-row: auto !important; margin: 0 !important; align-self: center !important; }
     & #view-live[hidden] > .editor-heading :is(#edit-tools, #savebox) { flex: none; flex-wrap: nowrap; margin: 0 !important; }
-    & #view-live[hidden] > .editor-heading .studiotitle { max-width: 60vw; font-size: 22px !important; padding: 0 !important; overflow: hidden; }
+    & #view-live[hidden] > .editor-heading .studiotitle { flex: none !important; width: auto !important; max-width: none; font-size: 16px !important; line-height: 1.05 !important; white-space: normal !important; padding: 0 !important; overflow: visible; }
+    & #view-live[hidden] > .editor-heading .studiotitle :is(.stname, *) { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; }
     & #view-live[hidden] > .editor-heading :is(.posterstep, .postersearch, .presetstate, .comparebanner) { display: none !important; }
     &:is(:has(#view-live[hidden]), :has(#view-live:not([hidden]) > #live-panel[hidden])) .main { padding-bottom: calc(var(--m-tabbar) + var(--m-safe-b) + 64px) !important; }
     /* the pages the poster sets in two columns side by side: one column on a phone */
     &[data-gear] .main > .container > :is(#view-models, #view-presets, #view-setlists, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) { grid-template-columns: minmax(0, 1fr) !important; column-gap: 0 !important; }
     &[data-gear] .main > .container > :is(#view-models, #view-presets, #view-setlists, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) > * { grid-column: 1 !important; }
+    /* the page headlines stay bold and big, but sized to a phone: no word runs past the screen */
+    & .main > .container > .view:not(#view-live) :is(h2, .libdname) { font-size: clamp(20px, 6.6vw, 26px) !important; line-height: 1.05 !important; overflow-wrap: anywhere; }
+    & .main > .container > .view:not(#view-live) .paneltitle { font-size: clamp(17px, 5.4vw, 21px) !important; line-height: 1.1 !important; }
+    & #view-models .model-tabs .btn { font-size: 15px !important; line-height: 1.1 !important; white-space: normal; }
+    /* the top row without the tempo pill (other pages): the status gets line 1 with Bluetooth */
+    & .topright .status { flex: 1 1 170px; }
+    &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright:has(> .edtempo) .status { flex: 1 1 40px; }
+    /* beside the tempo the status is narrow: its words wrap in two short lines instead of being cut */
+    &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright:has(> .edtempo) .status { display: flex; align-items: center; gap: 5px; white-space: normal !important; text-overflow: clip !important; line-height: 1.05; font-size: 9.5px !important; padding-block: 2px !important; }
+    &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright:has(> .edtempo) .status .statusdev { display: none; }
+    &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright:has(> .edtempo) .status #status-text { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; min-width: 0; }
     /* NAMs & IRs: its two tabs side by side in one row (they set the page's two columns on a computer) */
     &[data-gear] #view-models:not([hidden]) .model-tabs { display: flex !important; gap: 8px; grid-column: 1 !important; }
     &[data-gear] #view-models:not([hidden]) .model-tabs > * { flex: 1 1 0; min-width: 0; grid-column: auto !important; }
