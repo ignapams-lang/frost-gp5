@@ -414,7 +414,7 @@ export class LiveView extends EventTarget {
     if (!row || !blocks.length || !row.getBoundingClientRect) return;
     if (workbench()) {
       for (const b of blocks) { b.style.removeProperty('width'); b.style.removeProperty('height'); b.style.removeProperty('--bw'); }
-      row.style.removeProperty('--gap'); strip.style.removeProperty('--gap');
+      row.style.removeProperty('--gap'); strip.style.removeProperty('--gap'); strip.style.removeProperty('padding-left'); strip.style.removeProperty('padding-right');
       row.querySelector?.(':scope > svg.cables')?.remove();
       return;
     }
@@ -440,6 +440,13 @@ export class LiveView extends EventTarget {
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
     for (const b of blocks) { const [a, h] = shape(b); const w = Math.floor(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
     row.querySelector?.(':scope > svg.cables')?.remove();   // no patch cables between the blocks
+    // a phone: the row locks with a pedal in the middle of the screen (mobile.css), so its ends leave room to centre the first
+    // and the last pedal too
+    if (isPoster() && phone()) {
+      const vw = window.innerWidth, wOf = b => parseFloat(b.style.width) || 0;
+      strip.style.paddingLeft = `${Math.max(0, Math.round((vw - wOf(blocks[0])) / 2))}px`;
+      strip.style.paddingRight = `${Math.max(0, Math.round((vw - wOf(blocks[n - 1])) / 2))}px`;
+    } else { strip.style.removeProperty('padding-left'); strip.style.removeProperty('padding-right'); }
     // Skin · Poster: the board photo (gear/poster-board.webp) scales with the pedals, so a pedal always covers the same share
     // of it: a pedal is two rail pitches tall (the red frame on the user's reference), here 48.2 % of the photo's height
     // (rails 168 px apart in its 732), centred on the gap between two rails at 58.2 % of its height (color-poster.css).

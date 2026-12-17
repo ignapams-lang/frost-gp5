@@ -82,10 +82,10 @@
     & .rig > .fx-palette { order: 2; height: auto; max-height: none; }
     & .fx-palette .fxp-list { max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
     /* the chain: one big pedal per screen, the next one peeking at the edge; the row slides sideways and stops on each pedal */
-    & #view-live .rig .signal { min-height: 0; padding: 14px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: var(--m-gap); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    & #view-live .rig .signal { min-height: 0; padding: 14px 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     & #view-live .rig .signal::-webkit-scrollbar { display: none; }
-    & #view-live .rig .chainstrip { display: flex; flex-wrap: nowrap; gap: 20px; width: max-content; min-width: 100%; padding-inline: var(--m-gap); }
-    & #view-live .rig .chainstrip .block, & #view-live .rig .chainstrip .block.tail { flex: none; width: calc(100vw - 2 * var(--m-gap) - 40px); max-width: 340px; min-width: 0; height: auto; min-height: min(56vh, 340px); padding: 16px 14px; gap: 14px; font-size: 16px; scroll-snap-align: start; }
+    & #view-live .rig .chainstrip { display: flex; flex: none; flex-wrap: nowrap; gap: 20px; width: max-content; min-width: 100%; padding-inline: calc(var(--m-gap) + 20px); }
+    & #view-live .rig .chainstrip .block, & #view-live .rig .chainstrip .block.tail { flex: none; width: calc(100vw - 2 * var(--m-gap) - 40px); max-width: 340px; min-width: 0; height: auto; min-height: min(56vh, 340px); padding: 16px 14px; gap: 14px; font-size: 16px; scroll-snap-align: center; }
     & #view-live .rig .chainstrip .block:not(:last-child)::after { right: -21px; width: 20px; }
     & #view-live .rig .chainstrip .block :is(.icon, .gear-icon) { transform: scale(2); margin: 28px auto; }
     & #view-live .rig .chainstrip .block :is(.block-name, .name, .gear-name, strong) { font-size: 20px; line-height: 1.15; }
@@ -139,7 +139,9 @@
   html .fx-dialog .fx-filter { padding: 6px 10px !important; font-size: 12px !important; min-height: 0; }
   html .fx-dialog .fx-results-head { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 var(--m-gap) 4px !important; font-size: 12px; }
   html .fx-dialog .fx-results-head > :first-child { flex: none; white-space: nowrap; }
-  html .fx-dialog .fx-results-head > :not(:first-child) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* the editor's and the library's help lines (14 effects, Click an effect to load it, Drag a knob…, Live: changes
+     apply at once) go on a phone; screen readers still get them */
+  html :is(.fx-dialog .fx-results-head, #view-live .workbench-help, #view-live #fxp-hint, #view-live #live-state, #view-live .micro) { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; margin: 0 !important; padding: 0 !important; }
   html .fx-dialog .fx-results { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: 114px !important; gap: 6px 8px !important; padding: 4px var(--m-gap) 0 !important; }
   html .fx-dialog .fx-info strong { font-size: 12px !important; }
   /* the card's cost or warning (Shares with Space…) wraps inside the card instead of running past it */
@@ -215,10 +217,10 @@
     & .topright .studiosearch kbd { display: none; }
     /* the board: as wide as the phone, its pedals in a row that slides sideways */
     & .rig .rigbar { padding: 6px var(--m-gap) 0 !important; }
-    & #view-live .rig .signal { padding: 16px 0 64px !important; height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; scroll-padding-inline: var(--m-gap); scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    & #view-live .rig .signal { padding: 16px 0 64px !important; height: auto; min-height: 0; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding-inline: 0; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
     & #view-live .rig .signal::-webkit-scrollbar { display: none; }
     & #view-live .rig .chainstrip { flex-wrap: nowrap; width: max-content; padding-inline: var(--m-gap); }
-    & #view-live .rig .chainstrip .block { flex: none; scroll-snap-align: start; }
+    & #view-live .rig .chainstrip .block { flex: none; scroll-snap-align: center; }
     /* the headline sheet under the board: the preset's name, then the tools, save and tempo, each row as wide as it needs */
     & #view-live:not([hidden]) .editor-heading { position: static !important; display: flex !important; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px; margin: 0 !important; padding: 12px var(--m-gap) 14px !important; }
     & #view-live:not([hidden]) { display: flex; flex-direction: column; }
