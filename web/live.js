@@ -389,7 +389,7 @@ export class LiveView extends EventTarget {
   /** The one global tempo (web/tempo.js), compact, in the heading beside the preset tools: the BPM, TAP, and
    *  'Send to pedal'. The same BPM drives the Metronome and the Looper; a change here updates them live. */
   buildTempoControl(bar) {
-    const host = isPoster() && !phone() ? document.querySelector('.topright') : bar;   // poster: the tempo pill up top with the status/skin pills; other skins: in the heading beside the preset tools
+    const host = isPoster() ? document.querySelector('.topright') : bar;   // poster: the tempo pill up top with the status/skin pills; other skins: in the heading beside the preset tools
     if (!host || host.querySelector('.edtempo')) return;
     const store = this.ui?.tempoStore || globalTempo;
     this.tempoStore = store;

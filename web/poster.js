@@ -41,6 +41,29 @@ export function startPoster() {
   let timer = 0;
   for (const n of document.querySelectorAll('.sidebar .nav')) new MutationObserver(() => { clearTimeout(timer); timer = setTimeout(draw, 30); }).observe(n, { childList: true, subtree: true, characterData: true });
   draw();
+  // On a phone the preset's name is the page's title: on one line as wide as the screen (between 34 and 84 px); a name
+  // too long for that at 34 px wraps instead. Elsewhere the stylesheet sizes it (the inline size goes).
+  const fitName = () => {
+    const name = document.getElementById('studio-title-name'), box = name?.closest('.editor-heading');
+    if (!name || !box) return;
+    name.style.fontSize = ''; name.style.whiteSpace = '';
+    if (document.documentElement.dataset.palette !== 'poster' || !matchMedia('(max-width: 760px)').matches || !name.textContent.trim() || name.closest('#view-live')?.hidden) return;   // docked on another page: the stylesheet's slim size
+    const pad = parseFloat(getComputedStyle(box).paddingLeft) + parseFloat(getComputedStyle(box).paddingRight);
+    const room = box.clientWidth - pad - 18;   // the ® after the name
+    name.style.whiteSpace = 'nowrap'; name.style.fontSize = '100px';
+    const size = Math.floor(100 * room / Math.max(1, name.scrollWidth));
+    if (size >= 34) name.style.fontSize = `${Math.min(84, size)}px`;
+    else { name.style.fontSize = '34px'; name.style.whiteSpace = 'normal'; }
+  };
+  const nameEl = document.getElementById('studio-title-name');
+  if (nameEl) {
+    new MutationObserver(() => setTimeout(fitName)).observe(nameEl, { childList: true, characterData: true, subtree: true });
+    new MutationObserver(() => setTimeout(fitName)).observe(document.documentElement, { attributes: true, attributeFilter: ['data-palette'] });
+    addEventListener('resize', () => setTimeout(fitName, 50));
+    addEventListener('hashchange', () => setTimeout(fitName, 50));
+    if (document.fonts?.ready) document.fonts.ready.then(fitName);
+    fitName();
+  }
   // Controller: the photo of the Chocolate Plus on its board fills the left of the page, so its words go to the right
   // column: the state and "Send presses" above the footswitch panel, the last press, the note, the GP-5 light and the
   // help under it. Other skins get them back where controller_view.js put them (the nodes move; their handlers stay).
@@ -152,6 +175,7 @@ export function startPoster() {
   if (name && !name.dataset.fit) {
     name.dataset.fit = '1';
     const fit = () => {
+      if (matchMedia('(max-width: 760px)').matches) return;   // a phone: startPoster's fitName sizes it to the screen's width
       name.style.fontSize = '';
       if (document.documentElement.dataset.palette !== 'poster') return;   // the other skins keep their own title
       const room = name.clientWidth, need = name.scrollWidth;
