@@ -120,4 +120,5 @@ export const ICONS = {
   FLUTTER: `<circle cx="14" cy="20" r="8" fill="none"/><circle cx="34" cy="20" r="8" fill="none"/><path d="M6 36 Q11 32 16 36 T26 36 T34 34 T42 37" fill="none"/>`,
   FORMANT: `<path d="M8 24 Q24 6 40 24 Q24 42 8 24 Z" fill="none"/><path d="M14 24 Q24 16 34 24 Q24 30 14 24" fill="none"/><path d="M6 40 Q12 34 18 40 Q24 32 30 40 Q36 36 42 40" fill="none"/>`,
   BASSCHO: `<path d="M6 16 Q15 8 24 16 T42 16" fill="none"/><path d="M6 24 Q15 16 24 24 T42 24" fill="none"/><line x1="6" y1="36" x2="42" y2="36" fill="none"/><line x1="6" y1="40" x2="42" y2="40" fill="none"/>`,
+  BASSEQ: `<line x1="10" y1="8" x2="10" y2="40" fill="none"/><line x1="17" y1="8" x2="17" y2="40" fill="none"/><line x1="24" y1="8" x2="24" y2="40" fill="none"/><line x1="31" y1="8" x2="31" y2="40" fill="none"/><line x1="38" y1="8" x2="38" y2="40" fill="none"/><rect x="7" y="14" width="6" height="4" fill="none"/><rect x="14" y="18" width="6" height="4" fill="none"/><rect x="21" y="28" width="6" height="4" fill="none"/><rect x="28" y="24" width="6" height="4" fill="none"/><rect x="35" y="30" width="6" height="4" fill="none"/>`,
 };

@@ -67,6 +67,7 @@ enum { FROST_GAIN, FROST_GATE, FROST_EQ, FROST_IR, FROST_OVERDRIVE, FROST_DELAY,
        FROST_FLUTTER,   /* effects/flutter: tape wow and flutter (Airwindows Flutter2, modulation ring) */
        FROST_FORMANT,   /* effects/formant: vowel formant filter, momentary glide (its own overlay module since 2026-12-16) */
        FROST_BASSCHO,   /* effects/basscho: bass chorus, chorus above a crossover only (CEB-3-style, modulation ring) */
+       FROST_BASSEQ,    /* effects/basseq: seven-band bass graphic EQ (GEB-7-style bands, the 9-BAND EQ's sections) */
        FROST_EFFECTS,
        FROST_EMPTY = 255, FROST_PARAMETERS = 10 };
 /* Room reserved in the DSP's RAM tables (2026-12-14): an effect or an overlay module more moves no address there.

@@ -576,6 +576,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | BLEND | **0 SUSTAIN** (0–100); **1 LEVEL** (0–100); **2 BLEND** (0–100); **3 TONE** (0–100); **4 PICKUP** (SINGLE / HUMBKR) |
 | EQ-9 | **0 62.5** (-15–15 dB); **1 125** (-15–15 dB); **2 250** (-15–15 dB); **3 500** (-15–15 dB); **4 1K** (-15–15 dB); **5 2K** (-15–15 dB); **6 4K** (-15–15 dB); **7 8K** (-15–15 dB); **8 16K** (-15–15 dB); **9 LEVEL** (-15–15 dB) |
 | CALIEQ | **0 80** (-12–12 dB); **1 240** (-12–12 dB); **2 750** (-12–12 dB); **3 2.2K** (-12–12 dB); **4 6.6K** (-12–12 dB); **5 LEVEL** (-12–12 dB) |
+| BASSEQ | **0 50** (-15–15 dB); **1 120** (-15–15 dB); **2 400** (-15–15 dB); **3 500** (-15–15 dB); **4 800** (-15–15 dB); **5 4.5K** (-15–15 dB); **6 10K** (-15–15 dB); **7 LEVEL** (-15–15 dB) |
 | NOISE | **0 THRESH** (0–100); **1 DECAY** (0–100); **2 MODE** (REDUCE / MUTE) |
 | NOISEX | **0 THRESH** (0–100); **1 DECAY** (0–100); **2 DAMP** (0–100); **3 MODE** (REDUCE / GATE / MUTE) |
 | MB-CMP | **0 LOW THR** (-60–0 dB); **1 MID THR** (-60–0 dB); **2 HI THR** (-60–0 dB); **3 RATIO** (1–10); **4 ATTACK** (1–100 ms); **5 RELEASE** (20–1000 ms); **6 MIX** (0–100); **7 LEVEL** (0–100) |

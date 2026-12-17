@@ -318,7 +318,10 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      /* 109 BASSCHO: NOT measured (no emulator or pedal here). Static count of the Cortex-M4 -O2 block loop (clang,
       * thumbv7em): about 105 instructions a sample with every branch (no division, no call), times 64 samples at
       * 4 cycles each, rounded up. Measure with tools/block_arm_bench.py and on the pedal before trusting it. */
-     27000
+     27000,
+     /* 110 BASSEQ: NOT measured. The 9-BAND EQ's sections, seven instead of nine: GE9's 38,000 x 7 / 9, rounded up
+      * (a flat band skips its output mix, so most settings take less). Measure on the pedal before trusting it. */
+     29600
 };
 typedef char FrostLoadCostTable[(sizeof frost_load_cost/sizeof frost_load_cost[0]==FROST_EFFECTS)?1:-1];
 /* SPACE (RV-6) by MODE 0..3 (the fifth number is the removed SHIMMER mode), measured while playing (2026-11-24): 61,400 63,500

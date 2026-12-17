@@ -738,6 +738,13 @@
       "folder": "effects/basscho",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "basseq",
+      "type_id": 110,
+      "folder": "effects/basseq",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

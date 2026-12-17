@@ -685,6 +685,15 @@ chorus starts (20 Hz: everything is chorused, 200 Hz is a good start on bass)
 and **HI FILT** the top of the chorus voice. It uses a modulation memory, like
 the other choruses.
 
+### Bass EQ
+
+**BASSEQ** (DYNAMICS / EQ, 7-BAND BASS EQ) has the seven bands of a bass EQ
+pedal, after the Boss GEB-7: **50** and **120** Hz for the bottom and the
+punch, **400**, **500** and **800** Hz for the mids that carry a bass in a
+mix, **4.5K** for the attack of the string and **10K** for the air. Each band
+goes from -15 to +15 dB and **LEVEL** sets the output (0 = unity). It uses
+the same filters as the 9-band EQ, so a band at 0 does nothing.
+
 ### Slicer
 
 **SLICER** (MODULATION) cuts the guitar in a rhythm. PATTERN picks which

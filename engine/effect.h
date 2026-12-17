@@ -70,6 +70,7 @@
 #include "../effects/flutter/flutter.h"
 #include "../effects/formant/formant.h"
 #include "../effects/basscho/basscho.h"
+#include "../effects/basseq/basseq.h"
 #include "../effects/hlpf/hlpf.h"
 #include "../effects/gain/gain.h"
 #include "stereo.h"
@@ -173,6 +174,7 @@ typedef union {
     FrostFlutter flutter;    /* effects/flutter (buf first: the modulation ring) */
     FrostFormant formant;     /* effects/formant */
     FrostBassCho basscho;     /* effects/basscho (ring first: bound as mod.ring) */
+    FrostBassEq basseq;       /* effects/basseq */
 
 } FrostEffectState;
 #if defined(__arm__)
