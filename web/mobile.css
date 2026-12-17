@@ -91,17 +91,24 @@
     & #view-live .rig .chainstrip .block :is(.block-name, .name, .gear-name, strong) { font-size: 20px; line-height: 1.15; }
   }
 
-  /* ---------------- every skin: rows that slide sideways instead of stacking ---------------- */
-  /* a sideways row: cards stop at the edge of the screen, no scroll bar, the page itself never slides */
-  html :is(#view-looper .lptracks, #view-looper .lpside, #view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) { display: flex !important; flex-wrap: nowrap; gap: 12px; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
-  html :is(#view-looper .lptracks, #view-looper .lpside, #view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2)::-webkit-scrollbar { display: none; }
-  /* the looper: its four tracks side by side (two on screen), its settings as cards you swipe through */
-  html #view-looper .lptracks > * { flex: 0 0 calc(50% - 6px); min-width: 0; scroll-snap-align: start; }
-  html #view-looper .lpside { align-items: flex-start; }
-  html #view-looper .lpside > * { flex: 0 0 88%; min-width: 0; margin: 0; scroll-snap-align: start; }
-  /* the drum patterns: one card per time signature; Setlists and About: their two columns become two cards */
-  html :is(#view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) { align-items: flex-start; }
-  html :is(#view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) > * { flex: 0 0 88%; min-width: 0; margin: 0; scroll-snap-align: start; }
+  /* ---------------- every skin: only the pedals slide sideways; everything else stacks in one column ---------------- */
+  html :is(#view-looper .lpside, #view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) { display: flex !important; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; overflow: visible; }
+  html :is(#view-looper .lpside, #view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) > * { flex: none; width: auto; min-width: 0; max-width: 100%; margin: 0; }
+  html #view-looper .lpfs :is(b, span) { font-size: max(10px, 1em); }
+  /* a search field keeps room for its whole hint (Search by name); its button wraps under it when they do not fit */
+  html .library-toolbar { flex-wrap: wrap; }
+  html .library-toolbar .search { flex: 1 1 170px; min-width: 0; }
+  /* the smallest words stay readable: 10px at least */
+  html .presetnavcaption { font-size: 10px !important; }
+  /* the looper's footswitch rows wrap inside their box */
+  html #view-looper .lpfsrow { flex-wrap: wrap; min-width: 0; }
+  html #view-looper .lpfs { min-width: 0; max-width: 100%; }
+  /* Flat Noir: words that sit straight on a page's coloured band were in light ink (unreadable on the gold); in black */
+  html[data-palette="poster"][data-tone="dark"] :is(#view-metronome, #view-looper) :is(.lpcheck, .ctllabel, .ctlnote),
+  html[data-palette="poster"][data-tone="dark"]:not(:has(#view-live:not([hidden]) > #live-panel:not([hidden]))) .container > .footer .legal { color: #0E0E0E !important; }
+  /* the looper's four tracks: two by two */
+  html #view-looper .lptracks { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; overflow: visible; }
+  html #view-looper .lptracks > * { min-width: 0; }
   /* the drum patterns: the name gets the row's room (it wraps instead of being cut), its tempo goes under it */
   html .mtlibrow { grid-template-columns: 20px 22px minmax(0, 1fr) auto; grid-template-areas: "chk num name add" "chk num meta add"; gap: 0 8px; padding-block: 6px; }
   html .mtlibrow > .mtlibcheck { grid-area: chk; }
@@ -116,22 +123,24 @@
   /* the effect library: the whole screen, the search under the title, the categories in one row that slides, three
      effects a row (the pages hold as many as fit) */
   html .fx-dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
-  html .fx-dialog .fx-dialoghead { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; width: auto; min-width: 0; padding: 12px var(--m-gap) 6px !important; }
-  html .fx-dialog .fx-dialoghead > div { min-width: 0; }
+  html .fx-dialog .fx-dialoghead { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 10px; width: auto; min-width: 0; padding: max(8px, env(safe-area-inset-top, 0px)) var(--m-gap) 0 !important; }
+  /* the library on a phone: no headings (they stay for screen readers), the search right at the top beside the close
+     button, the categories just under it, and the room left for more rows of effects */
+  html .fx-dialog .fx-dialoghead > div { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   html .fx-dialog .fx-dialoghead h2 { font-size: 20px !important; line-height: 1.1; overflow-wrap: anywhere; }
-  html .fx-dialog .fx-dialoghead input { grid-column: 1 / -1; grid-row: 2; width: 100% !important; max-width: none; min-width: 0; margin: 0 !important; }
+  html .fx-dialog .fx-dialoghead input { grid-column: 1; grid-row: 1; width: 100% !important; max-width: none; min-width: 0; margin: 0 !important; }
   html .fx-dialog .fx-dialoghead > button { grid-column: 2; grid-row: 1; }
   html .fx-dialog .fx-filters { display: flex !important; flex-wrap: nowrap !important; width: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 4px var(--m-gap) 8px !important; }
   html .fx-dialog .fx-filters::-webkit-scrollbar { display: none; }
   html .fx-dialog .fx-filters > * { flex: none; }
   html .fx-dialog .fx-filter .fxf-long { display: none; }
   html .fx-dialog .fx-filter .fxf-short { display: inline; }
-  html .fx-dialog .fx-filters { flex-wrap: wrap !important; overflow: visible; gap: 6px !important; }
+  html .fx-dialog .fx-filters { flex-wrap: wrap !important; overflow: visible; gap: 6px !important; margin: 0 !important; padding-top: 8px !important; }
   html .fx-dialog .fx-filter { padding: 6px 10px !important; font-size: 12px !important; min-height: 0; }
   html .fx-dialog .fx-results-head { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 var(--m-gap) 4px !important; font-size: 12px; }
   html .fx-dialog .fx-results-head > :first-child { flex: none; white-space: nowrap; }
-  html .fx-dialog .fx-results-head > :not(:first-child) { flex: 1 1 160px; min-width: 0; }
-  html .fx-dialog .fx-results { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: 130px !important; gap: 6px 8px !important; padding: 4px var(--m-gap) 0 !important; }
+  html .fx-dialog .fx-results-head > :not(:first-child) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  html .fx-dialog .fx-results { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: 114px !important; gap: 6px 8px !important; padding: 4px var(--m-gap) 0 !important; }
   html .fx-dialog .fx-info strong { font-size: 12px !important; }
   /* the card's cost or warning (Shares with Space…) wraps inside the card instead of running past it */
   html .fx-dialog .fx-card :is(.fx-info, .fx-info > *) { min-width: 0; max-width: 100%; }
@@ -159,6 +168,17 @@
     & .main > .topbar { position: sticky !important; top: 0; z-index: 40; display: block; margin: 0; padding: 6px var(--m-gap) !important; padding-top: max(6px, env(safe-area-inset-top, 0px)) !important; background: var(--pp-band, var(--pp-cream)); }
     &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .main > .topbar { background: #0a0a0b; }
     & .studiobrand { display: none !important; }
+    /* the top bar looks the same on every page: the Editor's (black band, white glass pills, the tempo in capitals) */
+    & .main > .topbar { background: #0a0a0b !important; }
+    & .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo, [data-connect-ble]) { color: #fff !important; background: #ffffff12 !important; box-shadow: 0 0 0 1px #ffffff3d !important; border: 0 !important; border-radius: 16px !important; font-weight: 700 !important; }
+    & .topright :is(.status b, .lang select, .skinpick) { color: #fff !important; }
+    & .topright .status::after { color: #fff !important; }
+    & .topright .status #status-text { color: #ffffffb3 !important; }
+    & .topright .edtempo { text-transform: uppercase; }
+    & .topright .edtempo > * + * { border-left: 1px solid #ffffff3d !important; }
+    & .topright .edtempo input[type="number"] { background: none !important; box-shadow: none !important; color: inherit !important; border: 0 !important; outline: none; }
+    & .topright :is(#skin, .lang select)::picker-icon { color: #fff; }
+    & .topright .ghlink { color: #fff !important; background: #ffffff12 !important; box-shadow: 0 0 0 1px #ffffff3d !important; border: 0 !important; border-radius: 50% !important; }
     & .topright { position: static !important; display: flex; flex-wrap: wrap; justify-content: flex-start; align-content: flex-start; gap: 6px !important; width: 100%; min-width: 0; margin: 0 !important; overflow: visible; }
     & .topright > * { flex: 0 1 auto; min-width: 0; margin: 0 !important; }
     & .topright { column-gap: 5px !important; }
@@ -230,10 +250,15 @@
     /* the page headlines stay bold and big, but sized to a phone: no word runs past the screen */
     & .main > .container > .view:not(#view-live) :is(h2, .libdname) { font-size: clamp(20px, 6.6vw, 26px) !important; line-height: 1.05 !important; overflow-wrap: anywhere; }
     & .main > .container > .view:not(#view-live) .paneltitle { font-size: clamp(17px, 5.4vw, 21px) !important; line-height: 1.1 !important; }
-    & #view-models .model-tabs .btn { font-size: 15px !important; line-height: 1.1 !important; white-space: normal; }
-    /* NAMs & IRs: its two tabs side by side in one row (they set the page's two columns on a computer) */
-    &[data-gear] #view-models:not([hidden]) .model-tabs { display: flex !important; gap: 8px; grid-column: 1 !important; }
-    &[data-gear] #view-models:not([hidden]) .model-tabs > * { flex: 1 1 0; min-width: 0; grid-column: auto !important; }
+    /* NAMs & IRs: on a computer its two tabs head the page's two columns (both lists show); on a phone each heads its own
+       list, one under the other: amp models, their list, then cabinet IRs and theirs */
+    &[data-gear] #view-models:not([hidden]) > .model-tabs { display: contents !important; }
+    &[data-gear] #view-models:not([hidden]) > .model-tabs .btn.btn.btn { grid-row: auto !important; grid-column: 1 !important; margin: 18px 0 10px !important; font-size: clamp(20px, 6.6vw, 26px) !important; line-height: 1.05 !important; white-space: normal; }
+    &[data-gear] #view-models:not([hidden]) > * { grid-row: auto !important; order: 0; }
+    &[data-gear] #view-models:not([hidden]) #models-tab-amps { order: 1; }
+    &[data-gear] #view-models:not([hidden]) > #models-amps { order: 2; }
+    &[data-gear] #view-models:not([hidden]) #models-tab-cabs { order: 3; }
+    &[data-gear] #view-models:not([hidden]) > #models-cabs { order: 4; }
     /* pages that were wider than a phone: their rows wrap, the presets table slides inside its own box, the controller's photo
        sits over its settings in one column */
     & .library-toolbar, & .libhead, & .libbackup { flex-wrap: wrap; }

@@ -48,6 +48,16 @@ startDiagnostics();
 startI18n();
 startSkins();
 startPoster();
+// On a phone the page fills the screen like an app: the first tap asks the browser for full screen (a page can only ask
+// from a tap). Leaving it (the back gesture) is the person's choice: it is not asked again until the page reloads.
+if (matchMedia('(max-width: 760px)').matches && document.documentElement.requestFullscreen) {
+  const full = ev => {
+    if (ev.target.closest?.('input, select, textarea')) return;   // a field keeps its tap (its keyboard or list)
+    removeEventListener('click', full, true);
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+  };
+  addEventListener('click', full, true);
+}
 
 // ---------- feedback: status, toasts, banner, dialog ----------
 function status(kind, text, ready = false) { const el = $('status'); el.dataset.kind = kind; el.toggleAttribute('data-ready', ready); $('status-text').textContent = text; }   // ready: a pedal with Frost is there, not connected yet
