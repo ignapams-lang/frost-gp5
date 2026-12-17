@@ -3,8 +3,6 @@
    chain stay large in a row that scrolls sideways. Every rule is inside the phone query: tablets and computers are untouched. */
 /* the effect library's category chips carry the pedal's short tag too (OD, DLY, REV…): only a phone shows it */
 .fx-filter .fxf-short { display: none; }
-/* the top bar's menu button: a phone only */
-.mtoggle { display: none; }
 @media (max-width: 760px) {
   :root { --m-tabbar: 130px; --m-safe-b: env(safe-area-inset-bottom, 0px); --m-gap: 14px; }   /* --m-gap: the one side margin of every page */
   /* nothing may make the page wider than the phone: Android then widens the whole page and it slides sideways */
@@ -289,14 +287,4 @@
     & .footer .stline { display: none; }
     & .footer .legal { white-space: normal; }
   }
-
-  /* ---------------- every skin: the top bar is a menu button; its pills open under it ---------------- */
-  html .main > .topbar { display: flex !important; flex-wrap: wrap; justify-content: flex-end; align-items: center; row-gap: 8px; min-height: 0; padding-block: max(6px, env(safe-area-inset-top, 0px)) 6px !important; }
-  html .main > .topbar > .mtoggle { display: inline-grid; place-items: center; flex: none; order: -1; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 50%; cursor: pointer; color: var(--txt, #e2e6ed); background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent); }
-  html[data-palette="poster"] .main > .topbar > .mtoggle { color: #fff; background: #ffffff12; box-shadow: 0 0 0 1px #ffffff3d; }
-  html .main > .topbar > .mtoggle:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-  html .main > .topbar > .mtoggle .mt-close, html .main > .topbar.mopen > .mtoggle .mt-open { display: none; }
-  html .main > .topbar.mopen > .mtoggle .mt-close { display: inline; }
-  html .main > .topbar:not(.mopen) > .topright { display: none !important; }
-  html .main > .topbar > .topright { flex: 1 0 100%; order: 0; }
 }

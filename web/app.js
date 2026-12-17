@@ -48,17 +48,6 @@ startDiagnostics();
 startI18n();
 startSkins();
 startPoster();
-// On a phone the top bar's pills (skin, language, Bluetooth, tempo, the pedal's state) fold behind a menu button
-// (mobile.css shows it there only): a tap opens them, another tap, a tap elsewhere or Escape closes them.
-{
-  const toggle = $('mtoggle'), bar = toggle?.closest('.topbar');
-  if (toggle && bar) {
-    const set = open => { bar.classList.toggle('mopen', open); toggle.setAttribute('aria-expanded', String(open)); };
-    toggle.addEventListener('click', () => set(!bar.classList.contains('mopen')));
-    document.addEventListener('click', ev => { if (bar.classList.contains('mopen') && !bar.contains(ev.target) && !ev.target.closest?.('select, option')) set(false); });
-    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && bar.classList.contains('mopen')) { set(false); toggle.focus(); } });
-  }
-}
 // On a phone the page fills the screen like an app: the first tap asks the browser for full screen (a page can only ask
 // from a tap). Leaving it (the back gesture) is the person's choice: it is not asked again until the page reloads.
 if (matchMedia('(max-width: 760px)').matches && document.documentElement.requestFullscreen) {
