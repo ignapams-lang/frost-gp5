@@ -1,6 +1,8 @@
 /* Frost web on a phone (<= 760px wide): the page behaves like an app. The pages sit in a tab bar at the bottom, the top bar
    is one short row, page headings and panels are compact so a page's text fits on about one screen, and the pedals of the
    chain stay large in a row that scrolls sideways. Every rule is inside the phone query: tablets and computers are untouched. */
+/* the effect library's category chips carry the pedal's short tag too (OD, DLY, REV…): only a phone shows it */
+.fx-filter .fxf-short { display: none; }
 @media (max-width: 760px) {
   :root { --m-tabbar: 96px; --m-safe-b: env(safe-area-inset-bottom, 0px); }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -113,10 +115,14 @@
   html .fx-dialog .fx-filters { display: flex !important; flex-wrap: nowrap !important; width: auto; min-width: 0; overflow-x: auto; scrollbar-width: none; padding: 4px 12px 8px !important; }
   html .fx-dialog .fx-filters::-webkit-scrollbar { display: none; }
   html .fx-dialog .fx-filters > * { flex: none; }
+  html .fx-dialog .fx-filter .fxf-long { display: none; }
+  html .fx-dialog .fx-filter .fxf-short { display: inline; }
+  html .fx-dialog .fx-filters { flex-wrap: wrap !important; overflow: visible; gap: 6px !important; }
+  html .fx-dialog .fx-filter { padding: 6px 10px !important; font-size: 12px !important; min-height: 0; }
   html .fx-dialog .fx-results-head { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 0 12px 4px !important; font-size: 12px; }
   html .fx-dialog .fx-results-head > :first-child { flex: none; white-space: nowrap; }
   html .fx-dialog .fx-results-head > :not(:first-child) { flex: 1 1 160px; min-width: 0; }
-  html .fx-dialog .fx-results { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: 168px !important; gap: 10px 8px !important; padding: 4px 12px 0 !important; }
+  html .fx-dialog .fx-results { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; grid-auto-rows: 130px !important; gap: 6px 8px !important; padding: 4px 12px 0 !important; }
   html .fx-dialog .fx-info strong { font-size: 12px !important; }
   html .fx-dialog .fx-load { font-size: 11px; }
   /* the controller page was 13px wider than the phone */

@@ -776,6 +776,9 @@ export class LiveView extends EventTarget {
     this.ui.state(c.editable ? 'Live: changes apply immediately.' : 'The pedal is busy (a menu or transfer). Editing resumes when it is idle.');
     if (!c.order.includes(this.selected)) this.selected = c.order[0];
     const was = document.activeElement, back = was && this.strip.contains?.(was) ? { slot: was.closest?.('.block')?.dataset.slot, sw: was.classList?.contains('block-sw') } : null;
+    // where the board was scrolled: emptying it sends a sliding row (a phone) back to its first pedal, and with it whoever was
+    // turning a knob or switching a pedal off further along
+    const row = this.strip.parentElement, keepX = row?.scrollLeft || 0;
     this.strip.textContent = ''; this.cabFace = {};   // the IR selectors of the board drawn now register again
     // Skin · Poster shows one free place only (the first): another appears as pedals fill the board, up to the ninth block
     const spare = isPoster() ? c.order.filter(s => !catalog.effects[c.types[s]]).slice(1) : [];
@@ -932,7 +935,8 @@ export class LiveView extends EventTarget {
     });
     this.moreSlot = null;
     this.layoutChain();
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.layoutChain());   // once the page has laid the board out
+    if (row && keepX) row.scrollLeft = keepX;
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { this.layoutChain(); if (row && keepX && row.scrollLeft !== keepX) row.scrollLeft = keepX; });   // once the page has laid the board out
     this.renderLibrary(); this.renderPalette();
     if (back) { const blk = this.strip.querySelector(`[data-slot="${back.slot}"]`); (back.sw ? blk?.querySelector('.block-sw') : blk)?.focus?.({ preventScroll: true }); }
     await this.renderInspector();
@@ -1190,7 +1194,8 @@ export class LiveView extends EventTarget {
     const c=this.chainState,s=this.selected,pos=c.order.indexOf(s),current=c.types[s];
     const filters=document.getElementById('fx-filters');
     if (!filters.children.length) ['★ Favorites','All',...catalog.categories].forEach((name,i)=>{
-      const b=el('button','fx-filter',name);b.type='button';b.dataset.category=i-2;if(i===0)b.classList.add('fx-filter-fav');
+      const b=el('button','fx-filter',i<2?name:'');b.type='button';b.dataset.category=i-2;if(i===0)b.classList.add('fx-filter-fav');
+      if(i>=2){const sh=el('span','fxf-short',FAMILY_CODE[i-2]);sh.dataset.i18nSkip='';b.append(el('span','fxf-long',name),sh);b.title=name;}   // a phone shows the pedal's own short tags (mobile.css)
       if(i>=2&&SCREEN_COLORS[i-2]){const d=el('span','fx-dot');d.style.background=SCREEN_COLORS[i-2];b.prepend(d);}   // the category's colour on the pedal's screen (shown on the poster skin)
       b.onclick=()=>{this.fxCategory=i-2;this.fxPage=0;this.renderLibrary();};filters.append(b);
     });
