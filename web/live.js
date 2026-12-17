@@ -13,6 +13,11 @@ import { ICONS } from './color_icons.js?v=1.18.10';
 import { tempo as globalTempo } from './tempo.js?v=1.18.10';
 /** A phone-sized window (the layout of mobile.css). */
 const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
+/** The phone's height for sizing the pedals: the first height seen at this width. Chrome on Android grows and shrinks the
+ *  window as its address bar slides in and out (and the keyboard opens); sizing from that live height made the board
+ *  re-lay itself mid-gesture. A new width (the phone turned) takes a new height. */
+let steadyW = 0, steadyH = 0;
+const steadyHeight = () => { if (window.innerWidth !== steadyW) { steadyW = window.innerWidth; steadyH = window.innerHeight; } return steadyH; };
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -318,7 +323,9 @@ export class LiveView extends EventTarget {
     this.fxCategory = chooseCategory ? -3 : eff && this.chainState.types[this.selected] !== EMPTY ? eff.category : this.fxCategory === -3 ? -1 : this.fxCategory;
     this.fxSearch.value = '';
     if (!this.fxDialog.open) this.fxDialog.showModal();
-    this.fxPage = 0; this.renderLibrary(); this.fxSearch.focus();
+    this.fxPage = 0; this.renderLibrary();
+    // on a phone the search field waits for a tap: focusing it opens the keyboard, which covers half the effects
+    if (phone()) this.fxDialog.querySelector('.fx-dialoghead button')?.focus({ preventScroll: true }); else this.fxSearch.focus();
   }
   closeLibrary() { if (this.fxDialog?.open) this.fxDialog.close(); }
   paletteShown() { return workbench() && !!this.palette && (typeof this.palette.getClientRects !== 'function' || this.palette.getClientRects().length > 0); }
@@ -426,7 +433,7 @@ export class LiveView extends EventTarget {
     // On a phone the poster shows about one pedal at a time and the board slides sideways (mobile.css): a normal pedal takes
     // 80 % of the width, the widest one in the chain still fits the screen, and none is taller than 60 % of it.
     if (isPoster() && phone()) {
-      const vw = window.innerWidth, vh = window.innerHeight, widest = Math.max(...blocks.map(b => shape(b)[0] * shape(b)[1]));
+      const vw = window.innerWidth, vh = steadyHeight(), widest = Math.max(...blocks.map(b => shape(b)[0] * shape(b)[1]));
       U = Math.max(minU, Math.min(vw * 0.8 / (66 / 119.3), (vw - 24) / widest, vh * 0.6));
       gapPx = Math.max(28, Math.round(0.1 * U));
     }
