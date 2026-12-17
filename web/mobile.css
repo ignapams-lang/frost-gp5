@@ -3,8 +3,10 @@
    chain stay large in a row that scrolls sideways. Every rule is inside the phone query: tablets and computers are untouched. */
 /* the effect library's category chips carry the pedal's short tag too (OD, DLY, REV…): only a phone shows it */
 .fx-filter .fxf-short { display: none; }
+/* the pages' button at the foot: a phone only */
+.mpagebtn { display: none; }
 @media (max-width: 760px) {
-  :root { --m-tabbar: 130px; --m-safe-b: env(safe-area-inset-bottom, 0px); --m-gap: 14px; }   /* --m-gap: the one side margin of every page */
+  :root { --m-tabbar: 72px; --m-safe-b: env(safe-area-inset-bottom, 0px); --m-gap: 14px; }   /* --m-gap: the one side margin of every page */
   /* nothing may make the page wider than the phone: Android then widens the whole page and it slides sideways */
   html, body { overflow-x: clip; }
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -287,4 +289,26 @@
     & .footer .stline { display: none; }
     & .footer .legal { white-space: normal; }
   }
+
+  /* ---------------- every skin: the pages' bar is one big button naming the page; the list of pages opens above it ---------------- */
+  html:root:not([data-palette="poster"]) .sidebar, html:root[data-palette="poster"] .posterfoot { display: flex !important; flex-direction: column !important; align-items: stretch; gap: 2px; padding: 6px var(--m-gap) calc(6px + var(--m-safe-b)) !important; }
+  html :is(.sidebar, .posterfoot) > .mpagebtn { display: flex; order: 2; align-items: center; gap: 12px; width: 100%; height: 56px; margin: 0; padding: 0 16px; border: 0; border-radius: 14px; cursor: pointer; font: inherit; font-size: 22px; font-weight: 800; line-height: 1; text-align: left; color: inherit; background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent); }
+  html :is(.sidebar, .posterfoot) > .mpagebtn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+  html .mpagebtn .mpname { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  html .mpagebtn .mpicon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; font-size: 24px; }
+  html .mpagebtn .mpicon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  html[data-palette="poster"] .mpagebtn .mpicon svg, html:not([data-palette="poster"]) .mpagebtn .mpglyph { display: none; }
+  html .mpagebtn .mpcaret { flex: none; font-size: 18px; transition: transform .15s; }
+  html :is(.sidebar, .posterfoot).mopen > .mpagebtn .mpcaret { transform: rotate(180deg); }
+  html[data-palette="poster"] .mpagebtn { text-transform: uppercase; color: var(--pp-ink, #0E0E0E); }
+  /* closed: only the button */
+  html .sidebar:not(.mopen) :is(#nav, .nav, .utilitynav), html .posterfoot:not(.mopen) > .posternav { display: none !important; }
+  /* open: every page, one per row, its pictogram and its name */
+  html .sidebar.mopen :is(#nav, .nav, .utilitynav) { display: contents !important; }
+  html .posterfoot.mopen > .posternav { display: flex !important; flex-direction: column; gap: 2px; height: auto !important; padding: 0 !important; order: 1; }
+  html:root :is(.sidebar.mopen :is(#nav, .utilitynav) a, .posterfoot.mopen .posternav a) { order: 1; display: flex !important; flex-direction: row !important; align-items: center; justify-content: flex-start !important; gap: 14px; height: 48px; min-height: 48px !important; margin: 0 !important; padding: 0 16px !important; font-size: 18px !important; font-weight: 700; text-align: left !important; border-radius: 12px; }
+  html .posterfoot.mopen .posternav a .pntext { position: static !important; width: auto !important; height: auto !important; overflow: visible !important; clip-path: none !important; white-space: normal !important; }
+  html .posterfoot.mopen .posternav a .pnicon { width: 28px !important; font-size: 22px !important; text-align: center; }
+  html:root .sidebar.mopen :is(#nav, .utilitynav) a .navicon { width: 28px !important; height: 28px !important; }
+  html:root .sidebar.mopen :is(#nav, .utilitynav) a .navicon svg { width: 24px !important; height: 24px !important; }
 }

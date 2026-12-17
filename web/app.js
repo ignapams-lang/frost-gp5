@@ -48,6 +48,34 @@ startDiagnostics();
 startI18n();
 startSkins();
 startPoster();
+// On a phone the pages' bar at the foot (Frost: the sidebar; Flat: the line-up) is one big button naming the page on
+// screen (mobile.css shows it there only): a tap opens the list of every page above it; picking one, another tap on the
+// button, a tap elsewhere or Escape closes it.
+{
+  const hosts = [document.querySelector('.posterfoot'), document.querySelector('.sidebar')].filter(Boolean);
+  const pageName = a => a.textContent.replace(/^[^\p{L}\p{N}]+/u, '').trim();
+  for (const host of hosts) {
+    const btn = document.createElement('button'), icon = document.createElement('span'), name = document.createElement('span'), caret = document.createElement('span');
+    btn.type = 'button'; btn.className = 'mpagebtn'; btn.setAttribute('aria-expanded', 'false');
+    icon.className = 'mpicon'; icon.setAttribute('aria-hidden', 'true');
+    name.className = 'mpname'; caret.className = 'mpcaret'; caret.setAttribute('aria-hidden', 'true'); caret.textContent = '▴';
+    btn.append(icon, name, caret); host.prepend(btn);
+    const set = open => { host.classList.toggle('mopen', open); btn.setAttribute('aria-expanded', String(open)); };
+    const label = () => {
+      const a = document.querySelector('.sidebar :is(.nav, .utilitynav) a[data-view].active') || document.querySelector('.sidebar .nav a[data-view]');
+      if (!a || (name.textContent === pageName(a) && btn.dataset.page === a.dataset.view)) return;
+      btn.dataset.page = a.dataset.view; name.textContent = pageName(a);
+      const glyph = a.querySelector('.navglyph')?.textContent || '', svg = a.querySelector('.navicon svg');
+      icon.replaceChildren(Object.assign(document.createElement('span'), { className: 'mpglyph', textContent: glyph }), ...(svg ? [svg.cloneNode(true)] : []));
+    };
+    btn.addEventListener('click', () => set(!host.classList.contains('mopen')));
+    host.addEventListener('click', ev => { if (ev.target.closest('a[href^="#"]')) set(false); });
+    document.addEventListener('click', ev => { if (host.classList.contains('mopen') && !host.contains(ev.target)) set(false); });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && host.classList.contains('mopen')) { set(false); btn.focus(); } });
+    for (const nav of document.querySelectorAll('.sidebar :is(.nav, .utilitynav)')) new MutationObserver(label).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true, characterData: true });   // the page shown, the language
+    label();
+  }
+}
 // On a phone the page fills the screen like an app: the first tap asks the browser for full screen (a page can only ask
 // from a tap). Leaving it (the back gesture) is the person's choice: it is not asked again until the page reloads.
 if (matchMedia('(max-width: 760px)').matches && document.documentElement.requestFullscreen) {
