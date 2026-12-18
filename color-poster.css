@@ -1,0 +1,985 @@
+/* Frost web: "Skin · Poster" (data-palette="poster" on <html>, over Skin · Color's light pedals). The page is a poster:
+   the pedalboard is the photograph at the top, on a near-black board with its rails; under it a cream sheet carries the
+   headline (the preset's name), a rule, the chain's pedals in columns (poster.js), a heavy rule, and then every control of
+   the page: the preset switcher, edit tools and save, search, the pedal's status, skin and language, the pages and the
+   legal line. Nothing sits over the board. */
+html[data-palette="poster"] {
+  --pp-cream: #ECE6D6; --pp-cream2: #E2DBC8; --pp-ink: #0E0E0E; --pp-ink2: #0E0E0EB3; --pp-line: #0E0E0E2E;
+  --pp-board: #0B0B0C; --pp-head: "Helvetica Neue", "Inter", "Segoe UI", Arial, sans-serif;
+  --rig-floor: var(--pp-cream);
+}
+html[data-palette="poster"] body, html[data-palette="poster"] .app, html[data-palette="poster"] .main { background: var(--pp-cream); color: var(--pp-ink); }
+/* Skin · Poster Dark (data-tone="dark", skin.js): the same poster printed in cream on a near-black sheet. --pp-cream is the
+   paper and --pp-ink the print, so the two swap and everything drawn with them follows (the Save button turns cream). */
+html[data-palette="poster"][data-tone="dark"] {
+  --pp-cream: #111111; --pp-cream2: #1f1f1f; --pp-ink: #ECE6D6; --pp-ink2: #ECE6D6B3; --pp-line: #ECE6D62E;
+  color-scheme: dark;
+}
+/* Poster Dark also takes Color Dark's panels (color-dark.css) for the other pages; the board, the tags under the pedals and
+   Save stay the poster's own */
+html[data-palette="poster"][data-tone="dark"][data-gear] {
+  & .rig .rigstage { background: url("gear/poster-board.webp?v=2") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; box-shadow: none; }
+  & .rig .signal, & .rig .signal.board { background: none; box-shadow: none; border-color: transparent; }
+  & .savesplit { background: none; box-shadow: 0 0 0 1.5px var(--pp-ink); }
+  & .savesplit .btn { background: var(--pp-ink); color: var(--pp-cream); box-shadow: none; }
+  & .savesplit .btn:hover:not(:disabled) { background: #fffaf0; }
+  & .savesplit .btn:disabled { background: var(--pp-cream2); color: #ECE6D666; }
+  & .savesplit #save-as-toggle { border-left-color: #0000002e; }
+  & #view-live .rig .block :is(.block-model, .block-tagsw, .block-trash, .block-more.side) { background: var(--pp-cream); color: var(--pp-ink); box-shadow: 0 0 0 1px #ECE6D62e; }
+  & #view-live .rig .block :is(.block-model, .block-more.side):hover:not(:disabled) { background: var(--pp-cream2); }
+  & #view-live .rig .block .block-trash:hover:not(:disabled) { background: #B3402A; color: #fff; }
+  & #view-live .rig .block .block-model .block-caret { color: var(--pp-ink2); }
+  & .rig .block .gear-halo { background: none; }
+}
+html[data-palette="poster"][data-tone="dark"] #view-live .editor-heading .presetstate.dirty { color: #E0745C; }
+html[data-palette="poster"][data-tone="dark"] .studiobrand img { filter: grayscale(1) contrast(1.25) brightness(1.35); }
+/* the sheet starts where the board ends: a hairline keeps the two blacks apart */
+html[data-palette="poster"][data-tone="dark"] #view-live .editor-heading { box-shadow: 0 -1px 0 #ECE6D61f; }
+
+/* ---- every page in three bands, as on the Editor: the top row (the GP-5 logo on the left, the pills on the right), the
+   page's content in the middle, the line-up and the legal line at the foot (.posterfoot) ---- */
+html[data-palette="poster"] .main { display: flex; flex-direction: column; min-height: 100dvh; padding-bottom: calc(var(--tabbar) + 30px); }
+html[data-palette="poster"] .main > .topbar { order: 0; }
+html[data-palette="poster"] .main > .container { order: 1; flex: 1 0 auto; }
+
+/* the top row: 32px tall logo and pills, 14px from the top, 28px from the sides (10px on the right, as on the Editor) */
+html[data-palette="poster"] .topbar { position: static; height: auto; min-height: 0; margin: 0 28px; padding: 14px 0; gap: 8px; background: none; border: 0; box-shadow: none; flex-wrap: nowrap; align-items: center; }
+html[data-palette="poster"] .studiobrand { position: static; height: auto; display: flex; }
+html[data-palette="poster"] .studiobrand img { height: 32px; width: auto; max-width: none; padding: 0; filter: invert(1) grayscale(1) contrast(1.4); }
+html[data-palette="poster"] .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, [data-connect-ble]) { height: 32px; min-height: 32px; border-radius: 16px; font-size: 13px; font-weight: 700; }
+html[data-palette="poster"] .topright .studiosearch { width: 218px; padding: 0 6px 0 14px; gap: 8px; }
+html[data-palette="poster"] .topright .studiosearch kbd { margin-left: auto; font-size: 11px; }
+html[data-palette="poster"] .topright .status { padding: 0 11px; gap: 8px; max-width: none; }
+html[data-palette="poster"] .topright .status :is(b, #status-text) { font-size: 13px; font-weight: 700; }
+html[data-palette="poster"] .topright .skinpick { padding: 0 12px 0 16px; font-size: 15px; font-weight: 700; }
+html[data-palette="poster"] .topright .lang { padding: 0 8px 0 4px; }
+html[data-palette="poster"] .topright .lang select { font-size: 15px; font-weight: 700; }
+html[data-palette="poster"] .topright .langicon { display: none; }
+
+/* ---- NAMs & IRs: the middle band printed on a solid colour, amp models and cabinet IRs side by side, in the sheet's
+   style: black ink, bold headlines over a heavy rule, rows between hairlines, outlined pills. The band's colours are set
+   on .main (so the top row takes them too); the docked sheet under it keeps the poster's own. ---- */
+html[data-palette="poster"] { --pp-band: #99B9ED; --pp-band2: #8AA7D5;   /* cornflower: the screen blue (#398DFF) picked soft, 9.7:1 in ink */ }
+/* the top row and the foot stay put on every page but the Editor; the middle scrolls between them */
+html[data-palette="poster"]:not(:has(#view-live:not([hidden]))) .main > .topbar { position: sticky; top: 0; z-index: 30; background: var(--pp-cream); }
+/* each page in the middle is printed on a colour of the GP-5's own screen (the tiles of its chain view) */
+html[data-palette="poster"] {
+  &:has(#view-presets:not([hidden])) { --pp-band: #FFAE18; --pp-band2: #F2A00A; }      /* the pedals' yellow (Gold Horse) */
+  &:has(#view-setlists:not([hidden])) { --pp-band: #FF9E74; --pp-band2: #E68E68; }     /* the distortion orange */
+  &:has(#view-controller:not([hidden])) { --pp-band: #BDDE29; --pp-band2: #AFCF1E; }   /* the pitch green */
+  &:has(#view-firmware:not([hidden])) { --pp-band: #C6BDF0; --pp-band2: #B2AAD8; }     /* the reverb violet, lightened */
+  &:has(#view-about:not([hidden])) { --pp-band: #F0B8D8; --pp-band2: #D8A6C2; }        /* the modulation pink, lightened */
+  &:has(#view-live:not([hidden]) > #live-panel[hidden]) { --pp-band: #99B9ED; --pp-band2: #8AA7D5; }   /* the dynamics / EQ blue (compressor #398DFF, lightened) */
+}
+html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main > .container { max-width: none; padding: 0; }
+/* with no pedal the sheet is the headline alone (no edit tools): FROST GP-5, as with no preset loaded; the pages keep their
+   names (below) */
+html[data-palette="poster"]:not(:has(#live-panel:not([hidden]))) #view-live .editor-heading { grid-template-columns: minmax(0, 1fr); }
+html[data-palette="poster"]:not(:has(#live-panel:not([hidden]))) #view-live .editor-heading > :not(.studiotitle) { display: none !important; }
+html[data-palette="poster"]:where(:not(:has(#live-panel:not([hidden]))), :has(#view-live:not([hidden]) #studio-title-num:empty)) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: "Frost GP-5"; } &::after { content: "®"; } }
+/* the docked headline is the page's name (poster.js puts each in data-p-<view>), not the preset's */
+html[data-palette="poster"]:has(#view-models:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-models); } &::after { content: "®"; } }
+html[data-palette="poster"]:has(#view-presets:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-presets); } &::after { content: "®"; } }
+html[data-palette="poster"]:has(#view-setlists:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-setlists); } &::after { content: "®"; } }
+html[data-palette="poster"]:has(#view-controller:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-controller); } &::after { content: "®"; } }
+html[data-palette="poster"]:has(#view-firmware:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-firmware); } &::after { content: "®"; } }
+html[data-palette="poster"]:has(#view-about:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-about); } &::after { content: "®"; } }
+html[data-palette="poster"] #view-live .editor-heading .studiotitle::before { color: var(--pp-ink); font-weight: 800; white-space: nowrap; text-transform: uppercase; }
+html[data-palette="poster"] #view-live .editor-heading .studiotitle::after { align-self: flex-start; color: var(--pp-ink); font-size: .3em; font-weight: 700; line-height: 1; position: relative; top: .15em; margin-left: .06em; letter-spacing: 0; }
+html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main {
+  --pp-cream: var(--pp-band); --pp-cream2: var(--pp-band2); --pp-ink: #0E0E0E; --pp-ink2: #0E0E0EB3; --pp-line: #0E0E0E33;
+  background: var(--pp-band); color: var(--pp-ink);
+}
+html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main :is(#view-live, .container > .footer) { --pp-cream: #ECE6D6; --pp-cream2: #E2DBC8; --pp-ink: #0E0E0E; --pp-ink2: #0E0E0EB3; --pp-line: #0E0E0E2E; }
+html[data-palette="poster"][data-tone="dark"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]), #view-live:not([hidden]) > #live-panel[hidden]) .main :is(#view-live, .container > .footer) { --pp-cream: #111111; --pp-cream2: #1f1f1f; --pp-ink: #ECE6D6; --pp-ink2: #ECE6D6B3; --pp-line: #ECE6D62E; }
+html[data-palette="poster"][data-gear] #view-models:not([hidden]) {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(28px, 4vw, 72px); row-gap: 0; align-content: start;
+  max-width: none; margin: 0; padding: 4px 28px 44px; color: var(--pp-ink); font-family: var(--pp-head);
+  /* no page title (the docked headline names the page): Import file sits at the end of the cabinets' headline */
+  & > .heading { grid-column: 2; grid-row: 2; z-index: 1; justify-self: end; align-self: start; display: flex; margin: 4px 0 0; padding: 0; }
+  & > .heading > :not(.headactions, :has(button)) { display: none; }
+  & .eyebrow { color: var(--pp-ink); font-weight: 700; letter-spacing: 0; text-transform: none; }
+  & h1 { margin: 2px 0 4px; font: 800 clamp(44px, 7vh, 88px)/.92 var(--pp-head); letter-spacing: -.05em; color: var(--pp-ink); }
+  & .heading p, & .hint, & .micro, & small { color: var(--pp-ink2); }
+  & > .hint { grid-column: 1 / -1; grid-row: 3; margin: 0 0 18px; }
+  /* the two tabs become the two columns' headlines; both lists show at once */
+  & > .model-tabs { display: contents; }
+  & > .model-tabs .btn.btn.btn { grid-row: 2; justify-self: stretch; display: block; height: auto; margin: 0 0 14px; padding: 0; border: 0; border-top: 0; border-radius: 0; background: none; box-shadow: none; color: var(--pp-ink); text-align: left; font: 800 clamp(26px, 4vh, 44px)/1 var(--pp-head); letter-spacing: -.035em; pointer-events: none; }
+  & > .model-tabs #models-tab-amps { grid-column: 1; }
+  & > .model-tabs #models-tab-cabs { grid-column: 2; }
+  & > .model-pane, & > .model-pane[hidden] { display: block !important; grid-row: 4; min-width: 0; }
+  & > #models-amps { grid-column: 1; }
+  & > #models-cabs { grid-column: 2; }
+  /* search and add, then the list under a thin rule */
+  & .library-toolbar { display: flex; gap: 10px; margin: 0 0 18px; }
+  & .library-toolbar .search { flex: 1; }
+  & .library-toolbar input { height: 38px; width: 100%; padding: 0 16px; border: 0; border-radius: 19px; background: none; color: var(--pp-ink); box-shadow: inset 0 0 0 1.5px var(--pp-ink); font: 600 14px var(--pp-head); }
+  & .library-toolbar input::placeholder { color: var(--pp-ink2); }
+  & .btn { border-radius: 17px; font-family: var(--pp-head); font-weight: 700; }
+  & .btn.primary { background: var(--pp-ink); color: var(--pp-band); box-shadow: none; }
+  & .btn.primary:hover:not(:disabled) { background: #2a2a2a; }
+  & .btn.ghost, & .btn:not(.primary):not(.danger) { background: none; color: var(--pp-ink); box-shadow: inset 0 0 0 1.5px var(--pp-ink); }
+  & .btn.ghost:hover:not(:disabled) { background: var(--pp-ink); color: var(--pp-band); }
+  & .btn.danger { background: none; color: var(--pp-ink); box-shadow: inset 0 0 0 1.5px var(--pp-ink); }
+  & .btn.danger:hover:not(:disabled) { background: #0E0E0E; color: #fff; }
+  & .panel { background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; border-top: 3px solid var(--pp-ink); color: var(--pp-ink); }
+  & .panelhead { padding: 10px 0 8px; }
+  & .panelhead h2 { font: 800 18px/1.1 var(--pp-head); letter-spacing: -.02em; color: var(--pp-ink); }
+  /* the rows as a gig list: the number in an outlined pill, the name in capitals, its line under it, a rule after each */
+  & .library { margin: 0; padding: 0; }
+  & .library li, & .library li:last-child { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 5px 0; border: 0; border-bottom: 1.5px solid var(--pp-ink); border-radius: 0; background: none; }
+  & .library li.empty { display: block; color: var(--pp-ink2); font-size: 14px; }
+  & .library .libicon { width: auto; height: auto; min-width: 34px; margin: 0; padding: 2px 8px; border: 0; border-radius: 999px; background: none; color: var(--pp-ink); box-shadow: inset 0 0 0 1.5px var(--pp-ink); font: 800 12.5px/1.2 var(--pp-head); letter-spacing: .02em; }
+  & .library li.current .libicon { background: var(--pp-ink); color: var(--pp-band); }
+  & .library .info { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  & .library .info b { color: var(--pp-ink); font: 600 clamp(13px, 1.6vh, 16px)/1.1 var(--pp-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.01em; text-transform: uppercase; }
+  & .library .info small { display: none; }
+  & .library.queue .info small { display: block; color: var(--pp-ink2); font-size: 13px; }
+  & .library li.current .info small { color: var(--pp-ink); }
+  & .library .btns { display: flex; gap: 6px; margin: 0; }
+  & .library .btns .btn { height: 22px; padding: 0 9px; font-size: 11px; }
+  & .upload-result { box-shadow: none !important; }
+  & .import-panel, & .banner { border-top: 3px solid var(--pp-ink); }
+  & .drop { background: none; border: 1.5px dashed var(--pp-ink); color: var(--pp-ink); border-radius: 14px; }
+  & :is(.trainbox, .queuebox) { background: none; border: 1.5px solid var(--pp-ink); color: var(--pp-ink); border-radius: 14px; }
+  & .library.queue .meter { background: var(--pp-line); border: 0; } & .library.queue .meter i { background: var(--pp-ink); }
+  & input:not([type="file"]):not([type="search"]), & select { background: none; color: var(--pp-ink); box-shadow: inset 0 0 0 1.5px var(--pp-ink); border: 0; border-radius: 10px; }
+  & a { color: var(--pp-ink); }
+}
+
+/* the Editor with no pedal yet (no board: #live-empty): the same top row and foot, no headline nor edit tools, the
+   message alone in the middle */
+html[data-palette="poster"] #view-live:not([hidden]):has(> #live-panel[hidden]) {
+  & > .editor-heading { display: grid; position: fixed; left: 0; right: 0; bottom: var(--pp-foot, 134px); z-index: 34; margin: 0; padding: 18px 28px 0; background: var(--pp-cream);   /* 18px above the headline, as on the other pages */
+    --pp-cream: #ECE6D6; --pp-cream2: #E2DBC8; --pp-ink: #0E0E0E; --pp-ink2: #0E0E0EB3; --pp-line: #0E0E0E2E; }
+  & { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  & > #live-empty { margin: 0; width: min(1600px, 100%); text-align: left; }   /* wide enough for the headline in two lines */
+  & > #live-empty .emptyicon { display: none; }
+  & > #live-empty :is(.actions, .actions.center) { justify-content: flex-start; }
+  & > #live-empty :is(p, .hint) { margin-left: 0; margin-right: 0; max-width: 640px; }
+}
+html[data-palette="poster"][data-tone="dark"] #view-live:not([hidden]):has(> #live-panel[hidden]) > .editor-heading { --pp-cream: #111111; --pp-cream2: #1f1f1f; --pp-ink: #ECE6D6; --pp-ink2: #ECE6D6B3; --pp-line: #ECE6D62E; }
+html[data-palette="poster"] .main:has(#view-live:not([hidden]) > #live-panel[hidden]) > .container { display: flex; flex-direction: column; }
+html[data-palette="poster"] .studiopreset { display: block; }
+html[data-palette="poster"] .studiopreset #preset-nav:not([hidden]) { position: static; height: 38px; background: none; box-shadow: 0 0 0 1.5px var(--pp-ink); -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 19px; }
+html[data-palette="poster"] .studiopreset #preset-nav > .btn, html[data-palette="poster"] .studiopreset .presetnavname { color: var(--pp-ink); background: none; }
+html[data-palette="poster"] .studiopreset #preset-nav > .btn:hover:not(:disabled), html[data-palette="poster"] .studiopreset .presetnavname:hover { background: var(--pp-cream2); }
+html[data-palette="poster"] .topright { margin-left: auto; gap: 8px; }
+html[data-palette="poster"] :is(.studiosearch, .status, .skinpick, .lang, #connect, #install-start, [data-connect-ble]) { background: none; color: var(--pp-ink); border: 0; box-shadow: 0 0 0 1.5px var(--pp-ink); border-radius: 19px; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-palette="poster"] .lang select { color: var(--pp-ink); background: none; }
+html[data-palette="poster"] :is(.studiosearch, #connect, #install-start, .skinpick, .lang, [data-connect-ble]):hover { background: var(--pp-ink); color: var(--pp-cream); }
+html[data-palette="poster"] .lang:hover select { color: var(--pp-cream); }
+html[data-palette="poster"] .studiosearch kbd, html[data-palette="poster"] .studiosearch .kbd { background: none; color: inherit; box-shadow: 0 0 0 1px currentColor; }
+html[data-palette="poster"] .status, html[data-palette="poster"] .status b { color: var(--pp-ink); }
+html[data-palette="poster"] .status #status-text { color: var(--pp-ink2); }
+
+/* ---- the Live editor: the board on top, the headline sheet under it ---- */
+html[data-palette="poster"] .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) { height: 100dvh; min-height: 640px; }
+html[data-palette="poster"] .main:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .container { padding: 0; }
+html[data-palette="poster"] #view-live:not([hidden]):has(> #live-panel:not([hidden])) { gap: 0; }
+html[data-palette="poster"] #view-live > #live-panel { order: 1; }
+html[data-palette="poster"] #view-live > .editor-heading { order: 2; }
+html[data-palette="poster"] #view-live > :not(#live-panel, .editor-heading) { order: 3; }
+
+/* the board: a dark pedalboard, its rails across it, a vignette at the edges, edge to edge */
+html[data-palette="poster"] .rig { border-radius: 0; background: var(--pp-board); box-shadow: none; }
+/* the photo of a real pedalboard (velcro rails) under the whole top, the logo and pills included */
+/* its size follows the pedals (live.js layoutChain sets --pp-board-h / -y): a pedal is 48.2 % of the photo's height, on the
+   gap between two rails; the photo always covers the whole board (no bands) */
+html[data-palette="poster"] .rig .rigstage { border-radius: 0; box-shadow: none; background: url("gear/poster-board.webp?v=2") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; }
+html[data-palette="poster"] .rig .signal, html[data-palette="poster"] .rig .signal.board { border-radius: 0; box-shadow: none; background: none; }
+/* room over the tallest pedals: they start under the logo and the pills, not against them */
+html[data-palette="poster"] #view-live .rig .signal { padding-top: 40px; }
+html[data-palette="poster"] .rig .rigbar .micro { color: #ffffff80; }
+html[data-palette="poster"] .rig .block { --cast: drop-shadow(0 1px 1px #000) drop-shadow(0 4px 5px #000b); --shade: #000; --shade-a: 1; }
+/* under the pedals, on the dark board */
+html[data-palette="poster"] #view-live .rig .block :is(.block-state-text, .gear-name) { color: #ffffffc7; }
+html[data-palette="poster"] #view-live .rig .block .gear-chip { background: #ffffff1a; color: #fff; box-shadow: 0 0 0 1px #ffffff2e; }
+html[data-palette="poster"] #view-live .rig .block .block-more { background: #ffffff1a; color: #fff; box-shadow: 0 0 0 1px #ffffff2e; }
+/* the free place: one grey pedal (color.js colorEmpty); the other free places wait hidden (live.js) */
+html[data-palette="poster"] #view-live .rig .block[hidden] { display: none !important; }
+html[data-palette="poster"] #view-live .rig .block.empty { cursor: pointer; }
+html[data-palette="poster"] #view-live .rig .block.empty .led-dark { display: inline; }   /* its LED, off */
+
+/* under each pedal: its model tag, cream like the sheet, as wide as the pedal less the bin beside it (and ⋯ when the pedal
+   has more controls); a margin between one pedal's tags and the next; no state line under them */
+html[data-palette="poster"] #view-live .rig .block .block-foot { display: none; }
+html[data-palette="poster"] #view-live .rig .block :is(.block-model, .block-tagsw, .block-trash, .block-more.side) {
+  position: absolute; top: calc(100% + 14px); height: 28px; margin: 0; border: 0; border-radius: 14px; transform: none;
+  background: var(--pp-cream); color: var(--pp-ink); box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+html[data-palette="poster"] #view-live .rig .block .block-model { left: var(--tagx); right: auto; width: calc(var(--tagw) - 74px); min-width: 0; max-width: none; justify-content: flex-start; padding: 0 10px 0 12px; font-size: 12px; font-weight: 600; }
+html[data-palette="poster"] #view-live .rig .block.has-more .block-model { width: calc(var(--tagw) - 106px); }
+/* the row of tags is at least 104 px wide, centred under a narrow pedal (the small ones) */
+html[data-palette="poster"] #view-live .rig .block { --tagw: max(100%, 104px); --tagx: min(0px, (100% - 104px) / 2); }
+/* the dot on the tag is the category's colour on the pedal's screen (firmware frost_screen_rgb, live.js --pp-dot) */
+html[data-palette="poster"] #view-live .rig .block .block-model .block-dot { background: var(--pp-dot, var(--effect-color)); box-shadow: none; }
+html[data-palette="poster"] #view-live .rig .block .block-model .block-fam { overflow: hidden; white-space: nowrap; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; }
+/* what the effect costs the DSP, at the right end of its tag (live.js paintDsp); it gives way where the tag is narrow */
+html[data-palette="poster"] #view-live .rig .block .block-model .block-dsp { margin-left: auto; padding-left: 8px; flex: none; white-space: pre; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--pp-ink2); }
+html[data-palette="poster"] #view-live .rig .block .block-model.nounit .block-dspu, html[data-palette="poster"] #view-live .rig .block .block-model.nodsp .block-dsp { display: none; }
+html[data-palette="poster"] #view-live .rig .block .block-model.tight { padding: 0 8px; gap: 0; }
+html[data-palette="poster"] #view-live .rig .block .block-model.tight .block-dot { display: none; }
+html[data-palette="poster"] #view-live .rig .block .block-model.tight .block-dsp { padding-left: 4px; }
+/* under the free place: the chain's total (live.js paintTotal), red with less than 5 % left */
+html[data-palette="poster"] #view-live .rig .block .block-total { position: absolute; top: calc(100% + 14px); left: var(--tagx); width: var(--tagw); height: 28px; box-sizing: border-box; padding: 0 8px; border-radius: 14px; display: flex; align-items: center; justify-content: center; gap: 5px; white-space: pre; background: var(--pp-cream); color: var(--pp-ink); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+html[data-palette="poster"] #view-live .rig .block .block-total.near .block-sum { color: #B3261E; }
+/* where even the code does not fit beside the dot (narrow window): the code alone, centred (live.js .short) */
+html[data-palette="poster"] #view-live .rig .block .block-model.short { justify-content: center; padding: 0 4px; }
+html[data-palette="poster"] #view-live .rig .block .block-model.short .block-dot { display: none; }
+/* the on / off switch between the tag and the bin: a small slide switch in a cream pill, ink when on */
+html[data-palette="poster"] #view-live .rig .block .block-tagsw { right: calc(var(--tagx) + 32px); width: 38px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw .tagswtrack { position: relative; width: 26px; height: 14px; border-radius: 7px; box-sizing: border-box; border: 1.5px solid var(--pp-ink); background: var(--pp-ink); transition: background .15s; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw .tagswtrack::after { content: ""; position: absolute; top: 50%; left: calc(100% - 10px); width: 8px; height: 8px; border-radius: 50%; background: var(--pp-cream); translate: 0 -50%; transition: left .15s, background .15s; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw[aria-checked="false"] .tagswtrack { background: none; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw[aria-checked="false"] .tagswtrack::after { left: 1px; background: var(--pp-ink); }
+/* where there is room (live.js .tagctrl): the switch says CTRL beside it */
+html[data-palette="poster"] #view-live .rig .block .block-tagsw .tagswlabel { display: none; font: 800 11px/1 var(--pp-head); letter-spacing: .04em; }
+html[data-palette="poster"] #view-live .rig .block.tagctrl .block-tagsw { width: 68px; }
+html[data-palette="poster"] #view-live .rig .block.tagctrl .block-tagsw .tagswlabel { display: inline; }
+html[data-palette="poster"] #view-live .rig .block.tagctrl .block-model { width: calc(var(--tagw) - 104px); }
+html[data-palette="poster"] #view-live .rig .block.tagctrl.has-more .block-model { width: calc(var(--tagw) - 136px); }
+html[data-palette="poster"] #view-live .rig .block.tagctrl .block-more.side { right: calc(var(--tagx) + 104px); }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw:hover:not(:disabled) { background: var(--pp-cream2); }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw:disabled { opacity: .5; cursor: default; }
+html[data-palette="poster"] #view-live .rig .block .block-model .block-caret { margin-left: auto; color: var(--pp-ink2); }
+html[data-palette="poster"] #view-live .rig .block :is(.block-trash, .block-more.side) { display: grid; place-items: center; width: 28px; padding: 0; cursor: pointer; font: 700 14px/1 var(--pp-head); }
+html[data-palette="poster"] #view-live .rig .block .block-trash { right: var(--tagx); }
+html[data-palette="poster"] #view-live .rig .block .block-more.side { right: calc(var(--tagx) + 74px); }
+html[data-palette="poster"] #view-live .rig .block :is(.block-model, .block-trash, .block-more.side):hover:not(:disabled) { background: var(--pp-cream2); color: var(--pp-ink); }
+html[data-palette="poster"] #view-live .rig .block .block-trash:hover:not(:disabled) { background: #B3402A; color: #fff; }
+html[data-palette="poster"] #view-live .rig .block :is(.block-trash, .block-more.side):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+html[data-palette="poster"] #view-live .rig .block :is(.block-trash, .block-more.side):disabled { opacity: .5; cursor: default; }
+
+/* the headline sheet */
+html[data-palette="poster"] #view-live .editor-heading {
+  margin: 0 28px; padding: 18px 0 0; grid-template-columns: minmax(0, 1fr) auto auto; grid-template-rows: auto auto auto; column-gap: 14px; row-gap: 0; align-items: end;
+}
+html[data-palette="poster"] #view-live .editor-heading .studiotitle { grid-column: 1; grid-row: 1; display: flex; align-items: flex-start; gap: 18px; font-family: var(--pp-head); font-size: clamp(54px, 10.5vh, 150px); line-height: .9; letter-spacing: -.055em; padding-bottom: 14px; }
+html[data-palette="poster"] #view-live .editor-heading .posterstep { order: 2; display: flex; align-items: center; gap: .04em; margin-top: .08em; font-size: .2em; letter-spacing: 0; }
+html[data-palette="poster"] #view-live .editor-heading .stnum { font-size: 1em; line-height: 1; font-weight: 700; color: var(--pp-ink); padding: .25em .5em; border-radius: 999px; box-shadow: 0 0 0 2px var(--pp-ink); }
+.posterstep { display: contents; }
+.posterarrow, .postersearch { display: none; }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow { display: grid; place-items: center; width: 1.7em; height: 1.7em; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--pp-ink); cursor: pointer; }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow::before { content: ""; border-style: solid; border-color: transparent; border-width: .45em .7em; }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow.prev::before { border-right-color: currentColor; margin-left: -.7em; }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow.next::before { border-left-color: currentColor; margin-right: -.7em; }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow:hover { background: var(--pp-cream2); }
+html[data-palette="poster"] #view-live .editor-heading .posterarrow:focus-visible { outline: 2px solid var(--pp-ink); outline-offset: 2px; }
+/* on the editor the arrows above replace the preset selector */
+html[data-palette="poster"]:has(#view-live:not([hidden])) .studiopreset { display: none; }
+html[data-palette="poster"] #view-live .editor-heading .stname { color: var(--pp-ink); font-weight: 800; text-transform: lowercase; overflow: clip visible; text-overflow: ellipsis; }
+html[data-palette="poster"] #view-live .editor-heading .stname::first-letter { text-transform: uppercase; }
+html[data-palette="poster"] #view-live .editor-heading .stname::after { content: "®"; font-size: .3em; font-weight: 700; vertical-align: top; position: relative; top: .15em; margin-left: .06em; letter-spacing: 0; }
+html[data-palette="poster"] #view-live .editor-heading .presetstate, html[data-palette="poster"] #view-live .editor-heading .comparebanner { grid-column: 2 / span 2; grid-row: 1; align-self: start; justify-self: end; margin-top: 4px; color: var(--pp-ink2); font-weight: 600; }
+html[data-palette="poster"] #view-live .editor-heading .presetstate.dirty { color: #B3402A; }
+html[data-palette="poster"] #view-live .editor-heading #edit-tools { grid-column: 2; grid-row: 1; align-self: end; margin-bottom: 18px; }
+html[data-palette="poster"] #view-live .editor-heading #savebox { grid-column: 3; grid-row: 1; align-self: end; margin-bottom: 18px; }
+/* the tempo: a pill under the tools, as tall as they are */
+html[data-palette="poster"] #view-live .editor-heading .edtempo { grid-column: 2 / span 2; grid-row: 1; align-self: end; justify-self: start; height: 30px; margin: 42px 0 18px; border: 0; border-radius: 999px; box-shadow: inset 0 0 0 1.5px var(--pp-ink); color: var(--pp-ink); font: 600 12px/1 var(--pp-head); text-transform: uppercase; }
+html[data-palette="poster"] #view-live .editor-heading .edtempo > * + * { border-left: 1.5px solid var(--pp-ink); }
+/* the tempo sits in the top-right pills on the Editor (live.js buildTempoControl); elsewhere it stays hidden */
+html[data-palette="poster"] .topright .edtempo { display: none; }
+html[data-palette="poster"] #edit-tools .btn { color: var(--pp-ink); }
+html[data-palette="poster"] #edit-tools .btn:hover:not(:disabled) { background: var(--pp-cream2); color: var(--pp-ink); }
+html[data-palette="poster"] #edit-tools #compare-saved { background: none; box-shadow: 0 0 0 1.5px var(--pp-ink); }
+html[data-palette="poster"] #edit-tools #compare-saved[aria-pressed="true"] { background: var(--pp-ink); color: var(--pp-cream); }
+html[data-palette="poster"] .savesplit { box-shadow: none; border-radius: 20px; }
+html[data-palette="poster"] .savesplit .btn { background: var(--pp-ink); color: var(--pp-cream); }
+html[data-palette="poster"] .savesplit .btn:hover:not(:disabled) { background: #2a2a2a; }
+html[data-palette="poster"] .savesplit .btn:disabled { background: var(--pp-cream2); color: #0E0E0E66; }
+html[data-palette="poster"] .savesplit #save-as-toggle { border-left-color: #ffffff33; }
+
+/* ---- the foot of every page: the line-up (the pages of the app in columns of two, poster.js .posterfoot) between a thin
+   rule and a heavy one, and the legal line under it; it replaces the tab bar. The page keeps --pp-foot clear for it. ---- */
+.posterfoot { display: none; }
+html[data-palette="poster"] .posterfoot { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: 35; padding: 0 28px 30px; background: var(--pp-cream); }
+html[data-palette="poster"] .posternav {
+  display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; grid-auto-columns: max-content; column-gap: clamp(28px, 4.5vw, 84px);
+  margin: 0; padding: 12px 0 14px; border-top: 3px solid var(--pp-ink); border-bottom: 6px solid var(--pp-ink);
+  font: 700 clamp(17px, 2.9vh, 30px)/1.08 var(--pp-head); letter-spacing: -.025em;
+}
+html[data-palette="poster"] .posternav a { color: var(--pp-ink); text-decoration: none; white-space: nowrap; width: max-content; background: linear-gradient(currentColor, currentColor) 0 100% / 0 3px no-repeat; transition: background-size .15s; }
+html[data-palette="poster"] .posternav a:hover, html[data-palette="poster"] .posternav a.active { background-size: 100% 3px; }
+html[data-palette="poster"] .posternav a:focus-visible { outline: 2px solid var(--pp-ink); outline-offset: 3px; }
+html[data-palette="poster"] .sidebar { display: none !important; }
+html[data-palette="poster"] .main, html[data-palette="poster"]:has(#view-live:not([hidden])) .main { padding-bottom: var(--pp-foot, 150px); }
+/* the legal line and the live line, in the 30px under the heavy rule, on every page */
+html[data-palette="poster"] .container > .footer {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 36; display: flex; justify-content: space-between; align-items: baseline; gap: 24px;
+  width: auto; height: 30px; margin: 0; padding: 8px 28px 0; background: none; color: var(--pp-ink2); border: 0; box-shadow: none;
+}
+html[data-palette="poster"] .footer .legal { position: static; flex: 0 1 auto; padding: 0; background: none; color: var(--pp-ink); font-size: 10.5px; font-weight: 600; text-align: left; }
+html[data-palette="poster"] .footer :is(.stled, .stkeys) { display: none; }
+html[data-palette="poster"] .footer .stline { display: flex; flex: 0 0 auto; width: auto; font-size: 10.5px; color: var(--pp-ink2); white-space: nowrap; }
+html[data-palette="poster"] .sidebar { background: var(--pp-cream); box-shadow: none; border-top: 0; }
+html[data-palette="poster"] .nav a, html[data-palette="poster"] #nav a { color: var(--pp-ink); }
+html[data-palette="poster"] .nav a:hover:not(.active) { background: var(--pp-cream2); color: var(--pp-ink); }
+html[data-palette="poster"] .nav a.active, html[data-palette="poster"] #nav a.active { background: var(--pp-ink); color: var(--pp-cream); box-shadow: none; }
+html[data-palette="poster"] .nav a.active::after { display: none; }
+html[data-palette="poster"] .utilitynav { border-left-color: var(--pp-line); }
+html[data-palette="poster"] .sidebarfoot .donate { background: none; color: var(--pp-ink); box-shadow: 0 0 0 1.5px var(--pp-ink); }
+html[data-palette="poster"] .sidebarfoot .donate:hover { background: var(--pp-ink); color: var(--pp-cream); }
+html[data-palette="poster"] .version { background: none; color: var(--pp-ink2); box-shadow: 0 0 0 1px var(--pp-line); }
+
+/* ---- search, the pedal's status, skin and language: on the Editor they float in the board's top right corner,
+   white glass on the dark board; the Connect button only shows while there is no connection ---- */
+html[data-palette="poster"] .topright :is(#connect, #install-start) { display: none; }
+html[data-palette="poster"] .topright:has(.status:is([data-kind="off"], [data-kind="error"])) #connect { display: inline-flex; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright { position: fixed; top: 14px; right: 18px; z-index: 30; margin: 0; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo, [data-connect-ble]) {
+  color: #fff; background: #ffffff12; box-shadow: 0 0 0 1px #ffffff3d; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.status b, .lang select, .skinpick) { color: #fff; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .status #status-text { color: #ffffffb3; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright :is(.studiosearch, .skinpick, .lang, #connect, [data-connect-ble]):hover { background: #ffffff2e; color: #fff; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .lang:hover select { color: #fff; }
+html[data-palette="poster"] .skinpick option, html[data-palette="poster"] .lang option { color: #0E0E0E; background: #fff; }
+/* the board's own line in its top left corner stays clear of them */
+html[data-palette="poster"] .rig .rigbar { padding-right: 520px; }
+
+
+/* ---- Editor, top of the board: the GP-5 logo in the left corner and the pills in the right one, all 32px tall ---- */
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) {
+  & .topbar { padding: 0; }
+  & .studiobrand { position: fixed; top: 14px; left: 28px; z-index: 30; }
+  & .studiobrand img { height: 32px; max-width: none; width: auto; filter: grayscale(1) contrast(1.25) brightness(1.35); }
+  & .rig .rigbar #live-state { visibility: hidden; }
+  & .topright { top: 14px; right: 28px; gap: 6px; }
+  & .topright :is(.studiosearch, .status, .skinpick, .lang, #connect, .edtempo, [data-connect-ble]) { height: 32px; min-height: 32px; border-radius: 16px; font-size: 13px; font-weight: 700; }
+  & .topright .edtempo { display: inline-flex; border: 0; text-transform: uppercase; }
+  & .topright .edtempo > * + * { border-left-color: #ffffff3d; }
+  & .topright .edtempo > * { padding: 0 9px; }
+  & .topright .edtempo input[type="number"] { background: none; box-shadow: none; color: inherit; font-size: 13px; width: 30px; border: 0; outline: none; }
+  & .topright .edtempo input[type="number"]:focus-visible { outline: none; }
+  & .topright .edtempo input[type="checkbox"] { width: 12px; height: 12px; }
+  & .topright :is(#skin, .lang select) { appearance: base-select; }
+  & .topright :is(#skin, .lang select)::picker-icon { color: #fff; }
+  /* their lists like the preset list (see .presetpick below): paper panel, ink picked bar, thin ink scrollbar */
+  & .topright select::picker(select) { border-radius: 16px; padding: 6px; scrollbar-width: thin; scrollbar-color: var(--pp-ink) transparent; }
+  & .topright select::picker(select)::-webkit-scrollbar { width: 6px; }
+  & .topright select::picker(select)::-webkit-scrollbar-thumb { background: var(--pp-ink); border-radius: 3px; }
+  & .topright select option { padding: 7px 10px; border-radius: 8px; }
+  & .topright select option:checked { background: var(--pp-ink); color: var(--pp-cream); font-weight: 900; }
+  & .topright .studiosearch { width: 218px; padding: 0 6px 0 14px; gap: 8px; }
+  & .topright .studiosearch kbd { margin-left: auto; font-size: 11px; }
+  & .topright .status { padding: 0 11px; gap: 8px; max-width: none; }
+  & .topright .status :is(b, #status-text) { font-size: 13px; font-weight: 700; }
+  & .topright .skinpick { padding: 0 12px 0 16px; font-size: 13px; font-weight: 700; }
+  & .topright .lang { padding: 0 8px 0 4px; }
+  & .topright .lang select { font-size: 13px; font-weight: 700; }
+  & .topright .langicon { display: none; }
+}
+
+/* ---- the sheet under the middle band: the preset's name as the headline, the edit tools, Save and Search presets. It is
+   the same on every page while a pedal is connected (#live-panel shown): on the other pages the Editor's heading stays
+   docked over the line-up (below), and only the middle band changes ---- */
+html[data-palette="poster"]:has(#live-panel:not([hidden])) {
+  /* the search opens the preset list: its selector stays hidden, the list drops under the search pill */
+  & .studiopreset { display: block; position: fixed; top: 0; left: 0; width: 0; height: 0; z-index: 31; }
+  & .studiopreset #preset-nav:not([hidden]) { position: static; height: 0; box-shadow: none; }
+  & .studiopreset #preset-nav > :not(.presetpick):not(.preset-anchor) { display: none; }
+  & .studiopreset #preset-nav .preset-anchor > .presetnavname { display: none; }
+  & .studiopreset #preset-nav .presetpick #preset-pick-search { display: none; }   /* the "Search presets" pill is the search box */
+  & .studiopreset #preset-nav .presetpick { position: fixed; top: auto; bottom: var(--pp-search-bottom, 50%); left: auto; right: var(--pp-search-r, 28px); width: 360px; max-width: calc(100vw - 56px); max-height: calc(100dvh - var(--pp-search-bottom, 50%) - 14px); display: flex; flex-direction: column; }
+  & .studiopreset #preset-nav .presetpick[hidden] { display: none; }
+  & .studiopreset #preset-nav .presetpick .presetpicklist { min-height: 0; flex: 1 1 auto; overflow: auto; }
+  /* the search moved down to the sheet, beside the edit tools */
+  & .topright .studiosearch { display: none; }
+  /* the sheet's top right: Search presets, undo / redo / Compare, Save; the preset's state under them */
+  & #view-live .editor-heading { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+  & #view-live .editor-heading .posterstep { display: none; }
+  /* same face, size and height as Compare and Save (the app's .btn: Inter 13px, 34px tall) */
+  & #view-live .editor-heading .postersearch { grid-column: 4; grid-row: 1; align-self: start; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 6px 0 12px; border: 0; border-radius: 17px; background: none; color: var(--pp-ink); box-shadow: 0 0 0 1.5px var(--pp-ink); font-family: inherit; font-size: 13px; font-weight: 500; line-height: 1; cursor: pointer; white-space: nowrap; }
+  & #view-live .editor-heading #compare-saved { height: 34px; border-radius: 17px; }
+  /* Save carries the same 1.5px ink outline as Compare and Search, so the three line up edge to edge */
+  & #view-live .editor-heading .savesplit { box-shadow: 0 0 0 1.5px var(--pp-ink); border-radius: 17px; }
+  & #view-live .editor-heading .postersearch { cursor: text; }
+  & #view-live .editor-heading .postersearch:focus-within { box-shadow: 0 0 0 2.5px var(--pp-ink); }
+  & #view-live .editor-heading .postersearch input { all: unset; width: 112px; min-width: 0; font: inherit; color: var(--pp-ink); }
+  & #view-live .editor-heading .postersearch input::placeholder { color: var(--pp-ink); opacity: 1; }
+  & #view-live .editor-heading .postersearch input:focus::placeholder { color: var(--pp-ink2); }
+  & #view-live .editor-heading .postersearch input::-webkit-search-cancel-button { display: none; }
+  & #view-live .editor-heading .postersearch kbd { margin-left: 10px; padding: 3px 6px; border-radius: 6px; font-family: inherit; font-size: 10.5px; font-weight: 600; line-height: 1; box-shadow: 0 0 0 1px currentColor; background: none; color: inherit; }
+  & #view-live .editor-heading #edit-tools { grid-column: 2; align-self: start; margin: 0; }
+  & #view-live .editor-heading #savebox { grid-column: 3; align-self: start; margin: 0; }
+  & #view-live .editor-heading :is(.presetstate, .comparebanner) { grid-column: 2 / -1; align-self: end; margin: 0 0 18px; }
+}
+/* on the other pages the Editor (hidden) shows its heading alone, fixed over the line-up; the page keeps its height clear
+   (--pp-sheet, poster.js) */
+html[data-palette="poster"] #view-live[hidden] {
+  display: block !important; position: fixed; left: 0; right: 0; bottom: var(--pp-foot, 134px); z-index: 34; margin: 0; padding: 0; background: var(--pp-cream);
+  & > :not(.editor-heading) { display: none !important; }
+  & > .editor-heading { display: grid; margin: 0 28px; }
+}
+html[data-palette="poster"]:is(:has(#view-live[hidden]), :has(#view-live:not([hidden]) > #live-panel[hidden])) .main { padding-bottom: calc(var(--pp-foot, 134px) + var(--pp-sheet, 128px)); }
+
+/* the status pill reconnects the GP-5 when pressed (poster.js) */
+html[data-palette="poster"] .topright #status { cursor: pointer; }
+html[data-palette="poster"] .topright #status:hover { background: var(--pp-ink) !important; color: var(--pp-cream) !important; }
+html[data-palette="poster"] .topright #status:hover :is(b, #status-text) { color: inherit !important; }
+html[data-palette="poster"] .topright #status:focus-visible { outline: 2px solid var(--pp-ink); outline-offset: 2px; }
+
+/* NAMs & IRs is set in capitals, as the pedal's screen */
+html[data-palette="poster"] #view-models:not([hidden]) * { text-transform: uppercase; }
+html[data-palette="poster"] #view-models:not([hidden]) input::placeholder { text-transform: uppercase; }
+
+/* the top row's pills and the line-up at the foot in capitals too */
+html[data-palette="poster"] :is(.topright, .posternav) :is(*, select, option) { text-transform: uppercase !important; }   /* over color.css's blanket "none" */
+
+/* ---- the other pages on their colour, in the NAMs & IRs page's manner: black print, capitals, no boxes (rules
+   instead), outlined pills, the black button filled. The Color skin's colours are variables (color-ui.css), so the page
+   takes the band's: its panels go clear, its lines and text black. ---- */
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]),
+html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidden]):has(> #live-panel[hidden]) {
+  --c-bg: var(--pp-band); --c-panel: transparent; --c-panel2: #0E0E0E14; --c-panel3: transparent; --c-line: #0E0E0E; --c-line2: #0E0E0E;
+  --c-ink: #0E0E0E; --c-ink2: #0E0E0EB3; --c-steel: #0E0E0E; --c-steel-d: #0E0E0E; --c-ring: 0 0 0 2px #0E0E0E;
+  --bg: var(--pp-band); --surface: transparent; --surface2: #0E0E0E14; --surface3: #0E0E0E1F; --stroke: #0E0E0E; --stroke2: #0E0E0E;
+  --muted: #0E0E0EB3; --txt: #0E0E0E; --blue: #0E0E0E; --ice: #0E0E0E; --focus: #0E0E0E; --shadow: none;
+  --st-glass: none; --st-glass-strong: transparent; --st-edge: #0E0E0E; --st-shine: none; --st-well: transparent;
+  --pp-cream: var(--pp-band); --pp-ink: #0E0E0E; --pp-ink2: #0E0E0EB3; --pp-line: #0E0E0E33;
+  max-width: none; margin: 0; padding: 4px 28px 44px; color: #0E0E0E; font-family: var(--pp-head); background: none;
+  & * { text-transform: uppercase; }
+  & input::placeholder { text-transform: uppercase; }
+  & :is(p, small, span, li, label, td, th, .hint, .why, .micro, .libsub, .libnote) { color: inherit; }
+  & :is(.hint, .why, .micro, .libsub, .libnote, small) { opacity: 1; }
+  /* titles: the page's name is the docked headline when a pedal is on; without one the page keeps its own, big */
+  & .heading:not(.editor-heading) { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; max-width: none; margin: 0 0 18px; padding: 0; }
+  & .eyebrow { color: #0E0E0E; font-weight: 700; letter-spacing: 0; }
+  & h1 { margin: 2px 0 6px; font: 800 clamp(44px, 7vh, 88px)/.92 var(--pp-head); letter-spacing: -.05em; color: #0E0E0E; }
+  & h1 .libstop { color: inherit; }
+  & :is(h2, h3, .paneltitle, .libtitle, .libsidetitle) { color: #0E0E0E; font-family: var(--pp-head); font-weight: 800; letter-spacing: -.02em; }
+  & .paneltitle { font-size: clamp(22px, 3vh, 30px); line-height: 1; margin: 12px 0 14px; }
+  /* boxes become rules */
+  & :is(.panel, .banner, .help, .libmain, .libside, .libdetail, .libcard, .ctlstage, .ctlpanel, .card) { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  & :is(.panel, .banner, .help, .libmain, .libside, .libdetail, .ctlstage, .ctlpanel) { border-top: 6px solid #0E0E0E !important; padding-left: 0; padding-right: 0; }
+  & .banner.warn { border-top-width: 2px !important; }
+  & .grid2 { gap: clamp(28px, 4vw, 72px); }
+  /* pills */
+  & .btn, & .libact, & .libseg button { border: 0; border-radius: 999px; background: none; color: #0E0E0E; box-shadow: inset 0 0 0 1.5px #0E0E0E; font-family: var(--pp-head); font-weight: 700; }
+  & :is(.btn, .libact, .libseg button):hover:not(:disabled) { background: #0E0E0E; color: var(--pp-band); }
+  & :is(.btn.primary, .libseg button[aria-pressed="true"]) { background: #0E0E0E; color: var(--pp-band); box-shadow: none; }
+  & .btn:disabled { opacity: .45; }
+  & .libseg { background: none; box-shadow: none; border: 0; gap: 6px; }
+  & :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea, .libsearch) { background: none; border: 0; border-radius: 19px; box-shadow: inset 0 0 0 1.5px #0E0E0E; color: #0E0E0E; }
+  & .libsearch input { box-shadow: none; }
+  & a { color: #0E0E0E; }
+  & .drop { background: none; border: 1.5px dashed #0E0E0E; border-radius: 14px; color: #0E0E0E; }
+  & .stepindex { background: none; color: #0E0E0E; box-shadow: inset 0 0 0 2px #0E0E0E; border: 0; }
+  & .meter { background: #0E0E0E1F; } & .meter i { background: #0E0E0E; }
+  & .log { background: none; border: 1.5px solid #0E0E0E; color: #0E0E0E; }
+  /* the presets' table: rows between black rules */
+  & .libtable { background: none; }
+  & .libtable :is(th, td) { color: #0E0E0E; border-color: #0E0E0E; }
+  & .libtable thead th { border-bottom: 2px solid #0E0E0E; font-weight: 800; }
+  & .libtable tbody tr { background: none; }
+  & .libtable tbody td { border-bottom: 1.5px solid #0E0E0E; }
+  & .libtable tbody tr:hover td { background: #0E0E0E12; }
+  & .libtable tbody tr:is(.sel, .selected, [aria-selected="true"]) td { background: #0E0E0E1F; }
+}
+/* the docked headline always names the page: the page's own title goes (its buttons stay) */
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) {
+  & > .heading > div:has(> h1), & > .libhead > h1 { display: none; }
+  & > .heading:not(:has(> :not(div:has(> h1)))) { display: none; }
+}
+html[data-palette="poster"][data-gear] .main > .container > #view-presets:not([hidden]) {
+  & .libtable { border-collapse: collapse; border-spacing: 0; }
+  & .libtable :is(th, td) { border-radius: 0 !important; box-shadow: none !important; }
+  & .libtable th { background: var(--pp-band); color: #0E0E0E; }
+  & .libtable .c-slot { color: #0E0E0E; }
+  & .libtable tbody tr td { background: none; border-bottom: 1.5px solid #0E0E0E; }
+  & .libtable tbody tr:hover td { background: #0E0E0E12; }
+  & .libtable tbody tr:is(.sel, .on, .current, [aria-selected="true"], [aria-current]) td { background: #0E0E0E1F; }
+  & .libdchain { background: none; box-shadow: none; border: 0; border-radius: 0; border-top: 2px solid #0E0E0E; border-bottom: 2px solid #0E0E0E; padding: 4px 0; }
+  & .libdchain :is(.code, .val) { color: #0E0E0E; }
+  & .libcard svg { color: #0E0E0E; }
+  & .libcard { padding-left: 0; }
+}
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) {
+  /* a box's title is its column's headline, as on NAMs & IRs */
+  & :is(.panel > h2, .panel > .paneltitle, .panel .panelhead > h2) { margin: 12px 0 14px; font: 800 clamp(26px, 4vh, 44px)/1 var(--pp-head); letter-spacing: -.035em; color: #0E0E0E; }
+  & .btn.danger { background: none; color: #0E0E0E; box-shadow: inset 0 0 0 1.5px #0E0E0E; }
+  & .btn.danger:hover:not(:disabled) { background: #0E0E0E; color: #fff; }
+}
+html[data-palette="poster"][data-gear] .main > .container > #view-about:not([hidden]) .grid2 { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+/* the start page (no pedal yet): its message is the headline */
+html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidden]):has(> #live-panel[hidden]) #live-empty {
+  & :is(h1, h2) { margin: 14px 0 12px; font: 800 clamp(32px, 5.5vh, 60px)/.95 var(--pp-head); letter-spacing: -.045em; }
+  & :is(p, .hint, small) { font-size: 14px; }
+  & .btn { height: 38px; padding: 0 18px; font-size: 14px; }
+}
+/* every list (skin, language, the slots, the songs…): the names start where the button's text does (poster.js sets
+   --pp-opt-x from the select's own padding when it opens), the chosen one in bold red, on the paper; the lists on the
+   pedals' screens keep the screen's look */
+@supports (appearance: base-select) {
+  html[data-palette="poster"] select:not(.rig select) { --pp-list: var(--pp-cream, #ECE6D6); --pp-list-ink: var(--pp-ink, #0E0E0E); }   /* the list on the colour behind its button */
+  html[data-palette="poster"] select:not(.rig select)::picker(select) { padding: 6px 0; border: 0; border-radius: 14px; background: var(--pp-list); color: var(--pp-list-ink); box-shadow: inset 0 0 0 1.5px var(--pp-list-ink), 0 14px 36px #0000003d; }
+  html[data-palette="poster"] select:not(.rig select) option { padding: 8px 14px 8px var(--pp-opt-x, 16px); border-radius: 0; background: none; color: var(--pp-list-ink); font: 600 14px/1.3 var(--pp-head); text-transform: uppercase; }
+  html[data-palette="poster"] select:not(.rig select) option::checkmark { display: none; }
+  html[data-palette="poster"] select:not(.rig select) option:is(:hover, :focus-visible) { background: var(--pp-list-ink); color: var(--pp-list); outline: none; }
+  html[data-palette="poster"] select:not(.rig select) option:checked { background: none; color: var(--pp-list-ink); font-weight: 900; }
+  html[data-palette="poster"] select:not(.rig select) option:not(:checked) { font-weight: 500; }
+  html[data-palette="poster"] select:not(.rig select) option:checked:is(:hover, :focus-visible) { background: var(--pp-list-ink); color: var(--pp-list); }
+  /* the arrow in the text's colour */
+  html[data-palette="poster"] select:not(.rig select)::picker-icon { background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
+  html[data-palette="poster"] select:not(.rig select) option:disabled { color: var(--pp-list-ink); opacity: .45; }
+}
+
+/* everything in capitals (the print on the pedals themselves stays as it is drawn) */
+html[data-palette="poster"] body :not(.gear-art, .gear-art *, .pedalkit, .pedalkit *) { text-transform: uppercase !important; }
+html[data-palette="poster"] :is(input, textarea)::placeholder { text-transform: uppercase; }
+html[data-palette="poster"] #view-live .editor-heading .stname::first-letter { text-transform: none; }
+
+/* the colour pages print in black only: no greys, no dimmed text, the chain's squares and lamps in ink (filled when
+   the block plays, outlined when it is off or empty) */
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) {
+  & :is(.liblast, .libdsub, .libicon, .libsub, .inputlabel, .why, .hint, .libnote, small, .libcardtext, .libcardtext *) { color: #0E0E0E !important; opacity: 1; }
+  & :is(.libcard, .libcard.disabled, li.off) { opacity: 1 !important; }
+  & .btn:disabled { opacity: .5; }
+  & .libdchain .led { background: none !important; box-shadow: inset 0 0 0 1.5px #0E0E0E !important; }
+  & .libdchain .led.on { background: #0E0E0E !important; }
+  & .libtable i.ampdot { background: #0E0E0E !important; box-shadow: none !important; }
+  & .libcheck i { border-color: #0E0E0E !important; border-width: 1.5px; background: none; }
+  & .libcheck input:checked + i { background: #0E0E0E !important; }
+  & .libbar { border-color: #0E0E0E; background: none; }
+}
+/* scrolling, on every poster page: a thin black line on nothing (standard properties: Chrome's overlay scrollbars
+   ignore ::-webkit-scrollbar) */
+html[data-palette="poster"], html[data-palette="poster"] * { scrollbar-width: thin !important; scrollbar-color: var(--pp-ink) transparent !important; }
+/* Firmware fits between the bars: the two notes side by side over the two ways to install, everything tighter */
+html[data-palette="poster"][data-gear] .main > .container > #view-firmware:not([hidden]) {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: clamp(28px, 4vw, 72px); align-content: start;
+  & > :is(.heading, #fw-run, .help) { grid-column: 1 / -1; }
+  & > .grid2 { display: contents; }
+  & > .banner { margin: 0 0 14px; padding: 10px 0 0; border-top-width: 2px !important; }
+  & > .banner :is(strong, span) { color: #0E0E0E !important; }
+  & .panel.pad { padding-top: 0; padding-bottom: 0; }
+  & .paneltitle { margin: 10px 0 8px; }
+  & .step { padding: 6px 0; gap: 12px; }
+  & .step p { margin: 2px 0 0; }
+  & .actions { margin-top: 8px; }
+  & .drop { padding: 14px; min-height: 0; }
+  & .help { margin-top: 12px; padding-top: 8px; border-top-width: 2px !important; }
+  & .why { margin: 6px 0 0; }
+}
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) :is(.help, .help *, .banner *, .paneltitle, .step *, .drop *, .credits *) { color: #0E0E0E !important; opacity: 1; }
+html[data-palette="poster"][data-gear] .main > .container > #view-firmware:not([hidden]) { & .paneltitle { margin: 16px 0 10px; } & .step { padding: 8px 0; } & > .banner { margin-bottom: 20px; } }
+html[data-palette="poster"] #view-live .editor-heading .studiotitle .posterstep { display: none !important; }
+html[data-palette="poster"] #view-live:not([hidden]):has(> #live-panel[hidden]) > #live-empty :is(.onboarding-existing, #onboarding-existing) { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; text-align: left; max-width: 640px; }
+html[data-palette="poster"] #view-live:not([hidden]):has(> #live-panel[hidden]) > #live-empty :is(.onboarding-existing, #onboarding-existing) .actions { justify-content: flex-start; }
+
+/* Presets: Back up now first, the count after it; the preset's buttons at the foot of its column, the bin beside
+   Open in Editor, the arrows under it */
+html[data-palette="poster"][data-gear] .main > .container > #view-presets:not([hidden]) {
+  & .libbackup { justify-content: flex-start; text-align: left; }
+  & .libbackup > #backup { order: -1; }
+  & .libacts { display: grid; grid-template-columns: auto minmax(0, 1fr) 36px 36px; gap: 8px; margin-top: auto; }
+  & .libacts > .btn { grid-column: 1 / 4; grid-row: 1; width: auto; height: 42px; }
+  & .libacts2 { display: contents; }
+  & .libacts2 .btn { height: 36px; min-width: 0; }
+  & .libacts2 .btn.danger { grid-column: 4; grid-row: 1; align-self: center; width: 36px; height: 36px; }
+  & .libacts2 .btn.narrow:not(.danger) { width: 36px; padding: 0; }
+}
+/* NAMs & IRs: Import file did what Add model and Add cabinet do (and dropping a file anywhere): it goes */
+html[data-palette="poster"] #view-models #model-import { display: none; }
+/* Setlists in the Presets page's manner: rows on black rules, the number in an outlined pill, each row on one line */
+html[data-palette="poster"][data-gear] .main > .container > #view-setlists:not([hidden]) {
+  & #setlist-editor .panel > label { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: center; gap: 12px; margin: 12px 0; }
+  & :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select) { height: 34px; min-height: 0; padding-top: 0; padding-bottom: 0; }
+  & .inputlabel { color: #0E0E0E; font-weight: 800; }
+  & :is(.setlist-parts, .setlist-order) { list-style: none; margin: 14px 0; padding: 0; border-top: 2px solid #0E0E0E; counter-reset: row; }
+  & :is(.setlist-parts, .setlist-order) > li { counter-increment: row; display: grid; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1.5px solid #0E0E0E; }
+  & :is(.setlist-parts, .setlist-order) > li::before { content: counter(row, decimal-leading-zero); justify-self: start; min-width: 42px; padding: 3px 10px; border-radius: 999px; box-shadow: inset 0 0 0 2px #0E0E0E; font: 800 14px/1.2 var(--pp-head); text-align: center; box-sizing: border-box; }
+  & .setlist-parts > li { grid-template-columns: 42px minmax(0, 1fr) minmax(0, 1.3fr) 34px 34px auto; }
+  & .setlist-parts > li > label { display: contents; }
+  & .setlist-parts > li > label > .inputlabel { display: none; }
+  & .setlist-parts > li > :is(label input, select) { width: 100%; margin: 0; }
+  & .setlist-order > li { grid-template-columns: 42px minmax(0, 1fr) 34px 34px auto; }
+  & .setlist-order b { display: block; margin: 0; font: 600 clamp(17px, 2.1vh, 22px)/1.1 var(--pp-head); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & :is(.setlist-parts, .setlist-order) .btn { margin: 0; height: 30px; padding: 0 12px; }
+  & :is(.setlist-parts, .setlist-order) .btn:is([aria-label*="up" i], [aria-label*="down" i]) { width: 34px; padding: 0; }
+}
+html[data-palette="poster"][data-gear] .main > .container > #view-presets:not([hidden]) i.sq.empty { background: none; box-shadow: inset 0 0 0 1.5px #0E0E0E99; }
+/* Setlists laid out as Presets: the song (choose, name, add) in a narrow column, its parts as the wide list in the
+   middle, the setlist on the right */
+html[data-palette="poster"][data-gear] .main > .container > #view-setlists:not([hidden]) {
+  & #setlist-editor > .grid2 { grid-template-columns: minmax(0, 2.4fr) minmax(0, 1fr); }
+  & #setlist-editor > .grid2 > .panel:first-child { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); align-self: start; grid-template-rows: repeat(4, auto) 1fr auto; column-gap: clamp(20px, 2.5vw, 44px); align-content: start; }
+  & #setlist-editor > .grid2 > .panel:first-child > * { grid-column: 1; }
+  & #setlist-editor > .grid2 > .panel:first-child > .setlist-parts { grid-column: 2; grid-row: 1 / 6; align-self: start; margin-top: 12px; }
+  & #setlist-editor > .grid2 > .panel:first-child > .setlist-parts ~ .btn { grid-column: 2; grid-row: 6; justify-self: start; }
+  & #setlist-editor > .grid2 > .panel:first-child > :is(.btn, .actions) { justify-self: start; align-self: start; }
+  & #setlist-editor > .grid2 > .panel:first-child > select { width: 100%; margin: 0 0 10px; }
+  & #setlist-editor > .grid2 > .panel:first-child > label { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  & #setlist-editor .actions { flex-wrap: wrap; }
+}
+
+/* ---- Controller: the M-VAVE Chocolate Plus on a pedalboard (gear/chocolate-board.webp, 1200 x 896, a photo) fills
+   the left of the page, from the top to the sheet; the words and the setup are the right column (poster.js moves them
+   there). Everything the drawn controller did stays: each footswitch is a button over the photo's own (its light a ring
+   round it, its setup on a tag under the controller), the pairs sit on the controller's E mark (A+B), under its screen
+   (B+C) and on its F mark (C+D). Places are the photo's pixels: --s is one of them on screen (the photo covers). ---- */
+html[data-palette="poster"]:has(#view-controller:not([hidden])) {
+  --ctl-r: clamp(420px, 36vw, 660px);
+  & .main > .topbar { background: linear-gradient(to right, transparent calc(100% - var(--ctl-r) - 28px), var(--pp-band) 0); }   /* clear over the photo, the colour over the right column (it scrolls under) */
+  & .main > .topbar .topright > :not([hidden]) { background: var(--pp-band); }
+}
+html[data-palette="poster"][data-gear] .main > .container > #view-controller:not([hidden]) {
+  & .ctl { display: grid; grid-template-columns: minmax(0, 1fr) var(--ctl-r); grid-template-rows: none; grid-auto-rows: auto; column-gap: 56px; row-gap: 14px; align-content: start; flex: none; }
+  & .ctl > .ctlstage { grid-column: 1; grid-row: 1 / span 20; min-height: 0; border: 0 !important; padding: 0 !important; overflow: visible; container-type: normal; }
+  & .ctl > :not(.ctlstage) { grid-column: 2; grid-row: auto; }
+  & .ctlbar { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 8px; margin: 0; }
+  & .ctlbar .ctlgap { display: none; }
+  & .ctlside { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-align: left; }
+  & .ctlside :is(.ctlnote, .ctlhelp, .ctllast) { margin: 0; text-align: left; }
+  & .ctlglow { display: grid; justify-items: start; gap: 6px; text-align: left; }
+}
+html[data-palette="poster"] #view-controller:not([hidden]) .ctlbody {
+  --s: max(calc((100vw - var(--ctl-r) - 56px) / 1200), calc((100dvh - var(--pp-foot, 134px) - var(--pp-sheet, 128px)) / 896));
+  --sw: calc(100 * var(--s)); --tag: calc(200 * var(--s));
+  position: fixed; top: 0; left: 0; right: calc(var(--ctl-r) + 56px); bottom: calc(var(--pp-foot, 134px) + var(--pp-sheet, 128px)); z-index: 0;
+  width: auto; height: auto; margin: 0; padding: 0; border: 0 !important; border-radius: 0 !important; filter: none !important; box-shadow: none !important;
+  background: url("gear/chocolate-board.webp") center / cover no-repeat, #0a0a0b !important;
+  & > :is(.ctlback, .ctlname) { display: none; }
+  & .ctlrow, & .ctlpairs { position: absolute; inset: 0; display: block; height: auto; margin: 0; }
+  & .ctlfs { position: absolute; top: calc(50% + (460 - 448) * var(--s) - var(--sw) / 2); width: var(--tag); display: flex; flex-direction: column; align-items: center; gap: 4px; padding: calc((532 - 460) * var(--s) + var(--sw) / 2 + 12px) 0 0; border: 0; border-radius: 0; background: none !important; box-shadow: none !important; }
+  & .ctlfs[data-sw="0"] { left: calc(50% + (163 - 600) * var(--s) - var(--tag) / 2); }
+  & .ctlfs[data-sw="1"] { left: calc(50% + (447 - 600) * var(--s) - var(--tag) / 2); }
+  & .ctlfs[data-sw="2"] { left: calc(50% + (731 - 600) * var(--s) - var(--tag) / 2); }
+  & .ctlfs[data-sw="3"] { left: calc(50% + (1015 - 600) * var(--s) - var(--tag) / 2); }
+  & .ctlfs :is(.fsart, .ctlletter) { display: none; }
+  /* the light and the choice: a ring round the photo's footswitch */
+  & .ctlfs .ctlled { position: absolute; top: 0; left: 50%; width: var(--sw); height: var(--sw); transform: translateX(-50%); border: 0; border-radius: 50%; background: none !important; box-shadow: none; transition: box-shadow .08s; }
+  & .ctlfs:hover .ctlled { box-shadow: 0 0 0 2px #ECE6D680; }
+  & .ctlfs[aria-pressed="true"] .ctlled { box-shadow: 0 0 0 3px var(--pp-band); }
+  & .ctlfs.lit .ctlled { box-shadow: 0 0 0 3px #4ADA7B, 0 0 18px 6px #4ADA7BAA !important; }
+  & .ctlfs:focus-visible { outline: none; }
+  & .ctlfs:focus-visible .ctlled { box-shadow: 0 0 0 3px #ECE6D6; }
+  /* its setup: a tag under the controller, as the tags under the pedals */
+  & .ctlplate { min-width: 100%; box-sizing: border-box; padding: 6px 10px; border: 0; border-radius: 14px; background: #ECE6D6; color: #0E0E0E; font: 700 13px/1.2 var(--pp-head); letter-spacing: .02em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: none; }
+  & .ctlfs[aria-pressed="true"] .ctlplate { background: var(--pp-band); }
+  & .ctlfs.changed .ctlplate { box-shadow: inset 0 0 0 2px #E0301E; color: #0E0E0E; }
+  & .ctlsub { max-width: 100%; color: #ECE6D6 !important; opacity: 1; font: 600 11px/1.2 var(--pp-head); text-shadow: 0 1px 3px #000; }
+  /* the pairs on the controller's own marks */
+  & .ctlpair { transform: translate(-50%, -50%); min-width: 0; padding: 3px 9px; gap: 0; border: 1px solid #ECE6D666 !important; border-radius: 999px; background: #0E0E0ED9 !important; color: #ECE6D6 !important; box-shadow: none; font: 700 10px/1.15 var(--pp-head); }
+  & .ctlpair[data-pair="0"] { left: calc(50% + (305 - 600) * var(--s)); top: calc(50% + (462 - 448) * var(--s)); }
+  & .ctlpair[data-pair="1"] { left: calc(50% + (589 - 600) * var(--s)); top: calc(50% + (520 - 448) * var(--s)); }
+  & .ctlpair[data-pair="2"] { left: calc(50% + (872 - 600) * var(--s)); top: calc(50% + (462 - 448) * var(--s)); }
+  & .ctlpair :is(.ctlpairname, .ctlpairdo) { color: inherit !important; max-width: calc(130 * var(--s)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .ctlpair[aria-pressed="true"] { border-color: var(--pp-band) !important; box-shadow: 0 0 0 2px var(--pp-band); }
+  & .ctlpair.lit { box-shadow: 0 0 12px 3px #4ADA7B; }
+}
+/* the GP-5 footswitch light, in the colours of the pedal's own screen (same order as controller_view.js LED_ON / LED_OFF) */
+html[data-palette="poster"] #view-controller [data-role="ledon"] {
+  & .ctlswatch:nth-child(1) { --c: #18D6C5 !important; }   /* mint: the delay cyan */
+  & .ctlswatch:nth-child(2) { --c: #4ADA7B !important; }   /* green */
+  & .ctlswatch:nth-child(3) { --c: #398DFF !important; }   /* blue: the compressor */
+  & .ctlswatch:nth-child(4) { --c: #6CABFF !important; }   /* ice */
+  & .ctlswatch:nth-child(5) { --c: #9C79FF !important; }   /* purple: the reverb */
+  & .ctlswatch:nth-child(6) { --c: #F65DCD !important; }   /* pink: the modulation */
+  & .ctlswatch:nth-child(7) { --c: #FF4441 !important; }   /* red: the NAM capture */
+  & .ctlswatch:nth-child(8) { --c: #FF6929 !important; }   /* orange: the distortion */
+  & .ctlswatch:nth-child(9) { --c: #FFAE18 !important; }   /* yellow: the pedals */
+  & .ctlswatch:nth-child(10) { --c: #FFFFFF !important; }  /* white */
+}
+html[data-palette="poster"] #view-controller [data-role="ledoff"] {
+  & .ctlswatch:nth-child(1) { --c: #6B1C1B !important; }   /* dim red */
+  & .ctlswatch:nth-child(2) { --c: #000C18 !important; }   /* dark: the screen's own black */
+  & .ctlswatch:nth-child(3) { --c: #17386B !important; }   /* dim blue */
+  & .ctlswatch:nth-child(4) { --c: #4A4F57 !important; }   /* dim white */
+}
+html[data-palette="poster"] #view-controller .ctlswatch { width: 22px; height: 22px; border: 0; box-shadow: inset 0 0 0 1.5px #0E0E0E; }
+html[data-palette="poster"] #view-controller .ctlswatch.effect { background: conic-gradient(#FF4441, #FFAE18, #4ADA7B, #18D6C5, #398DFF, #9C79FF, #F65DCD, #FF4441); }
+html[data-palette="poster"] #view-controller .ctlswatch[aria-checked="true"] { outline: 2.5px solid #0E0E0E; outline-offset: 2px; box-shadow: inset 0 0 0 1.5px #0E0E0E; }
+
+/* ---- Looper: on the setlist green of the GP-5's screen, printed like the preset list: black rules for boxes, outlined
+   pills, black ink (no greys); the track's state keeps its colour (rec red, dub orange, play green) in the screen's
+   palette ---- */
+html[data-palette="poster"] { &:has(#view-looper:not([hidden])) { --pp-band: #7FD1A8; --pp-band2: #72BC97; } }   /* mint: the looper green, picked soft */
+html[data-palette="poster"]:has(#view-looper:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-looper); } &::after { content: "®"; } }
+html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hidden]) {
+  & .lp { --mode-c: #0E0E0E; --rig-line: #0E0E0E; --rig-bg: transparent; --rig-floor: transparent; --ctl-ink: #0E0E0E; }
+  & :where(.lpstage, .lpfs, .lptrack, .lpmodes, .lptabs, .lpsection, .lpside > *) { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  & .lpstage { border-top: 6px solid #0E0E0E !important; padding: 12px 0 0; }
+  & .lpside > * { border-top: 6px solid #0E0E0E !important; padding-left: 0; padding-right: 0; }
+  /* the four footswitches: each a column under a black rule, its letter a black disc */
+  & .lpfs { border-top: 2px solid #0E0E0E !important; padding: 8px 0 0; }
+  & .lpfsbtn { background: #0E0E0E !important; color: var(--pp-band) !important; border: 0 !important; box-shadow: none !important; }
+  & .lpfs.lit .lpfsbtn { background: var(--pp-band) !important; color: #0E0E0E !important; box-shadow: inset 0 0 0 3px #0E0E0E !important; }
+  & .lpfspair { border: 0 !important; box-shadow: inset 0 0 0 1.5px #0E0E0E !important; border-radius: 999px !important; }
+  & .lpfspair .lpfsbtn { box-shadow: none !important; }
+  & :is(.lpfsrow, .lpfsrow b, .lpfsrow.lpfsmain, .lpfsrow.lpfsmain b, .lpfspair .lpfsrow, .lpstatus, .lpmaster, .lpmaster span, .lptstate, .lptinfo, .lpmap th, .lpmap td, .lptrack, .lptrack :is(span, div, label), .lpaudio label, .lptemporow label, .lpcheck, .lptempo > label) { color: #0E0E0E !important; opacity: 1; }
+  & .lpmap :is(th, td) { border-bottom: 1.5px solid #0E0E0E; }
+  /* the modes and the side's tabs: pills, the chosen one filled */
+  & :is(.lpmodes, .lptabs) { gap: 6px; padding: 0; }
+  & :is(.lpmodes, .lptabs) button { border-radius: 999px !important; background: none !important; color: #0E0E0E !important; box-shadow: inset 0 0 0 1.5px #0E0E0E !important; font-family: var(--pp-head); font-weight: 700; }
+  & :is(.lpmodes button[aria-pressed="true"], .lptabs button[aria-selected="true"]) { background: #0E0E0E !important; color: var(--pp-band) !important; }
+  /* the tracks: four columns between rules, the ring black on nothing, its number the ring's */
+  & .lptrack { border-top: 2px solid #0E0E0E !important; padding: 10px 6px 6px; --c: #0E0E0E; }
+  & .lptrack.sel { border-top-width: 6px !important; padding-top: 6px; }
+  & .lptrack[data-state="rec"] { --c: #E0301E; } & .lptrack[data-state="dub"] { --c: #FF6929; } & .lptrack[data-state="play"] { --c: #0E0E0E; } & .lptrack[data-state="stop"] { --c: #0E0E0E; }
+  & .lpringbg { fill: #0E0E0E; stroke: #0E0E0E33; }
+  & .lpnum { fill: var(--pp-band); }
+  & .lplayers { fill: var(--pp-band); }
+  & :is(.lpmeter, .lpbeat) { background: #0E0E0E26; } & .lpbeat > div { background: #0E0E0E; }
+  & .lpsection { box-shadow: inset 0 0 0 1.5px #0E0E0E !important; border-radius: 999px !important; }
+  & .lpbtns .btn { box-shadow: inset 0 0 0 1.5px #0E0E0E; }
+  & .lpbtns .lprec { background: #E0301E; color: #0E0E0E; box-shadow: none; }
+  & .lpcount { background: #E0301E; color: #0E0E0E; box-shadow: none; }
+  & :is(.lpcheck input, .lpoffset input, .lptempo input[type="range"]) { accent-color: #0E0E0E; }
+  /* sliders: a black line and a black knob (no grey track) */
+  & input[type="range"] { -webkit-appearance: none; appearance: none; height: 18px; background: linear-gradient(#0E0E0E, #0E0E0E) center / 100% 3px no-repeat !important; box-shadow: none !important; border-radius: 0; }
+  & input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #0E0E0E; border: 0; }
+  & input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #0E0E0E; border: 0; }
+  /* a button that cannot be pressed yet (no audio, no loop): drawn dashed, in full black, not dimmed to grey */
+  & :is(.btn, .lpsection, .lpbtns button):disabled { opacity: 1 !important; color: #0E0E0E !important; background: none !important; box-shadow: none !important; border: 1.5px dashed #0E0E0E !important; cursor: not-allowed; }
+  & .lpsection[aria-pressed="true"]:disabled { border-style: solid !important; }
+  /* the drum grid's steps: ink-tinted cells (the rig's white 6% vanishes on a bright band), the beat steps
+     stronger, the sounding step ringed in the band colour so it shows on its black cell */
+  & .lpstep { background: #0E0E0E14 !important; border: 1px solid #0E0E0E59 !important; }
+  & .lpstep.beat { background: #0E0E0E26 !important; }
+  & .lpstep.on { background: #0E0E0E !important; border-color: #0E0E0E !important; }
+  & .lpstep.now { box-shadow: 0 0 0 2px #0E0E0E inset !important; }
+  & .lpstep.on.now { box-shadow: 0 0 0 2px var(--pp-band) inset !important; }
+  & .lpgname { color: #0E0E0E !important; }
+  & .lpgname.inset { color: #0E0E0E !important; font-weight: 800; text-decoration: underline; }
+}
+
+
+/* ---- Drums: on pale gold (picked in the colour test: ink on it is 13.8:1, against 6.3:1 on the screen red
+   it replaced, and far calmer): the stage under a black rule, the beats as outlined discs (beat 1 thicker,
+   the beat sounding filled black with the page's colour as its number) ---- */
+html[data-palette="poster"] { &:has(#view-metronome:not([hidden])) { --pp-band: #EFD98A; --pp-band2: #D7C37C; } }
+html[data-palette="poster"]:has(#view-metronome:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-metronome); } &::after { content: "®"; } }
+html[data-palette="poster"][data-gear] .main > .container > #view-metronome:not([hidden]) {
+  & :is(.mtbpm, .mtbpmbig, .mtbeatlabel, .mtsettings label, .mtdrumloops label, .mtloopname, .mtloopmeta, .mtvol output, .ctlnote, .mtlibnum, .mtlibgroup) { color: #0E0E0E !important; opacity: 1; }
+  & .mtdrumloops.dragging { outline-color: #0E0E0E; }
+  & .mtloop { border-color: #0E0E0E; }
+  & .mtloop.on { box-shadow: inset 4px 0 0 #0E0E0E, inset 0 0 0 1.5px #0E0E0E; }
+  & .mtbeat { background: none !important; border: 0 !important; box-shadow: inset 0 0 0 1.5px #0E0E0E; color: #0E0E0E; }
+  & .mtbeat.first { box-shadow: inset 0 0 0 3px #0E0E0E; }
+  & .mtbeat.on { background: #0E0E0E !important; color: #fff !important; }
+  & :is(.mtcheck input, .mtdrumloops input, .mtvol input, .mtbpmrange input) { accent-color: #0E0E0E; }
+  & input[type="range"] { -webkit-appearance: none; appearance: none; height: 18px; background: linear-gradient(#0E0E0E, #0E0E0E) center / 100% 3px no-repeat !important; box-shadow: none !important; border-radius: 0; }
+  & input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #0E0E0E; border: 0; }
+  & input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #0E0E0E; border: 0; }
+}
+/* ---- the error and notice strip under the top row: a red bar of the GP-5's screen (the NAM red), square, black
+   print, inside the page's 28px margins; on the Controller it sits over the right column (the photo keeps the left) ---- */
+html[data-palette="poster"] #notice.banner {
+  margin: 4px 28px 18px; padding: 12px 16px; border: 0; border-radius: 0; background: #FF4441; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; color: #0E0E0E; font-family: var(--pp-head);
+  & :is(strong, span, p) { color: #0E0E0E !important; opacity: 1; }
+  & strong { font-weight: 800; letter-spacing: -.01em; }
+  & .btn { border: 0; border-radius: 999px; background: none; color: #0E0E0E; box-shadow: inset 0 0 0 1.5px #0E0E0E; font-family: var(--pp-head); font-weight: 700; }
+  & .btn:hover, & .btn.primary { background: #0E0E0E; color: #FF4441; }
+}
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) #notice.banner:not([hidden]) { position: fixed; top: 64px; left: 28px; right: 28px; z-index: 40; margin: 0; box-shadow: 0 10px 30px #0000004d; }
+html[data-palette="poster"]:has(#view-controller:not([hidden])) #notice.banner { position: relative; z-index: 2; margin-left: calc(100% - var(--ctl-r) - 28px); }
+
+/* ---- the line-up's pictograms: each in the same square, drawn in one symbol font at one weight, so every name sits on
+   the same line and its rule (the page shown, the one under the pointer) runs under the name alone ---- */
+html[data-palette="poster"] .posternav a { background: none; }
+html[data-palette="poster"] .posternav .pnicon { display: inline-block; width: 1.1em; height: 1em; margin-right: .12em; overflow: hidden; vertical-align: -.1em; font: 400 .9em/1.1 "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", var(--pp-head); text-align: center; text-decoration: none; }
+html[data-palette="poster"] .posternav .pntext { background: linear-gradient(currentColor, currentColor) 0 100% / 0 3px no-repeat; transition: background-size .15s; }
+html[data-palette="poster"] .posternav a:is(:hover, .active) .pntext { background-size: 100% 3px; }
+/* the chain's squares in the GP-5 screen's colours (color.js chainColor), each ringed in black so the gold reads on the
+   yellow page; a bypassed block is its colour's outline */
+html[data-palette="poster"][data-gear] .main > .container > #view-presets:not([hidden]) {
+  & .libchain .sq:not(.empty, .unknown, .off), & .libdchain li:not(.off) .sw { box-shadow: inset 0 0 0 1.5px #0E0E0E; }
+  & .libchain .sq.off, & .libdchain li.off .sw { background: #0E0E0E; box-shadow: inset 0 0 0 3px var(--sq); opacity: 1; }
+}
+/* no greys on any colour page: what cannot be used yet stays full black, its pills dashed instead of dimmed (the
+   Controller before a controller is found, the Looper before audio starts) */
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) {
+  & :is(.ctlpanel, .ctlswatch, .ctlnote, .ctlglow, .ctlhelp) { opacity: 1 !important; }
+  & :is(.btn, .libact, .ctlswatch, select, input:not([type="checkbox"], [type="radio"], [type="range"])):disabled { opacity: 1 !important; color: #0E0E0E !important; background: none !important; box-shadow: none !important; border: 1.5px dashed #0E0E0E !important; cursor: not-allowed; }
+  & .ctlglow .ctlswatch.ctlswatch:disabled { background: var(--c) !important; border: 0 !important; box-shadow: inset 0 0 0 1.5px #0E0E0E !important; }
+  & .ctlglow .ctlswatch.ctlswatch.effect:disabled { background: conic-gradient(#FF4441, #FFAE18, #4ADA7B, #18D6C5, #398DFF, #9C79FF, #F65DCD, #FF4441) !important; }
+}
+
+/* the language pill is its list's button edge to edge (as the skin's): the list opens under it at its left edge, as
+   wide as it, its names where the button's name is, its corners the button's */
+html[data-palette="poster"] .topright .lang.lang { padding: 0; }
+html[data-palette="poster"] .topright .lang select.lang-select, html[data-palette="poster"] .topright .lang.lang select { width: 100%; height: 100%; padding: 0 14px 0 16px !important; border-radius: 19px; }
+@supports (appearance: base-select) {
+  html[data-palette="poster"] select:not(.rig select)::picker(select) { min-width: anchor-size(width); margin: 6px 0 0; border-radius: 19px; position-area: block-end span-inline-end; }
+}
+
+/* the preset list of "Search presets": it opens inside the work area (the band), 28px in from its right edge and clear of
+   the sheet under it, on the sheet's own paper, black print (no greys), corners as the pills' */
+html[data-palette="poster"]:has(#live-panel:not([hidden])) .studiopreset #preset-nav .presetpick {
+  right: 28px; bottom: calc(var(--pp-foot, 134px) + var(--pp-sheet, 128px) + 14px); max-height: calc(100dvh - var(--pp-foot, 134px) - var(--pp-sheet, 128px) - 96px);
+  border: 0; border-radius: 19px; background: var(--pp-cream) !important; color: var(--pp-ink); box-shadow: inset 0 0 0 1.5px var(--pp-ink), 0 14px 36px #0000003d !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; overflow: hidden;
+  & .presetpicklist li { color: var(--pp-ink); background: none; box-shadow: none !important; border-radius: 0; }
+  & .presetpicklist li :is(*, span, b, small) { color: inherit !important; opacity: 1; }
+  & .presetpicklist li { font-weight: 500; }
+  & .presetpicklist li.current { font-weight: 900; color: var(--pp-ink); }
+  & .presetpicklist li:is(:hover, .active) { background: var(--pp-ink) !important; color: var(--pp-cream); }
+  & .presetpickfoot { color: var(--pp-ink) !important; opacity: 1; border-top: 1.5px solid var(--pp-ink); }
+}
+
+/* the lower margin stays clean: a strip of the page's colour, 28px tall, rides over the content just above the docked
+   sheet, so text scrolls under it and never touches the sheet (on the Controller, over the right column only) */
+html[data-palette="poster"]:has(:is(#view-models, #view-presets, #view-setlists, #view-controller, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden])) .main {
+  padding-bottom: calc(var(--pp-foot, 134px) + var(--pp-sheet, 128px) + 28px);
+  &::after { content: ""; position: fixed; left: 0; right: 0; bottom: calc(var(--pp-foot, 134px) + var(--pp-sheet, 128px)); height: 28px; z-index: 29; background: var(--pp-band); pointer-events: none; }
+}
+html[data-palette="poster"]:has(#view-controller:not([hidden])) .main::after { left: calc(100% - var(--ctl-r) - 56px); }
+
+/* Controller, right column: no greys. The footswitch's name is a black tag, its three gestures rows between black rules,
+   the diagnostic report and the messages outlined black on the page's green */
+html[data-palette="poster"][data-gear] .main > .container > #view-controller:not([hidden]) {
+  & legend { background: #0E0E0E !important; color: var(--pp-band) !important; border: 0 !important; box-shadow: none !important; border-radius: 999px; padding: 3px 12px; font-weight: 800; }
+  & .ctlgesture { background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; border-bottom: 1.5px solid #0E0E0E !important; padding-left: 0; padding-right: 0; }
+  & .ctlgestures { border-top: 1.5px solid #0E0E0E; gap: 0; }
+  & .ctlgesture :is(span, b, label) { color: #0E0E0E !important; opacity: 1; }
+  & :is(.ctlmsg, .linkbtn) { background: none !important; color: #0E0E0E !important; border: 0 !important; box-shadow: inset 0 0 0 1.5px #0E0E0E !important; border-radius: 999px; padding: 2px 10px; font-weight: 700; }
+  & .linkbtn:hover { background: #0E0E0E !important; color: var(--pp-band) !important; }
+  & .ctladvanced { border-color: #0E0E0E !important; }
+  & .ctladvanced summary { color: #0E0E0E; }
+  & input[type="checkbox"] { accent-color: #0E0E0E; }
+  & .ctlpanel * { opacity: 1; }
+}
+/* Controller: the top pills on their green keep the black fill under the pointer and while their list is open */
+html[data-palette="poster"]:has(#view-controller:not([hidden])) .main > .topbar .topright > :not([hidden]):is(:hover, :focus-within:has(select)) { background: #0E0E0E; color: var(--pp-band); & select { color: var(--pp-band); } }
+
+/* the status pill, while no pedal is connected, says only CONNECT (pressing it connects, poster.js): its dot is red
+   (found or not, the pedal is not connected yet); the top bar's own Connect button goes (the pill is it). The full message
+   stays for screen readers. Connected, demo and busy keep their words. */
+html[data-palette="poster"] .topright .status:is([data-ready], [data-kind="off"], [data-kind="error"]) {
+  & #status-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  &::after { content: "Connect"; color: var(--pp-ink); font-weight: 800; }
+  & .dot { --c: #E0301E; background: #E0301E; box-shadow: none; }
+}
+html[data-palette="poster"] .topright .status .dot { box-shadow: none; }
+html[data-palette="poster"] .topright #connect { display: none !important; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .status::after { color: #fff; }
+
+/* the tutorials: over the top row and the foot (nothing covers their card), on the poster's paper, in black */
+html[data-palette="poster"] .tour { z-index: 60; }
+html[data-palette="poster"] .tourhole { outline-color: #0E0E0E; outline-width: 3px; }
+html[data-palette="poster"] .tourcard {
+  border: 0; border-radius: 19px; background: #ECE6D6; color: #0E0E0E; box-shadow: inset 0 0 0 1.5px #0E0E0E, 0 14px 36px #0000004d; font-family: var(--pp-head);
+  & :is(.tourtitle, .tourtext, .tourcount, .tourtick, .tourx) { color: #0E0E0E; opacity: 1; }
+  & .tourtitle { font-weight: 800; }
+  & .btn { border: 0; border-radius: 999px; background: none; color: #0E0E0E; box-shadow: inset 0 0 0 1.5px #0E0E0E; font-weight: 700; opacity: 1; }
+  & .btn.primary, & .btn:hover:not(:disabled) { background: #0E0E0E; color: #ECE6D6; }
+  & .btn:disabled { box-shadow: none; border: 1.5px dashed #0E0E0E; }
+  & .tourdots span { background: none; box-shadow: inset 0 0 0 1.5px #0E0E0E; }
+  & .tourdots span:is(.on, .past) { background: #0E0E0E; }
+}
+html[data-palette="poster"][data-tone="dark"] .tourcard { background: #111; color: #ECE6D6; box-shadow: inset 0 0 0 1.5px #ECE6D6, 0 14px 36px #0009;
+  & :is(.tourtitle, .tourtext, .tourcount, .tourtick, .tourx, .btn) { color: #ECE6D6; } & .btn { box-shadow: inset 0 0 0 1.5px #ECE6D6; }
+  & .btn.primary, & .btn:hover:not(:disabled) { background: #ECE6D6; color: #111; } & .tourdots span { box-shadow: inset 0 0 0 1.5px #ECE6D6; } & .tourdots span:is(.on, .past) { background: #ECE6D6; } }
+
+/* ---- the start page: its message far bigger, in two lines (FROST DETECTED / ON YOUR GP-5); the sheet under it has the
+   same room above its headline as on the other pages ---- */
+html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidden]):has(> #live-panel[hidden]) #live-empty :is(h1, h2) {
+  max-width: 10.5em; margin: 0 0 24px; font-size: clamp(72px, 13vh, 160px); line-height: .9; letter-spacing: -.05em; text-wrap: balance;
+}
+html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidden]):has(> #live-panel[hidden]) #live-empty :is(p, .hint) { font-size: 16px; max-width: 760px; }
+
+/* ---- Save on the sheet: drawn as Search presets (the outline and print of the sheet's ink, no fill; filled ink under
+   the pointer); a Save that has nothing to save is dashed, in full ink. Save as opens as the poster's other lists: the
+   sheet's paper, an ink outline, its corners the pills', the slot and name outlined pills, Save the filled one ---- */
+html[data-palette="poster"] #view-live .editor-heading .savesplit.savesplit {
+  background: none; box-shadow: 0 0 0 1.5px var(--pp-ink); border-radius: 17px;
+  & .btn { background: none !important; color: var(--pp-ink) !important; box-shadow: none !important; opacity: 1 !important; font-family: var(--pp-head); }
+  & .btn:hover:not(:disabled) { background: var(--pp-ink) !important; color: var(--pp-cream) !important; }
+  & .btn:disabled { cursor: not-allowed; }
+  & #save-as-toggle { border-left: 1.5px solid var(--pp-ink) !important; }
+}
+html[data-palette="poster"] #view-live .editor-heading .savesplit:has(#save-preset:disabled) { box-shadow: none; outline: 1.5px dashed var(--pp-ink); outline-offset: 0; }
+html[data-palette="poster"] #view-live .editor-heading .saveas.saveas {
+  gap: 12px; padding: 10px 12px 10px 16px; border: 0; border-radius: 19px; background: var(--pp-cream);
+  box-shadow: inset 0 0 0 1.5px var(--pp-ink), 0 14px 36px #0000004d; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--pp-ink);
+  & .inputlabel { color: var(--pp-ink); opacity: 1; font-weight: 700; }
+  & :is(select, input) { height: 34px; border: 0; border-radius: 17px; background: none; color: var(--pp-ink); box-shadow: inset 0 0 0 1.5px var(--pp-ink); font-family: var(--pp-head); font-weight: 700; }
+  & :is(select, input):focus-visible { outline: none; box-shadow: inset 0 0 0 2.5px var(--pp-ink); }
+  & input { padding: 0 14px; }
+  & .btn { height: 34px; border: 0; border-radius: 17px; background: var(--pp-ink); color: var(--pp-cream); box-shadow: none; font-weight: 800; opacity: 1; }
+  & .btn:disabled { background: none; color: var(--pp-ink); outline: 1.5px dashed var(--pp-ink); outline-offset: -1.5px; }
+}
+
+/* Looper: the side's tabs sit fully inside the page, with room above and below them (the rule over the side no longer
+   cuts their tops) */
+html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hidden]) .lptabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 12px; padding: 2px 0; overflow: visible; }
+html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hidden]) .lptabs button { flex: 1 1 0; min-height: 32px; }
+html[data-palette="poster"][data-gear] .main > .container > :is(#view-presets, #view-setlists, #view-looper, #view-metronome, #view-firmware, #view-about):not([hidden]) legend { background: #0E0E0E !important; color: var(--pp-band) !important; border: 0 !important; box-shadow: none !important; border-radius: 999px; padding: 3px 12px; font-weight: 800; }
+
+/* ---- Controller, right column: two colours (black, and the page's green on black) and two sizes: 15px for what is
+   pressed or names a part (buttons, lists, the footswitch's tag), 13px for every line of text ---- */
+html[data-palette="poster"][data-gear] .main > .container > #view-controller:not([hidden]) .ctl > :not(.ctlstage) {
+  & :is(*, ::placeholder):not(.btn, .btn *, legend, legend *, select, option, .linkbtn, .ctlswatch) { color: #0E0E0E !important; opacity: 1 !important; font-size: 13px !important; }
+  & :is(.btn, select, legend, .linkbtn) { font-size: 15px !important; }
+  & :is(.ctlglowtitle, .ctlglowlabel, .inputlabel, label > span:first-child) { font-weight: 700; }
+}
+/* the status pill: its words in black (white over the Editor's board), no grey */
+html[data-palette="poster"] .topright .status :is(b, #status-text) { color: var(--pp-ink) !important; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .status :is(b, #status-text) { color: #fff !important; }
+
+/* no search pill in the top row on any page (Search presets is on the sheet) */
+html[data-palette="poster"] .topright .studiosearch { display: none !important; }
+
+/* Looper, aligned: the stage and the side start on one black rule at the same height; under it the sections (A B C)
+   and the side's tabs share one row of 32px pills; the B+C pill keeps its own room around its words */
+html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hidden]) {
+  & .lpstage { align-content: start; padding-top: 12px; }
+  & .lpside { align-content: start; border-top: 6px solid #0E0E0E !important; padding-top: 12px; }
+  & .lpside > * { border-top: 0 !important; }
+  & .lptabs.lptabs { margin: 0 0 14px; padding: 0; min-height: 32px; }
+  & .lptabs button { height: 32px; min-height: 32px; }
+  & .lpsections { min-height: 32px; align-items: center; }
+  & .lpsection { height: 32px; min-width: 52px; }
+  & .lpfs.lpfspair { padding: 3px 16px 3px 4px !important; border-top: 0 !important; gap: 10px; align-items: center; }
+  & .lpfspair .lpfsrow { gap: 8px; align-items: baseline; }
+  /* the beat line under "No loop yet": a black line, the beat filling it thicker */
+  & .lpbeat { height: 6px; background: linear-gradient(#0E0E0E, #0E0E0E) center / 100% 1.5px no-repeat; }
+}
+
+/* ---- the start page fits the window without scrolling: the message takes the room between the top row and the sheet
+   (the headline sized by the window's height, the paddings tight) ---- */
+html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidden]):has(> #live-panel[hidden]) {
+  padding-bottom: 0;
+  & > #live-empty { padding-top: clamp(8px, 2vh, 28px); padding-bottom: clamp(8px, 2vh, 28px); }
+  & > #live-empty :is(h1, h2) { margin-bottom: clamp(10px, 2vh, 24px); font-size: clamp(44px, 10vh, 150px); }
+  & > #live-empty :is(p, .hint) { font-size: clamp(13px, 1.65vh, 16px); line-height: 1.45; }
+  & > #live-empty .actions { margin-top: clamp(6px, 1.2vh, 14px); margin-bottom: clamp(4px, 1vh, 10px); }
+  & > #live-empty #onboarding-existing { margin-top: clamp(10px, 2vh, 32px); padding-top: clamp(10px, 1.6vh, 24px); }
+}
+/* the effects library: a dot in the category's firmware colour on each category filter (live.js .fx-dot) */
+.fx-filter .fx-dot { display: none; }
+html[data-palette="poster"] .fx-filter .fx-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; flex: none; }
+/* effect cards: the name always keeps room for two lines, so every pedal in the grid is the same height */
+html[data-palette="poster"] .fx-dialog .fx-info strong { line-height: 1.15; min-height: 2.3em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; align-content: start; }
+/* messages: on the board, right-aligned just above the sheet (poster.js --pp-toast-bottom), over the line-up */
+html[data-palette="poster"] .toasts { bottom: var(--pp-toast-bottom, calc(var(--pp-foot, 0px) + 20px)); z-index: 40; }
+/* a toast shaped like the heading's pill buttons, its line the colour of its letters, its text centred */
+html[data-palette="poster"] .toast { border-radius: 999px; border-color: currentColor; text-align: center; }
+/* 00 New preset, first in the preset list, set off from the presets */
+html[data-palette="poster"] #preset-pick-list .picknew { border-bottom: 1px solid currentColor; }
+
+/* ---- the effects library's cards: no category under the name (the chips above say it), room between the pedal and its
+   name, a light shadow under the pedal instead of the dark band ---- */
+html[data-palette="poster"] .fx-dialog .fx-info small { display: none; }
+html[data-palette="poster"] .fx-dialog .fx-card { gap: 8px; padding-bottom: 8px; }
+/* what the effect costs the pedal's DSP, under its name (live.js, dsp_cost.js); red when it should not fit */
+html[data-palette="poster"] .fx-dialog .fx-load { color: #3A4240; text-transform: none; letter-spacing: 0; }
+html[data-palette="poster"] .fx-dialog .fx-load.tight { color: #B3261E; }
+html[data-palette="poster"][data-tone="dark"] .fx-dialog .fx-load { color: var(--c-ink2, #ECE6D6B3); }
+html[data-palette="poster"][data-tone="dark"] .fx-dialog .fx-load.tight { color: #FF8A80; }
+html[data-palette="poster"] .fx-dialog .fx-mini { box-shadow: none; }
+html[data-palette="poster"] .fx-dialog .fx-mini svg { filter: drop-shadow(0 2px 3px #0000002e); }
+
+/* ---- the tuner pedal (tuner_view.js): its tag without a list, the bin beside it ---- */
+html[data-palette="poster"] #view-live .rig .block.tunerpedal .tunertag { width: calc(var(--tagw) - 34px); cursor: default; justify-content: center; padding: 0 8px; font-weight: 800; }
+html[data-palette="poster"] #edit-tools #tuner-toggle[aria-pressed="true"] { background: var(--pp-ink); color: var(--pp-cream); }
+/* GitHub link (index.html #github-link): a round pill like its neighbours, inked like them on the sheet and white over the live editor's photo */
+html[data-palette="poster"] .topright .ghlink { width: 38px; height: 38px; border: 0; box-shadow: 0 0 0 1.5px var(--pp-ink); color: var(--pp-ink); background: none; }
+html[data-palette="poster"] .topright .ghlink:hover { background: var(--pp-ink); color: var(--pp-cream); }
+html[data-palette="poster"] .topright .ghlink:focus-visible { outline: 2px solid var(--pp-ink); outline-offset: 2px; }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .ghlink { color: #fff; background: #ffffff12; box-shadow: 0 0 0 1px #ffffff3d; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .topright .ghlink:hover { background: #ffffff2e; color: #fff; }
