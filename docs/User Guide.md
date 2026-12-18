@@ -690,7 +690,8 @@ the other choruses.
 **BLEND** (DYNAMICS / EQ, BLEND COMP) has a third **PICKUP** setting for
 bass: **BASS** gives a slower attack (about 20 ms, so the pluck comes
 through) and a longer release (about 600 ms, so the low notes don't pump or
-buzz), with no input pad. SUSTAIN, BLEND and TONE work as on guitar; a
+buzz), with no input pad; its detector also ignores the lows under about
+100 Hz, so a low B doesn't duck the rest. SUSTAIN, BLEND and TONE work as on guitar; a
 **BLEND** around 50 to 70 keeps the bass's own attack under the squeeze.
 
 ### Bass EQ
@@ -751,6 +752,14 @@ tune, and only the mids and highs are driven, filtered or modulated.
   their level and pitch. PHASE and VIBE also sweep an octave lower, into the
   bass's range. WARBLE and FLUTTER keep the lows at the vibrato's centre delay,
   and ROTARY keeps the lowest notes out of the drum's swirl.
+- **Compressors** (SQUASH, OPTO): the detector ignores the lows under about
+  100 Hz and reacts more slowly, so a low note neither pumps the sound nor
+  makes it buzz. BLEND has the same voicing on its PICKUP switch (BASS).
+- **Wahs and filters** (WAH, ENVWAH, FILTRAMP): the sweep starts an octave or
+  more lower (from about 80 to 100 Hz) and a quarter of the clean lows stays
+  under the filter, so the note's fundamental is never lost.
+- **CALIEQ**: the five sliders move to a bass amp's bands, 50, 125, 400,
+  1000 and 4000 Hz (the sliders keep their printed names).
 
 ### Two amps with SPLIT
 

@@ -56,7 +56,7 @@ class RicochetTests(Momentary,unittest.TestCase):
 class FiltrampTests(Momentary,unittest.TestCase):
     TYPE=98;NAME='filtramp'
     SETS=[{0:85.,1:65.,2:35.,3:0.},{0:100.,1:100.,2:25.,3:1.},{0:0.,1:100.,2:1200.,3:2.},{0:100.,1:100.,2:35.,3:0.}]
-    def test_registry(self):self.check_registry(b'FILTRAMP',['SWEEP','RES','SPEED','MODE','HOLD','FOOT'],'MODULATION',workspace=False)
+    def test_registry(self):self.check_registry(b'FILTRAMP',['SWEEP','RES','SPEED','MODE','HOLD','FOOT','INSTR'],'MODULATION',workspace=False)
     def test_back_to_the_input(self):
         x=self.signal();y=self.held(x,self.SETS[0],(self.ON,self.OFF))
         self.assertEqual(y[self.OFF+FS//2:],self.floats(x[self.OFF+FS//2:]))

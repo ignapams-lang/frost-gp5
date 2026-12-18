@@ -30,11 +30,11 @@ class CaliEqTests(unittest.TestCase):
     def test_registry_controls_category_and_picker(self):
         c=self.c
         self.assertEqual(c.lib_name(CALI_EQ),b'CALIEQ');self.assertEqual(c.lib_category(CALI_EQ),5)
-        self.assertEqual(c.lib_workspace(CALI_EQ),0);self.assertEqual(c.lib_parameter_count(CALI_EQ),6)
+        self.assertEqual(c.lib_workspace(CALI_EQ),0);self.assertEqual(c.lib_parameter_count(CALI_EQ),7)   # five bands, LEVEL, INSTR
         for p in range(6):
             self.assertEqual([c.lib_bound(CALI_EQ,p,i) for i in range(3)],[-12.,12.,0.],p)   # -12..+12 dB, flat by default
         d=json.loads((ROOT/'web/effects.json').read_text())
-        e=d['effects'][str(CALI_EQ)];self.assertEqual([p['name'] for p in e['params']],['80','240','750','2.2K','6.6K','LEVEL'])
+        e=d['effects'][str(CALI_EQ)];self.assertEqual([p['name'] for p in e['params']],['80','240','750','2.2K','6.6K','LEVEL','INSTR'])
         dyn=d['picker'][5];self.assertEqual(dyn.count(CALI_EQ),1);self.assertEqual(dyn.index(CALI_EQ),dyn.index(GE9)+1)
     def test_flat_is_transparent(self):
         for f in (100.,1000.,5000.):

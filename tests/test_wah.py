@@ -28,8 +28,8 @@ class WahTests(unittest.TestCase):
     def gain(self,f,params,expression=0):
         x=sine(f,8192);y=self.render(x,params,expression);return tone(y[4096:],f)/tone(x[4096:],f)
     def test_registry(self):
-        c=self.c;self.assertEqual(c.lib_name(WAH),b'WAH');self.assertEqual(c.lib_parameter_count(WAH),4)
-        self.assertEqual([c.lib_bound(WAH,p,2) for p in range(4)],[50.0,50.0,50.0,1.0])   # PEDAL Q LEVEL EXP(ON)
+        c=self.c;self.assertEqual(c.lib_name(WAH),b'WAH');self.assertEqual(c.lib_parameter_count(WAH),5)
+        self.assertEqual([c.lib_bound(WAH,p,2) for p in range(5)],[50.0,50.0,50.0,1.0,0.0])   # PEDAL Q LEVEL EXP(ON) INSTR(GTR)
     def test_heel_is_low_and_toe_is_high(self):
         heel={0:0.,3:0.};toe={0:100.,3:0.}
         self.assertGreater(self.gain(350,heel),4*self.gain(2200,heel))

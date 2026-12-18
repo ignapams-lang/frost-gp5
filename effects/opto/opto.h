@@ -8,12 +8,14 @@
  *
  * PEAK 0..100 (0 = no reduction), GAIN -6..+18 dB, MIX 0..100 (parallel
  * compression), WARMTH 0..100 (a soft, slightly uneven output stage; 0 = none).
+ * INSTR GTR / BASS (the detector ignores the lows under 100 Hz and attacks in 20 ms).
  * The gain is computed every eighth sample and glides in between. No workspace. */
 typedef struct {
     float fast,slow;       /* the cell's two parts */
     float g,gt;            /* gain now, and at the next update */
     unsigned cnt;          /* samples to the next update */
     float dcx,dcy;         /* DC blocker on what WARMTH adds */
+    float sc;              /* INSTR BASS: the detector's 100 Hz split */
 } FrostOpto;
 void frost_opto_reset(FrostOpto *s);
 float frost_opto_sample(FrostOpto *s,float x,const float *p);

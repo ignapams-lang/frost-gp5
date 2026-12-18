@@ -12,9 +12,10 @@
  * OFF, PEDAL sets it (a fixed "cocked" wah). Each new position ramps over the
  * time it took to arrive (5..40 ms), then a ~5 ms glide rounds the corners, so a
  * 7-bit expression pedal sweeps smoothly instead of stepping. Mono, no latency,
- * no workspace. */
+ * no workspace. INSTR GTR / BASS: BASS sweeps from 90 Hz to about 1.65 kHz
+ * and keeps a quarter of the clean lows under 150 Hz. */
 #include <stdint.h>
-#define FROST_WAH_STATE 8u
+#define FROST_WAH_STATE 9u
 typedef struct { float z[FROST_WAH_STATE]; } FrostWah;
 /* Latest expression pedal position from the controller: 0 = none received
  * since start-up, else 1 + the MIDI value (0..127). Written by the DSP's

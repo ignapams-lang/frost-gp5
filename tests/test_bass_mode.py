@@ -5,7 +5,8 @@ sha256 of renders made with this file's harness (tests/bass_mode_host.c) on the 
 (fx/bass-trio, 7f921d5), at the initial knobs and at 80 % of every range, through the sample entry and the block
 entry in chunks of 64 and 7. BASS is checked for what a bass needs: for the drives a split with no notch at the
 crossover, the low notes kept, less intermodulation and no jump in loudness; for the modulation a low E that the
-sweep leaves steady in level and phase; for all of them finite output with no offset and the same samples from
+sweep leaves steady in level and phase; for the compressors a detector that leaves the low notes out; for the
+wahs and filters a sweep that starts lower with the low E kept; for all of them finite output with no offset and the same samples from
 the block entry as from the sample entry."""
 import ctypes as ct,hashlib,json,math,os,struct,sys,unittest
 from pathlib import Path
@@ -18,7 +19,9 @@ DRIVES={9:(160,0),10:(160,0),11:(160,0),12:(160,0),13:(170,0),15:(180,5000),16:(
         56:(200,5000),62:(160,0),63:(200,5000),64:(200,5000),65:(200,5000),76:(200,5000),81:(200,5000),88:(160,0)}
 # modulation: type -> crossover Hz (the models run on the highs above it; the lows pass clean)
 MOD={21:100,23:150,24:150,25:130,26:150,41:120,52:120,106:150,107:150}
-INSTR_TYPES=sorted({**DRIVES,**MOD})
+# compressors (SQUASH, OPTO) and filters (ENVWAH, CALIEQ, WAH, FILTRAMP); BLEND (30) has its bass voicing on PICKUP BASS
+COMP=(29,83);FILT=(39,59,67,98);BLEND=30
+INSTR_TYPES=sorted({**DRIVES,**MOD,**dict.fromkeys(COMP+FILT)})
 EMPTY=255
 
 def db(v):return 20*math.log10(max(v,1e-12))
@@ -56,7 +59,7 @@ class BassModeTests(unittest.TestCase):
         c.bm_render.argtypes=[ct.c_uint,F,ct.c_uint,F,F,ct.c_uint,ct.c_uint];c.bm_render.restype=ct.c_int
         c.bm_has_block.restype=ct.c_int;c.lib_bound.restype=ct.c_float
         c.lib_name.restype=c.lib_parameter_name.restype=ct.c_char_p
-        c.bm_set_engage.argtypes=[ct.c_float]
+        c.bm_set_engage.argtypes=[ct.c_float];c.bm_continue.argtypes=c.bm_render.argtypes
     def params(self,t,instr=0.):
         n=self.c.lib_parameter_count(t);p=[self.c.lib_bound(t,j,2) for j in range(n)]
         if t in INSTR_TYPES:p[-1]=instr
@@ -118,11 +121,11 @@ class BassModeTests(unittest.TestCase):
 
     def test_bass_output_is_finite_without_offset(self):
         """The composite repeats every second, so through a drive its mean over one second after the start is the
-        offset alone. A modulation model sweeps slowly and does not repeat every second: a resonant flanger moves
+        offset alone ("hot": every 0..100 knob at its top). A modulation model sweeps slowly and does not repeat every second: a resonant flanger moves
         its one-second mean by about 1e-3 in GTR as in BASS without any offset, so its bound is 5e-3."""
         n=FS*3//2;x=composite(n,.25)
         for t in INSTR_TYPES:
-            c=self.c;hot=[c.lib_bound(t,j,1) if j<c.lib_parameter_count(t)-1 and c.lib_bound(t,j,1)<=100 else self.params(t,1.)[j] for j in range(c.lib_parameter_count(t))];hot[-1]=1.
+            c=self.c;hot=[c.lib_bound(t,j,1) if j<c.lib_parameter_count(t)-1 and c.lib_bound(t,j,0)==0 and c.lib_bound(t,j,1)<=100 else self.params(t,1.)[j] for j in range(c.lib_parameter_count(t))];hot[-1]=1.
             for p in (self.params(t,1.),hot):
                 y=list(self.render(t,x,p))
                 self.assertTrue(all(map(math.isfinite,y)),t);self.assertLess(abs(sum(y[FS//2:FS//2+FS])/FS),5e-3 if t in MOD else 1e-3,(t,p))
@@ -149,6 +152,43 @@ class BassModeTests(unittest.TestCase):
         try:
             for t in MOD:self.assertLess(abs(db(rms(list(self.render(t,x,self.params(t,1.)))[n//2:]))-dry),3.,t)
         finally:self.c.bm_set_engage(0.)
+
+    def gain(self,t,p,f,a=.05,n=FS):
+        return db(tone(list(self.render(t,sine(f,n,a),p))[n//2:],f)/a)
+
+    def test_compressors_leave_the_low_notes_out_of_the_detector(self):
+        """Gain reduction (a loud sine against a quiet one): in GTR the same at 50 and 400 Hz; in BASS (and BLEND's
+        PICKUP BASS) at least 1.5 dB less at 50 Hz than at 400 Hz, so a low note does not pump the rest."""
+        def gr(t,p,f):return self.gain(t,p,f,.3)-self.gain(t,p,f,.01)
+        for t in COMP+(BLEND,):
+            for bass in (0,1):
+                p=self.params(t,float(bass))
+                if t==BLEND:p[4]=2. if bass else 0.
+                d=gr(t,p,50)-gr(t,p,400)
+                if bass:self.assertGreater(d,1.5,t)
+                else:self.assertLess(abs(d),.5,t)
+
+    def test_wahs_sweep_lower_and_keep_the_low_e(self):
+        """WAH at the heel peaks under 120 Hz in BASS (350 Hz in GTR); WAH, ENVWAH at its floor and a held FILTRAMP
+        WAH keep low E (41 Hz) no more than 14 dB down, where GTR loses 20 dB or more on the wahs."""
+        p=self.params(67,1.);p[0]=0.
+        self.assertGreater(max(self.gain(67,p,80),self.gain(67,p,100)),self.gain(67,p,350)+6.)
+        self.assertGreater(self.gain(67,p,41),-14.)
+        p[-1]=0.;self.assertLess(self.gain(67,p,41),-20.)
+        p=self.params(39,1.);p[0]=0.;self.assertGreater(self.gain(39,p,41),-14.)
+        p[-1]=0.;self.assertLess(self.gain(39,p,41),-20.)
+        p=self.params(98,1.);p[0]=0.;p[3]=0.;n=FS;x=sine(41,n,.05)
+        q=list(p);q[4]=0.;self.render(98,[0.]*2205,q)   # HOLD acts on its change: off first, then held
+        q[4]=1.;a=(ct.c_float*n)(*x);y=(ct.c_float*n)();pp=(ct.c_float*10)(*q)
+        self.assertEqual(self.c.bm_continue(98,pp,len(q),a,y,n,64),1)
+        self.assertGreater(db(tone(list(y)[n//2:],41)/.05),-6.)
+
+    def test_cali_eq_bass_bands(self):
+        """CALIEQ in BASS: each slider at +12 dB, the others flat, gives +12 dB at its bass centre (50, 125, 400,
+        1000, 4000 Hz)."""
+        for i,f in enumerate((50,125,400,1000,4000)):
+            p=self.params(59,1.);p[i]=12.
+            self.assertAlmostEqual(self.gain(59,p,f,.05,FS//2),12.,delta=.5,msg=f)
 
     def test_old_presets_load_instr_as_gtr(self):
         """firmware/controller/preset_store.h: a SCREAM saved with its four values plays with INSTR 0 (GTR)."""

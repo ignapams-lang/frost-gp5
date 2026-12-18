@@ -76,7 +76,8 @@ class LibraryTests(unittest.TestCase):
                 DD3:6,DM2:4,RV6:5,SPRING:4,   # beta.10: +TAIL on delays/reverbs
                 PH90:3,CE2:3,   # CE2 +MIX (2026-12-11); PH90 +INSTR
                 MISTRESS:5,M117:5,VIBE:5,VB2:5,   # +INSTR (BASS mode)
-                TR2:3,POG:3,DYNA:2,COMPPLUS:5,GE9:10,NS2:3,FCM:7}   # 9-slot work: NAM +QUALITY
+                TR2:3,POG:3,DYNA:3,COMPPLUS:5,   # DYNA +INSTR
+                GE9:10,NS2:3,FCM:7}   # 9-slot work: NAM +QUALITY
         self.assertEqual({t:c.lib_parameter_count(t) for t in counts},counts)
         for t in counts:
             names=[c.lib_parameter_name(t,p) for p in range(counts[t])]

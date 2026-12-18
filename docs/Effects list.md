@@ -124,15 +124,15 @@ including with TAIL ON.
 | H-TREM | Harmonic Tremolo: lows and highs pulse in opposite phase | RATE, DEPTH, LEVEL | — |
 | ROTARY | Rotary Speaker: SLOW/FAST rotors glide between speeds; BALANCE mixes drum and horn | SPEED, DEPTH, BALANCE, LEVEL, INSTR (GTR / BASS) | — |
 | RING | Ring Modulator: FREQ is the carrier in Hz | FREQ, MIX | — |
-| ENVWAH | Envelope Auto Wah | SENS, MANUAL, DECAY, MODE, VOWEL 1, VOWEL 2, RATE, MIX | Boss AW-3 |
+| ENVWAH | Envelope Auto Wah | SENS, MANUAL, DECAY, MODE, VOWEL 1, VOWEL 2, RATE, MIX, INSTR (GTR / BASS) | Boss AW-3 |
 | BASSWAH | Bass Envelope Filter: a resonant low-pass that opens with your attack, for funk and slap bass; SENS how far it opens, FREQ where it rests, RES the peak (it never self-oscillates), DECAY the envelope release, BLEND dry to filter | SENS, FREQ, RES, DECAY, BLEND | — |
-| WAH | Classic Wah: a foot-controlled band-pass swept from about 350 Hz (heel) to 2.2 kHz (toe); with EXP ON it follows an expression pedal on MIDI CC 101 | PEDAL, Q, LEVEL, EXP | Dunlop Cry Baby |
+| WAH | Classic Wah: a foot-controlled band-pass swept from about 350 Hz (heel) to 2.2 kHz (toe); with EXP ON it follows an expression pedal on MIDI CC 101 | PEDAL, Q, LEVEL, EXP, INSTR (GTR / BASS) | Dunlop Cry Baby |
 | FOXY | Foxy Foot Phaser | SPEED, DEPTH, REGEN, STAGES, MANUAL, MODE, MIX, INSTR (GTR / BASS) | Foxx foot phaser |
 | STUTTER | Kill Stutter (momentary, HOLD): a killswitch or rhythmic chopper while held | HOLD, RATE, DUTY, SLEW, MODE (STEADY / RAMP UP / RAMP DN), FOOT (BYPASS / LATCH / MOMENT) | — |
 | TAPESTOP | Tape Stop (momentary, HOLD): tape or turntable brake and spin-up; uses the delay memory | HOLD, STOP, START, TONE, CURVE (VINYL / LINEAR), FOOT (BYPASS / LATCH / MOMENT) | — |
 | GLITCH | Micro Loop Glitch (momentary, HOLD): loops the last 8-90 ms; uses a modulation memory | HOLD, SIZE, PITCH, SLIP, MIX, FOOT (BYPASS / LATCH / MOMENT) | — |
 | RICOCHET | Pitch Dive (momentary, HOLD): glides the pitch away and back; uses a modulation memory | PITCH (-2 OCT / -1 OCT / -5TH / +1 OCT / +2 OCT), RISE, FALL, MIX, HOLD, FOOT | DigiTech Ricochet |
-| FILTRAMP | Filter Ramp (momentary, HOLD): a filter sweep you hold | SWEEP, RES, SPEED, MODE (WAH / LOWPASS / HIGHPASS), HOLD, FOOT | — |
+| FILTRAMP | Filter Ramp (momentary, HOLD): a filter sweep you hold | SWEEP, RES, SPEED, MODE (WAH / LOWPASS / HIGHPASS), HOLD, FOOT, INSTR (GTR / BASS) | — |
 | FORMANT | Vowel Filter (momentary, HOLD): three resonant formant filters on a vowel scale (A 0, E 25, I 50, O 75, U 100); while held it glides from VOWEL to TARGET in GLIDE ms. MODE MORPH is always on, ENGAGE only while held, TOUCH follows the picking. SHIFT moves the formants ±12 semitones; LEVEL 50 is unity | VOWEL, TARGET, GLIDE, RES, HOLD, FOOT, SHIFT, MODE (MORPH / ENGAGE / TOUCH), MIX, LEVEL | — |
 | HAVOC | Feedback Havoc (momentary, HOLD): runaway-feedback noise wash; uses the delay memory | TIME, CHAOS, TONE, TAIL, HOLD, FOOT | — |
 | ENSEMBLE | Chorus Ensemble: adapted from Airwindows ChorusEnsemble; four chorus voices at one to four times a base delay, swept a radian apart, for a thick string-machine chorus. SPEED 0.9 Hz at 50, 7 Hz at 100; DEPTH spreads the voices (base delay up to 400 samples, 9 ms); MIX 0 dry, 100 voices only. Uses a modulation memory | SPEED, DEPTH, MIX, INSTR (GTR / BASS) | Airwindows ChorusEnsemble |
@@ -143,16 +143,16 @@ including with TAIL ON.
 
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
-| SQUASH | Squash Comp | OUTPUT, SENS | MXR M102 Dyna Comp |
-| BLEND | Blend Comp; PICKUP BASS gives a slower attack and a longer release for bass (no pumping on low notes) | SUSTAIN, LEVEL, BLEND, TONE, PICKUP (SINGLE / HUMBKR / BASS) | Keeley Compressor Plus |
+| SQUASH | Squash Comp | OUTPUT, SENS, INSTR (GTR / BASS) | MXR M102 Dyna Comp |
+| BLEND | Blend Comp; PICKUP BASS gives a slower attack, a longer release and a detector that ignores the lows under 100 Hz, for bass (no pumping on low notes) | SUSTAIN, LEVEL, BLEND, TONE, PICKUP (SINGLE / HUMBKR / BASS) | Keeley Compressor Plus |
 | EQ-9 | 9-Band Graphic EQ; ±15 dB per band and output level | 62.5, 125, 250, 500, 1K, 2K, 4K, 8K, 16K, LEVEL | MXR-style octave band layout |
-| CALIEQ | Cali 5-Band EQ: broad bands for the classic "V" (80 and 6.6K up, 750 down); best after an amp | 80, 240, 750, 2.2K, 6.6K, LEVEL | Mesa/Boogie Mark IIC+ graphic EQ |
+| CALIEQ | Cali 5-Band EQ: broad bands for the classic "V" (80 and 6.6K up, 750 down); best after an amp | 80, 240, 750, 2.2K, 6.6K, LEVEL, INSTR (GTR / BASS) | Mesa/Boogie Mark IIC+ graphic EQ |
 | BASSEQ | 7-Band Bass EQ: the bands of a bass EQ pedal, ±15 dB each and output level; the 9-band EQ's filters on bass centres | 50, 120, 400, 500, 800, 4.5K, 10K, LEVEL | Boss GEB-7 |
 | NOISE | Noise Suppressor | THRESH, DECAY, MODE | Boss NS-2 |
 | NOISEX | Adaptive Suppressor | THRESH, DECAY, DAMP, MODE | Boss NS-1X |
 | MB-CMP | Three Band Compressor | LOW THR, MID THR, HI THR, RATIO, ATTACK, RELEASE, MIX, LEVEL | — |
 | SWELL | Volume Swell: each note after a pause fades in over ATTACK ms; higher SENS swells quieter notes | ATTACK, SENS, LEVEL | — |
-| OPTO | Optical Compressor: a smooth studio leveller with a soft attack and a release in two stages, quick at first and then slow; PEAK how much it squashes, GAIN the level after it, MIX blends the dry guitar back in, WARMTH a little tube colour | PEAK, GAIN, MIX, WARMTH | Teletronix LA-2A |
+| OPTO | Optical Compressor: a smooth studio leveller with a soft attack and a release in two stages, quick at first and then slow; PEAK how much it squashes, GAIN the level after it, MIX blends the dry guitar back in, WARMTH a little tube colour | PEAK, GAIN, MIX, WARMTH, INSTR (GTR / BASS) | Teletronix LA-2A |
 | DEESS | De-esser: tames harsh picked or sung "S" sounds in the 4-10 kHz band; over THRESH it cuts that band (SPLIT) or the whole signal (WIDE) by up to DEPTH, with a 1.5 ms attack and a 35 ms release; DEPTH 0 is transparent | FREQ, THRESH, DEPTH, MODE (SPLIT / WIDE) | - |
 | EXCITER | Air Exciter: adds harmonics of the band over TUNE to the dry signal for air and presence; DRIVE pushes the harmonics, MIX blends dry against harmonics | TUNE, DRIVE, MIX, MODE (AIR / CRISP) | - |
 | POINT | Pick Shaper: adapted from Airwindows Point; a transient shaper that brings the attack of the pick up or down without compressing. A fast and a slow follower of the level set the gain (fast over slow): POINT above 0 lets the attack jump out, below 0 holds it back and lifts the tail, 0 is flat. SPEED is how fast the fast follower reacts (past about 40 it follows the wave and adds grit); the gain is held to +18 dB. LEVEL 50 = unity. Mono, its own small state (no workspace) | POINT, SPEED, LEVEL | Airwindows Point |

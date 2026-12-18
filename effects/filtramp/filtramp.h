@@ -16,13 +16,15 @@
  *
  * SWEEP 0..100 = 180 Hz .. 4.2 kHz (exponential, default 85), RES 0..100
  * (default 65), SPEED 25..1200 ms (default 35), MODE stepped 0 WAH bandpass
- * (x1.35), 1 LOWPASS, 2 HIGHPASS. No buffer, no workspace. */
+ * (x1.35), 1 LOWPASS, 2 HIGHPASS, FOOT, INSTR GTR / BASS (the sweep an octave
+ * lower, and WAH keeps a quarter of the clean lows). No buffer, no workspace. */
 typedef struct {
     float low,band;   /* Chamberlin state-variable filter */
     float ramp;       /* 0 = start frequency, 1 = SWEEP */
     float blend;      /* 0 dry .. 1 wet, the 3.5 ms edge crossfade */
     unsigned tick;    /* samples, for the 64-sample flush */
     int armed;        /* HOLD has been seen off since the reset */
+    float sub;        /* INSTR BASS: the clean lows under 150 Hz */
 } FrostFiltramp;
 
 void frost_filtramp_reset(FrostFiltramp *s);

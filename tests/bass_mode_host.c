@@ -34,3 +34,14 @@ API int bm_render(unsigned type,const float *p,unsigned np,const float *x,float 
     for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;blk(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}
     return 1;
 }
+/* Goes on from the last render's state (no reset) with new knobs: a switch that acts on its change (FILTRAMP's HOLD). */
+API int bm_continue(unsigned type,const float *p,unsigned np,const float *x,float *y,unsigned n,unsigned chunk)
+{
+    const FrostEffect *d=frost_effect_find(type);FrostBlockFn blk=bm_block(type);unsigned i;
+    if(!d || np>FROST_PARAMETERS || (chunk && !blk))return 0;
+    for(i=0;i<FROST_PARAMETERS;++i)ne_instance.current[i]=i<np?p[i]:0.0f;
+    ne_instance.current[FROST_PARAMETERS]=bm_engage;
+    if(!chunk){for(i=0;i<n;++i)y[i]=d->sample(&ne_instance.state,x[i],ne_instance.current);return 1;}
+    for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;blk(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}
+    return 1;
+}

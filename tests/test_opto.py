@@ -7,7 +7,7 @@ CLEAN={GAIN:0.,WARMTH:0.}
 class OptoTests(Probe,unittest.TestCase):
     TYPE=83;NAME='opto'
     def gr(self,amp,peak,**k):x=sine(220,FS+FS//2,amp);return 20*math.log10(rms(self.render(x,{**CLEAN,PEAK:peak})[FS:])/rms(x[FS:]))
-    def test_registry(self):self.check_registry(b'OPTO',['PEAK','GAIN','MIX','WARMTH'],'DYNAMICS / EQ',workspace=False)
+    def test_registry(self):self.check_registry(b'OPTO',['PEAK','GAIN','MIX','WARMTH','INSTR'],'DYNAMICS / EQ',workspace=False)
     def test_peak_reduces_more_and_more(self):
         g=[self.gr(.3,p) for p in (0.,20.,40.,60.,80.,100.)]
         self.assertAlmostEqual(g[0],0.,places=2);self.assertTrue(all(b<a-.5 for a,b in zip(g,g[1:])),g);self.assertLess(g[-1],-15.)

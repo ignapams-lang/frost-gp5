@@ -1,5 +1,6 @@
 #include "dynamics.h"
 #include "../common/frost_dsp.h"
+#include "../common/frost_bass.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 static float time_coef(float ms){return 1.0f/(1.0f+ms*0.001f*FROST_FS);}
@@ -7,13 +8,23 @@ static float time_coef(float ms){return 1.0f/(1.0f+ms*0.001f*FROST_FS);}
 /* Dyna Comp-style: OTA gain cell inside a FEEDBACK loop. The detector reads
  * the cell's own output (rectified, fast attack ~2 ms, slow ~0.5 s release),
  * giving the characteristic squash/pump. SENS raises the drive into the cell
- * (more compression); OUTPUT 50 = unity make-up, 100 = +12 dB. */
-void frost_dynacomp_reset(FrostDynaComp *s){s->env=s->lp=0.0f;}
+ * (more compression); OUTPUT 50 = unity make-up, 100 = +12 dB. INSTR BASS:
+ * the detector hears the cell's output above 100 Hz only, attacks in 15 ms
+ * instead of 2, and the gain follows a 20 ms average of it, so low notes
+ * neither pump nor buzz. */
+void frost_dynacomp_reset(FrostDynaComp *s){s->env=s->lp=s->sc=s->sm=0.0f;}
 FROST_HOT FROST_NOINLINE FROST_OVL(dynacomp) float frost_dynacomp_sample(FrostDynaComp *s,float x,const float *p)
 {
     float sens=p[1]*0.01f,k=6.0f*s->env,y,r;
+    if(frost_bass_on(p[2])){
+        k=6.0f*s->sm;y=x*(1.0f+15.0f*sens*sens)/(1.0f+k*k);
+        r=frost_absf(frost_bass_split(&s->sc,y,frost_onepole(100.0f)));
+        s->env+=(r-s->env)*(r>s->env?time_coef(15.0f):time_coef(500.0f));
+        s->sm+=(s->env-s->sm)*time_coef(20.0f);
+    }else{
     y=x*(1.0f+15.0f*sens*sens)/(1.0f+k*k);
     r=frost_absf(y);s->env+=(r-s->env)*(r>s->env?time_coef(2.0f):time_coef(500.0f));
+    }
     y=frost_lp(&s->lp,y,frost_onepole(8000.0f));
     return frost_rail(0.8f*y*frost_level(p[0]),8.0f);
 }
@@ -23,12 +34,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(dynacomp) float frost_dynacomp_sample(FrostDy
  * selects detector timing: SINGLE 3/250 ms, HUMBKR 8/400 ms with a pad, BASS
  * 20/600 ms without one (a slower attack lets the pluck through and a release
  * longer than a low E's period keeps the gain from following the waveform,
- * which on bass is heard as pumping and a buzzy low end). */
-void frost_compplus_reset(FrostCompPlus *s){s->env=s->tone=s->shelf=0.0f;s->gain=1.0f;s->n=0;}
+ * which on bass is heard as pumping and a buzzy low end); BASS also keeps the
+ * lows under 100 Hz out of the detector, so a low B does not duck the rest. */
+void frost_compplus_reset(FrostCompPlus *s){s->env=s->tone=s->shelf=s->sc=0.0f;s->gain=1.0f;s->n=0;}
 FROST_HOT FROST_NOINLINE FROST_OVL(compplus) float frost_compplus_sample(FrostCompPlus *s,float x,const float *p)
 {
     float blend=p[2]*0.01f,c,hi;
-    unsigned mode=p[4]>1.5f?2u:p[4]>0.5f?1u:0u;float in=mode==1u?0.7f*x:x,r=frost_absf(in);
+    unsigned mode=p[4]>1.5f?2u:p[4]>0.5f?1u:0u;float in=mode==1u?0.7f*x:x,r=mode==2u?frost_absf(frost_bass_split(&s->sc,in,frost_onepole(100.0f))):frost_absf(in);
     s->env+=(r-s->env)*(r>s->env?(mode==2u?time_coef(20.0f):mode==1u?time_coef(8.0f):time_coef(3.0f))
                                  :(mode==2u?time_coef(600.0f):mode==1u?time_coef(400.0f):time_coef(250.0f)));
     /* Gain computer and shelf factor at a 4-sample control rate. */
