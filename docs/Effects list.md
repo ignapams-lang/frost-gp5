@@ -110,24 +110,24 @@ including with TAIL ON.
 |---|---|---|---|
 | CHORUS | Mono Chorus | RATE, DEPTH, MIX | — |
 | FLANGE | Mono Flanger | RATE, DEPTH, RESO | — |
-| PHASE | Script Phaser | SPEED, VOICE | MXR Phase 90 |
+| PHASE | Script Phaser | SPEED, VOICE, INSTR (GTR / BASS) | MXR Phase 90 |
 | WARM | Warm BBD Chorus | RATE, DEPTH, MIX | Boss CE-2 |
 | DOUBLER | Guitar Doubler: a second guitar from the one you play, a copy 10 to 40 ms late whose timing, pitch (a few cents) and level drift at random like a second take; TIGHT from a tight double to a loose one, DETUNE how far the pitch may wander, MIX from dry to the double alone (constant power); in STEREO the dry guitar leans left and the double right (WIDTH), mono compatible; uses the modulation memory, so it cannot share a chain with a chorus, flanger or other modulation-memory effect; about 0.55 TAPE of DSP | TIGHT, DETUNE, MIX, WIDTH | TC Electronic Mimiq-style |
 | SLICER | Pattern Slicer: a tremolo that opens and closes in a rhythm, one bar of sixteenth notes; RATE is beats a second (2 HZ = 120 BPM), so tap tempo and MIDI clock set it; DEPTH 100 = silence between the pulses, SHAPE from a hard chopper to a soft pulse; in STEREO, WIDTH sends each pulse to the other side, mono compatible | PATTERN (HALF / QUARTER / EIGHTH / 16THS / GALLOP / REV GAL / OFFBEAT / TRESILLO / CLAVE / SYNCO / TRANCE / STUTTER), RATE, DEPTH, SHAPE, WIDTH | — |
 | AUTOPAN | Auto Panner: adapted from Airwindows AutoPan; the guitar swings between the speakers at RATE (tap tempo sets it), and with DRIFT each swing comes a little faster or slower so it never sounds mechanical; PHASE goes from a plain pan (0) through a circling swirl (50) to a tremolo (100); mono output hears only the level, so it needs OUTPUT MODE STEREO | RATE, DEPTH, PHASE, DRIFT | Airwindows AutoPan |
 | PITCHDLY | Pitch Delay: adapted from Airwindows PitchDelay; an echo whose repeats come back pitch shifted, through a filter that sits in the repeats. PITCH 50 keeps the note, about 86 is an octave up, about 24 an octave down, and below about 14 the repeats play backwards. TIME 35 to 743 ms; REGEN can go past unity and growls instead of running away; FREQ and RESO set the filter in the repeats; MIX 50 is full dry plus full echo. Mono, uses the delay memory (one delay per chain). |
-| LADY | Electric Lady Flange | RATE, RANGE, COLOR, MATRIX | Electro-Harmonix Electric Mistress |
-| JET | Jet Flanger | MANUAL, WIDTH, SPEED, REGEN | MXR M117 Flanger |
-| VIBE | Photocell Vibe | SPEED, INTENS, MODE, VOLUME | Shin-ei Uni-Vibe |
-| WARBLE | Warble Vibrato | RATE, DEPTH, RISE, MODE | Boss VB-2 |
+| LADY | Electric Lady Flange | RATE, RANGE, COLOR, MATRIX, INSTR (GTR / BASS) | Electro-Harmonix Electric Mistress |
+| JET | Jet Flanger | MANUAL, WIDTH, SPEED, REGEN, INSTR (GTR / BASS) | MXR M117 Flanger |
+| VIBE | Photocell Vibe | SPEED, INTENS, MODE, VOLUME, INSTR (GTR / BASS) | Shin-ei Uni-Vibe |
+| WARBLE | Warble Vibrato | RATE, DEPTH, RISE, MODE, INSTR (GTR / BASS) | Boss VB-2 |
 | TREM | Classic Tremolo | RATE, WAVE, DEPTH | Boss TR-2 |
 | H-TREM | Harmonic Tremolo: lows and highs pulse in opposite phase | RATE, DEPTH, LEVEL | — |
-| ROTARY | Rotary Speaker: SLOW/FAST rotors glide between speeds; BALANCE mixes drum and horn | SPEED, DEPTH, BALANCE, LEVEL | — |
+| ROTARY | Rotary Speaker: SLOW/FAST rotors glide between speeds; BALANCE mixes drum and horn | SPEED, DEPTH, BALANCE, LEVEL, INSTR (GTR / BASS) | — |
 | RING | Ring Modulator: FREQ is the carrier in Hz | FREQ, MIX | — |
 | ENVWAH | Envelope Auto Wah | SENS, MANUAL, DECAY, MODE, VOWEL 1, VOWEL 2, RATE, MIX | Boss AW-3 |
 | BASSWAH | Bass Envelope Filter: a resonant low-pass that opens with your attack, for funk and slap bass; SENS how far it opens, FREQ where it rests, RES the peak (it never self-oscillates), DECAY the envelope release, BLEND dry to filter | SENS, FREQ, RES, DECAY, BLEND | — |
 | WAH | Classic Wah: a foot-controlled band-pass swept from about 350 Hz (heel) to 2.2 kHz (toe); with EXP ON it follows an expression pedal on MIDI CC 101 | PEDAL, Q, LEVEL, EXP | Dunlop Cry Baby |
-| FOXY | Foxy Foot Phaser | SPEED, DEPTH, REGEN, STAGES, MANUAL, MODE, MIX | Foxx foot phaser |
+| FOXY | Foxy Foot Phaser | SPEED, DEPTH, REGEN, STAGES, MANUAL, MODE, MIX, INSTR (GTR / BASS) | Foxx foot phaser |
 | STUTTER | Kill Stutter (momentary, HOLD): a killswitch or rhythmic chopper while held | HOLD, RATE, DUTY, SLEW, MODE (STEADY / RAMP UP / RAMP DN), FOOT (BYPASS / LATCH / MOMENT) | — |
 | TAPESTOP | Tape Stop (momentary, HOLD): tape or turntable brake and spin-up; uses the delay memory | HOLD, STOP, START, TONE, CURVE (VINYL / LINEAR), FOOT (BYPASS / LATCH / MOMENT) | — |
 | GLITCH | Micro Loop Glitch (momentary, HOLD): loops the last 8-90 ms; uses a modulation memory | HOLD, SIZE, PITCH, SLIP, MIX, FOOT (BYPASS / LATCH / MOMENT) | — |
@@ -135,8 +135,8 @@ including with TAIL ON.
 | FILTRAMP | Filter Ramp (momentary, HOLD): a filter sweep you hold | SWEEP, RES, SPEED, MODE (WAH / LOWPASS / HIGHPASS), HOLD, FOOT | — |
 | FORMANT | Vowel Filter (momentary, HOLD): three resonant formant filters on a vowel scale (A 0, E 25, I 50, O 75, U 100); while held it glides from VOWEL to TARGET in GLIDE ms. MODE MORPH is always on, ENGAGE only while held, TOUCH follows the picking. SHIFT moves the formants ±12 semitones; LEVEL 50 is unity | VOWEL, TARGET, GLIDE, RES, HOLD, FOOT, SHIFT, MODE (MORPH / ENGAGE / TOUCH), MIX, LEVEL | — |
 | HAVOC | Feedback Havoc (momentary, HOLD): runaway-feedback noise wash; uses the delay memory | TIME, CHAOS, TONE, TAIL, HOLD, FOOT | — |
-| ENSEMBLE | Chorus Ensemble: adapted from Airwindows ChorusEnsemble; four chorus voices at one to four times a base delay, swept a radian apart, for a thick string-machine chorus. SPEED 0.9 Hz at 50, 7 Hz at 100; DEPTH spreads the voices (base delay up to 400 samples, 9 ms); MIX 0 dry, 100 voices only. Uses a modulation memory | SPEED, DEPTH, MIX | Airwindows ChorusEnsemble |
-| FLUTTER | Tape Flutter: adapted from Airwindows Flutter2; the wobble of a worn tape transport on its own, without echo or reverb. FLUTTER is the depth (up to 4 ms), SPEED the fastest rate, and each cycle picks a new random rate below it; MIX 0 dry, 100 wobble only. Uses a modulation memory | FLUTTER, SPEED, MIX | Airwindows Flutter2 |
+| ENSEMBLE | Chorus Ensemble: adapted from Airwindows ChorusEnsemble; four chorus voices at one to four times a base delay, swept a radian apart, for a thick string-machine chorus. SPEED 0.9 Hz at 50, 7 Hz at 100; DEPTH spreads the voices (base delay up to 400 samples, 9 ms); MIX 0 dry, 100 voices only. Uses a modulation memory | SPEED, DEPTH, MIX, INSTR (GTR / BASS) | Airwindows ChorusEnsemble |
+| FLUTTER | Tape Flutter: adapted from Airwindows Flutter2; the wobble of a worn tape transport on its own, without echo or reverb. FLUTTER is the depth (up to 4 ms), SPEED the fastest rate, and each cycle picks a new random rate below it; MIX 0 dry, 100 wobble only. Uses a modulation memory | FLUTTER, SPEED, MIX, INSTR (GTR / BASS) | Airwindows Flutter2 |
 | BASSCHO | Bass Chorus: a chorus made for bass, after the Boss CEB-3. Only the part of the signal above LOW FILT goes through the chorus, so the low end stays dry and solid; the direct signal is never changed and the chorus voice is added on top. HI FILT trims the top of the voice. Uses a modulation memory | RATE (0.1–8 Hz), DEPTH, E.LEVEL, LOW FILT (20–800 Hz), HI FILT (1,000–10,000 Hz) | Boss CEB-3 |
 
 ## Dynamics / EQ

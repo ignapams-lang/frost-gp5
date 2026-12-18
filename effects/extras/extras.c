@@ -10,7 +10,8 @@
  * "drum" (amplitude modulation) and the highs to a "horn" (amplitude
  * modulation plus a short Doppler delay). SPEED switches SLOW/FAST; both
  * rotors glide to the new speed with inertia (horn ~0.6 s, drum ~2.5 s).
- * BALANCE 50 = equal drum and horn; LEVEL 50 = unity. */
+ * BALANCE 50 = equal drum and horn; LEVEL 50 = unity. INSTR BASS: the drum
+ * leaves the lows below 120 Hz steady and swirls only the rest of its band. */
 void frost_rotary_reset(FrostRotary *s){memset(s,0,sizeof(*s));s->horn_rate=0.8f;s->drum_rate=0.67f;s->drum_phase=0.25f;}
 /* One call a block (2026-12-15): knob values once, rotors and filters in locals, the two sines
  * inlined (they were two far calls a sample). The per-sample entry is a one-sample block
@@ -18,9 +19,10 @@ void frost_rotary_reset(FrostRotary *s){memset(s,0,sizeof(*s));s->horn_rate=0.8f
 FROST_HOT FROST_NOINLINE FROST_OVL(rotary) void frost_rotary_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostRotary *s=(FrostRotary *)state;unsigned m,pos=s->pos;
-    const float fast=p[0]>0.5f?1.0f:0.0f,depth=p[1]*0.01f,bal=p[2]*0.01f,level=frost_level(p[3]);
+    const unsigned bass=frost_bass_on(p[4]);
+    const float fast=p[0]>0.5f?1.0f:0.0f,depth=p[1]*0.01f,bal=p[2]*0.01f,level=frost_level(p[3]),gs=bass?frost_onepole(120.0f):0.0f;
     const float horn_to=0.8f+6.0f*fast,drum_to=0.67f+5.23f*fast,swing=5.0f*depth,horn_am=0.45f*depth,drum_am=0.30f*depth;
-    float horn_rate=s->horn_rate,drum_rate=s->drum_rate,horn_phase=s->horn_phase,drum_phase=s->drum_phase,split=s->split,tone=s->tone;
+    float horn_rate=s->horn_rate,drum_rate=s->drum_rate,horn_phase=s->horn_phase,drum_phase=s->drum_phase,split=s->split,tone=s->tone,sub=s->sub;
     float wh=bal*2.0f,wd=(1.0f-bal)*2.0f;
     if(wh>1.0f)wh=1.0f;if(wd>1.0f)wd=1.0f;
     (void)p_start;
@@ -41,11 +43,13 @@ FROST_HOT FROST_NOINLINE FROST_OVL(rotary) void frost_rotary_block(void *state,c
         pos=(pos+1u)&(FROST_ROTARY_LINE-1u);
         hi=(a+f*(b-a))*(1.0f-horn_am*(0.5f+0.5f*sh));
         hi=frost_lp(&tone,hi,0.46087434f);                     /* frost_onepole(6000): horn top roll-off */
-        lo*=1.0f-drum_am*(0.5f+0.5f*sd);
+        if(bass){float up=frost_bass_split(&sub,lo,gs);lo=sub+up*(1.0f-drum_am*(0.5f+0.5f*sd));}
+        else lo*=1.0f-drum_am*(0.5f+0.5f*sd);
         out[m]=(wd*lo+wh*hi)*level;
     }
     s->horn_rate=horn_rate;s->drum_rate=drum_rate;s->horn_phase=horn_phase;s->drum_phase=drum_phase;
     s->split=split;s->tone=tone;s->pos=pos;
+    if(bass)s->sub=sub;
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(rotary) float frost_rotary_sample(FrostRotary *s,float x,const float *p)
 {float y;frost_rotary_block(s,&x,&y,1u,p,0);return y;}

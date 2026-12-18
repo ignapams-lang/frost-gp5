@@ -192,6 +192,7 @@ API int lib_block_reference_matches(unsigned type,unsigned total,unsigned seed)
             p[j]=q->minimum+(q->maximum-q->minimum)*(float)(r>>8)*(1.0f/16777216.0f);
             if(q->flags&FROST_PARAM_STEPPED)p[j]=(float)(int)(p[j]+0.5f);
             if(p[j]>q->maximum)p[j]=q->maximum;
+            if(!strcmp(q->name,"INSTR"))p[j]=0.0f;   /* the references are the GTR kernels from before INSTR */
         }
         if(((r>>11)&15u)==0)p[FROST_PARAMETERS]=p[FROST_PARAMETERS]>0.5f?0.0f:1.0f;
         for(k=0;k<n;++k)in[k]=(i+k)%4000u<3?0.9f:0.3f*(float)((int)((i+k)*7919u%2001u)-1000)/1000.0f;

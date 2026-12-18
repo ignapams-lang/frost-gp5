@@ -8,6 +8,7 @@
 typedef struct {
     float horn_phase,drum_phase,horn_rate,drum_rate,split,tone;
     float line[FROST_ROTARY_LINE];unsigned pos;
+    float sub;   /* INSTR BASS: the steady lows under the drum */
 } FrostRotary;
 typedef struct { float phase; } FrostRingMod;
 typedef struct { float held,acc; } FrostCrusher;

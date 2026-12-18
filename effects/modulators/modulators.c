@@ -1,44 +1,52 @@
 #include "modulators.h"
 #include "../common/frost_dsp.h"
+#include "../common/frost_bass.h"
 #include "../../engine/metadata.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 /* ---- state-only phase/amplitude modulators ---------------------------- */
-void frost_phase90_reset(FrostPhase90 *s){unsigned i;for(i=0;i<4;++i)s->ap[i]=0.0f;s->fb=s->phase=s->c=0.0f;s->n=0;}
+void frost_phase90_reset(FrostPhase90 *s){unsigned i;for(i=0;i<4;++i)s->ap[i]=0.0f;s->fb=s->phase=s->c=s->blp=0.0f;s->n=0;}
 /* Phase 90-style: four JFET-controlled first-order allpass stages swept
  * together by one LFO (exponential JFET resistance law, ~180 Hz..2.5 kHz
  * break frequency), summed 50/50 with the dry signal for two moving notches.
  * BLOCK voice adds the later units' feedback from stage 4 to the input for a
- * more resonant sweep; SCRIPT voice has none. SPEED in Hz. */
+ * more resonant sweep; SCRIPT voice has none. SPEED in Hz. INSTR BASS: the stages
+ * phase the highs above a 100 Hz split, the lows pass clean, and the sweep
+ * starts an octave lower (90 Hz). */
 /* One call a block (2026-12-15): knob values once, states in locals, the 8-sample control rate on the
  * counter kept in the state. The per-sample entry is a one-sample block (bit-identical). */
 FROST_HOT FROST_NOINLINE FROST_OVL(phase90) void frost_phase90_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostPhase90 *s=(FrostPhase90 *)state;unsigned i,k=s->n;
-    const float fbk=p[1]>0.5f?0.45f:0.0f,rate=p[0];
-    float a0=s->ap[0],a1=s->ap[1],a2=s->ap[2],a3=s->ap[3],fb=s->fb,phase=s->phase,c=s->c;
+    const unsigned bass=frost_bass_on(p[2]);
+    const float fbk=p[1]>0.5f?0.45f:0.0f,rate=p[0],floor=bass?90.0f:180.0f,gx=bass?frost_onepole(100.0f):0.0f;
+    float a0=s->ap[0],a1=s->ap[1],a2=s->ap[2],a3=s->ap[3],fb=s->fb,phase=s->phase,c=s->c,blp=s->blp;
     (void)p_start;
     for(i=0;i<n;++i){
-        const float xi=x[i];float y;
+        const float xi=x[i];float y,in=xi;
         /* Break frequency updated at an 8-sample control rate (<= 10 Hz LFO). */
-        if(!(k++&7u)){float u=0.5f+0.5f*frost_triangle01(phase);c=frost_allpass_coef(180.0f*frost_exp2(3.807f*u));}
-        y=xi+fbk*fb;
+        if(!(k++&7u)){float u=0.5f+0.5f*frost_triangle01(phase);c=frost_allpass_coef(floor*frost_exp2(3.807f*u));}
+        if(bass)in=frost_bass_split(&blp,xi,gx);
+        y=in+fbk*fb;
         y=frost_allpass1(&a0,y,c);y=frost_allpass1(&a1,y,c);y=frost_allpass1(&a2,y,c);y=frost_allpass1(&a3,y,c);
         fb=frost_rail(y,4.0f);
         phase=frost_phase_advance(phase,rate);
-        out[i]=0.5f*(xi+y);
+        out[i]=bass?blp+0.5f*(in+y):0.5f*(xi+y);
     }
     s->ap[0]=a0;s->ap[1]=a1;s->ap[2]=a2;s->ap[3]=a3;s->fb=fb;s->phase=phase;s->c=c;s->n=k;
+    if(bass)s->blp=blp;
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(phase90) float frost_phase90_sample(FrostPhase90 *s,float x,const float *p)
 {float y;frost_phase90_block(s,&x,&y,1u,p,0);return y;}
-void frost_univibe_reset(FrostUniVibe *s){unsigned i;for(i=0;i<4;++i)s->ap[i]=s->c[i]=0.0f;s->lamp=s->phase=s->lp=0.0f;s->n=0;}
+void frost_univibe_reset(FrostUniVibe *s){unsigned i;for(i=0;i<4;++i)s->ap[i]=s->c[i]=0.0f;s->lamp=s->phase=s->lp=s->blp=0.0f;s->n=0;}
 /* Uni-Vibe-style: an LFO drives a lamp whose thermal lag (fast heat, slower
  * cooling) shapes the sweep; one lamp lights four LDRs feeding four phase
  * stages with STAGGERED capacitors (15n, 220n, 470p, 4.7n), so each stage
  * sweeps a different band -- the source of the uneven "throb" that a uniform
  * chorus/phaser kernel does not have. CHORUS mode mixes dry and shifted
- * signals; VIBRATO outputs only the shifted signal. VOLUME 50 = unity. */
+ * signals; VIBRATO outputs only the shifted signal. VOLUME 50 = unity.
+ * INSTR BASS: the stages shift the highs above a 100 Hz split, the lows pass
+ * clean, and every stage sits an octave lower. */
 /* Break frequency of stage i: 1/(2 pi R C_i) with R = 300k / 2^(4.32 lamp), so C_i's constant times
  * 2^(4.32 lamp): no divide. */
 #define VIBE_HZ(cap) (1.0f/(2.0f*FROST_PI*300e3f*(cap)))
@@ -52,13 +60,15 @@ void frost_univibe_reset(FrostUniVibe *s){unsigned i;for(i=0;i<4;++i)s->ap[i]=s-
 FROST_HOT FROST_NOINLINE FROST_OVL(univibe) void frost_univibe_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostUniVibe *s=(FrostUniVibe *)state;unsigned i,k=s->n;
-    const float depth=p[1]*0.01f,vol=p[3]*0.02f,dry=p[2]>0.5f?0.0f:0.5f,wet=p[2]>0.5f?1.0f:0.5f;
-    float a0=s->ap[0],a1=s->ap[1],a2=s->ap[2],a3=s->ap[3],c0=s->c[0],c1=s->c[1],c2=s->c[2],c3=s->c[3],lp=s->lp;
+    const unsigned bass=frost_bass_on(p[4]);
+    const float depth=p[1]*0.01f,vol=p[3]*0.02f,dry=p[2]>0.5f?0.0f:0.5f,wet=p[2]>0.5f?1.0f:0.5f,gx=bass?frost_onepole(130.0f):0.0f;
+    float a0=s->ap[0],a1=s->ap[1],a2=s->ap[2],a3=s->ap[3],c0=s->c[0],c1=s->c[1],c2=s->c[2],c3=s->c[3],lp=s->lp,blp=s->blp;
     (void)p_start;
     for(i=0;i<n;){
         unsigned end;
         if(!(k&(VIBE_STEP-1u))){
             float e=frost_exp2(4.32f*s->lamp),drive,target;   /* LDR: 300k dark .. 15k bright */
+            if(bass)e*=0.5f;
             c0=frost_allpass_coef(frost_clampf(VIBE_HZ(15e-9f)*e,1.0f,16000.0f));
             c1=frost_allpass_coef(frost_clampf(VIBE_HZ(220e-9f)*e,1.0f,16000.0f));
             c2=frost_allpass_coef(frost_clampf(VIBE_HZ(470e-12f)*e,1.0f,16000.0f));
@@ -70,15 +80,18 @@ FROST_HOT FROST_NOINLINE FROST_OVL(univibe) void frost_univibe_block(void *state
         end=i+VIBE_STEP-(k&(VIBE_STEP-1u));if(end>n)end=n;
         k+=end-i;
         for(;i<end;++i){
-            const float xi=x[i];float y=0.8f*xi;
+            const float xi=x[i];float in=xi,y;
+            if(bass)in=frost_bass_split(&blp,xi,gx);
+            y=0.8f*in;
             if(y>3.0f)y=1.0f;else if(y< -3.0f)y=-1.0f;else{float y2=y*y;y=y*(27.0f+y2)/(27.0f+9.0f*y2);}   /* frost_soft_clip */
             y*=1.25f;
             y=frost_allpass1(&a0,y,c0);y=frost_allpass1(&a1,y,c1);y=frost_allpass1(&a2,y,c2);y=frost_allpass1(&a3,y,c3);
             y=frost_lp(&lp,y,frost_onepole(9000.0f));
-            out[i]=frost_rail((dry*xi+wet*y)*vol,8.0f);
+            out[i]=frost_rail(((bass?blp+dry*in:dry*xi)+wet*y)*vol,8.0f);
         }
     }
     s->ap[0]=a0;s->ap[1]=a1;s->ap[2]=a2;s->ap[3]=a3;s->c[0]=c0;s->c[1]=c1;s->c[2]=c2;s->c[3]=c3;s->lp=lp;s->n=k;
+    if(bass)s->blp=blp;
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(univibe) float frost_univibe_sample(FrostUniVibe *s,float x,const float *p)
 {float y;frost_univibe_block(s,&x,&y,1u,p,0);return y;}
@@ -187,42 +200,51 @@ MOD_AI float mod_bbd(FrostModCursor *c,float v,float a){return frost_lp(&c->lp1,
 /* Electric Mistress-style flanger: slow triangle LFO, RANGE sets the sweep
  * extent (0.35..6.85 ms), COLOR positive regeneration up to 0.85, darker
  * SAD1024-like wet roll-off, fixed blend. FILTER MATRIX stops the LFO and
- * RANGE becomes the manual comb position. */
+ * RANGE becomes the manual comb position. INSTR BASS: only the highs above a
+ * 150 Hz split go through the flanger; the lows pass clean (their one-pole
+ * state lives in rise, which this model does not otherwise use). */
 FROST_HOT FROST_NOINLINE FROST_OVL(mistress) void frost_mistress_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostModState *s=(FrostModState *)state;FrostModCursor c;unsigned i;
     const float range=p[1]*0.01f,sweep_range=6.5f*range,color=0.85f*p[2]*0.01f,rate=p[0],a=frost_onepole(5500.0f);
-    const int matrix=p[3]>0.5f;float phase=s->phase;
+    const int matrix=p[3]>0.5f;const unsigned bass=frost_bass_on(p[4]);
+    const float gx=bass?frost_onepole(150.0f):0.0f;float phase=s->phase,blp=s->rise;
     (void)p_start;mod_cursor_load(&c,s);
     for(i=0;i<n;++i){
         const float xi=x[i],sweep=matrix?1.0f:0.5f+0.5f*frost_triangle01(phase);
-        float wet=mod_bbd(&c,mod_read(&c,MS(0.35f+sweep_range*sweep)),a);
-        mod_write(&c,xi+color*wet);
+        float wet=mod_bbd(&c,mod_read(&c,MS(0.35f+sweep_range*sweep)),a),in=xi;
+        if(bass)in=frost_bass_split(&blp,xi,gx);
+        mod_write(&c,in+color*wet);
         if(!matrix)phase=frost_phase_advance(phase,rate);
-        out[i]=0.5f*(xi+wet);
+        out[i]=bass?blp+0.5f*(in+wet):0.5f*(xi+wet);
     }
     s->phase=phase;mod_cursor_store(&c,s);
+    if(bass)s->rise=blp;
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(mistress) float frost_mistress_sample(FrostModState *s,float x,const float *p)
 {float y;frost_mistress_block(s,&x,&y,1u,p,0);return y;}
 /* M117-style flanger: MANUAL sets the centre delay (0.25..5.75 ms), WIDTH the
  * LFO excursion (up to +/-4 ms, floor 0.1 ms), SPEED the triangle rate, REGEN
  * positive regeneration up to 0.92 for the pronounced jet sweep; brighter
- * (MN3207-like ~9 kHz) wet path, fixed blend. */
+ * (MN3207-like ~9 kHz) wet path, fixed blend. INSTR BASS: as MISTRESS, only
+ * the highs above a 150 Hz split are flanged. */
 FROST_HOT FROST_NOINLINE FROST_OVL(m117) void frost_m117_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostModState *s=(FrostModState *)state;FrostModCursor c;unsigned i;
     const float centre=0.25f+5.5f*p[0]*0.01f,width=4.0f*p[1]*0.01f,regen=0.92f*p[3]*0.01f,rate=p[2],a=frost_onepole(9000.0f);
-    float phase=s->phase;
+    const unsigned bass=frost_bass_on(p[4]);const float gx=bass?frost_onepole(150.0f):0.0f;
+    float phase=s->phase,blp=s->rise;
     (void)p_start;mod_cursor_load(&c,s);
     for(i=0;i<n;++i){
         const float xi=x[i],d=centre+width*frost_triangle01(phase);
-        float wet=mod_bbd(&c,mod_read(&c,MS(d<0.1f?0.1f:d)),a);
-        mod_write(&c,xi+regen*wet);
+        float wet=mod_bbd(&c,mod_read(&c,MS(d<0.1f?0.1f:d)),a),in=xi;
+        if(bass)in=frost_bass_split(&blp,xi,gx);
+        mod_write(&c,in+regen*wet);
         phase=frost_phase_advance(phase,rate);
-        out[i]=0.5f*(xi+wet);
+        out[i]=bass?blp+0.5f*(in+wet):0.5f*(xi+wet);
     }
     s->phase=phase;mod_cursor_store(&c,s);
+    if(bass)s->rise=blp;
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(m117) float frost_m117_sample(FrostModState *s,float x,const float *p)
 {float y;frost_m117_block(s,&x,&y,1u,p,0);return y;}
@@ -232,14 +254,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(m117) float frost_m117_sample(FrostModState *
  * resets the ramp. The kernel keeps running while bypassed (KEEP policy), so
  * the delay line is warm, as the original passes signal through its BBD.
  * MODE UNLATCH is a controller footswitch mode: the block is enabled only
- * while the footswitch is held (see docs). */
+ * while the footswitch is held (see docs). INSTR BASS: below a 150 Hz split
+ * the output reads the line at the fixed 3 ms centre instead of the swept
+ * tap, so the low notes keep their pitch (one-pole state in fb, unused here). */
 /* The RISE step's divide runs once a block (it was once a sample), and the sine is inlined. */
 FROST_HOT FROST_NOINLINE FROST_OVL(vb2) void frost_vb2_block(void *state,const float *x,float *out,unsigned n,const float *p,const float *p_start)
 {
     FrostModState *s=(FrostModState *)state;FrostModCursor c;unsigned i;
     const int engaged=p[FROST_PARAMETERS]>0.5f;
     const float step=engaged?1.0f/(p[2]*44.1f):0.0f,amount=p[1]*0.01f,rate=p[0],a=frost_onepole(7500.0f);
-    float phase=s->phase,rise=s->rise;
+    const unsigned bass=frost_bass_on(p[4]);const float gx=bass?frost_onepole(150.0f):0.0f;
+    float phase=s->phase,rise=s->rise,bl=s->fb;
     (void)p_start;mod_cursor_load(&c,s);
     for(i=0;i<n;++i){
         float wet,depth;
@@ -247,10 +272,15 @@ FROST_HOT FROST_NOINLINE FROST_OVL(vb2) void frost_vb2_block(void *state,const f
         else rise=0.0f;
         depth=amount*rise;
         wet=mod_bbd(&c,mod_read(&c,MS(3.0f+2.5f*depth*frost_sin01_inl(phase))),a);
+        if(bass){   /* lows of the fixed 3 ms tap, highs of the swept one: wet + LP(fixed - wet) */
+            const float t0=mod_tap(&c,132u),fixed=t0+0.3f*(mod_tap(&c,133u)-t0);
+            bl+=gx*((fixed-wet)-bl);wet+=bl;
+        }
         mod_write(&c,x[i]);phase=frost_phase_advance(phase,rate*(0.3f+0.7f*rise));
         out[i]=wet;
     }
     s->phase=phase;s->rise=rise;mod_cursor_store(&c,s);
+    if(bass)s->fb=bl;
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(vb2) float frost_vb2_sample(FrostModState *s,float x,const float *p)
 {float y;frost_vb2_block(s,&x,&y,1u,p,0);return y;}

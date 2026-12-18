@@ -6,8 +6,8 @@
  * caller-owned FrostModulation ring (exclusive per instance) for their
  * bucket-brigade-style delay line; their per-instance filter/LFO state lives
  * in FrostModState. Mono only: no stereo outputs are claimed. */
-typedef struct { float ap[4],fb,phase,c;unsigned n; } FrostPhase90;
-typedef struct { float ap[4],lamp,phase,lp,c[4];unsigned n; } FrostUniVibe;
+typedef struct { float ap[4],fb,phase,c;unsigned n;float blp; } FrostPhase90;   /* blp: INSTR BASS split */
+typedef struct { float ap[4],lamp,phase,lp,c[4];unsigned n;float blp; } FrostUniVibe;   /* blp: INSTR BASS split */
 typedef struct { float phase,gain; } FrostTR2;
 typedef struct { FrostModulation *ring; float phase,distance,lp[2],rise,fb; } FrostModState;
 void frost_phase90_reset(FrostPhase90 *s);

@@ -12,6 +12,10 @@
  * them: free slots of a shared z[] array, or a FrostBassSplit inside a struct whose reset zeroes it all. */
 typedef struct { float lp,sub,aux; } FrostBassSplit;
 static inline __attribute__((always_inline)) unsigned frost_bass_on(float v){return v>0.5f;}
+/* BASS split of one sample: lp follows x through a one-pole of coefficient g; returns the highs
+ * (x - lp). lp + highs = x exactly, so a model run on the highs alone, added back to lp, leaves
+ * the lows clean and in phase with the dry signal. */
+static inline __attribute__((always_inline)) float frost_bass_split(float *lp,float x,float g){*lp+=g*(x-*lp);return x-*lp;}
 /* The model's block loop for both voicings: out = model(x) in GTR; in BASS (bass != 0)
  * out = trim * (low * low_gain + sign * model(high)). One loop with the model's STEP inlined once (pool space);
  * the BASS lines sit behind a branch on bass, constant over the block, so GTR runs the model's own arithmetic

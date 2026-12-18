@@ -6,6 +6,7 @@
 #include "flutter.h"
 #include <stdint.h>
 #include "../common/frost_dsp.h"
+#include "../common/frost_bass.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 
@@ -14,10 +15,12 @@
 void frost_flutter_reset(FrostFlutter *s)
 {
     unsigned i;
-    s->wr=0u;s->phase=0.5f;s->nextmax=0.5f;s->rng=0x9E3779B9u;   /* the original's sweep starts at pi */
+    s->wr=0u;s->phase=0.5f;s->nextmax=0.5f;s->rng=0x9E3779B9u;s->blp=0.0f;   /* the original's sweep starts at pi */
     if(s->buf)for(i=0;i<=FL_MASK;++i)s->buf[i]=0;
 }
 
+/* INSTR BASS: below a 150 Hz split the wobbled signal reads the line at the sweep's fixed centre,
+ * so the low notes keep their pitch: wet + LP(centre - wet). */
 FROST_HOT FROST_NOINLINE FROST_OVL(flutter) void frost_flutter_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
     FrostFlutter *s=(FrostFlutter *)state;unsigned i,wr=s->wr;
@@ -26,7 +29,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(flutter) void frost_flutter_block(void *state
         A2=A*A,depth=A2*A2*90.0f,                          /* up to 2 x 90 samples */
         freq=B*B*B*(0.02f/6.28318531f),                    /* the original's 0.02 B^3 radians, in cycles */
         wet=frost_clampf(p[2]*0.01f,0.0f,1.0f),dry=1.0f-wet;
-    float ph=s->phase,nm=s->nextmax;uint32_t r=s->rng;
+    const unsigned bass=frost_bass_on(p[3]),c0=(unsigned)depth;const float cf=depth-(float)c0,gx=bass?frost_onepole(150.0f):0.0f;
+    float ph=s->phase,nm=s->nextmax,bl=s->blp;uint32_t r=s->rng;
     (void)p_start;
     if(!buf){for(i=0;i<n;++i)y[i]=x[i];return;}
     for(i=0;i<n;++i){
@@ -42,10 +46,16 @@ FROST_HOT FROST_NOINLINE FROST_OVL(flutter) void frost_flutter_block(void *state
         n0=(unsigned)off;f=off-(float)n0;
         a=frost_unpcm16(buf[(wr-n0)&FL_MASK]);
         b=frost_unpcm16(buf[(wr-n0-1u)&FL_MASK]);
-        y[i]=wet*(a+(b-a)*f)+dry*xi;
+        a+=(b-a)*f;
+        if(bass){
+            const float ca=frost_unpcm16(buf[(wr-c0)&FL_MASK]),cb=frost_unpcm16(buf[(wr-c0-1u)&FL_MASK]);
+            bl+=gx*((ca+(cb-ca)*cf-a)-bl);a+=bl;
+        }
+        y[i]=wet*a+dry*xi;
         wr=(wr+1u)&FL_MASK;
     }
     s->wr=wr;s->phase=ph;s->nextmax=nm;s->rng=r;
+    if(bass)s->blp=bl;
 }
 FROST_NOINLINE FROST_OVL(flutter) float frost_flutter_sample(FrostFlutter *s,float x,const float *p)
 {float y;frost_flutter_block(s,&x,&y,1u,p,0);return y;}

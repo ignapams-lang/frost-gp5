@@ -19,6 +19,9 @@ static FrostBlockFn bm_block(unsigned type)
 }
 API int bm_has_block(unsigned type){return bm_block(type)!=0;}
 /* Reset the type (fresh workspace), set n parameters, render. chunk 0: the registry's per-sample entry. */
+/* The engine's ENGAGE input (current[FROST_PARAMETERS]): 0 unless a test sets it (VB2 ramps its depth only while engaged). */
+static float bm_engage;
+API void bm_set_engage(float v){bm_engage=v;}
 API int bm_render(unsigned type,const float *p,unsigned np,const float *x,float *y,unsigned n,unsigned chunk)
 {
     const FrostEffect *d=frost_effect_find(type);FrostBlockFn blk=bm_block(type);unsigned i;
@@ -26,6 +29,7 @@ API int bm_render(unsigned type,const float *p,unsigned np,const float *x,float 
     memset(&ne_instance,0,sizeof ne_instance);memset(&ne_mod,0,sizeof ne_mod);memset(&ne_delay,0,sizeof ne_delay);
     ne_reset(type);
     for(i=0;i<FROST_PARAMETERS;++i)ne_instance.current[i]=i<np?p[i]:0.0f;
+    ne_instance.current[FROST_PARAMETERS]=bm_engage;
     if(!chunk){for(i=0;i<n;++i)y[i]=d->sample(&ne_instance.state,x[i],ne_instance.current);return 1;}
     for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;blk(&ne_instance.state,x+i,y+i,m,ne_instance.current,0);}
     return 1;
