@@ -5,6 +5,7 @@ name: Deploy web app (GitHub Pages)
 # manual pages.yml workflow; this one publishes the editor only (the
 # "Install Frost" button reports the firmware as not bundled, by design).
 # All web paths are relative, so the site works under the /<repo>/ subpath.
+# A manual run can publish the web of another branch (web_ref); the run itself stays on main.
 
 on:
   push:
@@ -14,6 +15,11 @@ on:
       - 'tools/prepare_pages.mjs'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
+    inputs:
+      web_ref:
+        description: 'Branch or commit whose web/ is published (blank: main)'
+        required: false
+        default: ''
 
 permissions:
   contents: read
@@ -32,6 +38,8 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.web_ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
