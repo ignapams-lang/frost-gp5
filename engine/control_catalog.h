@@ -106,6 +106,7 @@ static inline const char *frost_library_hint(unsigned type,unsigned p)
     if(!d || p>=d->count)return 0;name=d->p[p].name;
 #define FROST_IS(a) (name[0]==(a)[0] && name[1]==(a)[1] && name[2]==(a)[2])
     if(FROST_IS("TAI") && name[3]=='L' && !name[4])return "ON: RINGS OUT WHEN OFF";   /* beta.10 */
+    if(FROST_IS("INS") && name[3]=='T' && name[4]=='R' && !name[5])return "BASS: LOWS CLEAN, FX ON TOP";   /* INSTR (BASS mode) */
     if(type==FROST_RAT && p==1)return "CW BRIGHTER: RAT REVERSED";
     if(type==FROST_RAT && p==3)return "DIRTY: EARLIER, SQUASHED";
     if(type==FROST_BLUESBREAKER && p==3)return "DIST: HARD CLIP AFTER";

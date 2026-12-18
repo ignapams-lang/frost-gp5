@@ -1,6 +1,7 @@
 #include "drives.h"
 #include <stddef.h>
 #include "../common/frost_dsp.h"
+#include "../common/frost_bass.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 /* Component values quoted in comments follow public circuit analyses listed
@@ -19,6 +20,32 @@ void frost_drive_reset(FrostDrive *s)
     __builtin_memset(s,0,offsetof(FrostDrive,kc)+offsetof(FrostKnobCache,tag)+sizeof s->kc.tag);
 }
 static float drive_out(float y){return frost_rail(y,8.0f);}
+/* INSTR = BASS voicing (effects/common/frost_bass.h): crossover Hz, the sign the model's output is added with
+ * (measured: no notch at the crossover), an output low-pass on the model (0: none) and the trim that keeps
+ * GTR and BASS at the same loudness on a bass note at the default knobs (tests/test_bass_mode.py). */
+#define TS_XOVER 160.0f
+#define TS_SIGN (-1.0f)
+#define TS_TRIM 1.0f
+#define BD2_XOVER 160.0f
+#define BD2_SIGN (-1.0f)
+#define BD2_TRIM 1.0f
+#define KLON_XOVER 160.0f
+#define KLON_SIGN (-1.0f)
+#define KLON_TRIM 1.0f
+#define BB_XOVER 160.0f
+#define BB_SIGN (-1.0f)
+#define BB_TRIM 1.0f
+#define OCD_XOVER 170.0f
+#define OCD_SIGN (-1.0f)
+#define OCD_TRIM 1.0f
+#define RAT_XOVER 180.0f
+#define RAT_LPF 5000.0f
+#define RAT_SIGN (-1.0f)
+#define RAT_TRIM 1.0f
+#define DISTPLUS_XOVER 180.0f
+#define DISTPLUS_LPF 5000.0f
+#define DISTPLUS_SIGN (-1.0f)
+#define DISTPLUS_TRIM 1.0f
 
 /* TS808/TS9: non-inverting clipping amp. Only content above the 720 Hz
  * (4.7k/47n) corner is amplified by (51k+Rdrive)/4.7k; the 51 pF feedback cap
@@ -56,8 +83,8 @@ static inline __attribute__((always_inline)) float ts_step(FrostDrive *s,float x
 FrostBlockFn frost_ts_block_kernel;
 FROST_HOT FROST_NOINLINE FROST_OVL(ts) void frost_ts_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    FrostDrive *s=(FrostDrive *)state;FrostTsCoef c;unsigned i;(void)p_start;ts_coef(&c,p);
-    for(i=0;i<n;++i)y[i]=ts_step(s,x[i],&c);
+    FrostDrive *s=(FrostDrive *)state;FrostTsCoef c;(void)p_start;ts_coef(&c,p);
+    {float lg=c.lv;FROST_BASS_LOOP(frost_bass_on(p[4]),&s->z[5],&s->z[8],&s->z[9],x,y,n,TS_XOVER,20.0f,0.0f,lg,TS_SIGN,TS_TRIM,ts_step(s,h_,&c));}
 }
 /* One copy of the model in the overlay module (pool space): a one-sample block. */
 FROST_HOT FROST_NOINLINE FROST_OVL(ts) float frost_ts_sample(FrostDrive *s,float x,const float *p)
@@ -91,12 +118,12 @@ static inline __attribute__((always_inline)) float bd2_step(FrostDrive *s,float 
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(bd2) void frost_bd2_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    FrostDrive *s=(FrostDrive *)state;float c[5];unsigned i;(void)p_start;bd2_knobs(s,p);
+    FrostDrive *s=(FrostDrive *)state;float c[5];(void)p_start;bd2_knobs(s,p);
     c[0]=s->c[0];c[1]=s->c[1];c[2]=s->c[2];c[3]=s->c[3];c[4]=s->c[4];
-    for(i=0;i<n;++i)y[i]=bd2_step(s,x[i],c);
+    {float lg=c[4];FROST_BASS_LOOP(frost_bass_on(p[3]),&s->z[10],&s->z[11],&s->z[11],x,y,n,BD2_XOVER,20.0f,0.0f,lg,BD2_SIGN,BD2_TRIM,bd2_step(s,h_,c));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(bd2) float frost_bd2_sample(FrostDrive *s,float x,const float *p)
-{bd2_knobs(s,p);return bd2_step(s,x,s->c);}
+{float y;frost_bd2_block(s,&x,&y,1u,p,0);return y;}   /* INSTR: one copy of the step (bit-identical to the old entry) */
 /* Klon-style: clean path summed with a gained, mid-emphasized path that is
  * hard clipped by germanium diodes to ground; the dual-gang GAIN raises the
  * dirty path while reducing clean blend. 18 V rails: generous headroom.
@@ -122,11 +149,11 @@ static inline __attribute__((always_inline)) float klon_step(FrostDrive *s,float
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(klon) void frost_klon_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    FrostDrive *s=(FrostDrive *)state;FrostKlonCoef c;unsigned i;(void)p_start;klon_coef(&c,p);
-    for(i=0;i<n;++i)y[i]=klon_step(s,x[i],&c);
+    FrostDrive *s=(FrostDrive *)state;FrostKlonCoef c;(void)p_start;klon_coef(&c,p);
+    {float lg=c.level;FROST_BASS_LOOP(frost_bass_on(p[3]),&s->z[4],&s->z[5],&s->z[10],x,y,n,KLON_XOVER,20.0f,0.0f,lg,KLON_SIGN,KLON_TRIM,klon_step(s,h_,&c));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(klon) float frost_klon_sample(FrostDrive *s,float x,const float *p)
-{FrostKlonCoef c;klon_coef(&c,p);return klon_step(s,x,&c);}
+{float y;frost_klon_block(s,&x,&y,1u,p,0);return y;}   /* INSTR: one copy of the step (bit-identical to the old entry) */
 /* Bluesbreaker-style: op-amp stage with two series diodes per direction in the
  * feedback loop (higher, softer threshold than TS), flat low end (no 720 Hz
  * pre-filter), then a passive tilt TONE and recovery stage. */
@@ -155,13 +182,13 @@ static inline __attribute__((always_inline)) float bb_step(FrostDrive *s,float x
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(bb) void frost_bluesbreaker_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    FrostDrive *s=(FrostDrive *)state;FrostBbCoef c;unsigned i;(void)p_start;bb_coef(&c,p);
+    FrostDrive *s=(FrostDrive *)state;FrostBbCoef c;(void)p_start;bb_coef(&c,p);
     /* Outside DIST the hard clipper's ADAA pair goes stale: hold it at its
      * consistent zero (z[8] = previous input, z[9] = F(z[8]), F(0) = 0) so
      * entering DIST starts from 0 instead of a stale difference. MODE is read
      * here, so a change takes effect on the next block like the sample entry. */
     if(!c.dist){s->z[8]=0.0f;s->z[9]=0.0f;}
-    for(i=0;i<n;++i)y[i]=bb_step(s,x[i],&c);
+    {float lg=c.level;FROST_BASS_LOOP(frost_bass_on(p[4]),&s->z[5],&s->z[10],&s->z[11],x,y,n,BB_XOVER,20.0f,0.0f,lg,BB_SIGN,BB_TRIM,bb_step(s,h_,&c));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(bb) float frost_bluesbreaker_sample(FrostDrive *s,float x,const float *p)
 {float y;frost_bluesbreaker_block(s,&x,&y,1u,p,0);return y;}   /* one copy of the step: the module stays under its old size */
@@ -192,9 +219,9 @@ static inline __attribute__((always_inline)) float ocd_step(FrostDrive *s,float 
 /* 9-slot work: one call per block, knob check once (bit-identical to per-sample calls). */
 FROST_HOT FROST_NOINLINE FROST_OVL(ocd) void frost_ocd_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    FrostDrive *s=(FrostDrive *)state;unsigned i,hp_mode=p[3]>0.5f;float c0,c1,c2,c3,c4;(void)p_start;
+    FrostDrive *s=(FrostDrive *)state;unsigned hp_mode=p[3]>0.5f;float c0,c1,c2,c3,c4;(void)p_start;
     ocd_knobs(s,p,hp_mode);c0=s->c[0];c1=s->c[1];c2=s->c[2];c3=s->c[3];c4=s->c[4];
-    for(i=0;i<n;++i)y[i]=ocd_step(s,x[i],hp_mode,c0,c1,c2,c3,c4);
+    {float lg=c3;FROST_BASS_LOOP(frost_bass_on(p[4]),&s->z[5],&s->z[5],&s->z[5],x,y,n,OCD_XOVER,0.0f,0.0f,lg,OCD_SIGN,OCD_TRIM,ocd_step(s,h_,hp_mode,c0,c1,c2,c3,c4));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(ocd) float frost_ocd_sample(FrostDrive *s,float x,const float *p)
 {float y;frost_ocd_block(s,&x,&y,1u,p,0);return y;}
@@ -255,12 +282,12 @@ static inline __attribute__((always_inline)) float rat_step(FrostDrive *s,float 
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(rat) void frost_rat_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    FrostDrive *s=(FrostDrive *)state;float c[5],clip,inv,comp;unsigned i;(void)p_start;rat_knobs(s,p);
+    FrostDrive *s=(FrostDrive *)state;float c[5],clip,inv,comp;(void)p_start;rat_knobs(s,p);
     c[0]=s->c[0];c[1]=s->c[1];c[2]=s->c[2];c[3]=s->c[3];c[4]=s->c[4];
     /* CLIP is not cached (rat_knobs keys on the three knobs): read it here so a
      * mode change takes effect on the next block like the per-sample entry. */
     rat_clip(p,&clip,&inv,&comp);
-    for(i=0;i<n;++i)y[i]=rat_step(s,x[i],c,clip,inv,comp);
+    {float lg=c[4];FROST_BASS_LOOP(frost_bass_on(p[4]),&s->z[5],&s->z[10],&s->z[11],x,y,n,RAT_XOVER,20.0f,RAT_LPF,lg,RAT_SIGN,RAT_TRIM,rat_step(s,h_,c,clip,inv,comp));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(rat) float frost_rat_sample(FrostDrive *s,float x,const float *p)
 {float y;frost_rat_block(s,&x,&y,1u,p,0);return y;}   /* one copy of the step: the module stays under its old size */
@@ -289,10 +316,10 @@ static inline __attribute__((always_inline)) float distplus_step(FrostDrive *s,f
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(distplus) void frost_distplus_block(void *state,const float *x,float *y,unsigned n,const float *p,const float *p_start)
 {
-    FrostDrive *s=(FrostDrive *)state;float c[4];unsigned i;(void)p_start;distplus_knobs(s,p);
+    FrostDrive *s=(FrostDrive *)state;float c[4];(void)p_start;distplus_knobs(s,p);
     c[0]=s->c[0];c[1]=s->c[1];c[2]=s->c[2];c[3]=s->c[3];
-    for(i=0;i<n;++i)y[i]=distplus_step(s,x[i],c);
+    {float lg=c[3];FROST_BASS_LOOP(frost_bass_on(p[2]),&s->z[4],&s->z[5],&s->z[10],x,y,n,DISTPLUS_XOVER,20.0f,DISTPLUS_LPF,lg,DISTPLUS_SIGN,DISTPLUS_TRIM,distplus_step(s,h_,c));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(distplus) float frost_distplus_sample(FrostDrive *s,float x,const float *p)
-{distplus_knobs(s,p);return distplus_step(s,x,s->c);}
+{float y;frost_distplus_block(s,&x,&y,1u,p,0);return y;}   /* INSTR: one copy of the step (bit-identical to the old entry) */
 #include "../../engine/overlay_far_off.h"

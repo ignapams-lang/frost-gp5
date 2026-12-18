@@ -1,5 +1,6 @@
 #ifndef FROST_CLIPPER_H
 #define FROST_CLIPPER_H
+#include "../common/frost_bass.h"
 /* CLIPPER ("CLIPPER DIST"): three plain clippers in one block, picked by TYPE.
  *
  *   TANH   rational tanh, offset and a softer negative half: soft, odd and even harmonics
@@ -18,6 +19,7 @@ typedef struct {
     float tone;           /* TONE low-pass state */
     float dcx,dcy;        /* DC blocker */
     float type;           /* the last TYPE, to reset the clipper memories on a change */
+    FrostBassSplit bass;   /* INSTR = BASS: effects/common/frost_bass.h */
 } FrostClipper;
 void frost_clipper_reset(FrostClipper *s);
 float frost_clipper_sample(FrostClipper *s,float x,const float *p);

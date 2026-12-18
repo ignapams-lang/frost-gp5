@@ -80,9 +80,10 @@ class RatClipTests(unittest.TestCase):
         self.assertGreater(out['TURBO'],out['STD']*1.05)
         self.assertLess(out['DIRTY'],out['STD']*0.95)
     # ---------------- registry / storage ----------------
-    def test_clip_is_the_last_control_of_the_exported_model(self):
+    def test_clip_follows_the_old_controls_of_the_exported_model(self):
+        # CLIP comes after the three original knobs; only the GTR / BASS switch (INSTR) is appended after it.
         e=json.loads((ROOT/'web/effects.json').read_text())['effects'][str(RAT)]
-        self.assertEqual([p['name'] for p in e['params']],['DIST','FILTER','VOLUME','CLIP'])
+        self.assertEqual([p['name'] for p in e['params']],['DIST','FILTER','VOLUME','CLIP','INSTR'])
         clip=e['params'][CLIP]
         self.assertEqual((clip['min'],clip['max'],clip['step'],clip['initial'],clip['labels']),(0,2,1,0,['STD','TURBO','DIRTY']))
     @classmethod

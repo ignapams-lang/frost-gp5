@@ -43,8 +43,8 @@ class TimmyTests(unittest.TestCase):
     def test_registry_and_picker(self):
         d=json.loads((ROOT/'web/effects.json').read_text());e=d['effects'][str(TYPE)]
         self.assertEqual(e['short'],'CLEARDRV');self.assertEqual(e['name'],'TRANSPARENT OD');self.assertEqual(e['category'],0)
-        self.assertEqual([p['name'] for p in e['params']],['GAIN','BASS','TREBLE','LEVEL','MODE'])
-        self.assertEqual([p['initial'] for p in e['params']],[40,60,65,50,0])
+        self.assertEqual([p['name'] for p in e['params']],['GAIN','BASS','TREBLE','LEVEL','MODE','INSTR'])
+        self.assertEqual([p['initial'] for p in e['params']],[40,60,65,50,0,0])
         mode=e['params'][MODE]
         self.assertEqual((mode['min'],mode['max'],mode['step'],mode['labels']),(0,2,1,['CLEAR','ASYM','RAY']))
         self.assertIn(TYPE,d['picker'][0])

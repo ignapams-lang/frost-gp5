@@ -113,9 +113,10 @@ class BbModeTests(unittest.TestCase):
         self.assertGreater(out['BOOST'],out['OD']*1.05)
         self.assertLess(out['DIST'],out['OD']*0.95)
     # ---------------- registry / storage ----------------
-    def test_mode_is_the_last_control_of_the_exported_model(self):
+    def test_mode_follows_the_old_controls_of_the_exported_model(self):
+        # MODE comes after the three original knobs; only the GTR / BASS switch (INSTR) is appended after it.
         e=json.loads((ROOT/'web/effects.json').read_text())['effects'][str(BB)]
-        self.assertEqual([p['name'] for p in e['params']],['GAIN','TONE','VOLUME','MODE'])
+        self.assertEqual([p['name'] for p in e['params']],['GAIN','TONE','VOLUME','MODE','INSTR'])
         mode=e['params'][MODE]
         self.assertEqual((mode['min'],mode['max'],mode['step'],mode['initial'],mode['labels']),(0,2,1,0,['OD','BOOST','DIST']))
     @classmethod

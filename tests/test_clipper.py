@@ -27,9 +27,9 @@ class ClipperTests(unittest.TestCase):
         (c.ne_render_clipper_block if block else c.ne_render)(a,b,len(x))
         y=list(b);self.assertTrue(all(math.isfinite(v) for v in y));return y
     def test_registry(self):
-        c=self.c;self.assertEqual(c.lib_name(CLIPPER),b'CLIPPER');self.assertEqual(c.lib_parameter_count(CLIPPER),4)
-        self.assertEqual([c.lib_parameter_name(CLIPPER,p) for p in range(4)],[b'DRIVE',b'TONE',b'LEVEL',b'TYPE'])
-        self.assertEqual([c.lib_bound(CLIPPER,p,2) for p in range(4)],[50.,60.,50.,0.])
+        c=self.c;self.assertEqual(c.lib_name(CLIPPER),b'CLIPPER');self.assertEqual(c.lib_parameter_count(CLIPPER),5)
+        self.assertEqual([c.lib_parameter_name(CLIPPER,p) for p in range(5)],[b'DRIVE',b'TONE',b'LEVEL',b'TYPE',b'INSTR'])
+        self.assertEqual([c.lib_bound(CLIPPER,p,2) for p in range(5)],[50.,60.,50.,0.,0.])
         self.assertEqual(c.lib_category(CLIPPER),c.lib_category(DS1))    # DISTORTION
         self.assertEqual(c.lib_workspace(CLIPPER),0)                      # no ring
     def test_catalog(self):

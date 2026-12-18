@@ -1,5 +1,6 @@
 #ifndef FROST_OCTAVIA_H
 #define FROST_OCTAVIA_H
+#include "../common/frost_bass.h"
 /* OCTAVIA ("OCTAVE UP FUZZ"): a fuzz with the octave above, in the manner of the
  * full-wave-rectifier fuzzes of the late sixties. The guitar is narrowed to
  * about 120 Hz .. 1.5 kHz first (lows and upper harmonics blur the octave), folded by a
@@ -17,6 +18,7 @@ typedef struct {
     float c1;          /* the last clipper output (decimation) */
     float tone;        /* TONE low-pass */
     float dcx,dcy;     /* output DC blocker (the uneven clipper) */
+    FrostBassSplit bass;   /* INSTR = BASS: effects/common/frost_bass.h */
 } FrostOctavia;
 void frost_octavia_reset(FrostOctavia *s);
 float frost_octavia_sample(FrostOctavia *s,float x,const float *p);

@@ -37,14 +37,14 @@ class Drives2Tests(unittest.TestCase):
         self.assertEqual([c.lib_name(t) for t in (SD1,MT2,HM2,FZ2)],[b'YELLOW',b'MEGA',b'SAW',b'BLAST'])
         self.assertEqual([c.lib_category(t) for t in (SD1,MT2,HM2,FZ2)],[0,1,1,1])
         self.assertEqual([c.lib_workspace(t) for t in (SD1,MT2,HM2,FZ2)],[0]*4)
-        self.assertEqual([c.lib_parameter_count(t) for t in (SD1,MT2,HM2,FZ2)],[3,6,4,5])
+        self.assertEqual([c.lib_parameter_count(t) for t in (SD1,MT2,HM2,FZ2)],[4,7,5,6])   # +INSTR (BASS mode)
         self.assertEqual(c.lib_state_bytes(),160)              # SHIMMER sets the size (denser tail, 2026-12-12); nothing else grew
         self.assertEqual([c.lib_bound(MT2,3,i) for i in range(3)],[200.,5000.,1000.])
         for p in (1,2,4):self.assertEqual([c.lib_bound(MT2,p,i) for i in range(3)],[-15.,15.,0.])
         self.assertEqual([c.lib_bound(FZ2,4,i) for i in range(4)],[0.,2.,1.,1.])   # MODE stepped, I by default
         d=json.loads((ROOT/'web/effects.json').read_text())
-        self.assertEqual([p['name'] for p in d['effects'][str(MT2)]['params']],['DIST','LOW','MIDDLE','MID FREQ','HIGH','LEVEL'])
-        self.assertEqual([p['name'] for p in d['effects'][str(FZ2)]['params']],['GAIN','BASS','TREBLE','LEVEL','MODE'])
+        self.assertEqual([p['name'] for p in d['effects'][str(MT2)]['params']],['DIST','LOW','MIDDLE','MID FREQ','HIGH','LEVEL','INSTR'])
+        self.assertEqual([p['name'] for p in d['effects'][str(FZ2)]['params']],['GAIN','BASS','TREBLE','LEVEL','MODE','INSTR'])
         od,dist=d['picker'][0],d['picker'][1]
         self.assertEqual(od.count(SD1),1);self.assertEqual(od.index(SD1),od.index(OCD)+1)
         self.assertEqual(dist[dist.index(DISTPLUS)+1:dist.index(DISTPLUS)+3],[MT2,HM2])

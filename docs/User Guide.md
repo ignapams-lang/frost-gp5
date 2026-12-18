@@ -733,6 +733,20 @@ resonant low-pass that opens with your attack. **SENS** is how far it opens,
 self-oscillates), **DECAY** how long it takes to close again and **BLEND**
 mixes the dry bass with the filter (100 = filter only).
 
+### Guitar pedals on bass (INSTR)
+
+Many guitar models have a last setting, **INSTR**, with two values. **GTR**
+(the default, and what every older preset loads) is the pedal as it always
+was. **BASS** voices it for a 4- or 5-string bass: the low end below the
+crossover goes around the effect clean, so the low B and E stay solid and in
+tune, and only the mids and highs are driven, filtered or modulated.
+
+- **Overdrives, distortions and fuzzes** (SCREAM, BLUESY, HORSE, BREAK,
+  OBSESS, MOUSE, PLUS, FACE, BIG PI, YELLOW, MEGA, SAW, BLAST, CLIPPER,
+  OCTAVIA, CLEARDRV): the drive works above about 160 to 200 Hz and the clean
+  lows are mixed back under it at the effect's LEVEL. The fuzzes and high-gain
+  models also soften the fizz above about 5 kHz.
+
 ### Two amps with SPLIT
 
 **SPLIT** (UTILITY / CAB) plays two chains side by side. The order of the blocks

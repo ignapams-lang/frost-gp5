@@ -27,16 +27,16 @@ its own DSP and are not exact reproductions.
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
 | DRIVE | Overdrive | GAIN, TONE, VOL | — |
-| SCREAM | Screaming Mid OD | DRIVE, TONE, LEVEL, MODEL | Ibanez Tube Screamer TS808/TS9 |
-| BLUESY | Bluesy Crunch OD | GAIN, TONE, LEVEL | Boss BD-2 Blues Driver |
-| HORSE | Golden Horse OD | GAIN, TREBLE, OUTPUT | Klon Centaur |
-| BREAK | British Breakup OD | GAIN, TONE, VOLUME, MODE (OD / BOOST / DIST) | Marshall Bluesbreaker pedal, Analog Man Duke of Tone |
-| OBSESS | Obsessive Drive | DRIVE, TONE, VOLUME, PEAK | Fulltone OCD |
-| YELLOW | Super Yellow OD: a screamer-style mid drive with more gain and asymmetric clipping, a little brighter and tighter | DRIVE, TONE, LEVEL | Boss SD-1 Super Overdrive |
+| SCREAM | Screaming Mid OD | DRIVE, TONE, LEVEL, MODEL, INSTR (GTR / BASS) | Ibanez Tube Screamer TS808/TS9 |
+| BLUESY | Bluesy Crunch OD | GAIN, TONE, LEVEL, INSTR (GTR / BASS) | Boss BD-2 Blues Driver |
+| HORSE | Golden Horse OD | GAIN, TREBLE, OUTPUT, INSTR (GTR / BASS) | Klon Centaur |
+| BREAK | British Breakup OD | GAIN, TONE, VOLUME, MODE (OD / BOOST / DIST), INSTR (GTR / BASS) | Marshall Bluesbreaker pedal, Analog Man Duke of Tone |
+| OBSESS | Obsessive Drive | DRIVE, TONE, VOLUME, PEAK, INSTR (GTR / BASS) | Fulltone OCD |
+| YELLOW | Super Yellow OD: a screamer-style mid drive with more gain and asymmetric clipping, a little brighter and tighter | DRIVE, TONE, LEVEL, INSTR (GTR / BASS) | Boss SD-1 Super Overdrive |
 | RANGER | Treble Ranger Boost | BOOST, RANGE, LEVEL | Dallas Rangemaster |
 | GAIN | Gain / Boost: -24 dB cut to +24 dB boost (0 = unity), BRIGHT adds a treble lift; merges the old Input Gain and Clean Boost | GAIN, BRIGHT | — |
 | TAPESAT | Tape Saturator: record pre-emphasis, a magnetic saturation with flux memory, playback de-emphasis, an 85 Hz head bump and gap loss; DRIVE sets the record gain, BIAS the even-harmonic/compression balance, TONE the top-end loss, MIX dry vs tape (no echo, no delay memory) | DRIVE, BIAS, TONE, MIX, LEVEL | — |
-| CLEARDRV | Transparent OD: a transparent overdrive that sums the clean guitar with a soft-clipped, gained copy of it, so the clean part never goes away; BASS mixes the 180 Hz lows back in, TREBLE is an output low-pass (1.2–14 kHz), and MODE picks the clipper: CLEAR symmetric, ASYM biased for even harmonics, RAY a hotter, brighter voice with more bass | GAIN, BASS, TREBLE, LEVEL, MODE (CLEAR / ASYM / RAY) | Paul Cochrane Timmy; Vemuram Jan Ray (RAY mode) |
+| CLEARDRV | Transparent OD: a transparent overdrive that sums the clean guitar with a soft-clipped, gained copy of it, so the clean part never goes away; BASS mixes the 180 Hz lows back in, TREBLE is an output low-pass (1.2–14 kHz), and MODE picks the clipper: CLEAR symmetric, ASYM biased for even harmonics, RAY a hotter, brighter voice with more bass | GAIN, BASS, TREBLE, LEVEL, MODE (CLEAR / ASYM / RAY), INSTR (GTR / BASS) | Paul Cochrane Timmy; Vemuram Jan Ray (RAY mode) |
 | BASSDRV | Bass Drive: adapted from Airwindows BassDrive; a bass overdrive in four bands, each driven on its own and summed into one last soft clip, in the spirit of a SansAmp-style bass preamp. PRESENCE drives the very top (it comes in hard past about 80), HIGH, MID and LOW drive their own bands, DRIVE pushes the sum into the last clip, LEVEL is the output (50 = as the original, 100 = +6 dB). Mono, its own small state (no workspace) | PRESENCE, HIGH, MID, LOW, DRIVE, LEVEL | Airwindows BassDrive |
 | FREQOUT | Harmonic Feedback (PITCH): controlled amp feedback in the spirit of the DigiTech FreqOut. Hold a note and, after ONSET, a singing harmonic of it swells in. GAIN is the harmonic's level and drive (0 = off), ONSET the swell time (40 ms to 1.8 s), TYPE the harmonic (SUB, 1ST, 2ND, 3RD, 5TH, NAT LO, NAT HI), DRY OFF leaves only the harmonic (EBow-like). Mono, no workspace. |
 
@@ -45,15 +45,15 @@ its own DSP and are not exact reproductions.
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
 | ORANGE | Orange Box Dist | DIST, TONE, LEVEL | Boss DS-1 |
-| MOUSE | Mouse Distortion | DIST, FILTER, VOLUME, CLIP (STD / TURBO / DIRTY) | ProCo RAT |
-| PLUS | Plus Distortion | DIST, OUTPUT | MXR Distortion+ |
-| MEGA | Mega Metal Dist: high-gain distortion with an active EQ; LOW, MIDDLE and HIGH are ±15 dB and MID FREQ (200–5000 Hz) moves the MIDDLE band | DIST, LOW, MIDDLE, MID FREQ, HIGH, LEVEL | Boss MT-2 Metal Zone |
-| SAW | Swedish Saw Dist: hard-clipped distortion with a "color mix" EQ; LOW boosts around 100 Hz, HIGH around 1–2 kHz, 50 is flat; both at 100 is the classic Swedish death-metal "chainsaw" | DIST, LOW, HIGH, LEVEL | Boss HM-2 Heavy Metal |
-| FACE | Round Face Fuzz | FUZZ, VOL, BIAS | Dallas Arbiter Fuzz Face |
-| BIG PI | Big Pi Fuzz: two clipping stages; TONE in the middle scoops the mids | SUSTAIN, TONE, VOLUME | Electro-Harmonix Big Muff Pi |
-| BLAST | Blast Fuzz, three MODEs: BOOST (clean-ish 0 to +20 dB boost), I (classic fuzz) and II (more gain, scooped mids); BASS and TREBLE are ±12 dB with 50 flat | GAIN, BASS, TREBLE, LEVEL, MODE | Boss FZ-2 Hyper Fuzz |
-| CLIPPER | Clipper Dist: three plain clippers with anti-aliasing, picked by TYPE: TANH (soft, odd and even harmonics), CLIP (symmetric hard clip, a flat top) and HEAVY (tight low end, two hard-clip stages, the most compressed); DRIVE up to +36 dB (HEAVY +48), TONE a low-pass from 1.5 to 12 kHz, LEVEL 50 = unity; about 0.8 TAPE of DSP | DRIVE, TONE, LEVEL, TYPE (TANH / CLIP / HEAVY) | — |
-| OCTAVIA | Octave Up Fuzz: the guitar is folded over by a rectifier, which doubles its pitch, and pushed into a fuzz; OCTAVE goes from the plain fuzz (0) to the octave alone (100); clearest with single notes above the 12th fret on the neck pickup, chords growl | DRIVE, OCTAVE, TONE, LEVEL | Roger Mayer Octavia |
+| MOUSE | Mouse Distortion | DIST, FILTER, VOLUME, CLIP (STD / TURBO / DIRTY), INSTR (GTR / BASS) | ProCo RAT |
+| PLUS | Plus Distortion | DIST, OUTPUT, INSTR (GTR / BASS) | MXR Distortion+ |
+| MEGA | Mega Metal Dist: high-gain distortion with an active EQ; LOW, MIDDLE and HIGH are ±15 dB and MID FREQ (200–5000 Hz) moves the MIDDLE band | DIST, LOW, MIDDLE, MID FREQ, HIGH, LEVEL, INSTR (GTR / BASS) | Boss MT-2 Metal Zone |
+| SAW | Swedish Saw Dist: hard-clipped distortion with a "color mix" EQ; LOW boosts around 100 Hz, HIGH around 1–2 kHz, 50 is flat; both at 100 is the classic Swedish death-metal "chainsaw" | DIST, LOW, HIGH, LEVEL, INSTR (GTR / BASS) | Boss HM-2 Heavy Metal |
+| FACE | Round Face Fuzz | FUZZ, VOL, BIAS, INSTR (GTR / BASS) | Dallas Arbiter Fuzz Face |
+| BIG PI | Big Pi Fuzz: two clipping stages; TONE in the middle scoops the mids | SUSTAIN, TONE, VOLUME, INSTR (GTR / BASS) | Electro-Harmonix Big Muff Pi |
+| BLAST | Blast Fuzz, three MODEs: BOOST (clean-ish 0 to +20 dB boost), I (classic fuzz) and II (more gain, scooped mids); BASS and TREBLE are ±12 dB with 50 flat | GAIN, BASS, TREBLE, LEVEL, MODE, INSTR (GTR / BASS) | Boss FZ-2 Hyper Fuzz |
+| CLIPPER | Clipper Dist: three plain clippers with anti-aliasing, picked by TYPE: TANH (soft, odd and even harmonics), CLIP (symmetric hard clip, a flat top) and HEAVY (tight low end, two hard-clip stages, the most compressed); DRIVE up to +36 dB (HEAVY +48), TONE a low-pass from 1.5 to 12 kHz, LEVEL 50 = unity; about 0.8 TAPE of DSP | DRIVE, TONE, LEVEL, TYPE (TANH / CLIP / HEAVY), INSTR (GTR / BASS) | — |
+| OCTAVIA | Octave Up Fuzz: the guitar is folded over by a rectifier, which doubles its pitch, and pushed into a fuzz; OCTAVE goes from the plain fuzz (0) to the octave alone (100); clearest with single notes above the 12th fret on the neck pickup, chords growl | DRIVE, OCTAVE, TONE, LEVEL, INSTR (GTR / BASS) | Roger Mayer Octavia |
 | FRACTURE | Fracture Folder: a wavefolder adapted from Airwindows Fracture2; past THRESH the wave folds back on itself instead of clipping, so DRIVE adds new, shifting overtones rather than more squash; FRACTURE adds up to four stages that fold harder and harsher, TONE is an output low-pass, MIX blends the clean guitar back in | DRIVE, FRACTURE (OFF / 1 / 2 / 3 / 4), THRESH, TONE, MIX, LEVEL | Airwindows Fracture2 |
 | CRUSH | Bit Crusher: fewer BITS and a lower RATE (kHz) sound harsher | BITS, RATE, MIX | — |
 

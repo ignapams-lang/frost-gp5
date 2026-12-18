@@ -32,19 +32,28 @@ export function useOldPairs(catalog, old) {
   }
   return true;
 }
-// BREAK (12) and MOUSE (15) got a switch as their fourth setting: a pedal with an earlier Frost answers with three.
-const SWITCHED = { 12: 3, 15: 3 };
-const whole = new WeakMap();   // the entry without its switch -> the whole one
-/** Show the switch of BREAK or MOUSE only if the pedal's block has it (count = its settings). Returns whether anything changed. */
+// Settings added at the end of an effect: BREAK (12) and MOUSE (15) got a switch as their fourth setting, and the
+// guitar models INSTR (GTR / BASS) as their last. A pedal with an earlier Frost answers a block with fewer settings.
+const SWITCHED = { 12: [3], 15: [3] };   // earlier counts besides the one without INSTR
+const whole = new WeakMap();   // the entry without its trailing settings -> the whole one
+/** Show only the settings the pedal's block has (count = its settings): the switch of BREAK or MOUSE, INSTR.
+ *  Returns whether anything changed. */
 export function fitSwitch(catalog, type, count) {
-  const e = catalog?.effects[type], without = SWITCHED[type];
-  if (!e || !without || !count || (count === without) === whole.has(e)) return false;
-  if (whole.has(e)) catalog.effects[type] = whole.get(e);
-  else { const old = { ...e, params: e.params.slice(0, without) }; whole.set(old, e); catalog.effects[type] = old; }
+  const now = catalog?.effects[type];
+  if (!now || !count) return false;
+  const e = whole.get(now) || now, allowed = [...(SWITCHED[type] || [])];
+  if (e.params[e.params.length - 1]?.name === 'INSTR') allowed.push(e.params.length - 1);
+  if (count !== e.params.length && !allowed.includes(count)) return false;
+  if (count === now.params.length) return false;
+  if (count === e.params.length) { catalog.effects[type] = e; return true; }
+  const old = { ...e, params: e.params.slice(0, count) }; whole.set(old, e); catalog.effects[type] = old;
   return true;
 }
 /** Back to the effects of effects.json, before another pedal is read. */
-export function wholeCatalog(catalog) { for (const t in SWITCHED) fitSwitch(catalog, t, SWITCHED[t] + 1); return useOldPairs(catalog, false); }
+export function wholeCatalog(catalog) {
+  for (const t in catalog?.effects || {}) if (whole.has(catalog.effects[t])) catalog.effects[t] = whole.get(catalog.effects[t]);
+  return useOldPairs(catalog, false);
+}
 /** What a pedal with the merged effects plays for a block of an earlier preset: { type, values }, floats as stored
  *  (firmware/controller/preset_store.h store_record_to_words does the same when it loads one). */
 export function playedBlock(type, v) {

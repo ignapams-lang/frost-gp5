@@ -477,17 +477,17 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
-| SCREAM | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 MODEL** (CLASSIC / BRIGHT) |
-| BLUESY | **0 GAIN** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100) |
-| HORSE | **0 GAIN** (0–100); **1 TREBLE** (0–100); **2 OUTPUT** (0–100) |
-| BREAK | **0 GAIN** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 MODE** (OD / BOOST / DIST) |
-| OBSESS | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 PEAK** (LP / HP) |
-| YELLOW | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100) |
+| SCREAM | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 MODEL** (CLASSIC / BRIGHT); **4 INSTR** (GTR / BASS) |
+| BLUESY | **0 GAIN** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 INSTR** (GTR / BASS) |
+| HORSE | **0 GAIN** (0–100); **1 TREBLE** (0–100); **2 OUTPUT** (0–100); **3 INSTR** (GTR / BASS) |
+| BREAK | **0 GAIN** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 MODE** (OD / BOOST / DIST); **4 INSTR** (GTR / BASS) |
+| OBSESS | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 PEAK** (LP / HP); **4 INSTR** (GTR / BASS) |
+| YELLOW | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 INSTR** (GTR / BASS) |
 | DRIVE | **0 GAIN** (0–100); **1 TONE** (0–100); **2 VOL** (0–100) |
 | RANGER | **0 BOOST** (0–100); **1 RANGE** (0–100); **2 LEVEL** (0–100) |
 | BOOST | **0 GAIN** (0–20 dB); **1 BRIGHT** (OFF / ON) |
 | TAPESAT | **0 DRIVE** (0–100); **1 BIAS** (0–100); **2 TONE** (0–100); **3 MIX** (0–100); **4 LEVEL** (0–100) |
-| CLEARDRV | **0 GAIN** (0–100); **1 BASS** (0–100); **2 TREBLE** (0–100); **3 LEVEL** (0–100); **4 MODE** (CLEAR / ASYM / RAY) |
+| CLEARDRV | **0 GAIN** (0–100); **1 BASS** (0–100); **2 TREBLE** (0–100); **3 LEVEL** (0–100); **4 MODE** (CLEAR / ASYM / RAY); **5 INSTR** (GTR / BASS) |
 | BASSDRV | **0 PRESENCE** (0–100); **1 HIGH** (0–100); **2 MID** (0–100); **3 LOW** (0–100); **4 DRIVE** (0–100); **5 LEVEL** (0–100) |
 
 ### Distortion
@@ -495,15 +495,15 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | Effect label | Controls in order (pedal range or choices) |
 |---|---|
 | ORANGE | **0 DIST** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100) |
-| MOUSE | **0 DIST** (0–100); **1 FILTER** (0–100); **2 VOLUME** (0–100); **3 CLIP** (STD / TURBO / DIRTY) |
-| PLUS | **0 DIST** (0–100); **1 OUTPUT** (0–100) |
-| MEGA | **0 DIST** (0–100); **1 LOW** (-15–15 dB); **2 MIDDLE** (-15–15 dB); **3 MID FREQ** (200–5000 hz); **4 HIGH** (-15–15 dB); **5 LEVEL** (0–100) |
-| SAW | **0 DIST** (0–100); **1 LOW** (0–100); **2 HIGH** (0–100); **3 LEVEL** (0–100) |
-| FACE | **0 FUZZ** (0–100); **1 VOL** (0–100); **2 BIAS** (0–100) |
-| BIG PI | **0 SUSTAIN** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100) |
-| BLAST | **0 GAIN** (0–100); **1 BASS** (0–100); **2 TREBLE** (0–100); **3 LEVEL** (0–100); **4 MODE** (BOOST / I / II) |
-| CLIPPER | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 TYPE** (TANH / CLIP / HEAVY) |
-| OCTAVIA | **0 DRIVE** (0–100); **1 OCTAVE** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100) |
+| MOUSE | **0 DIST** (0–100); **1 FILTER** (0–100); **2 VOLUME** (0–100); **3 CLIP** (STD / TURBO / DIRTY); **4 INSTR** (GTR / BASS) |
+| PLUS | **0 DIST** (0–100); **1 OUTPUT** (0–100); **2 INSTR** (GTR / BASS) |
+| MEGA | **0 DIST** (0–100); **1 LOW** (-15–15 dB); **2 MIDDLE** (-15–15 dB); **3 MID FREQ** (200–5000 hz); **4 HIGH** (-15–15 dB); **5 LEVEL** (0–100); **6 INSTR** (GTR / BASS) |
+| SAW | **0 DIST** (0–100); **1 LOW** (0–100); **2 HIGH** (0–100); **3 LEVEL** (0–100); **4 INSTR** (GTR / BASS) |
+| FACE | **0 FUZZ** (0–100); **1 VOL** (0–100); **2 BIAS** (0–100); **3 INSTR** (GTR / BASS) |
+| BIG PI | **0 SUSTAIN** (0–100); **1 TONE** (0–100); **2 VOLUME** (0–100); **3 INSTR** (GTR / BASS) |
+| BLAST | **0 GAIN** (0–100); **1 BASS** (0–100); **2 TREBLE** (0–100); **3 LEVEL** (0–100); **4 MODE** (BOOST / I / II); **5 INSTR** (GTR / BASS) |
+| CLIPPER | **0 DRIVE** (0–100); **1 TONE** (0–100); **2 LEVEL** (0–100); **3 TYPE** (TANH / CLIP / HEAVY); **4 INSTR** (GTR / BASS) |
+| OCTAVIA | **0 DRIVE** (0–100); **1 OCTAVE** (0–100); **2 TONE** (0–100); **3 LEVEL** (0–100); **4 INSTR** (GTR / BASS) |
 | CRUSH | **0 BITS** (2–16); **1 RATE** (1–44.1 khz); **2 MIX** (0–100) |
 | FRACTURE | **0 DRIVE** (0–100); **1 FRACTURE** (OFF / 1 / 2 / 3 / 4); **2 THRESH** (0–100); **3 TONE** (0–100); **4 MIX** (0–100); **5 LEVEL** (0–100) |
 

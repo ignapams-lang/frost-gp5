@@ -5,7 +5,7 @@ from new_effect_probe import FS,Probe,rms,sine,tone
 DRIVE,OCTAVE,TONE,LEVEL=range(4)
 class OctaviaTests(Probe,unittest.TestCase):
     TYPE=81;NAME='octavia'
-    def test_registry(self):self.check_registry(b'OCTAVIA',['DRIVE','OCTAVE','TONE','LEVEL'],'DISTORTION',workspace=False)
+    def test_registry(self):self.check_registry(b'OCTAVIA',['DRIVE','OCTAVE','TONE','LEVEL','INSTR'],'DISTORTION',workspace=False)
     def test_440_becomes_880(self):
         """OCTAVE 100: a pure 440 Hz sine comes out an octave up, at every DRIVE, with no offset."""
         for drive in (0.,50.,100.):

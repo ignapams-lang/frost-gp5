@@ -1,5 +1,6 @@
 #ifndef FROST_EXTRAS_H
 #define FROST_EXTRAS_H
+#include "../common/frost_bass.h"
 /* 32l lightweight effects. Each kernel is its own overlay module and keeps its
  * whole state per slot (no workspace); every state fits FrostEffectState. */
 #include "../common/frost_dsp.h"
@@ -11,7 +12,7 @@ typedef struct {
 typedef struct { float phase; } FrostRingMod;
 typedef struct { float held,acc; } FrostCrusher;
 typedef struct { float phase,lo1,lo2,gl,gh; } FrostHarmTrem;
-typedef struct { float in_hp,mid_lp,out_hp,tone_lp,tone_hp,aa[4]; } FrostMuff;
+typedef struct { float in_hp,mid_lp,out_hp,tone_lp,tone_hp,aa[4]; FrostBassSplit bass; } FrostMuff;
 typedef struct { float env,gain; } FrostSwell;
 void frost_rotary_reset(FrostRotary *s);
 float frost_rotary_sample(FrostRotary *s,float x,const float *p);

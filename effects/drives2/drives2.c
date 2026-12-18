@@ -1,5 +1,6 @@
 #include "drives2.h"
 #include "../common/frost_dsp.h"
+#include "../common/frost_bass.h"
 #include "../../engine/hot_code.h"
 #include "../../engine/overlay_far_on.h"
 /* Topologies follow public circuit descriptions of the inspiring pedals; the
@@ -21,6 +22,23 @@ static inline __attribute__((always_inline)) float d2_peak(float *st,float x,flo
 /* Cached knob -> gain: recomputes only when the control moved. */
 static inline __attribute__((always_inline)) float d2_db_cached(float *last,float value,float db)
 {if(value!=last[0]){last[0]=value;last[1]=frost_db_to_gain(db);}return last[1];}
+/* INSTR = BASS voicing (effects/common/frost_bass.h): crossover Hz, output low-pass on the model (0: none),
+ * the sign the model is added with (no notch at the crossover) and the loudness trim (tests/test_bass_mode.py). */
+#define SD1_XOVER 160.0f
+#define SD1_SIGN (-1.0f)
+#define SD1_TRIM 1.0f
+#define MT2_XOVER 200.0f
+#define MT2_LPF 5000.0f
+#define MT2_SIGN (-1.0f)
+#define MT2_TRIM 1.0f
+#define HM2_XOVER 200.0f
+#define HM2_LPF 5000.0f
+#define HM2_SIGN (-1.0f)
+#define HM2_TRIM 1.0f
+#define FZ2_XOVER 200.0f
+#define FZ2_LPF 5000.0f
+#define FZ2_SIGN (-1.0f)
+#define FZ2_TRIM 1.0f
 
 /* SD-1-style: the same non-inverting clipping amp family as the TS (only
  * content above the 720 Hz 4.7k/47n corner is amplified, the 51 pF feedback
@@ -28,7 +46,7 @@ static inline __attribute__((always_inline)) float d2_db_cached(float *last,floa
  * gain) and ASYMMETRIC diodes (one diode one way, two the other: even
  * harmonics), then a simpler, brighter tone stage. State: 0 hp, 1 bandwidth,
  * 2 ADAA, 4 tone, 5 high cut, 6 out hp. */
-FROST_HOT FROST_NOINLINE FROST_OVL(sd1) float frost_sd1_sample(FrostDrive2 *s,float x,const float *p)
+static inline __attribute__((always_inline)) float sd1_step(FrostDrive2 *s,float x,const float *p)
 {
     float t=p[0]*0.01f,rd=1e6f*t*t,g=(10e3f+rd)*(1.0f/4.7e3f),fc,v,y,lp,tone=p[1]*0.01f,out;
     v=frost_hp(&s->z[0],x,frost_onepole(720.0f))*g;
@@ -45,6 +63,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(sd1) float frost_sd1_sample(FrostDrive2 *s,fl
     out=frost_hp(&s->z[6],out,frost_onepole(20.0f));
     return d2_out(0.85f*out*frost_level(p[2]));
 }
+FROST_HOT FROST_NOINLINE FROST_OVL(sd1) float frost_sd1_sample(FrostDrive2 *s,float x,const float *p)
+{
+    {float y,lg=frost_level(p[2]);FROST_BASS_LOOP(frost_bass_on(p[3]),&s->z[14],&s->z[15],&s->z[27],&x,&y,1u,SD1_XOVER,20.0f,0.0f,lg,SD1_SIGN,SD1_TRIM,sd1_step(s,h_,p));return y;}
+}
 
 /* MT-2-style: a first gain stage whose input is pre-emphasised above
  * ~700 Hz, light clipping, a second high-gain stage on DIST with hard
@@ -56,16 +78,9 @@ static inline __attribute__((always_inline)) float d2_tan_small(float a){float a
 /* 9-slot work: knob caches once per block, then the signal path per sample with the
  * derived values in locals (bit-identical to per-sample calls). The per-sample entry is
  * a one-sample block. */
-FROST_HOT FROST_NOINLINE FROST_OVL(mt2) void frost_mt2_block(void *state,const float *xs,float *ys,unsigned n,const float *p,const float *p_start)
+static inline __attribute__((always_inline)) float mt2_step(FrostDrive2 *s,float x,float g,float gl,float gm,float gh,float k1,float k2,float lv)
 {
-    FrostDrive2 *s=(FrostDrive2 *)state;float g,gl,gm,gh,k1,k2,lv;unsigned i;(void)p_start;
-    if(p[0]!=s->z[16]){s->z[16]=p[0];s->z[17]=frost_taper_log(p[0],0.4f,8.55074679f);}   /* 0.4 .. 150 */
-    if(p[3]!=s->z[24]){float w0=2.0f*FROST_PI*p[3]*(1.0f/FROST_FS),tb=d2_tan_small(0.42794f*w0);
-        s->z[24]=p[3];s->z[25]=-frost_sin01(p[3]*(1.0f/FROST_FS)+0.25f);s->z[26]=(1.0f-tb)/(1.0f+tb);}
-    g=s->z[17];gl=d2_db_cached(&s->z[18],p[1],p[1]);gm=d2_db_cached(&s->z[20],p[2],p[2]);gh=d2_db_cached(&s->z[22],p[4],p[4]);
-    k1=s->z[25];k2=s->z[26];lv=frost_level(p[5]);
-    for(i=0;i<n;++i){
-        float x=xs[i],h,v;
+        float h,v;
         h=frost_hp(&s->z[0],x,frost_onepole(80.0f));
         v=h+2.0f*frost_hp(&s->z[1],h,frost_onepole(700.0f));
         v=1.5f*frost_soft_clip_aa(&s->z[2],v*(2.5f/1.5f));
@@ -77,8 +92,17 @@ FROST_HOT FROST_NOINLINE FROST_OVL(mt2) void frost_mt2_block(void *state,const f
         v=d2_peak(&s->z[10],v,k1,k2,gm);
         v+=(gh-1.0f)*frost_hp(&s->z[9],v,frost_onepole(4000.0f));
         v=frost_hp(&s->z[12],v,frost_onepole(20.0f));
-        ys[i]=d2_out(0.9f*v*lv);
-    }
+        return d2_out(0.9f*v*lv);
+}
+FROST_HOT FROST_NOINLINE FROST_OVL(mt2) void frost_mt2_block(void *state,const float *xs,float *ys,unsigned n,const float *p,const float *p_start)
+{
+    FrostDrive2 *s=(FrostDrive2 *)state;float g,gl,gm,gh,k1,k2,lv;(void)p_start;
+    if(p[0]!=s->z[16]){s->z[16]=p[0];s->z[17]=frost_taper_log(p[0],0.4f,8.55074679f);}   /* 0.4 .. 150 */
+    if(p[3]!=s->z[24]){float w0=2.0f*FROST_PI*p[3]*(1.0f/FROST_FS),tb=d2_tan_small(0.42794f*w0);
+        s->z[24]=p[3];s->z[25]=-frost_sin01(p[3]*(1.0f/FROST_FS)+0.25f);s->z[26]=(1.0f-tb)/(1.0f+tb);}
+    g=s->z[17];gl=d2_db_cached(&s->z[18],p[1],p[1]);gm=d2_db_cached(&s->z[20],p[2],p[2]);gh=d2_db_cached(&s->z[22],p[4],p[4]);
+    k1=s->z[25];k2=s->z[26];lv=frost_level(p[5]);
+    {FROST_BASS_LOOP(frost_bass_on(p[6]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,MT2_XOVER,20.0f,MT2_LPF,lv,MT2_SIGN,MT2_TRIM,mt2_step(s,h_,g,gl,gm,gh,k1,k2,lv));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(mt2) float frost_mt2_sample(FrostDrive2 *s,float x,const float *p)
 {float y;frost_mt2_block(s,&x,&y,1u,p,0);return y;}
@@ -89,19 +113,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(mt2) float frost_mt2_sample(FrostDrive2 *s,fl
  * Each knob is +/-15 dB with 50 flat; both at 100 is the famous saw-like
  * Swedish tone. State: 0..5 signal path, 6/7 low, 8/9 and 10/11 high peaks,
  * 12 out hp, 13 final high cut, 16.. caches (22: boost compensation). */
-FROST_HOT FROST_NOINLINE FROST_OVL(hm2) void frost_hm2_block(void *state,const float *xs,float *ys,unsigned n,const float *p,const float *p_start)
+static inline __attribute__((always_inline)) float hm2_step(FrostDrive2 *s,float x,float g,float kl,float kh,float ob,float lv)
 {
-    FrostDrive2 *s=(FrostDrive2 *)state;float g,kl,kh,ob,lv;unsigned i;(void)p_start;
-    if(p[0]!=s->z[16]){s->z[16]=p[0];s->z[17]=frost_taper_log(p[0],2.0f,6.64385619f);}   /* 2 .. 200 */
-    if(p[1]!=s->z[18] || p[2]!=s->z[20]){float dl=0.3f*(p[1]-50.0f),dh=0.3f*(p[2]-50.0f);
-        s->z[18]=p[1];s->z[20]=p[2];s->z[19]=frost_db_to_gain(dl);s->z[21]=frost_db_to_gain(dh);
-        /* Boosts are partly level-compensated (half of HIGH, a quarter of LOW)
-         * so 100/100 stays loud but inside the output rail. */
-        s->z[22]=frost_db_to_gain(-0.5f*(dh>0.0f?dh:0.0f)-0.25f*(dl>0.0f?dl:0.0f));}
-    g=s->z[17];kl=s->z[19];kh=s->z[21];ob=0.55f*s->z[22];lv=frost_level(p[3]);
-    for(i=0;i<n;++i){
         float v;
-        v=3.0f*frost_hp(&s->z[0],xs[i],frost_onepole(50.0f));
+        v=3.0f*frost_hp(&s->z[0],x,frost_onepole(50.0f));
         v=2.0f*frost_soft_clip_aa(&s->z[1],0.5f*v);
         v=frost_lp(&s->z[2],v,frost_onepole(7000.0f));
         v=0.5f*frost_hard_clip_aa(&s->z[3],v*g*2.0f);
@@ -111,8 +126,19 @@ FROST_HOT FROST_NOINLINE FROST_OVL(hm2) void frost_hm2_block(void *state,const f
         v=d2_peak(&s->z[10],v,-0.951276412f,0.818693450f,kh);   /* 2.2 kHz, 0.9 oct */
         v=frost_lp(&s->z[13],v,frost_onepole(9000.0f));
         v=frost_hp(&s->z[12],v,frost_onepole(20.0f));
-        ys[i]=d2_out(ob*v*lv);
-    }
+        return d2_out(ob*v*lv);
+}
+FROST_HOT FROST_NOINLINE FROST_OVL(hm2) void frost_hm2_block(void *state,const float *xs,float *ys,unsigned n,const float *p,const float *p_start)
+{
+    FrostDrive2 *s=(FrostDrive2 *)state;float g,kl,kh,ob,lv;(void)p_start;
+    if(p[0]!=s->z[16]){s->z[16]=p[0];s->z[17]=frost_taper_log(p[0],2.0f,6.64385619f);}   /* 2 .. 200 */
+    if(p[1]!=s->z[18] || p[2]!=s->z[20]){float dl=0.3f*(p[1]-50.0f),dh=0.3f*(p[2]-50.0f);
+        s->z[18]=p[1];s->z[20]=p[2];s->z[19]=frost_db_to_gain(dl);s->z[21]=frost_db_to_gain(dh);
+        /* Boosts are partly level-compensated (half of HIGH, a quarter of LOW)
+         * so 100/100 stays loud but inside the output rail. */
+        s->z[22]=frost_db_to_gain(-0.5f*(dh>0.0f?dh:0.0f)-0.25f*(dl>0.0f?dl:0.0f));}
+    g=s->z[17];kl=s->z[19];kh=s->z[21];ob=0.55f*s->z[22];lv=frost_level(p[3]);
+    {FROST_BASS_LOOP(frost_bass_on(p[4]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,HM2_XOVER,20.0f,HM2_LPF,lv,HM2_SIGN,HM2_TRIM,hm2_step(s,h_,g,kl,kh,ob,lv));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(hm2) float frost_hm2_sample(FrostDrive2 *s,float x,const float *p)
 {float y;frost_hm2_block(s,&x,&y,1u,p,0);return y;}
@@ -123,16 +149,10 @@ FROST_HOT FROST_NOINLINE FROST_OVL(hm2) float frost_hm2_sample(FrostDrive2 *s,fl
  * scoop near 700 Hz (about -10 dB) for a heavier, modern fuzz. BASS
  * (~120 Hz) and TREBLE (~2.5 kHz) shelves are +/-12 dB, 50 flat. State: 0..3
  * signal path, 4/5 scoop, 6/7 shelves, 8 out hp, 16.. caches. */
-FROST_HOT FROST_NOINLINE FROST_OVL(fz2) void frost_fz2_block(void *state,const float *xs,float *ys,unsigned n,const float *p,const float *p_start)
+static inline __attribute__((always_inline)) float fz2_step(FrostDrive2 *s,float x,unsigned mode,float g,float gb,float gt,float lv,float mf)
 {
-    FrostDrive2 *s=(FrostDrive2 *)state;unsigned i,mode=p[4]>1.5f?2u:p[4]>0.5f?1u:0u;float g,gb,gt,lv,mf;(void)p_start;
-    if(p[0]!=s->z[16] || p[4]!=s->z[24]){s->z[16]=p[0];s->z[24]=p[4];
-        s->z[17]=mode==0u?frost_taper_log(p[0],1.0f,3.32192809f):frost_taper_log(p[0],mode==1u?8.0f:16.0f,5.32192809f);}
-    g=s->z[17];gb=d2_db_cached(&s->z[18],p[1],0.24f*(p[1]-50.0f));gt=d2_db_cached(&s->z[20],p[2],0.24f*(p[2]-50.0f));
-    lv=frost_level(p[3]);mf=mode==0u?1.0f:0.9f;
-    for(i=0;i<n;++i){
         float h,v;
-        h=frost_hp(&s->z[0],xs[i],frost_onepole(40.0f));
+        h=frost_hp(&s->z[0],x,frost_onepole(40.0f));
         if(mode==0u)v=1.5f*frost_soft_clip_aa(&s->z[1],h*g*(1.0f/1.5f));
         else{
             v=h*g;v=frost_soft_clip_aa(&s->z[1],v>=0.0f?v:v*(1.0f/0.6f));   /* biased stage: lower knee one way */
@@ -144,8 +164,16 @@ FROST_HOT FROST_NOINLINE FROST_OVL(fz2) void frost_fz2_block(void *state,const f
         v+=(gb-1.0f)*frost_lp(&s->z[6],v,frost_onepole(120.0f));
         v+=(gt-1.0f)*frost_hp(&s->z[7],v,frost_onepole(2500.0f));
         v=frost_hp(&s->z[8],v,frost_onepole(20.0f));
-        ys[i]=d2_out(v*lv*mf);
-    }
+        return d2_out(v*lv*mf);
+}
+FROST_HOT FROST_NOINLINE FROST_OVL(fz2) void frost_fz2_block(void *state,const float *xs,float *ys,unsigned n,const float *p,const float *p_start)
+{
+    FrostDrive2 *s=(FrostDrive2 *)state;unsigned mode=p[4]>1.5f?2u:p[4]>0.5f?1u:0u;float g,gb,gt,lv,mf;(void)p_start;
+    if(p[0]!=s->z[16] || p[4]!=s->z[24]){s->z[16]=p[0];s->z[24]=p[4];
+        s->z[17]=mode==0u?frost_taper_log(p[0],1.0f,3.32192809f):frost_taper_log(p[0],mode==1u?8.0f:16.0f,5.32192809f);}
+    g=s->z[17];gb=d2_db_cached(&s->z[18],p[1],0.24f*(p[1]-50.0f));gt=d2_db_cached(&s->z[20],p[2],0.24f*(p[2]-50.0f));
+    lv=frost_level(p[3]);mf=mode==0u?1.0f:0.9f;
+    {FROST_BASS_LOOP(frost_bass_on(p[5]),&s->z[14],&s->z[15],&s->z[27],xs,ys,n,FZ2_XOVER,20.0f,FZ2_LPF,lv,FZ2_SIGN,FZ2_TRIM,fz2_step(s,h_,mode,g,gb,gt,lv,mf));}
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(fz2) float frost_fz2_sample(FrostDrive2 *s,float x,const float *p)
 {float y;frost_fz2_block(s,&x,&y,1u,p,0);return y;}

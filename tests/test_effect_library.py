@@ -72,7 +72,8 @@ class LibraryTests(unittest.TestCase):
     def test_registry_appends_ids_and_keeps_original_nine(self):
         c=self.c;self.assertEqual(c.lib_effect_count(),111)
         self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[2,1,3,3,3,3,3,3,4])   # GAIN: merged Gain/Boost now has GAIN dB + BRIGHT
-        counts={TS:4,BD2:3,KLON:3,BB:4,OCD:4,DS1:3,RAT:4,DISTPLUS:2,DD3:6,DM2:4,RV6:5,SPRING:4,   # beta.10: +TAIL on delays/reverbs
+        counts={TS:5,BD2:4,KLON:4,BB:5,OCD:5,DS1:3,RAT:5,DISTPLUS:3,   # drives +INSTR (BASS mode)
+                DD3:6,DM2:4,RV6:5,SPRING:4,   # beta.10: +TAIL on delays/reverbs
                 PH90:2,CE2:3,   # CE2 +MIX (2026-12-11)
                 MISTRESS:4,M117:4,VIBE:4,VB2:4,TR2:3,POG:3,DYNA:2,COMPPLUS:5,GE9:10,NS2:3,FCM:7}   # 9-slot work: NAM +QUALITY
         self.assertEqual({t:c.lib_parameter_count(t) for t in counts},counts)
