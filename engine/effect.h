@@ -98,6 +98,7 @@ typedef union {
     struct { FrostIR *ir; float cut[FROST_IR_CUT_STATE]; } ir_cut;
     FrostDelay *delay; /* separate caller-owned large workspace */
     FrostModulation *modulation;
+    FrostChorusState chorus;  /* CHORUS: the same ring pointer first, then INSTR BASS's split (effects/chorus) */
     FrostReverbWorkspace *reverb;
     /* Appended pedal-inspired models. Large histories stay in the exclusive
      * class workspaces; only filters/LFOs/envelopes live per slot. */

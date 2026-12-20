@@ -12,6 +12,9 @@ typedef struct {
     unsigned position,valid;
     float phase,distance;
 } FrostModulation;
+/* CHORUS's slot state (engine/effect.h): the ring pointer first, as FrostEffectState.modulation, then the
+ * INSTR BASS split's low part. A GTR block sets blp to 0; a BASS block starts it at 0 on a fresh ring (valid 0). */
+typedef struct { FrostModulation *ring; float blp; } FrostChorusState;
 void frost_modulation_reset(FrostModulation *s);
 float frost_modulation_sample(FrostModulation *s,float input,const float *p,unsigned flanger);
 /* n samples at once with constant p (bit-identical to n frost_modulation_sample calls). */

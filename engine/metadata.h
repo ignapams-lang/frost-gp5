@@ -282,6 +282,9 @@ typedef struct {
  * with DECAY/DAMP/MIX untouched. The named-macro plumbing below gives it
  * the STEPPED DSP flag and the STD/HQ control labels like library
  * switches (FROST_SWITCH in engine/library.h). */
+/* CHORUS INSTR: 0 = GTR (the chorus as before), 1 = BASS (the lows under 120 Hz pass clean, only the highs
+ * are chorused). Stepped, the fourth parameter float; presets from before it store 0 there and load GTR. */
+#define FROST_PARAM_CHORUS_INSTR(X) X("INSTR","INSTR","",0,1,1,0,1,0.0f,1.0f,0.0f)
 #define FROST_PARAM_REVERB_QUALITY(X) X("QUALITY","QUALITY","",0,1,1,0,1,0.0f,1.0f,0.0f)
 /* Diagnostic asset control: not an IR DSP parameter or a cabinet selector. */
 #define FROST_DIAGNOSTIC_TAPS(X) X("TAPS","TAPS","",16,512,16,128,1,16.0f,512.0f,128.0f)
@@ -293,7 +296,7 @@ typedef struct {
 #define FROST_IR_PARAMETERS(X) FROST_PARAM_IR_LEVEL(X),FROST_PARAM_IR_LOW_CUT(X),FROST_PARAM_IR_HIGH_CUT(X)
 #define FROST_OVERDRIVE_PARAMETERS(X) FROST_PARAM_OD_DRIVE(X),FROST_PARAM_OD_TONE(X),FROST_PARAM_OD_LEVEL(X)
 #define FROST_DELAY_PARAMETERS(X) FROST_PARAM_DELAY_TIME(X),FROST_PARAM_DELAY_FEEDBACK(X),FROST_PARAM_DELAY_MIX(X)
-#define FROST_CHORUS_PARAMETERS(X) FROST_PARAM_CHORUS_RATE(X),FROST_PARAM_MOD_DEPTH(X),FROST_PARAM_CHORUS_MIX(X)
+#define FROST_CHORUS_PARAMETERS(X) FROST_PARAM_CHORUS_RATE(X),FROST_PARAM_MOD_DEPTH(X),FROST_PARAM_CHORUS_MIX(X),FROST_PARAM_CHORUS_INSTR(X)
 #define FROST_FLANGER_PARAMETERS(X) FROST_PARAM_FLANGER_RATE(X),FROST_PARAM_MOD_DEPTH(X),FROST_PARAM_FLANGER_REGEN(X)
 #define FROST_REVERB_PARAMETERS(X) FROST_PARAM_REVERB_DECAY(X),FROST_PARAM_REVERB_DAMP(X),FROST_PARAM_REVERB_MIX(X),FROST_PARAM_REVERB_QUALITY(X)
 #define FROST_PARAMETER_DSP(name,label,unit,lo,hi,step,initial,scale,dlo,dhi,dinitial) \
@@ -325,7 +328,7 @@ static const char *const frost_labels_reverb_quality[]={"STD","HQ"};
 #define FROST_IR_PARAMETER_COUNT 3u
 #define FROST_OVERDRIVE_PARAMETER_COUNT 3u
 #define FROST_DELAY_PARAMETER_COUNT 3u
-#define FROST_CHORUS_PARAMETER_COUNT 3u
+#define FROST_CHORUS_PARAMETER_COUNT 4u
 #define FROST_FLANGER_PARAMETER_COUNT 3u
 #define FROST_REVERB_PARAMETER_COUNT 4u
 #endif

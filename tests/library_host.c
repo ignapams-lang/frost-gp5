@@ -88,13 +88,13 @@ API int lib_block_matches(unsigned type,unsigned total,unsigned seed)
         for(k=0;k<n;++k)in[k]=(i+k)%4000u<3?0.9f:0.3f*(float)((int)((i+k)*7919u%2001u)-1000)/1000.0f;
         if(type==FROST_TS){for(k=0;k<n;++k)ya[k]=frost_ts_sample(&a.drive,in[k],p);frost_ts_block(&b,in,yb,n,p,0);}
         else if(type==FROST_DD3){for(k=0;k<n;++k)ya[k]=frost_dd3_sample(&a.dd3,in[k],p);frost_dd3_block(&b,in,yb,n,p,0);}
-        else{for(k=0;k<n;++k)ya[k]=frost_chorus_sample(a.modulation,in[k],p);frost_chorus_block(&b,in,yb,n,p,0);}
+        else{for(k=0;k<n;++k)ya[k]=frost_chorus_slot_sample(&a,in[k],p);frost_chorus_block(&b,in,yb,n,p,0);}   /* p[3] toggles INSTR */
         for(k=0;k<n;++k)if(memcmp(&ya[k],&yb[k],sizeof(float)))return (int)(i+k);
         i+=n;
     }
     if(type==FROST_TS && memcmp(&a.drive,&b.drive,sizeof a.drive))return 2000000000;
     if(type==FROST_DD3 && (memcmp(&blk_da,&blk_db,sizeof blk_da) || memcmp(&a.dd3.distance,&b.dd3.distance,sizeof a.dd3-sizeof a.dd3.ring)))return 2000000001;
-    if(type==FROST_CHORUS && memcmp(&blk_ma,&blk_mb,sizeof blk_ma))return 2000000002;
+    if(type==FROST_CHORUS && (memcmp(&blk_ma,&blk_mb,sizeof blk_ma) || memcmp(&a.chorus.blp,&b.chorus.blp,sizeof a.chorus.blp)))return 2000000002;
     return -1;
 }
 /* 9-slot round 2: the block entries of overlay types against the type's per-sample

@@ -18,7 +18,7 @@ FS=44100;F=ct.POINTER(ct.c_float)
 DRIVES={9:(160,0),10:(160,0),11:(160,0),12:(160,0),13:(170,0),15:(180,5000),16:(180,5000),43:(200,5000),
         56:(200,5000),62:(160,0),63:(200,5000),64:(200,5000),65:(200,5000),76:(200,5000),81:(200,5000),88:(160,0)}
 # modulation: type -> crossover Hz (the models run on the highs above it; the lows pass clean)
-MOD={21:100,23:150,24:150,25:130,26:150,41:120,52:120,106:150,107:150}
+MOD={6:120,21:100,22:120,23:150,24:150,25:130,26:150,41:120,52:120,106:150,107:150}
 # compressors (SQUASH, OPTO) and filters (ENVWAH, CALIEQ, WAH, FILTRAMP); BLEND (30) has its bass voicing on PICKUP BASS
 COMP=(29,83);FILT=(39,59,67,98);BLEND=30
 INSTR_TYPES=sorted({**DRIVES,**MOD,**dict.fromkeys(COMP+FILT)})

@@ -888,8 +888,8 @@ tune, and only the mids and highs are driven, filtered or modulated.
   OCTAVIA, CLEARDRV): the drive works above about 160 to 200 Hz and the clean
   lows are mixed back under it at the effect's LEVEL. The fuzzes and high-gain
   models also soften the fizz above about 5 kHz.
-- **Modulation** (PHASE, LADY, JET, VIBE, WARBLE, FOXY, ROTARY, ENSEMBLE,
-  FLUTTER): the sweep works above about 100 to 150 Hz, so the low notes keep
+- **Modulation** (PHASE, LADY, JET, VIBE, WARBLE, FOXY, ROTARY, CHORUS, WARM,
+  ENSEMBLE, FLUTTER): the sweep works above about 100 to 150 Hz, so the low notes keep
   their level and pitch. PHASE and VIBE also sweep an octave lower, into the
   bass's range. WARBLE and FLUTTER keep the lows at the vibrato's centre delay,
   and ROTARY keeps the lowest notes out of the drum's swirl.

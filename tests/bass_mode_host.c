@@ -13,7 +13,7 @@ static FrostBlockFn bm_block(unsigned type)
     case FROST_UNIVIBE:return frost_univibe_block;case FROST_VB2:return frost_vb2_block;case FROST_FOXX:return frost_foxx_block;
     case FROST_ROTARY:return frost_rotary_block;case FROST_ENSEMBLE:return frost_ensemble_block;case FROST_FLUTTER:return frost_flutter_block;
     case FROST_OPTO:return frost_opto_block;case FROST_WAH:return frost_wah_block;case FROST_AUTOWAH:return frost_autowah_block;
-    case FROST_FILTRAMP:return frost_filtramp_block;
+    case FROST_FILTRAMP:return frost_filtramp_block;case FROST_CHORUS:return frost_chorus_block;
     default:return 0;
     }
 }

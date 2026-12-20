@@ -52,10 +52,10 @@ FROST_HOT FROST_LARGE_ONLY static float delay_sample(FrostEffectState *s,float x
 {return frost_delay_sample(s->delay,x,p);}
 #endif
 static void modulation_reset(FrostEffectState *s){frost_modulation_reset(s->modulation);}
-/* frost_chorus_block reads the FrostModulation pointer at the start of the state. */
-typedef char frost_chorus_block_state[offsetof(FrostEffectState,modulation)==0?1:-1];
+/* frost_chorus_block reads the FrostModulation pointer at the start of the state (FrostChorusState.ring). */
+typedef char frost_chorus_block_state[offsetof(FrostEffectState,modulation)==0 && offsetof(FrostEffectState,chorus.ring)==0?1:-1];
 FROST_HOT FROST_LARGE_ONLY static float chorus_sample(FrostEffectState *s,float x,const float *p)
-{return frost_chorus_sample(s->modulation,x,p);}
+{return frost_chorus_slot_sample(s,x,p);}
 FROST_HOT FROST_LARGE_ONLY static float flanger_sample(FrostEffectState *s,float x,const float *p)
 {return frost_flanger_sample(s->modulation,x,p);}
 static void reverb_reset(FrostEffectState *s){frost_active_reverb_reset(s->reverb);}
@@ -810,7 +810,7 @@ static const FrostParameter frost_params_eq[] FROST_XRODATA={FROST_EQ_PARAMETERS
 static const FrostParameter frost_params_ir[] FROST_XRODATA={FROST_IR_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
 static const FrostParameter frost_params_overdrive[] FROST_XRODATA={FROST_OVERDRIVE_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
 static const FrostParameter frost_params_delay[] FROST_XRODATA={FROST_DELAY_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
-static const FrostParameter frost_params_chorus[] FROST_XRODATA={FROST_CHORUS_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
+static const FrostParameter frost_params_chorus[] FROST_XRODATA={FROST_PARAM_CHORUS_RATE(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_MOD_DEPTH(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_CHORUS_MIX(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_CHORUS_INSTR(FROST_PARAMETER_DSP_NAMED_STEPPED)};
 static const FrostParameter frost_params_flanger[] FROST_XRODATA={FROST_FLANGER_PARAMETERS(FROST_PARAMETER_DSP_NAMED)};
 static const FrostParameter frost_params_reverb[] FROST_XRODATA={FROST_PARAM_REVERB_DECAY(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_REVERB_DAMP(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_REVERB_MIX(FROST_PARAMETER_DSP_NAMED),FROST_PARAM_REVERB_QUALITY(FROST_PARAMETER_DSP_NAMED_STEPPED)};
 #define FROST_LIB_PARAMS(id,short_name,title,LIST,category) static const FrostParameter frost_params_##id[] FROST_XRODATA={LIST(FROST_LIB_DSP_NAMED)};

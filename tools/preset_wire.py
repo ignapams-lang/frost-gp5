@@ -17,7 +17,8 @@ def snapshot_words(preset):
     from preset_io import TYPES
     d=preset.data;slots=d['slots']
     version=6 if any(TYPES[s['type']] not in (255,) and TYPES[s['type']]>=9 for s in slots) or any(
-        s['type']=='reverb' and s['parameters'].get('QUALITY',0.)!=0. for s in slots) else 1
+        (s['type']=='reverb' and s['parameters'].get('QUALITY',0.)!=0.) or (s['type']=='chorus' and s['parameters'].get('INSTR',0.)!=0.)
+        for s in slots) else 1
     values=[version,44100,d['pre_count']]
     extra=L.N-len(slots)   # a six-slot preset in a nine-slot firmware: EMPTY slots, in place
     values += [TYPES[s['type']] for s in slots]+[255]*extra+list(d['order'])+list(range(len(slots),L.N))

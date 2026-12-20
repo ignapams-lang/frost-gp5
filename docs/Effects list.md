@@ -109,10 +109,10 @@ including with TAIL ON.
 
 | Label | Sound / function | Controls | Inspired by |
 |---|---|---|---|
-| CHORUS | Mono Chorus | RATE, DEPTH, MIX | — |
+| CHORUS | Mono Chorus | RATE, DEPTH, MIX, INSTR (GTR / BASS) | — |
 | FLANGE | Mono Flanger | RATE, DEPTH, RESO | — |
 | PHASE | Script Phaser | SPEED, VOICE, INSTR (GTR / BASS) | MXR Phase 90 |
-| WARM | Warm BBD Chorus | RATE, DEPTH, MIX | Boss CE-2 |
+| WARM | Warm BBD Chorus | RATE, DEPTH, MIX, INSTR (GTR / BASS) | Boss CE-2 |
 | DOUBLER | Guitar Doubler: a second guitar from the one you play, a copy 10 to 40 ms late whose timing, pitch (a few cents) and level drift at random like a second take; TIGHT from a tight double to a loose one, DETUNE how far the pitch may wander, MIX from dry to the double alone (constant power); in STEREO the dry guitar leans left and the double right (WIDTH), mono compatible; uses the modulation memory, so it cannot share a chain with a chorus, flanger or other modulation-memory effect; about 0.55 TAPE of DSP | TIGHT, DETUNE, MIX, WIDTH | TC Electronic Mimiq-style |
 | SLICER | Pattern Slicer: a tremolo that opens and closes in a rhythm, one bar of sixteenth notes; RATE is beats a second (2 HZ = 120 BPM), so tap tempo and MIDI clock set it; DEPTH 100 = silence between the pulses, SHAPE from a hard chopper to a soft pulse; in STEREO, WIDTH sends each pulse to the other side, mono compatible | PATTERN (HALF / QUARTER / EIGHTH / 16THS / GALLOP / REV GAL / OFFBEAT / TRESILLO / CLAVE / SYNCO / TRANCE / STUTTER), RATE, DEPTH, SHAPE, WIDTH | — |
 | AUTOPAN | Auto Panner: adapted from Airwindows AutoPan; the guitar swings between the speakers at RATE (tap tempo sets it), and with DRIFT each swing comes a little faster or slower so it never sounds mechanical; PHASE goes from a plain pan (0) through a circling swirl (50) to a tremolo (100); mono output hears only the level, so it needs OUTPUT MODE STEREO | RATE, DEPTH, PHASE, DRIFT | Airwindows AutoPan |

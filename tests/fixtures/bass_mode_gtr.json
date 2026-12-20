@@ -1,5 +1,5 @@
 {
-"note": "GTR (INSTR 0) renders of fx/bass-trio 7f921d5, tests/bass_mode_host.c, sha256 of float32 output",
+"note": "GTR (INSTR 0) renders of fx/bass-trio 7f921d5, tests/bass_mode_host.c, sha256 of float32 output; CHORUS (6) and WARM (22) from the tree before their INSTR (PR #72 head 99579cc)",
 "types": {
 "9": [
 {
@@ -757,6 +757,46 @@
 "c0": "3c7ce6413c6cc52aa74d1c45",
 "c64": "3c7ce6413c6cc52aa74d1c45",
 "c7": "3c7ce6413c6cc52aa74d1c45"
+}
+],
+"6": [
+{
+"params": [
+0.800000011920929,
+0.5,
+0.30000001192092896
+],
+"c0": "d2ecfae645e982f6b241dc12",
+"c64": "d2ecfae645e982f6b241dc12",
+"c7": "d2ecfae645e982f6b241dc12"
+},
+{
+"params": [
+4.010000000149011,
+0.8,
+0.8
+],
+"c0": "b5389237b262ae8fa82d8b3d",
+"c64": "b5389237b262ae8fa82d8b3d",
+"c7": "b5389237b262ae8fa82d8b3d"
+}
+],
+"22": [
+{
+"params": [
+0.800000011920929,
+50.0,
+50.0
+],
+"c0": "a8ced69a69b87788ab0e85b2"
+},
+{
+"params": [
+6.420000000298024,
+80.0,
+80.0
+],
+"c0": "57811ae8be18249c2d90d05f"
 }
 ]
 }

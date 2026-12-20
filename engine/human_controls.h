@@ -8,7 +8,7 @@
 #define FROST_HUMAN_IR {{"VOL","",0,100,1,80,1,0},{"LOW CUT","HZ",0,400,10,0,1,0},{"HIGH CUT","HZ",1000,20000,250,20000,1,0}}
 #define FROST_HUMAN_OVERDRIVE {{"GAIN","",0,100,1,16,1,0},{"TONE","",0,100,1,50,1,0},{"VOL","",0,100,1,25,1,0}}
 #define FROST_HUMAN_DELAY {{"TIME","MS",1,500,5,250,1,0},{"REPEAT","",0,100,1,37,1,0},{"MIX","",0,100,1,30,1,0}}
-#define FROST_HUMAN_CHORUS {{"RATE","HZ",5,500,5,80,100,0},{"DEPTH","",0,100,1,50,1,0},{"MIX","",0,100,1,30,1,0}}
+#define FROST_HUMAN_CHORUS {{"RATE","HZ",5,500,5,80,100,0},{"DEPTH","",0,100,1,50,1,0},{"MIX","",0,100,1,30,1,0},{"INSTR","",0,1,1,0,1,frost_labels_instr}}
 #define FROST_HUMAN_FLANGER {{"RATE","HZ",5,500,5,30,100,0},{"DEPTH","",0,100,1,50,1,0},{"RESO","",-100,100,1,56,1,0}}
 #define FROST_HUMAN_REVERB {{"DECAY","",0,100,1,79,1,0},{"TONE","",0,100,1,50,1,0},{"MIX","",0,100,1,25,1,0},{"QUALITY","",0,1,1,0,1,frost_labels_reverb_quality}}
 /* Threshold = 10^(-5 + 4 * knob/100). 0..100 spans -100..-20 dBFS

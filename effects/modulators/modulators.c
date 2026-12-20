@@ -152,17 +152,22 @@ static float bbd_filter(FrostModState *s,float v,float hz)
 #include "../../engine/overlay_far_off.h"
 /* CE-2-style BBD chorus: triangle LFO, ~5.5 ms centre swept up to +/-3.5 ms
  * by DEPTH, two-pole ~6.5 kHz BBD/reconstruction roll-off, dry/wet
- * mono sum set by MIX (50: the CE-2 mono output). */
+ * mono sum set by MIX (50: the CE-2 mono output). INSTR BASS: the chorus (dry and
+ * wet) takes the highs above a 120 Hz split and the lows are added back clean; the split
+ * state lives in fb, which this model does not otherwise use (frost_modstate_reset clears it). */
 FROST_HOT FROST_NOINLINE FROST_LARGE_ONLY float frost_ce2_sample(FrostModState *s,float x,const float *p)
 {
-    float wet=bbd_filter(s,ring_read(s,MS(5.5f+3.5f*p[1]*0.01f*frost_triangle01(s->phase))),6500.0f);
+    const unsigned bass=frost_bass_on(p[3]);
+    float wet=bbd_filter(s,ring_read(s,MS(5.5f+3.5f*p[1]*0.01f*frost_triangle01(s->phase))),6500.0f),out;
+    if(bass)x=frost_bass_split(&s->fb,x,frost_onepole(120.0f));
     /* MIX: 0 dry at unity, 100 wet only, 50 equal parts (stored presets without
      * MIX load it). Level kept along the knob: dry and delayed signal add in
      * power, not in amplitude, so equal parts are 0.73 each. Until 2026-12-11
      * they were 0.55, about 2.5 dB under the bypassed signal (user report). */
     const float m=p[2]*0.01f;
     ring_write(s,x);s->phase=frost_phase_advance(s->phase,p[0]);
-    return (1.0f-m)*(1.0f+0.92f*m)*x+m*(1.92f-0.92f*m)*wet;
+    out=(1.0f-m)*(1.0f+0.92f*m)*x+m*(1.92f-0.92f*m)*wet;
+    return bass?s->fb+out:out;
 }
 #include "../../engine/overlay_far_on.h"
 /* Block forms of ring_read, ring_write and bbd_filter (2026-12-15): the same arithmetic on a cursor kept
