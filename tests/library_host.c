@@ -107,7 +107,7 @@ static FrostBlockFn blk_entry(unsigned type)
     case FROST_BD2:return frost_bd2_block;case FROST_KLON:return frost_klon_block;
     case FROST_BLUESBREAKER:return frost_bluesbreaker_block;case FROST_RAT:return frost_rat_block;
     case FROST_DISTPLUS:return frost_distplus_block;
-    case FROST_TS:return frost_ts_block;case FROST_DD3:return frost_dd3_block;case FROST_GE9:return frost_ge9_block;
+    case FROST_TS:return frost_ts_block;case FROST_DD3:return frost_dd3_block;case FROST_GE9:return frost_ge9_block;case FROST_BASSEQ:return frost_basseq_block;
     case FROST_OCD:return frost_ocd_block;case FROST_MT2:return frost_mt2_block;case FROST_HM2:return frost_hm2_block;
     case FROST_FZ2:return frost_fz2_block;case FROST_TAPE:return frost_tape_block;case FROST_DM2:return frost_dm2_block;
     case FROST_ACOUSTIC:return frost_acoustic_block;case FROST_VINTAGE_FUZZ:return frost_vintage_fuzz_block;
@@ -227,6 +227,7 @@ API int lib_drive_reset_reuse(unsigned from,unsigned to)
 API unsigned lib_spring_samples(void){return frost_spring_samples();}
 API unsigned lib_reverb_capacity(void){return FROST_REVERB_SAMPLES;}
 API float lib_ge9_centre(unsigned i){return i<FROST_GE9_BANDS?frost_ge9_centres[i]:0.0f;}
+API float lib_basseq_centre(unsigned i){return i<FROST_BASSEQ_BANDS?frost_basseq_centres[i]:0.0f;}
 API void lib_init(unsigned c)
 {
     Fixture *f=&fx[c];memset(f,0,sizeof(*f));frost_chain_init(&f->chain);

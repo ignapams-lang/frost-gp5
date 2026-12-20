@@ -633,6 +633,15 @@ FROST_XCODE float frost_x_harmny_sample(FrostEffectState *s,float x,const float 
 #else
 FROST_XCODE float frost_x_harmny_sample(FrostEffectState *s,float x,const float *p){return frost_harmny_sample(&s->harmny,x,p);}
 #endif
+/* effects/basseq: its own overlay module, the same wrapper pattern; no workspace. */
+FROST_XCODE void frost_x_basseq_reset(FrostEffectState *s);
+FROST_XCODE void frost_x_basseq_reset(FrostEffectState *s){frost_basseq_reset(&s->basseq);}
+FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float *p);
+#ifdef FROST_OVERLAYS
+FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float *p){return frost_ovl_call(&s->basseq,x,p,FROST_BASSEQ);}
+#else
+FROST_XCODE float frost_x_basseq_sample(FrostEffectState *s,float x,const float *p){return frost_basseq_sample(&s->basseq,x,p);}
+#endif
 /* effects/lofi: its own overlay module, the same wrapper pattern; the ring is the delay workspace. */
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s);
 FROST_XCODE void frost_x_lofi_reset(FrostEffectState *s){frost_lofi_reset(&s->lofi);}
@@ -942,6 +951,7 @@ const FrostEffect frost_effects[FROST_EFFECTS] = {
     FROST_LIB_ENTRY(FROST_GRAIN,"GRAIN",0,FROST_LIB_GRAIN,0,frost_x_grain,sizeof(FrostGrain),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_PAD,"PAD",0,FROST_LIB_PAD,0,frost_x_pad,sizeof(FrostPad),sizeof(FrostDelay)),
     FROST_LIB_ENTRY(FROST_HARMNY,"HARMNY",0,FROST_LIB_HARMNY,0,frost_x_harmny,sizeof(FrostHarmny),sizeof(FrostModulation)),
+    FROST_LIB_ENTRY(FROST_BASSEQ,"BASSEQ",0,FROST_LIB_BASSEQ,0,frost_x_basseq,sizeof(FrostBassEq),0),
 };
 #undef FROST_EFFECT_ENTRY
 FROST_CTL_RAM const FrostEffect *frost_effect_find(unsigned type)

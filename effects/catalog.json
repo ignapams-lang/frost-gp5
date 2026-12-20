@@ -780,6 +780,13 @@
       "folder": "effects/harmny",
       "status": "implemented",
       "physical": "not qualified"
+    },
+    {
+      "id": "basseq",
+      "type_id": 116,
+      "folder": "effects/basseq",
+      "status": "implemented",
+      "physical": "not qualified"
     }
   ]
 }

@@ -149,6 +149,7 @@ including with TAIL ON.
 | SQUASH | Squash Comp | OUTPUT, SENS, INSTR (GTR / BASS) | MXR M102 Dyna Comp |
 | BLEND | Blend Comp; PICKUP BASS gives a slower attack, a longer release and a detector that ignores the lows under 100 Hz, for bass (no pumping on low notes) | SUSTAIN, LEVEL, BLEND, TONE, PICKUP (SINGLE / HUMBKR / BASS) | Keeley Compressor Plus |
 | EQ-9 | 9-Band Graphic EQ; ±15 dB per band and output level | 62.5, 125, 250, 500, 1K, 2K, 4K, 8K, 16K, LEVEL | MXR-style octave band layout |
+| BASSEQ | Bass Graphic EQ: seven bands for bass at the GEB-7's centres, ±15 dB each, and output level; the three close mids (400, 500, 800) are two thirds of an octave wide, the others one octave | 50, 120, 400, 500, 800, 4.5K, 10K, LEVEL | Boss GEB-7 |
 | CALIEQ | Cali 5-Band EQ: broad bands for the classic "V" (80 and 6.6K up, 750 down); best after an amp | 80, 240, 750, 2.2K, 6.6K, LEVEL, INSTR (GTR / BASS) | Mesa/Boogie Mark IIC+ graphic EQ |
 | NOISE | Noise Suppressor | THRESH, DECAY, MODE | Boss NS-2 |
 | NOISEX | Adaptive Suppressor | THRESH, DECAY, DAMP, MODE | Boss NS-1X |

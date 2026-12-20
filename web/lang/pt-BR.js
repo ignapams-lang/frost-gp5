@@ -1611,7 +1611,16 @@ export default {
     "Which harmony note plays with yours: a third, fifth or sixth above, an octave up, a third below or an octave down.": "Qual nota de harmonia soa com a sua: uma terça, quinta ou sexta acima, uma oitava acima, uma terça abaixo ou uma oitava abaixo.",
     "How fast the harmony follows a new note; lower is smoother, higher is tighter.": "A rapidez com que a harmonia segue uma nota nova; mais baixo é mais suave, mais alto é mais justo.",
     "0 is the dry guitar, 50 guitar and harmony, 100 the harmony alone.": "Em 0 é a guitarra seca; em 50, guitarra e harmonia; em 100, só a harmonia.",
-    "Set KEY and SCALE to the song, pick 3RD UP and play a single-note melody: the harmony stays in key.": "Ajuste KEY e SCALE para a música, escolha 3RD UP e toque uma melodia de notas soltas: a harmonia fica no tom."
+    "Set KEY and SCALE to the song, pick 3RD UP and play a single-note melody: the harmony stays in key.": "Ajuste KEY e SCALE para a música, escolha 3RD UP e toque uma melodia de notas soltas: a harmonia fica no tom.",
+    "The deepest lows: the weight under a low E or B.": "Os graves mais profundos: o peso debaixo de um Mi ou Si grave.",
+    "The low end: punch and boom.": "Os graves: pegada e estrondo.",
+    "The low mids: body, or mud.": "Os médios graves: corpo, ou embolado.",
+    "The growl in the mids.": "O rosnado dos médios.",
+    "The upper mids that help the bass cut through a band.": "Os médios altos que ajudam o baixo a cortar na banda.",
+    "The attack of fingers and pick, and string noise.": "O ataque dos dedos e da palheta, e o ruído das cordas.",
+    "The top: string zing, and hiss.": "Os agudos: o brilho das cordas, e o chiado.",
+    "Raise 50 and 120 a little and lower 400 for a deep, clean bass; raise 800 to cut through a band.": "Suba um pouco 50 e 120 e abaixe 400 para um baixo profundo e limpo; suba 800 para cortar na banda.",
+    "A seven-band graphic EQ for bass with the GEB-7's bands, 50 Hz to 10 kHz, ±15 dB each, plus output level.": "Um equalizador gráfico de sete bandas para baixo com as bandas do GEB-7, de 50 Hz a 10 kHz, ±15 dB cada, mais o nível de saída."
   },
 
   patterns: {

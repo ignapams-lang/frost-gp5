@@ -82,6 +82,10 @@
 #include "effects/harmny/harmny.c"
 #define BENCH_HARMNY 1
 #endif
+#if __has_include("effects/basseq/basseq.c")
+#include "effects/basseq/basseq.c"
+#define BENCH_BASSEQ 1
+#endif
 #if __has_include("effects/flutter/flutter.c")
 #include "effects/nasty/nasty.c"
 #include "effects/ensemble/ensemble.c"
@@ -143,6 +147,9 @@ void bench_reset(unsigned k)
 #endif
 #ifdef BENCH_HARMNY
     else if(k==37){FrostHarmny *s=(FrostHarmny *)&st;s->ring=&bench_mod;frost_harmny_reset(s);}
+#endif
+#ifdef BENCH_BASSEQ
+    else if(k==38)frost_basseq_reset((FrostBassEq *)&st);
 #endif
 #ifdef BENCH_ROUND3
     else if(k==29){FrostNasty *s=(FrostNasty *)&st;s->buf=bench_mod.line.pcm;frost_nasty_reset(s);}
@@ -241,6 +248,10 @@ void bench_block(unsigned k)
     }else if(k==37){
 #ifdef BENCH_HARMNY
         by_block(frost_harmny_block,1.0f);
+#endif
+    }else if(k==38){
+#ifdef BENCH_BASSEQ
+        by_block(frost_basseq_block,1.0f);
 #endif
     }else if(k==36){
 #ifdef BENCH_PAD

@@ -24,7 +24,7 @@ class NewEffectsTests(unittest.TestCase):
     def gain(self,t,f,p):
         x=sine(f,a=.01);y=self.render(t,x,p);return rms(y[11025:])/rms(x[11025:])
     def test_registry_and_no_new_per_slot_or_large_workspace_memory(self):
-        c=self.c;self.assertEqual(c.lib_effect_count(),116);self.assertEqual(c.lib_state_bytes(),160)   # SHIMMER (denser tail, 2026-12-12)
+        c=self.c;self.assertEqual(c.lib_effect_count(),117);self.assertEqual(c.lib_state_bytes(),160)   # SHIMMER (denser tail, 2026-12-12)
         self.assertEqual([c.lib_workspace(i) for i in range(35,45)],[0]*7+[2,0,0])
         self.assertEqual(c.lib_category(29),5) # existing M102-inspired DYNA retained
         d=json.loads((ROOT/'web/effects.json').read_text());seen=[]
@@ -32,7 +32,7 @@ class NewEffectsTests(unittest.TestCase):
             for t in g:
                 seen.append(t)
                 if t!=255:self.assertEqual(d['effects'][str(t)]['category'],cat)
-        self.assertEqual(sorted(seen),sorted((set(range(116))-{38,57})|{255}))   # 38/57 deprecated (merged into HLPF/GAIN): in catalog, not in picker
+        self.assertEqual(sorted(seen),sorted((set(range(117))-{38,57})|{255}))   # 38/57 deprecated (merged into HLPF/GAIN): in catalog, not in picker
     def test_hlpf_cutoff_response_and_slope(self):   # merged HPF+LPF block (type 37); type 38 is a deprecated passthrough
         p={0:1000.,1:.707,2:18000.,3:.707,4:0.,5:0.}   # HP stage, LP OFF
         self.assertAlmostEqual(self.gain(HP,1000,p),.707,delta=.025)

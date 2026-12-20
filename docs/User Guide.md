@@ -875,6 +875,14 @@ resonant low-pass that opens with your attack. **SENS** is how far it opens,
 self-oscillates), **DECAY** how long it takes to close again and **BLEND**
 mixes the dry bass with the filter (100 = filter only).
 
+**BASSEQ** (DYNAMICS / EQ, BASS GRAPHIC EQ) is a seven-band graphic EQ for
+bass with the bands of the Boss GEB-7: **50** and **120** Hz for the low end,
+**400**, **500** and **800** Hz for the mids, **4.5K** for the attack of
+fingers and pick and **10K** for the top. Each band is ±15 dB (0 = flat) and
+**LEVEL** is the output, ±15 dB, so it also works as a boost or a cut. The
+three mids are narrower than the other bands, so they stay apart. It needs no
+delay or modulation memory.
+
 ### Guitar pedals on bass (INSTR)
 
 Many guitar models have a last setting, **INSTR**, with two values. **GTR**
