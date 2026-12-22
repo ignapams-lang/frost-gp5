@@ -1,5 +1,5 @@
 // The stats page: reads the public usage counters (telemetry.js) and shows people, firmware versions and effects.
-import { TELEMETRY_URL, COUNTER, COLLECTOR, readCounts, readSummary, countsCsv } from './telemetry.js?v=1.18.34';
+import { TELEMETRY_URL, COUNTER, COLLECTOR, readCounts, readSummary, countsCsv } from './telemetry.js?v=1.18.35';
 
 const $ = id => document.getElementById(id), status = $('status'), out = $('out');
 let counts = null;
@@ -43,10 +43,10 @@ if (!collector && !COUNTER.test(TELEMETRY_URL)) { status.textContent = 'The coun
 $('load').onclick = async () => {
   $('load').disabled = true; status.textContent = 'Loading…';
   try {
-    const catalog = await (await fetch('effects.json?v=1.18.34')).json();
+    const catalog = await (await fetch('effects.json?v=1.18.35')).json();
     // the collector answers everything at once; the public counters one by one, slowly
     counts = collector ? await readSummary(catalog) : await readCounts(catalog, { progress: (i, n) => { status.textContent = `Loading… ${Math.round(100 * i / n)}%`; } });
-    if (collector && !before) { try { before = await (await fetch('stats_before_sheets.json?v=1.18.34', { cache: 'no-store' })).json(); } catch { before = null; } }
+    if (collector && !before) { try { before = await (await fetch('stats_before_sheets.json?v=1.18.35', { cache: 'no-store' })).json(); } catch { before = null; } }
     counts.catalog = catalog;
     render(counts); status.textContent = ''; $('csv').hidden = false;
   } catch (e) { status.textContent = 'Could not load the counts: ' + e.message; }

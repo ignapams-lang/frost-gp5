@@ -13,7 +13,7 @@ async function attempt(identity, error = null) {
   let closed = false, route = null, attached = false;
   const state = { mode: 'off', op: null };
   const context = {
-    $, state, isBusy: () => false, toast() {}, showStatus() {}, updateButtons() {},
+    $, state, isBusy: () => false, toast() {}, showStatus() {}, updateButtons() {}, backToDemo() {},
     status: (kind, text) => { $('status').kind = kind; $('status').text = text; },
     disconnect: () => { state.mode = 'off'; }, go: view => { route = view; },
     MidiPedal: { connect: async () => {
