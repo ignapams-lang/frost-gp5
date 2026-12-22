@@ -13,6 +13,13 @@ import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js
 import { ICONS } from './color_icons.js?v=1.18.19';
 import { tempo as globalTempo } from './tempo.js?v=1.18.19';
 import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.19';
+/** A phone-sized window (the layout of mobile.css). */
+const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
+/** The phone's height for sizing the pedals: the first height seen at this width. Chrome on Android grows and shrinks the
+ *  window as its address bar slides in and out (and the keyboard opens); sizing from that live height made the board
+ *  re-lay itself mid-gesture. A new width (the phone turned) takes a new height. */
+let steadyW = 0, steadyH = 0;
+const steadyHeight = () => { if (window.innerWidth !== steadyW) { steadyW = window.innerWidth; steadyH = window.innerHeight; } return steadyH; };
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -325,7 +332,9 @@ export class LiveView extends EventTarget {
     this.fxCategory = chooseCategory ? -3 : eff && this.chainState.types[this.selected] !== EMPTY ? eff.category : this.fxCategory === -3 ? -1 : this.fxCategory;
     this.fxSearch.value = '';
     if (!this.fxDialog.open) this.fxDialog.showModal();
-    this.fxPage = 0; this.renderLibrary(); this.fxSearch.focus();
+    this.fxPage = 0; this.renderLibrary();
+    // on a phone the search field waits for a tap: focusing it opens the keyboard, which covers half the effects
+    if (phone()) this.fxDialog.querySelector('.fx-dialoghead button')?.focus({ preventScroll: true }); else this.fxSearch.focus();
   }
   closeLibrary() { if (this.fxDialog?.open) this.fxDialog.close(); }
   paletteShown() { return workbench() && !!this.palette && (typeof this.palette.getClientRects !== 'function' || this.palette.getClientRects().length > 0); }
@@ -432,7 +441,7 @@ export class LiveView extends EventTarget {
     if (!row || !blocks.length || !row.getBoundingClientRect) return;
     if (workbench()) {
       for (const b of blocks) { b.style.removeProperty('width'); b.style.removeProperty('height'); b.style.removeProperty('--bw'); }
-      row.style.removeProperty('--gap'); strip.style.removeProperty('--gap');
+      row.style.removeProperty('--gap'); strip.style.removeProperty('--gap'); strip.style.removeProperty('padding-left'); strip.style.removeProperty('padding-right');
       row.querySelector?.(':scope > svg.cables')?.remove();
       this.drawPaths();
       return;
@@ -449,9 +458,23 @@ export class LiveView extends EventTarget {
       gapPx = isColor() ? Math.max(28, Math.round(0.14 * U)) : Math.max(14, Math.min(26, Math.round(0.07 * U)));   // the Color pedals stand apart, no jacks between them
       U = Math.max(minU, Math.min(H / tallest, (W - gapPx * (n + 1)) / sum, isPoster() ? Infinity : 380));   // the poster: as big as the board allows
     }
+    // On a phone the poster shows about one pedal at a time and the board slides sideways (mobile.css): a normal pedal takes
+    // 80 % of the width, the widest one in the chain still fits the screen, and none is taller than 60 % of it.
+    if (isPoster() && phone()) {
+      const vw = window.innerWidth, vh = steadyHeight(), widest = Math.max(...blocks.map(b => shape(b)[0] * shape(b)[1]));
+      U = Math.max(minU, Math.min(vw * 0.8 / (66 / 119.3), (vw - 24) / widest, vh * 0.6));
+      gapPx = Math.max(28, Math.round(0.1 * U));
+    }
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
     for (const b of blocks) { const [a, h] = shape(b); const w = Math.floor(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
     row.querySelector?.(':scope > svg.cables')?.remove();   // no patch cables between the blocks
+    // a phone: the row locks with a pedal in the middle of the screen (mobile.css), so its ends leave room to centre the first
+    // and the last pedal too
+    if (isPoster() && phone()) {
+      const vw = window.innerWidth, wOf = b => parseFloat(b.style.width) || 0;
+      strip.style.paddingLeft = `${Math.max(0, Math.round((vw - wOf(blocks[0])) / 2))}px`;
+      strip.style.paddingRight = `${Math.max(0, Math.round((vw - wOf(blocks[n - 1])) / 2))}px`;
+    } else { strip.style.removeProperty('padding-left'); strip.style.removeProperty('padding-right'); }
     // Skin · Poster: the board photo (gear/poster-board.webp) scales with the pedals, so a pedal always covers the same share
     // of it: a pedal is two rail pitches tall (the red frame on the user's reference), here 48.2 % of the photo's height
     // (rails 168 px apart in its 732), centred on the gap between two rails at 58.2 % of its height (color-poster.css).
@@ -836,6 +859,9 @@ export class LiveView extends EventTarget {
     this.ui.state(c.editable ? 'Live: changes apply immediately.' : 'The pedal is busy (a menu or transfer). Editing resumes when it is idle.');
     if (!c.order.includes(this.selected)) this.selected = c.order[0];
     const was = document.activeElement, back = was && this.strip.contains?.(was) ? { slot: was.closest?.('.block')?.dataset.slot, sw: was.classList?.contains('block-sw') } : null;
+    // where the board was scrolled: emptying it sends a sliding row (a phone) back to its first pedal, and with it whoever was
+    // turning a knob or switching a pedal off further along
+    const row = this.strip.parentElement, keepX = row?.scrollLeft || 0;
     this.strip.textContent = ''; this.cabFace = {};   // the IR selectors of the board drawn now register again
     // Skin · Poster shows one free place only (the first): another appears as pedals fill the board, up to the ninth block
     const spare = isPoster() ? c.order.filter(s => !catalog.effects[c.types[s]]).slice(1) : [];
@@ -1002,7 +1028,8 @@ export class LiveView extends EventTarget {
     });
     this.moreSlot = null;
     this.layoutChain();
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => this.layoutChain());   // once the page has laid the board out
+    if (row && keepX) row.scrollLeft = keepX;
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { this.layoutChain(); if (row && keepX && row.scrollLeft !== keepX) row.scrollLeft = keepX; });   // once the page has laid the board out
     this.renderLibrary(); this.renderPalette();
     if (back) { const blk = this.strip.querySelector(`[data-slot="${back.slot}"]`); (back.sw ? blk?.querySelector('.block-sw') : blk)?.focus?.({ preventScroll: true }); }
     await this.renderInspector();
@@ -1296,7 +1323,8 @@ export class LiveView extends EventTarget {
     const c=this.chainState,s=this.selected,pos=c.order.indexOf(s),current=c.types[s];
     const filters=document.getElementById('fx-filters');
     if (!filters.children.length) ['★ Favorites','All',...catalog.categories].forEach((name,i)=>{
-      const b=el('button','fx-filter',name);b.type='button';b.dataset.category=i-2;if(i===0)b.classList.add('fx-filter-fav');
+      const b=el('button','fx-filter',i<2?name:'');b.type='button';b.dataset.category=i-2;if(i===0)b.classList.add('fx-filter-fav');
+      if(i>=2){const sh=el('span','fxf-short',FAMILY_CODE[i-2]);sh.dataset.i18nSkip='';b.append(el('span','fxf-long',name),sh);b.title=name;}   // a phone shows the pedal's own short tags (mobile.css)
       if(i>=2&&SCREEN_COLORS[i-2]){const d=el('span','fx-dot');d.style.background=SCREEN_COLORS[i-2];b.prepend(d);}   // the category's colour on the pedal's screen (shown on the poster skin)
       b.onclick=()=>{this.fxCategory=i-2;this.fxPage=0;this.renderLibrary();};filters.append(b);
     });
