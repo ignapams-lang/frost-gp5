@@ -332,7 +332,7 @@
    the page colour behind it keeps scrolled content from showing through). */
 [data-gear="color"] .footer .legal { display: block; position: fixed; left: 0; right: 0; bottom: calc(var(--tabbar) + 1px); margin: 0; padding: 5px 16px 6px; background: var(--rig-floor); font-size: 10.5px; line-height: 1.35; text-align: center; white-space: normal; }
 @media (max-width: 1150px) { [data-gear="color"] .main { padding-bottom: calc(var(--tabbar) + 30px); } }
-@media (max-width: 760px) { [data-gear="color"] .main { padding-bottom: calc(var(--tabbar) + 46px); } }
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) { [data-gear="color"] .main { padding-bottom: calc(var(--tabbar) + 46px); } }
 [data-gear="color"] .footer .stkeys { display: none; }
 [data-gear="color"] .footer .stline { flex: 1 1 0; min-width: 0; max-width: none; overflow: hidden; }
 [data-gear="color"] .footer .stline > * { flex: none; white-space: nowrap; }
@@ -354,7 +354,7 @@
   [data-gear="color"] .nav a, [data-gear="color"] #nav a { padding: 0 9px; font-size: 11.5px; }
   [data-gear="color"] .navicon { width: 23px; height: 23px; }
 }
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-width: 1000px) and (max-height: 500px) {
   [data-gear="color"] .sidebar { overflow-x: auto; }
 }
 @media (max-height: 740px) { [data-gear="color"] { --tabbar: 60px; } [data-gear="color"] .nav a, [data-gear="color"] #nav a { height: 50px; } [data-gear="color"] .navicon { width: 24px; height: 24px; } }

@@ -55,7 +55,7 @@ export function startPhoneMenu() {
   close.addEventListener('click', () => menu.close());
   // Flat on a phone: the state is a light alone (mobile.css). It opens the menu, which says it in words and has both ways to
   // connect; on a computer a press reconnects at once (poster.js), too easy to do by accident under a thumb.
-  const light = document.getElementById('status'), flat = () => document.documentElement.dataset.palette === 'poster' && matchMedia('(max-width: 760px)').matches;
+  const light = document.getElementById('status'), flat = () => document.documentElement.dataset.palette === 'poster' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
   const words = document.getElementById('status-text'), tip = light.title;
   const name = () => { if (flat()) { light.title = words.textContent; light.setAttribute('aria-label', words.textContent); } else if (light.hasAttribute('aria-label')) { light.title = tip; light.removeAttribute('aria-label'); } };
   const openFromLight = ev => {
@@ -66,21 +66,30 @@ export function startPhoneMenu() {
   new MutationObserver(name).observe(words, { childList: true, characterData: true, subtree: true });
   addEventListener('resize', name); document.addEventListener('skinchange', name); name();
   pages.addEventListener('click', ev => { if (ev.target.closest('a')) menu.close(); });
-  matchMedia('(max-width: 760px)').addEventListener('change', ev => { if (!ev.matches && menu.open) menu.close(); });
+  matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').addEventListener('change', ev => { if (!ev.matches && menu.open) menu.close(); });
 
   for (const host of [document.querySelector('.posterfoot'), document.querySelector('.sidebar')].filter(Boolean)) {
     const btn = button('mpagebtn'), icon = el('span', 'mpicon'), name = el('span', 'mpname'), caret = el('span', 'mpcaret', '☰');
     btn.setAttribute('aria-haspopup', 'dialog'); icon.setAttribute('aria-hidden', 'true'); caret.setAttribute('aria-hidden', 'true');
-    btn.append(icon, name, caret); host.prepend(btn);
+    name.setAttribute('data-i18n-skip', ''); btn.append(icon, name, caret); host.prepend(btn);
+    // Flat: on the Editor the button says the preset's name, the headline of a computer (app.js studioTitle)
+    const title = host.classList.contains('posterfoot') ? document.getElementById('studio-title-name') : null, panel = document.getElementById('live-panel');
     const label = () => {
       const a = links().find(l => l.classList.contains('active')) || links()[0];
-      if (!a || (name.textContent === pageName(a) && btn.dataset.page === a.dataset.view)) return;
-      btn.dataset.page = a.dataset.view; name.textContent = pageName(a);
+      if (!a) return;
+      const preset = title && a.dataset.view === 'live' && !panel.hidden ? title.textContent.trim() : '', text = preset || pageName(a);
+      if (name.textContent === text && btn.dataset.page === a.dataset.view && btn.hasAttribute('data-preset') === !!preset) return;
+      btn.dataset.page = a.dataset.view; btn.toggleAttribute('data-preset', !!preset); name.textContent = text;
+      if (preset) btn.setAttribute('aria-label', `${pageName(a)}: ${preset}`); else btn.removeAttribute('aria-label');
       const svg = a.querySelector('.navicon svg');
       icon.replaceChildren(Object.assign(el('span', 'mpglyph'), { textContent: a.querySelector('.navglyph')?.textContent || '' }), ...(svg ? [svg.cloneNode(true)] : []));
     };
     btn.addEventListener('click', () => { fill(); menu.showModal(); });
     for (const nav of document.querySelectorAll('.sidebar :is(.nav, .utilitynav)')) new MutationObserver(label).observe(nav, { subtree: true, attributes: true, attributeFilter: ['class'], childList: true, characterData: true });   // the page shown, the language
+    if (title) {
+      new MutationObserver(label).observe(title, { childList: true, characterData: true, subtree: true });
+      new MutationObserver(label).observe(panel, { attributes: true, attributeFilter: ['hidden'] });
+    }
     label();
   }
 }

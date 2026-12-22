@@ -1,11 +1,11 @@
-/* Frost web on a phone (<= 760px wide): the page behaves like an app. The pages sit in a tab bar at the bottom, the top bar
+/* Frost web on a phone (<= 760px wide, or on its side: <= 1000px wide and <= 500px high): the page behaves like an app. The pages sit in a tab bar at the bottom, the top bar
    is one short row, page headings and panels are compact so a page's text fits on about one screen, and the pedals of the
    chain stay large in a row that scrolls sideways. Every rule is inside the phone query: tablets and computers are untouched. */
 /* the effect library's category chips carry the pedal's short tag too (OD, DLY, REV…): only a phone shows it */
 .fx-filter .fxf-short { display: none; }
 /* the pages' button at the foot: a phone only */
 .mpagebtn { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
   :root { --m-tabbar: 72px; --m-safe-b: env(safe-area-inset-bottom, 0px); --m-gap: 14px; }   /* --m-gap: the one side margin of every page */
   /* nothing may make the page wider than the phone: Android then widens the whole page and it slides sideways */
   html, body { overflow-x: clip; }
@@ -328,7 +328,7 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp { background: #ECE6
 html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy button, html[data-palette="poster"]:not([data-tone="dark"]) .blehelp li::before { background: #0E0E0E !important; color: #fff !important; }
 .blehelp :focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px !important; }
 @layer phone {
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
   /* ---- type: three sizes, two weights, one family (the drawn gear keeps its own lettering) ---- */
   :root { --t-small: 12px; --t-text: 14px; --t-title: 18px; --t-bold: 700; --t-plain: 500; }
   :where(body :not(svg, svg *, .glyph, .navglyph, .pnicon, .mpicon, .mpicon *, .mpcaret, .symbol, .ico, .gear-art *, .ctlbody *, [data-gear] .block *)) { font-family: Inter, system-ui, sans-serif !important; font-size: var(--t-text) !important; font-weight: var(--t-plain) !important; letter-spacing: 0 !important; }
@@ -678,5 +678,72 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   html:root #view-presets #lib-bar > .libact { flex: 1 1 0 !important; min-width: 0 !important; min-height: 34px !important; margin: 0 !important; padding: 0 6px !important; text-align: center !important; white-space: nowrap !important; }
   /* the mode button keeps its width when its word changes */
   html:root #view-live .editor-heading .edittools > #all-bass { flex: 1 1 84px !important; min-width: 0 !important; margin: 0 9px 0 4px !important; }
+  /* ---- Flat: on the Editor the button at the foot says the preset's name, in a size that holds its 16 characters ---- */
+  html[data-palette="poster"] #view-live .editor-heading > .studiotitle { display: none !important; }
+  html[data-palette="poster"] .mpagebtn[data-preset] .mpname { font-size: min(24px, calc((100vw - 92px) / 14)) !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; text-transform: uppercase !important; }
+  /* ================= a phone on its side =================
+     the same parts in less height: lower bars, the pedals whole, and on the Editor the tools beside the menu's button */
+  @media (min-width: 560px) and (max-height: 500px) {
+    :root { --m-tabbar: 58px; }
+    .main > .topbar { padding-block: 4px !important; }
+    html:root .mpagebtn { height: 46px !important; }
+    html[data-palette="poster"] {
+      --m-left: calc(100vw - 2 * var(--m-gap) - 392px);
+      & .posterfoot > .mpagebtn { height: 52px !important; }
+      & .mpagebtn .mpname { font-size: 20px !important; }
+      & #view-live .rig .signal { padding: 6px 0 44px !important; scroll-snap-type: none !important; }
+      & #view-live .rig .chainstrip .block { --tagw: max(100%, 122px) !important; --tagx: min(0px, (100% - 122px) / 2) !important; }
+      /* the name and the menu's mark on the left, the tools over the rest of the same bar */
+      &:has(#view-live:not([hidden]) > #live-panel:not([hidden])) .mpagebtn { padding-right: 392px !important; }
+      & .mpagebtn[data-preset] .mpname { font-size: clamp(14px, calc((var(--m-left) - 66px) / 13), 20px) !important; }
+      & #view-live:not([hidden]) > .editor-heading { position: fixed !important; z-index: 61 !important; left: auto !important; right: var(--m-gap) !important; bottom: calc(15px + var(--m-safe-b)) !important; width: 380px !important; height: 34px !important; padding: 0 !important; flex-flow: row nowrap !important; justify-content: flex-end !important; gap: 12px !important; background: none !important; }
+      & #view-live .editor-heading .edittools { flex: 1 1 auto !important; justify-content: flex-end !important; }
+      & #view-live .editor-heading .edittools .iconbtn { width: 32px !important; min-width: 32px !important; }
+      & #view-live .editor-heading .edittools > #all-bass { flex: 1 1 76px !important; }
+      & #view-live .editor-heading .edittools > #compare-saved { flex: 0 0 42px !important; padding: 0 !important; font-size: 0 !important; gap: 0 !important; }
+      & #view-live .editor-heading .edittools > #compare-saved .ico { width: 18px !important; height: 18px !important; }
+      & #view-live .editor-heading .savebar { flex: 0 0 78px !important; }
+      & #view-live .editor-heading #save-preset { padding: 0 !important; font-size: 0 !important; gap: 0 !important; }
+      & #view-live .editor-heading #save-preset .ico { width: 18px !important; height: 18px !important; }
+      & #view-live .editor-heading .postersearch:focus-within { left: 0 !important; right: 0 !important; bottom: 0 !important; }
+    }
+    html[data-skin="frost"] {
+      & #view-live .presetnav { flex: 1 1 200px !important; }
+      & #view-live .presetnav > button { height: 36px !important; min-height: 36px !important; }
+      & #view-live .editor-heading .presetnavname { height: 36px !important; }
+      & #view-live .presetnavcaption { display: none !important; }
+      & #view-live .preset-anchor > .presetpick { width: 320px !important; }
+      & #view-live .presetpicklist { max-height: calc(100dvh - 236px) !important; }
+      & #view-live .presetpickfoot { display: none !important; }
+      & #view-live .edittools { flex: 0 0 auto !important; }
+      & #view-live .edittools > .btn { flex: none !important; }
+      & #view-live .savebar { flex: 0 0 84px !important; }
+      & #view-live #save-preset { font-size: 0 !important; padding: 0 !important; gap: 0 !important; }
+      & #view-live #save-preset > .ico { display: none !important; }
+      & #view-live #save-preset::before { content: "" !important; width: 18px !important; height: 18px !important; margin: auto !important; background: currentColor !important; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23000' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M3 3h11l3 3v11H3zM6.5 3v4.5h6V3M6 17v-5.5h8V17'/%3E%3C/svg%3E") center / contain no-repeat !important; }
+      & #view-live .presetnav > button { width: 34px !important; min-width: 34px !important; padding: 0 !important; }
+      & #view-live .edittools > :is(.iconbtn, #compare-saved) { width: 32px !important; min-width: 32px !important; padding: 0 !important; }
+      & #view-live .edittools > #compare-saved { font-size: 0 !important; gap: 0 !important; }
+      & #view-live .edittools > #compare-saved .ico { display: block !important; width: 18px !important; height: 18px !important; margin: auto !important; }
+      & #view-live .edittools > #all-bass { margin: 0 !important; padding-inline: 8px !important; }
+      & #live-panel > .phonesections button { min-height: 30px !important; }
+      & #view-live[data-section="chain"] .chainstrip .block.block { width: 190px !important; padding: 6px 10px !important; gap: 2px !important; }
+      & #view-live[data-section="chain"] .workbench-icon, & #view-live[data-section="chain"] .workbench-icon svg { width: 30px !important; height: 30px !important; }
+      & #view-live[data-section="chain"] .workbench-icon { margin: -33px auto 2px !important; }
+      & #view-live[data-section="chain"] .workbench-name { font-size: var(--t-text) !important; }
+      & #view-live[data-section="chain"] .block-foot { margin-top: 2px !important; }
+      & #view-live[data-section="chain"] .block-sw { transform: none !important; }
+    }
+    /* the menu: the pedal, the skin and the language on the left, the pages on the right */
+    .phonemenu[open] { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) !important; grid-template-rows: 40px repeat(3, auto) minmax(0, 1fr) !important; gap: 8px 28px !important; align-content: start !important; padding-block: 8px calc(8px + var(--m-safe-b)) !important; }
+    .phonemenu[open] > * { grid-column: 1 !important; }
+    .phonemenu[open] > .pmhead { grid-column: 1 / -1 !important; grid-row: 1 !important; }
+    .phonemenu[open] > .pmrow:last-child { align-self: end !important; }
+    .phonemenu[open] > .pmpages { grid-column: 2 !important; grid-row: 2 / -1 !important; min-height: 0 !important; height: 100% !important; box-sizing: border-box !important; }
+    html:root .phonemenu[open] > .pmpages { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: repeat(5, minmax(0, 1fr)) !important; grid-auto-flow: column !important; align-content: stretch !important; gap: 4px 10px !important; }
+    html:root .phonemenu .pmpage .pmname { font-size: 16px !important; line-height: 1.05 !important; white-space: normal !important; }
+    html[data-palette="poster"] .phonemenu .pmchoice .pmrow { gap: 14px !important; }
+    html[data-palette="poster"] .phonemenu .pmchoice .pmbtn { min-height: 34px !important; font-size: 16px !important; }
+  }
 }
 }

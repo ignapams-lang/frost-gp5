@@ -1009,7 +1009,7 @@ html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidd
 
 /* NAMs & IRs: the page stays put and only the two lists scroll, each on its own (wide windows; narrow ones keep the
    page scroll, one column under the other) */
-@media (min-width: 861px) {
+@media (min-width: 861px) and (min-height: 501px), (min-width: 1001px) {
   html[data-palette="poster"][data-gear]:has(#view-models:not([hidden])) .main { height: 100dvh; min-height: 0; overflow: hidden; }
   html[data-palette="poster"][data-gear]:has(#view-models:not([hidden])) .main > .container { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   html[data-palette="poster"][data-gear] #view-models:not([hidden]) {
@@ -1030,7 +1030,7 @@ html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hi
 
 /* Drums: the patterns fieldset draws its top rule through the middle of its legend pill; lift it so that rule lines up
    with the rule over the tempo on the left */
-@media (min-width: 901px) { html[data-palette="poster"][data-gear] #view-metronome:not([hidden]) .mtlibrary { margin-top: -7.5px; } }
+@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) { html[data-palette="poster"][data-gear] #view-metronome:not([hidden]) .mtlibrary { margin-top: -7.5px; } }
 
 /* Effect usage: three columns (people, firmware, effects), black ink, rows between hairlines */
 html[data-palette="poster"][data-gear] .main > .container > #view-usage:not([hidden]) {
@@ -1044,7 +1044,7 @@ html[data-palette="poster"][data-gear] .main > .container > #view-usage:not([hid
 }
 
 /* Effect usage (wide windows): the page stays put and only the effects table scrolls, inside its column */
-@media (min-width: 901px) {
+@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) {
   html[data-palette="poster"][data-gear]:has(#view-usage:not([hidden])) .main { height: 100dvh; min-height: 0; overflow: hidden; }
   html[data-palette="poster"][data-gear]:has(#view-usage:not([hidden])) .main > .container { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   html[data-palette="poster"][data-gear] .main > .container > #view-usage:not([hidden]) {
@@ -1060,4 +1060,4 @@ html[data-palette="poster"][data-gear] .main > .container > #view-usage:not([hid
 
 /* Drums (wide windows): more room between the metronome column and the patterns, so the beat circles and the
    percentages never touch the patterns' checkboxes */
-@media (min-width: 901px) { html[data-palette="poster"][data-gear] #view-metronome:not([hidden]) .mt { column-gap: clamp(28px, 3vw, 56px); } }
+@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) { html[data-palette="poster"][data-gear] #view-metronome:not([hidden]) .mt { column-gap: clamp(28px, 3vw, 56px); } }

@@ -152,7 +152,7 @@ export function startPoster() {
   if (name && !name.dataset.fit) {
     name.dataset.fit = '1';
     const fit = () => {
-      if (matchMedia('(max-width: 760px)').matches) return;   // a phone: one title size on every page (mobile.css)
+      if (matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches) return;   // a phone: one title size on every page (mobile.css)
       name.style.fontSize = '';
       if (document.documentElement.dataset.palette !== 'poster') return;   // the other skins keep their own title
       const room = name.clientWidth, need = name.scrollWidth;

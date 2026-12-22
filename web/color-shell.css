@@ -219,7 +219,7 @@
 [data-skin="color"] .tourcard { border: 0; border-radius: 22px; background: var(--st-glass-strong); -webkit-backdrop-filter: blur(28px); backdrop-filter: blur(28px); box-shadow: var(--st-shine), 0 0 0 1px var(--st-edge), var(--shadow); }
 [data-skin="color"] .tourtext { color: #ffffffcc; }
 
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
   [data-skin="color"] .sidebar { width: auto; height: auto; margin: 8px; position: static; }
   [data-skin="color"] .nav { flex-direction: row; flex-wrap: wrap; }
 }
@@ -493,7 +493,7 @@
 [data-skin="color"] .footer .stkeys kbd { margin-right: 4px; font-size: 11px; padding: 2px 6px; }
 @media (max-width: 1150px) { [data-skin="color"] .footer .stkeys { gap: 9px; } [data-skin="color"] .footer .stline i, [data-skin="color"] .footer .stline #studio-device { display: none; } }
 @media (max-width: 1060px) { [data-skin="color"] .footer .stkeys span:nth-child(n+3) { display: none; } }
-@media (max-width: 760px) { [data-skin="color"] .footer { left: 12px; } }
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) { [data-skin="color"] .footer { left: 12px; } }
 .ico { display: none; }
 [data-skin="color"] .ico { display: block; }
 [data-skin="color"] #edit-tools .glyph { display: none; }
@@ -589,12 +589,12 @@
 @media (max-width: 1099px) {
   [data-skin="color"] .studiobrand b { display: none; }
 }
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-width: 1000px) and (max-height: 500px) {
   [data-skin="color"] .studiopreset { display: none !important; }
   [data-skin="color"] .studiobrand { display: none; }
   [data-skin="color"] .sidebar { padding-top: 14px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 760px), (max-width: 1000px) and (max-height: 500px) {
   [data-skin="color"] .footer { left: 12px; right: 12px; bottom: 4px; }
   [data-skin="color"] .main { padding-bottom: 34px; }
 }

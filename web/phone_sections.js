@@ -34,7 +34,7 @@ export function startSections(doc = document) {
  *  opens its knobs, one on the empty block opens the effects, and an effect that was added shows in the chain. */
 function followChain(doc, pick) {
   const strip = doc.getElementById('chain-strip'), page = doc.getElementById('view-live');
-  const frost = () => doc.documentElement.dataset.skin === 'frost' && matchMedia('(max-width: 760px)').matches;
+  const frost = () => doc.documentElement.dataset.skin === 'frost' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
   const show = () => strip.querySelector('.block.active')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   strip.addEventListener('click', ev => {
     const b = ev.target.closest('.block'); if (!b || !frost()) return;

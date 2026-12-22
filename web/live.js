@@ -2,19 +2,19 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.29';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.29';
-import { keepName } from './i18n.js?v=1.18.29';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.29';
-import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.29';
-import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.29';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.29';
-import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.29';
-import { ICONS } from './color_icons.js?v=1.18.29';
-import { tempo as globalTempo } from './tempo.js?v=1.18.29';
-import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.29';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.31';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.31';
+import { keepName } from './i18n.js?v=1.18.31';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.31';
+import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.31';
+import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.31';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.31';
+import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.31';
+import { ICONS } from './color_icons.js?v=1.18.31';
+import { tempo as globalTempo } from './tempo.js?v=1.18.31';
+import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.31';
 /** A phone-sized window (the layout of mobile.css). */
-const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
+const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
@@ -447,7 +447,8 @@ export class LiveView extends EventTarget {
     const ends = [...row.children].filter(e => e !== strip).reduce((t, e) => t + (e.offsetWidth || 0), 0);
     const shape = b => gearShape(b.dataset.kind, b.dataset.size), n = blocks.length;
     const sum = blocks.reduce((t, b) => t + shape(b)[0] * shape(b)[1], 0), tallest = Math.max(...blocks.map(b => shape(b)[1]));
-    const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB, minU = 196;
+    const W = row.clientWidth - padX - ends - 6, H = row.clientHeight - padT - padB,
+      minU = phone() && window.innerHeight <= 500 ? 100 : 196;   // a phone on its side is low: whole pedals, smaller
     let U = minU, gapPx = 18;
     for (let i = 0; i < 3; i++) {   // the gap follows the pedal size, and the size follows the room left after the gaps
       gapPx = isColor() ? Math.max(28, Math.round(0.14 * U)) : Math.max(14, Math.min(26, Math.round(0.07 * U)));   // the Color pedals stand apart, no jacks between them
@@ -459,13 +460,15 @@ export class LiveView extends EventTarget {
       const vw = window.innerWidth, widest = Math.max(...blocks.map(b => shape(b)[0] * shape(b)[1]));
       U = Math.max(minU, Math.min(vw * 0.8 / (66 / 119.3), (vw - 24) / widest, H / tallest));
       gapPx = Math.max(28, Math.round(0.1 * U));
+      if (window.innerHeight <= 500) gapPx = Math.max(gapPx, 130 - Math.floor(Math.min(...blocks.map(b => shape(b)[0] * shape(b)[1])) * U));   // room for the 122px row under each pedal (mobile.css)
     }
     row.style.setProperty('--gap', `${gapPx}px`); strip.style.setProperty('--gap', `${gapPx}px`);
     for (const b of blocks) { const [a, h] = shape(b); const w = Math.floor(a * h * U); b.style.width = `${w}px`; b.style.height = `${Math.round(h * U)}px`; b.style.setProperty('--bw', `${w}px`); }
     row.querySelector?.(':scope > svg.cables')?.remove();   // no patch cables between the blocks
     // a phone: the row locks with a pedal in the middle of the screen (mobile.css), so its ends leave room to centre the first
     // and the last pedal too
-    if (isPoster() && phone()) {
+    if (isPoster() && phone() && window.innerHeight <= 500) strip.style.paddingLeft = strip.style.paddingRight = '34px';   // on its side several fit: from the edge
+    else if (isPoster() && phone()) {
       const vw = window.innerWidth, wOf = b => parseFloat(b.style.width) || 0;
       strip.style.paddingLeft = `${Math.max(0, Math.round((vw - wOf(blocks[0])) / 2))}px`;
       strip.style.paddingRight = `${Math.max(0, Math.round((vw - wOf(blocks[n - 1])) / 2))}px`;
