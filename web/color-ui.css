@@ -166,8 +166,8 @@
 [data-gear="color"] #edit-tools .btn { background: transparent; color: #3A4240; box-shadow: none; }
 [data-gear="color"] #edit-tools .btn:hover:not(:disabled) { background: #E2E5E3; color: #1E2224; }
 [data-gear="color"] #edit-tools .btn:disabled { opacity: .5; }
-[data-gear="color"] #edit-tools #compare-saved { background: #F4F5F4; box-shadow: 0 0 0 1px #C5CBC8; }
-[data-gear="color"] #edit-tools #compare-saved[aria-pressed="true"], [data-gear="color"] .rigbar .edittools #compare-saved[aria-pressed="true"],
+[data-gear="color"] #edit-tools :is(#compare-saved, #all-bass) { background: #F4F5F4; box-shadow: 0 0 0 1px #C5CBC8; }
+[data-gear="color"] #edit-tools :is(#compare-saved, #all-bass)[aria-pressed="true"], [data-gear="color"] .rigbar .edittools :is(#compare-saved, #all-bass)[aria-pressed="true"],
 [data-gear="color"] .savesplit { box-shadow: 0 0 0 1px #4A6B82; }
 [data-gear="color"] .savesplit .btn { background: #4A6B82; color: #fff; box-shadow: none; }
 [data-gear="color"] .savesplit .btn:hover:not(:disabled) { background: #3B5A70; }

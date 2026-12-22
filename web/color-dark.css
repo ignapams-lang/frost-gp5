@@ -189,8 +189,8 @@
   & .demobadge { background: var(--c-panel2); box-shadow: 0 0 0 1px var(--c-line2); color: var(--c-ink-mid); }
   & #edit-tools .btn { background: transparent; color: var(--c-ink-mid); box-shadow: none; }
   & #edit-tools .btn:hover:not(:disabled) { background: var(--c-panel2); color: var(--c-ink); }
-  & #edit-tools #compare-saved { background: var(--c-panel); box-shadow: 0 0 0 1px var(--c-line2); }
-  & :is(#edit-tools #compare-saved, .rigbar .edittools #compare-saved)[aria-pressed="true"] { background: var(--c-steel); border-color: var(--c-focus); color: #fff; }
+  & #edit-tools :is(#compare-saved, #all-bass) { background: var(--c-panel); box-shadow: 0 0 0 1px var(--c-line2); }
+  & :is(#edit-tools :is(#compare-saved, #all-bass), .rigbar .edittools :is(#compare-saved, #all-bass))[aria-pressed="true"] { background: var(--c-steel); border-color: var(--c-focus); color: #fff; }
   & .savesplit { background: var(--c-line); box-shadow: 0 0 0 1px var(--c-focus); }
   & .savesplit .btn { background: var(--c-steel); color: #fff; box-shadow: none; }
   & .savesplit .btn:hover:not(:disabled) { background: var(--c-steel-d); }

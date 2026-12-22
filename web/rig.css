@@ -700,7 +700,7 @@ button.presetnavname .presetcaret { margin-left: auto; font-size: 13px; }
 .edittools { display: flex; align-items: center; gap: 6px; margin-left: auto; flex: none; }
 .edittools .btn { height: 32px; padding: 0 12px; white-space: nowrap; }
 .edittools .iconbtn { width: 34px; padding: 0; font-size: 18px; line-height: 1; }
-.edittools #compare-saved[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
+.edittools :is(#compare-saved, #all-bass)[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #06121c; }
 .savebar { position: relative; margin-left: 0; flex: none; }
 .savesplit { display: flex; align-items: stretch; }
 .savesplit .btn { height: 32px; white-space: nowrap; }

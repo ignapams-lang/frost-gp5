@@ -926,8 +926,8 @@ INSTR at BASS, on the pedal and from the web editor. **GTR** is the default.
 The setting only chooses where a newly added effect starts: effects already in
 the chain and in your presets keep their own INSTR, and you can still change
 INSTR on any effect. BLEND's PICKUP switch is not changed by this setting. In the
-web editor, **All BASS** (in the edit tools) sets every INSTR of the preset on
-screen to BASS in one step, for a preset that is saved for bass.
+web editor, the **GUITAR / BASS** button (in the edit tools) shows which one the
+preset on screen is set for and sets every INSTR of it to the other in one step.
 
 ### Two amps with SPLIT
 

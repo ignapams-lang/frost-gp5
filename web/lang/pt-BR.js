@@ -1664,6 +1664,7 @@ export default {
     "More controls": "Mais controles",
     "Press to reconnect the GP-5": "Toque para reconectar a GP-5",
     "Search presets (Ctrl+K)": "Buscar presets (Ctrl+K)",
+    "Bass mode": "Modo baixo",
     "Put the GTR/BASS switch of every effect in this chain on BASS (BLEND: PICKUP BASS); press again for GTR. Each effect keeps its own switch and the preset saves it": "Coloca a chave GTR/BASS de cada efeito desta cadeia em BASS (BLEND: PICKUP BASS); toque de novo para GTR. Cada efeito mantém sua própria chave e o preset a salva",
     "Input and output levels": "Níveis de entrada e saída",
     "Input level: the guitar at the GP-5 input, peak in dB below full scale": "Nível de entrada: a guitarra na entrada da GP-5, pico em dB abaixo da escala cheia",

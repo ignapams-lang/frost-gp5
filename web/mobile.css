@@ -676,5 +676,7 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   html:root #view-presets #lib-bar:not([hidden]) { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; }
   html:root #view-presets #lib-bar > #lib-selcount { flex: 1 0 calc(100% - 30px) !important; }
   html:root #view-presets #lib-bar > .libact { flex: 1 1 0 !important; min-width: 0 !important; min-height: 34px !important; margin: 0 !important; padding: 0 6px !important; text-align: center !important; white-space: nowrap !important; }
+  /* the mode button keeps its width when its word changes */
+  html:root #view-live .editor-heading .edittools > #all-bass { flex: 1 1 84px !important; min-width: 0 !important; margin: 0 9px 0 4px !important; }
 }
 }
