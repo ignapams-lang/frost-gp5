@@ -413,3 +413,141 @@
 @media (max-width: 760px) {
   :root[data-skin="frost"] .rig .workbench-about { margin: 0 10px 12px; padding: 10px 44px 10px 12px; }
 }
+
+/* One screen per page (computer windows at least 761px wide and 560px tall): the navigation, the toolbar and the
+   footer stay put, each page fills the height left between them, and only its long columns scroll (the effects list,
+   the settings of the selected block, the preset table, the model and cabinet lists, songs and setlist order, the
+   drum library). The floors in rig.css, which let the page grow past the window, give way to these columns. Phones
+   and very short windows keep the scrolling page. */
+@media (min-width: 761px) and (min-height: 560px) {
+  :root[data-skin="frost"] .app { display: flex; flex-direction: column; height: 100dvh; overflow: clip; }   /* clip: nothing can scroll the bars out of view */
+  :root[data-skin="frost"] .sidebar { flex: none; position: relative; }
+  :root[data-skin="frost"] .main:not(#\#) { flex: 1 1 0; min-height: 0; height: auto !important; display: flex; flex-direction: column; }
+  :root[data-skin="frost"] .topbar { flex: none; }
+  :root[data-skin="frost"] .main:not(#\#) .container { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 14px 24px 10px; overflow: auto; scrollbar-width: thin; }
+  :root[data-skin="frost"] .main:not(#\#) .container > .view:not([hidden]) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; position: relative; }   /* relative: hidden file inputs and other absolute parts stay inside the page instead of stretching the document */
+  :root[data-skin="frost"] .view:not([hidden]) > * { flex: none; margin-top: 0; margin-bottom: 0; }
+  :root[data-skin="frost"] .view > .heading { margin: 0; }
+  :root[data-skin="frost"] .view > .heading h1 { font-size: clamp(22px, 2vw, 30px); margin-bottom: 2px; }
+  :root[data-skin="frost"] .view > .heading p { font-size: 13px; line-height: 1.45; }
+  :root[data-skin="frost"] .main:not(#\#) .footer { flex: none; padding-top: 8px; }
+  :root[data-skin="frost"] .footer .legal { flex-basis: auto; }
+  /* Two panels side by side (setlists, firmware, about): they take the height left and each scrolls on its own. */
+  :root[data-skin="frost"] .view:not([hidden]) > .grid2, :root[data-skin="frost"] #setlist-editor > .grid2 { flex: 1 1 0; min-height: 0; align-items: stretch; }
+  :root[data-skin="frost"] :is(.view > .grid2, #setlist-editor > .grid2) > .panel { min-height: 0; overflow: auto; scrollbar-width: thin; }
+
+  /* Editor: the chain stays on top, the settings of the selected block scroll under it and the effects list scrolls
+     in its own column. */
+  :root[data-skin="frost"] .main:not(#\#):has(#view-live:not([hidden]) > #live-panel:not([hidden])) .container { display: flex; padding: 14px 24px 10px; }
+  :root[data-skin="frost"] #view-live .editor-heading { margin: 0; }
+  :root[data-skin="frost"] #view-live > #live-empty:not([hidden]) { flex: 1 1 0; min-height: 0; overflow: auto; margin-top: 0; }
+  :root[data-skin="frost"] #view-live:not([hidden]) > #live-panel:not([hidden]) { flex: 1 1 0; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+  :root[data-skin="frost"] #view-live .rig > .inspector { min-height: 0; overflow: auto; scrollbar-width: thin; }
+  :root[data-skin="frost"] .fx-palette { min-height: 0; overflow: hidden; }
+  :root[data-skin="frost"] #view-live .rig .signal { overflow-x: auto; overflow-y: hidden; }
+  :root[data-skin="frost"] .fxp-list { min-height: 0; }
+
+  /* Presets: the shelf, the table and the selected preset each keep their own scroll (rig.css). */
+  :root[data-skin="frost"] #view-presets:not([hidden]) .lib { flex: 1 1 0; min-height: 0; }
+  :root[data-skin="frost"] #view-presets .libdetail { overflow: auto; scrollbar-width: thin; }
+
+  /* NAMs & IRs: the toolbar and an open import panel stay, the list of what is on the pedal scrolls. */
+  :root[data-skin="frost"] #view-models > .hint { margin: 0; }
+  :root[data-skin="frost"] #view-models > .model-pane:not([hidden]) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  :root[data-skin="frost"] #view-models .model-pane > * { flex: none; margin: 0; }
+  :root[data-skin="frost"] #view-models .model-pane > .import-panel:not([hidden]) { max-height: 55%; overflow: auto; scrollbar-width: thin; }
+  :root[data-skin="frost"] #view-models .model-pane > .panel:last-child { flex: 1 1 0; min-height: 120px; display: flex; flex-direction: column; }
+  :root[data-skin="frost"] #view-models .model-pane > .panel:last-child > .library { flex: 1 1 0; min-height: 0; overflow: auto; scrollbar-width: thin; }
+
+  /* Songs & setlist: the buttons stay, the songs and the order scroll side by side. */
+  :root[data-skin="frost"] #view-setlists > #setlist-editor { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 12px; }
+  :root[data-skin="frost"] #setlist-editor > * { flex: none; margin: 0; }
+
+  /* Controller and looper: their own layouts (rig.css) already fit a given height; here the height is what is left. */
+  :root[data-skin="frost"] #view-controller:not([hidden]) .ctl { flex: 1 1 0; min-height: 0; }
+  :root[data-skin="frost"] #view-looper:not([hidden]) .lp, :root[data-skin="frost"] #view-looper:not([hidden]):has(> #di-player) > .lp:not(#\#) { flex: 1 1 0; height: auto; min-height: 0; }
+  :root[data-skin="frost"] #view-looper .lpstage { overflow: auto; scrollbar-width: thin; }
+  :root[data-skin="frost"] #view-looper .lpside { overflow: auto; scrollbar-width: thin; }
+  /* The DI riff player under the tracks is one band: the file on the left, the loop settings in the middle, play
+     and stop on the right. */
+  :root[data-skin="frost"] #view-looper > #di-player { display: grid; grid-template-columns: minmax(200px, 1fr) minmax(0, 2fr) auto; grid-template-areas: "head ctrls acts" "drop ctrls acts" "hint hint hint"; align-items: center; gap: 6px 18px; padding: 10px 16px; max-height: 40%; overflow: auto; scrollbar-width: thin; }
+  :root[data-skin="frost"] #di-player > .panelhead { grid-area: head; margin: 0; }
+  :root[data-skin="frost"] #di-player > .panelhead h2 { font-size: 15px; margin: 0; }
+  :root[data-skin="frost"] #di-player > .drop { grid-area: drop; margin: 0; padding: 8px 12px; min-height: 0; }
+  :root[data-skin="frost"] #di-player > .drop .symbol { display: none; }
+  :root[data-skin="frost"] #di-player > .drop b { font-size: 12px; }
+  :root[data-skin="frost"] #di-player > .blendgrid { grid-area: ctrls; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; margin: 0; }
+  :root[data-skin="frost"] #di-player .blendrow { margin: 0; gap: 8px; }
+  :root[data-skin="frost"] #di-player .blendrow input[type="number"] { height: 32px; min-height: 32px; }
+  :root[data-skin="frost"] #di-player > .actions { grid-area: acts; margin: 0; flex-wrap: nowrap; }
+  :root[data-skin="frost"] #di-player > .hint { grid-area: hint; margin: 0; font-size: 11px; }
+
+  /* Effect usage: the people and firmware cards stay, the effects table scrolls in its column under a fixed head. */
+  :root[data-skin="frost"] #view-usage:not([hidden]) > .community { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+  :root[data-skin="frost"] #view-usage .community > * { flex: none; margin: 0; }
+  :root[data-skin="frost"] #view-usage .cvout { flex: 1 1 0; min-height: 0; align-items: stretch; }
+  :root[data-skin="frost"] #view-usage :is(.cvpeople, .cvfirmware) { align-self: start; }
+  :root[data-skin="frost"] #view-usage .cveffects { min-height: 0; display: flex; flex-direction: column; }
+  :root[data-skin="frost"] #view-usage .cvscroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  :root[data-skin="frost"] #view-usage .cvscroll thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); }
+
+  /* Drums: the library fills the height left instead of a fixed window height minus the bars. */
+  :root[data-skin="frost"] #view-metronome:not([hidden]) .mt { flex: 1 1 0; min-height: 0; height: auto; }
+  :root[data-skin="frost"] #view-metronome .mtsettings { align-self: stretch; min-height: 0; overflow: auto; scrollbar-width: thin; }
+
+  /* Firmware: a page of steps and help. Its banners and help scroll under the heading as one column. */
+  :root[data-skin="frost"] #view-firmware:not([hidden]) { overflow: auto; scrollbar-width: thin; }
+  :root[data-skin="frost"] #view-firmware > .grid2 { flex: none; }
+  :root[data-skin="frost"] #view-firmware > .heading { position: sticky; top: 0; z-index: 2; background: var(--bg); padding-bottom: 6px; }
+}
+/* Short windows that still fit (laptops with the browser's bars): the page introductions go, the pages keep the room. */
+@media (min-width: 761px) and (min-height: 560px) and (max-height: 820px) {
+  :root[data-skin="frost"] #di-player > .panelhead .micro { display: none; }
+  :root[data-skin="frost"] .view > .heading .eyebrow { display: none; }
+  /* The chain gets shorter cards, so the knobs of the selected block show under it without scrolling. */
+  :root[data-skin="frost"] #view-live .rig .chainstrip .block { height: 160px; min-height: 160px; gap: 4px; }
+  :root[data-skin="frost"] .rig .signal { min-height: 0; padding-block: 12px; }
+  :root[data-skin="frost"] #view-live .rig .signal > .chainend { min-height: 56px; padding-block: 6px; }
+  :root[data-skin="frost"] .rigbar { min-height: 38px; padding-block: 5px; }
+  :root[data-skin="frost"] .rig .inspectorhead { padding: 10px 18px; }
+  :root[data-skin="frost"] .workbench-badge { width: 52px; height: 44px; }
+  :root[data-skin="frost"] .workbench-title h2 { font-size: 20px; }
+  :root[data-skin="frost"] .rig .workbench-about { margin-bottom: 10px; padding-block: 8px; }
+  :root[data-skin="frost"] .rig .inspector fieldset.pedalface { padding-block: 14px; }
+  :root[data-skin="frost"] #di-player > .hint { display: none; }
+  :root[data-skin="frost"] .view > .heading p { display: none; }
+  :root[data-skin="frost"] .footer .legal { display: none; }
+}
+/* 761-1180px wide: the effects list stays a full-height column on the right, narrower, instead of a band between the
+   chain and the block settings; the chain scrolls sideways when its cards no longer fit. The looper keeps its four
+   footswitch cards on one row. */
+@media (min-width: 761px) and (max-width: 1180px) and (min-height: 560px) {
+  :root[data-skin="frost"] #view-live .rig { grid-template-columns: minmax(0, 1fr) 220px; }
+  :root[data-skin="frost"] #view-live .rig > .rigstage { grid-column: 1; grid-row: 1; }
+  :root[data-skin="frost"] #view-live .rig > .inspector { grid-column: 1; grid-row: 2; }
+  :root[data-skin="frost"] .fx-palette { grid-column: 2; grid-row: 1 / span 2; max-height: none; }
+  :root[data-skin="frost"] .fxp-list { display: flex; }
+  :root[data-skin="frost"] .fxp-hint { display: none; }
+  :root[data-skin="frost"] #view-looper .lpfeet2 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  :root[data-skin="frost"] #di-player > .panelhead .micro { display: none; }
+}
+/* 1240-1320px wide on a short window: the navigation stays on one row (text only), which gives the page about 45px. */
+@media (min-width: 1240px) and (max-width: 1320px) and (min-height: 560px) and (max-height: 820px) {
+  :root[data-skin="frost"] .sidebar { flex-wrap: nowrap; gap: 14px; padding-block: 8px; }
+  :root[data-skin="frost"] .brand { margin-right: 0; }
+  :root[data-skin="frost"] #nav { order: 0; flex-basis: auto; }
+  :root[data-skin="frost"] .utilitynav { margin-left: auto; }
+  :root[data-skin="frost"] .nav a { flex: none; padding: 8px 9px; }
+  :root[data-skin="frost"] .nav .navicon { display: none; }
+}
+
+/* Type: headings wrap in balanced lines and paragraphs avoid a lone last word; figures that change (values, BPM,
+   counts, slots) keep a fixed width so they do not jitter while they change. */
+:root[data-skin="frost"] :is(h1, h2, h3, .paneltitle) { text-wrap: balance; }
+:root[data-skin="frost"] :is(p, .hint, .micro, .fxp-hint) { text-wrap: pretty; }
+:root[data-skin="frost"] :is(.knobvalue, .libtable, .presetnum, .fxp-count, .block-total, .mtlibnum, .mtloopbpm, .lpstage, input[type="number"], output) { font-variant-numeric: tabular-nums; }
+/* 1321-1480px wide: ten pages in the navigation; tighter links keep it on one row instead of pushing Support out. */
+@media (min-width: 1321px) and (max-width: 1480px) {
+  :root[data-skin="frost"] .sidebar { gap: 14px; }
+  :root[data-skin="frost"] .nav a { padding: 9px 8px; gap: 6px; }
+}

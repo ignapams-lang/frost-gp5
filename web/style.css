@@ -70,6 +70,7 @@ select {
 .app {
   display: flex;
   min-height: 100vh;
+  min-height: 100dvh;   /* the visible height on phones, under the browser's own bars */
 }
 .sidebar {
   width: 248px;
@@ -77,6 +78,7 @@ select {
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
   overflow-y: auto;   /* on a short window its own links scroll; they no longer make the whole page taller */
   scrollbar-width: thin;
   display: flex;

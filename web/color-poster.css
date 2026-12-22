@@ -232,9 +232,9 @@ html[data-palette="poster"] #view-live .rig .block .block-model.short .block-dot
 /* the on / off switch between the tag and the bin: a small slide switch in a cream pill, ink when on */
 html[data-palette="poster"] #view-live .rig .block .block-tagsw { right: calc(var(--tagx) + 32px); width: 38px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 5px; }
 html[data-palette="poster"] #view-live .rig .block .block-tagsw .tagswtrack { position: relative; width: 26px; height: 14px; border-radius: 7px; box-sizing: border-box; border: 1.5px solid var(--pp-ink); background: var(--pp-ink); transition: background .15s; }
-html[data-palette="poster"] #view-live .rig .block .block-tagsw .tagswtrack::after { content: ""; position: absolute; top: 50%; left: calc(100% - 10px); width: 8px; height: 8px; border-radius: 50%; background: var(--pp-cream); translate: 0 -50%; transition: left .15s, background .15s; }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw .tagswtrack::after { content: ""; position: absolute; top: 50%; left: 1px; width: 8px; height: 8px; border-radius: 50%; background: var(--pp-cream); translate: 12px -50%; transition: translate .15s ease-out, background .15s; }
 html[data-palette="poster"] #view-live .rig .block .block-tagsw[aria-checked="false"] .tagswtrack { background: none; }
-html[data-palette="poster"] #view-live .rig .block .block-tagsw[aria-checked="false"] .tagswtrack::after { left: 1px; background: var(--pp-ink); }
+html[data-palette="poster"] #view-live .rig .block .block-tagsw[aria-checked="false"] .tagswtrack::after { translate: 0 -50%; background: var(--pp-ink); }
 /* where there is room (live.js .tagctrl): the switch says CTRL beside it */
 html[data-palette="poster"] #view-live .rig .block .block-tagsw .tagswlabel { display: none; font: 800 11px/1 var(--pp-head); letter-spacing: .04em; }
 html[data-palette="poster"] #view-live .rig .block.tagctrl .block-tagsw { width: 68px; }
@@ -357,7 +357,7 @@ html[data-palette="poster"]:has(#view-live:not([hidden]) > #live-panel:not([hidd
   & .topright .edtempo > * + * { border-left-color: #ffffff3d; }
   & .topright .edtempo > * { padding: 0 9px; }
   & .topright .edtempo input[type="number"] { background: none; box-shadow: none; color: inherit; font-size: 13px; width: 30px; border: 0; outline: none; }
-  & .topright .edtempo input[type="number"]:focus-visible { outline: none; }
+  & .topright .edtempo input[type="number"]:focus-visible { outline: none; box-shadow: inset 0 -2px 0 currentColor; }   /* the tempo keeps a visible focus mark */
   & .topright .edtempo input[type="checkbox"] { width: 12px; height: 12px; }
   /* a narrow window: the pills never run off the left edge; the search keeps only its icon, and the row wraps if still too long */
   & .topright { max-width: calc(100vw - 180px); flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
@@ -1060,3 +1060,7 @@ html[data-palette="poster"][data-gear] .main > .container > #view-usage:not([hid
 /* Drums (wide windows): more room between the metronome column and the patterns, so the beat circles and the
    percentages never touch the patterns' checkboxes */
 @media (min-width: 901px) { html[data-palette="poster"][data-gear] #view-metronome:not([hidden]) .mt { column-gap: clamp(28px, 3vw, 56px); } }
+/* Type, as on the Frost skin: balanced headings, no lone last word in paragraphs, steady figures. */
+html[data-palette="poster"] :is(h1, h2, h3, .paneltitle) { text-wrap: balance; }
+html[data-palette="poster"] :is(p, .hint, .micro) { text-wrap: pretty; }
+html[data-palette="poster"] :is(.knobvalue, .libtable, .presetnum, .mtlibnum, .mtloopbpm, .lpstage, input[type="number"], output) { font-variant-numeric: tabular-nums; }
