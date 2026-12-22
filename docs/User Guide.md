@@ -950,8 +950,27 @@ On the pedal:
 - **AMP A** and **AMP B** are the level of each path (100 = unity; both start at 50).
 - **WIDTH** works with OUTPUT MODE **STEREO**: at 100, A is on the left and B on the right.
 - SPLIT off plays path A alone. Both amps use DSP all the time.
-- A drive before amp A is not heard in amp B: add another one after SPLIT.
+- A drive before amp A is not heard in amp B: add another one after SPLIT, or
+  share it with a TAP B (below).
 - To share a cabinet, delay or reverb, join the two paths again (below).
+
+#### Share the blocks before the two amps
+
+A second SPLIT with **MODE** set to **TAP B** marks where path B starts. The
+blocks before it play once and feed both paths; only the blocks between it and
+the SPLIT are path A.
+
+**EQ → MOD → SPLIT (TAP B) → GATE → AMP A → SPLIT → GATE → AMP B**
+
+Here the EQ and the modulation are shared, and each amp has its own gate. For one
+gate for both, put the TAP B after the gate:
+**EQ → MOD → GATE → SPLIT (TAP B) → AMP A → SPLIT → AMP B**.
+
+- The TAP B block passes the sound on unchanged. Its footswitch and its AMP A,
+  AMP B and WIDTH knobs do nothing; the levels are on the second SPLIT.
+- Without a SPLIT after it, a TAP B changes nothing.
+- It costs the DSP of one SPLIT block and no memory of its own.
+- A preset saved before MODE existed loads with MODE at SPLIT and sounds the same.
 
 #### Join the two paths again
 

@@ -1659,7 +1659,7 @@ button.presetnavname:disabled { cursor:default; opacity:.6; }
 .signal > svg.paths { position:absolute; left:0; top:0; z-index:0; overflow:visible; pointer-events:none; }
 .signal > svg.paths .route { --rc:var(--muted); }
 .signal > svg.paths .route.a { --rc:var(--blue); }
-.signal > svg.paths .route.clean { --rc:var(--warn); }
+.signal > svg.paths .route.clean, .signal > svg.paths .route.tap { --rc:var(--warn); }
 .signal > svg.paths .route.dry { --rc:var(--ok); }
 .signal > svg.paths path { fill:none; stroke:var(--rc); stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; opacity:.9; }
 .signal > svg.paths text { fill:var(--rc); font:700 9px/1 var(--head); letter-spacing:.06em; }
