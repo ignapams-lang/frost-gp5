@@ -671,5 +671,10 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   html:root[data-skin] #view-models :is(#amp-list, #cab-list) > li > .btns > .btn:has(> .btnword) { flex: none !important; width: 36px !important; height: 36px !important; min-width: 36px !important; min-height: 36px !important; padding: 0 !important; border-radius: 50% !important; display: grid !important; place-items: center !important; }
   html:root[data-skin] #view-models :is(#amp-list, #cab-list) .btn > svg { display: block !important; }
   html:root[data-skin] #view-models :is(#amp-list, #cab-list) .btn > .btnword { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+  /* the presets picked: how many on one line, what to do with them in even buttons under it (two or three: Move toâ€¦ is for
+     one preset alone) */
+  html:root #view-presets #lib-bar:not([hidden]) { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; }
+  html:root #view-presets #lib-bar > #lib-selcount { flex: 1 0 calc(100% - 30px) !important; }
+  html:root #view-presets #lib-bar > .libact { flex: 1 1 0 !important; min-width: 0 !important; min-height: 34px !important; margin: 0 !important; padding: 0 6px !important; text-align: center !important; white-space: nowrap !important; }
 }
 }
