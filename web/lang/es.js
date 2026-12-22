@@ -12,6 +12,12 @@
 // CHAIN TOO BIG popups. Names the user stores (presets, songs, parts, models, cabinets) are never here.
 export default {
   text: {
+    "Pedals": "Pedales",
+    "Menu": "Menú",
+    "USB cable": "Cable USB",
+    "Pages": "Páginas",
+    "Skin": "Skin",
+    "Bluetooth only works on a secure address (https). Open the editor from its https page.": "Bluetooth solo funciona en una dirección segura (https). Abre el editor desde su página https.",
     "Knobs": "Perillas",
     "Chain": "Cadena",
     "Buttons": "Botones",

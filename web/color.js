@@ -3,9 +3,9 @@
 // enclosure in the category's colour, always the same knob, white labels, a small red LED, a pictogram in the middle
 // (color_icons.js) and the name at the bottom left. live.js lays the working controls over them (colorKit, cabKit).
 // Units are millimetres: an enclosure is 48, 66 or 99 mm wide and 117.5 mm tall.
-import { ICONS } from './color_icons.js?v=1.18.20';
+import { ICONS } from './color_icons.js?v=1.18.21';
 
-const V = '1.18.20', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
+const V = '1.18.21', dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
 // IMGV: the pictures' own version (bump it when an enclosure or knob is repainted, so a browser that cached the old ones fetches them again)
 const IMGV = `${V}-2`, pic = n => `gear/color/${n}.webp?v=${IMGV}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp?v=${IMGV}`;
 /** The pedals of the Color skins (data-gear="color"). */
@@ -74,7 +74,7 @@ function leverSpots(lay, W, T, d, low, col) {
     const n = c.labels.length, g = leverGap(n), w = Math.max(textW(c.name, LEVER.name), LEVER.ox + Math.max(...c.labels.map(l => textW(l, LEVER.opt)))), h = LEVER.top + (n - 1) * g + 2.4;
     if (x > x0 && x + w > maxX) { x = x0; y += rowH + (col ? 6 : 2.5); rowH = 0; }
     const top = y + LEVER.top + 1.2, piv = { x: x + LEVER.piv, y: top + (n - 1) * g / 2 };
-    const opts = c.labels.map((l, i) => ({ x: x + LEVER.ox, y: top + i * g, a: Math.atan2(LEVER.ox - LEVER.piv, -(i * g - (n - 1) * g / 2)) * 180 / Math.PI }));
+    const opts = c.labels.map((l, i) => ({ x: x + LEVER.ox, y: top + i * g }));
     const spot = { x, y, w, h, name: { x, y: y + LEVER.name * .8 }, piv, opts };
     x += w + 3; rowH = Math.max(rowH, h);
     return spot;
@@ -187,11 +187,18 @@ function title(name, T) {
 }
 /** The ring of 11 dots around a knob: [x, y] points. */
 export const ringDots = c => Array.from({ length: 11 }, (_, i) => { const a = (-135 + 27 * i) * Math.PI / 180, r = c.k * DS / KB * DOT_RING; return [c.x + r * Math.sin(a), c.y - r * Math.cos(a)]; });
-/** The bat of a lever: the toggle's photo, its nut on the pivot (the nut's centre is at 50 % / 62 % of the picture). */
-export const LEVER_NUT = { x: .5, y: .62, h: 240 / 216 };
+/** A lever: the toggle's photo in three cuts, the nut (it never moves), the bat and its tip. The nut's centre, where the
+ *  bat pivots, is at 50 % / 52 % of the picture; the tip travels LEVER_TIP of its height from there. leverPos: the bat's
+ *  place for choice v of n, 1 = up (the first) to -1 = down (the last); between them it is seen from above, shorter. */
+export const LEVER_NUT = { x: .5, y: .52, h: 240 / 216 };
+const LEVER_TIP = 85 / 240;
+export const leverPos = (v, n) => (n < 2 ? 1 : 1 - 2 * Math.max(0, Math.min(n - 1, v)) / (n - 1));
+export const leverHtml = () => ['nut', 'shaft', 'tip'].map(k => `<img class="bat lever-${k}" src="${pic(`toggle-${k}`)}" alt="" draggable="false">`).join('');
 const leverArt = (L, v, labels) => {
-  const b = LEVER.bat, h = b * LEVER_NUT.h, o = L.opts[v] || L.opts[0], P = L.piv;
-  return img(pic('toggle'), P.x - b * LEVER_NUT.x, P.y - h * LEVER_NUT.y, b, h, ` transform="rotate(${o.a.toFixed(1)} ${P.x.toFixed(2)} ${P.y.toFixed(2)})"`) +
+  const b = LEVER.bat, h = b * LEVER_NUT.h, P = L.piv, k = leverPos(v, labels.length), x = P.x - b * LEVER_NUT.x, y = P.y - h * LEVER_NUT.y;
+  return img(pic('toggle-nut'), x, y, b, h) +
+    img(pic('toggle-shaft'), x, y, b, h, ` transform="matrix(1 0 0 ${k.toFixed(3)} 0 ${(P.y * (1 - k)).toFixed(3)})"`) +
+    img(pic('toggle-tip'), x, y + (1 - k) * h * LEVER_TIP, b, h) +
     labels.map((l, i) => `<text x="${L.opts[i].x.toFixed(2)}" y="${(L.opts[i].y + LEVER.opt * .36).toFixed(2)}" class="gear-font" font-size="${LEVER.opt}" font-weight="${i === v ? 800 : 500}" fill="${INK}" fill-opacity="${i === v ? 1 : .6}">${esc(l)}</text>`).join('');
 };
 /** A stepped knob's names around it, where its dots would be: the first at the knob's lowest stop, the last at its highest. */

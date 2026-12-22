@@ -99,14 +99,20 @@
 [data-gear="color"] #view-live .rig .colorkit .cabpick.facepick:hover:has(select:not(:disabled)) { box-shadow: 0 0 0 1px #ffffff40; }
 [data-gear="color"] #view-live .rig .colorkit .cabpick.facepick:has(select:focus-visible) { outline: 2px solid var(--focus, #8acdf0); outline-offset: 1px; }
 
-/* ---- a lever (color.js LEVER, live.js colorKit): the toggle's photo turned towards the choice, the choices beside it, the
+/* ---- a lever (color.js LEVER, live.js colorKit): the toggle's photo, its bat level with the choice, the choices beside it, the
    chosen one bold; live.js places every part (cqw) where colorPedal would draw it ---- */
 [data-gear="color"] #view-live .rig .colorkit .leverfield { position: absolute; pointer-events: auto; z-index: 2; transform: none; translate: none; display: block; padding: 0; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield > * { position: absolute; margin: 0; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .togglevalue { opacity: 0; pointer-events: none; width: 1px; height: 1px; left: 0; top: 0; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .levername { left: 0; width: max-content; font-family: var(--head); font-weight: 700; line-height: 1; letter-spacing: 0; color: #fff; pointer-events: none; text-shadow: 0 0 1px #0008; }
-[data-gear="color"] #view-live .rig .colorkit .leverfield .lever { padding: 0; border: 0; background: none; cursor: pointer; transition: transform .12s; }
-[data-gear="color"] #view-live .rig .colorkit .leverfield .lever .bat { display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 .4cqw .5cqw #000a); }
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever { padding: 0; border: 0; background: none; cursor: pointer; }
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever .bat { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform .14s ease-out; }
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever .lever-nut { filter: drop-shadow(0 .4cqw .5cqw #000a); }
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever .lever-shaft { transform-origin: 50% 52%; transform: scaleY(var(--k, 1)); }
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever .lever-tip { transform: translateY(calc((1 - var(--k, 1)) * 35.4%)); }
+/* a finger is wider than the words: each choice takes the room to its right and its half of the gaps */
+[data-gear="color"] #view-live .rig .colorkit .leverfield .leveropt::after { content: ""; position: absolute; inset: -.12em -2.5em -.12em -.4em; }
+@media (prefers-reduced-motion: reduce) { [data-gear="color"] #view-live .rig .colorkit .leverfield .lever .bat { transition: none; } }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .leveropt { padding: 0; border: 0; background: none; width: max-content; font-family: var(--head); font-weight: 500; line-height: 1.2; letter-spacing: 0; color: #fff; opacity: .6; text-transform: uppercase; cursor: pointer; text-shadow: 0 0 1px #0008; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .leveropt[aria-pressed="true"] { font-weight: 800; opacity: 1; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .leveropt:not(:disabled):hover { opacity: 1; }

@@ -290,7 +290,7 @@
     & .footer .legal { white-space: normal; }
   }
 
-  /* ---------------- every skin: the pages' bar is one big button naming the page; the list of pages opens above it ---------------- */
+  /* ---------------- every skin: the pages' bar is one big button naming the page; it opens the menu (phone_menu.js) ---------------- */
   html:root:not([data-palette="poster"]) .sidebar, html:root[data-palette="poster"] .posterfoot { display: flex !important; flex-direction: column !important; align-items: stretch; gap: 2px; padding: 6px var(--m-gap) calc(6px + var(--m-safe-b)) !important; }
   html :is(.sidebar, .posterfoot) > .mpagebtn { display: flex; order: 2; align-items: center; gap: 12px; width: 100%; height: 56px; margin: 0; padding: 0 16px; border: 0; border-radius: 14px; cursor: pointer; font: inherit; font-size: 22px; font-weight: 800; line-height: 1; text-align: left; color: inherit; background: color-mix(in srgb, currentColor 10%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent); }
   html :is(.sidebar, .posterfoot) > .mpagebtn:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
@@ -299,18 +299,8 @@
   html .mpagebtn .mpicon svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   html[data-palette="poster"] .mpagebtn .mpicon svg, html:not([data-palette="poster"]) .mpagebtn .mpglyph { display: none; }
   html .mpagebtn .mpcaret { flex: none; font-size: 18px; transition: transform .15s; }
-  html :is(.sidebar, .posterfoot).mopen > .mpagebtn .mpcaret { transform: rotate(180deg); }
   html[data-palette="poster"] .mpagebtn { text-transform: uppercase; color: var(--pp-ink, #0E0E0E); }
-  /* closed: only the button */
-  html .sidebar:not(.mopen) :is(#nav, .nav, .utilitynav), html .posterfoot:not(.mopen) > .posternav { display: none !important; }
-  /* open: every page, one per row, its pictogram and its name */
-  html .sidebar.mopen :is(#nav, .nav, .utilitynav) { display: contents !important; }
-  html .posterfoot.mopen > .posternav { display: flex !important; flex-direction: column; gap: 2px; height: auto !important; padding: 0 !important; order: 1; }
-  html:root :is(.sidebar.mopen :is(#nav, .utilitynav) a, .posterfoot.mopen .posternav a) { order: 1; display: flex !important; flex-direction: row !important; align-items: center; justify-content: flex-start !important; gap: 14px; height: 48px; min-height: 48px !important; margin: 0 !important; padding: 0 16px !important; font-size: 18px !important; font-weight: 700; text-align: left !important; border-radius: 12px; }
-  html .posterfoot.mopen .posternav a .pntext { position: static !important; width: auto !important; height: auto !important; overflow: visible !important; clip-path: none !important; white-space: normal !important; }
-  html .posterfoot.mopen .posternav a .pnicon { width: 28px !important; font-size: 22px !important; text-align: center; }
-  html:root .sidebar.mopen :is(#nav, .utilitynav) a .navicon { width: 28px !important; height: 28px !important; }
-  html:root .sidebar.mopen :is(#nav, .utilitynav) a .navicon svg { width: 24px !important; height: 24px !important; }
+  html .sidebar > :is(#nav, .nav, .utilitynav), html .posterfoot > .posternav { display: none !important; }
 }
 
 /* ================= One screen, one type scale =================
@@ -346,18 +336,15 @@
   .container:not(:has(> #view-about:not([hidden]))) > .footer { display: none !important; }
   .container > .footer { flex: none !important; margin: 0 !important; padding: 0 var(--m-gap) 8px !important; }
 
-  /* ---- the top bar: one row; skin, language, bug report and GitHub join it while the pages' list is open ---- */
+  /* ---- the top bar: one row, the pedal's state and Bluetooth; the rest is in the menu ---- */
   .topright { display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: flex-start !important; gap: 6px !important; }
   .main .topright { width: 100% !important; max-width: none !important; }
   .topright > .status { order: 1 !important; flex: 1 1 80px !important; max-width: none !important; min-width: 0 !important; height: 36px !important; }
   .topright > :is(#install-start, #connect, [data-connect-ble]) { order: 2 !important; flex: none !important; height: 36px !important; max-width: none !important; padding-inline: 10px !important; }
   .topright > .edtempo { order: 3 !important; }
-  html:not(:has(.mopen)) .topright > :is(.skinpick, .lang, .ghlink) { display: none !important; }
-  html:has(.mopen) .topright > :is(.skinpick, .lang) { order: 5 !important; flex: 1 1 32% !important; width: auto !important; max-width: none !important; height: 36px !important; }
-  html:has(.mopen) .topright > .ghlink { order: 6 !important; }
+  .topright > :is(.skinpick, .lang, .ghlink, #connect, #install-start) { display: none !important; }
   .topright > .studiosearch { display: none !important; }
   html:not(:has(#view-live:not([hidden]))) .topright > .edtempo { display: none !important; }
-  :is(.sidebar, .posterfoot).mopen { max-height: calc(100dvh - 100px) !important; overflow-y: auto !important; overscroll-behavior: contain !important; }
 
   /* ---- the sections' buttons ---- */
   .phonesections { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) !important; gap: 6px !important; }
@@ -519,12 +506,6 @@
   html .mpagebtn .mpname { font-weight: var(--t-bold) !important; }
   #view-live .editor-heading .stname { font-weight: var(--t-bold) !important; }
   .view :is(.model-pane, .libdetail, .libside, .cvout, .grid2, .ctl, .lpstage, .lpside, .lpfeet2, .mt, .fxp-list, .inspector, .libscroll) { scrollbar-width: thin !important; }
-  /* the open list is one column whatever the phone's height, its button always in reach */
-  :is(.sidebar, .posterfoot).mopen { flex-wrap: nowrap !important; }
-  :is(.sidebar, .posterfoot).mopen > * { flex: none !important; }
-  .sidebar.mopen :is(#nav, .utilitynav) a, .posterfoot.mopen .posternav a { flex: none !important; height: 44px !important; min-height: 44px !important; }
-  :is(.sidebar, .posterfoot).mopen > .mpagebtn { position: sticky !important; bottom: 0 !important; background: var(--m-btn, #1b2733) !important; }
-  html[data-palette="poster"] .posterfoot.mopen > .mpagebtn { background: color-mix(in srgb, var(--pp-ink) 14%, var(--pp-cream)) !important; }
   /* the picked block is lit in the chain just above: the knobs start at once */
   html[data-skin="frost"] #live-panel .inspectorhead { display: none !important; }
   #view-looper .lprec { height: auto !important; min-height: 40px !important; padding: 4px 6px !important; white-space: normal !important; line-height: 1.15 !important; }
@@ -533,5 +514,50 @@
   html[data-skin="frost"] #view-live[data-section="effects"] #live-panel > .fx-palette { display: block !important; overflow: hidden auto !important; }
   html[data-skin="frost"] #live-panel .fxp-list { overflow: visible !important; height: auto !important; }
   @media (max-height: 700px) { html[data-skin="frost"] #live-panel > .rigstage { flex: 0 0 142px !important; } }
+  /* ---- the menu: the whole screen, everything in reach ---- */
+  .phonemenu[open] { display: flex !important; flex-direction: column !important; gap: 10px !important; box-sizing: border-box !important; width: 100vw !important; max-width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; margin: 0 !important; padding: max(10px, env(safe-area-inset-top, 0px)) var(--m-gap) calc(10px + var(--m-safe-b)) !important; border: 0 !important; border-radius: 0 !important; background: #0b121b !important; color: #fff !important; overflow: hidden auto !important; }
+  html[data-palette="poster"]:not([data-tone="dark"]) .phonemenu { background: var(--pp-cream, #ECE6D6) !important; color: #0E0E0E !important; }
+  html[data-palette="poster"][data-tone="dark"] .phonemenu { background: #0E0E0E !important; color: #ECE6D6 !important; }
+  .phonemenu > * { flex: none !important; }
+  .pmhead { display: flex !important; align-items: center !important; gap: 10px !important; }
+  .pmstate { flex: 1 !important; min-width: 0 !important; }
+  .pmclose { flex: none !important; width: 44px !important; height: 44px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 12px !important; background: none !important; color: inherit !important; line-height: 1 !important; }
+  .phonemenu .pmclose { font-size: 24px !important; }
+  .pmrow { display: flex !important; gap: 6px !important; }
+  .pmtitle { margin: 0 0 4px !important; }
+  .phonemenu .pmtitle, .phonemenu .pmstate { font-size: var(--t-small) !important; }
+  .pmbtn { flex: 1 1 0 !important; display: grid !important; place-items: center !important; box-sizing: border-box !important; min-width: 0 !important; min-height: 44px !important; padding: 4px 6px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 12px !important; background: none !important; color: inherit !important; text-align: center !important; text-decoration: none !important; line-height: 1.15 !important; }
+  .pmbtn[hidden] { display: none !important; }
+  .pmbtn:disabled { opacity: .5 !important; }
+  .phonemenu a.pmbtn { font-weight: var(--t-bold) !important; }
+  .pmmain, .pmbtn[aria-pressed="true"], .pmpage[aria-current="page"] { background: var(--accent, #4ec3ff) !important; border-color: transparent !important; color: #06121d !important; }
+  html[data-palette="poster"]:not([data-tone="dark"]) :is(.pmmain, .pmbtn[aria-pressed="true"], .pmpage[aria-current="page"]) { background: #0E0E0E !important; color: #fff !important; }
+  html[data-palette="poster"][data-tone="dark"] :is(.pmmain, .pmbtn[aria-pressed="true"], .pmpage[aria-current="page"]) { background: #ECE6D6 !important; color: #0E0E0E !important; }
+  .pmpages { flex: 1 1 0 !important; min-height: 224px !important; display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-template-rows: repeat(5, minmax(0, 64px)) !important; align-content: center !important; gap: 6px !important; }
+  .pmpage { display: flex !important; align-items: center !important; gap: 10px !important; min-width: 0 !important; padding: 0 12px !important; border-radius: 12px !important; background: color-mix(in srgb, currentColor 8%, transparent) !important; color: inherit !important; text-decoration: none !important; line-height: 1.15 !important; }
+  .pmpage svg { flex: none !important; width: 22px !important; height: 22px !important; fill: none !important; stroke: currentColor !important; stroke-width: 1.8 !important; stroke-linecap: round !important; stroke-linejoin: round !important; }
+  .phonemenu :focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px !important; }
+  /* ---- Frost: the pedals' own section, as tall as the screen allows; over the knobs and the effects, a row of names ---- */
+  html[data-skin="frost"] {
+    & #view-live[data-section="chain"] #live-panel > .rigstage { flex: 1 1 0 !important; }
+    & #view-live[data-section="chain"] .inspector { display: none !important; }
+    & #view-live[data-section="chain"] .chainstrip .block.block { width: 74vw !important; max-width: 320px !important; padding: 14px !important; }
+    & #view-live[data-section="chain"] .workbench-icon, & #view-live[data-section="chain"] .workbench-icon svg { width: 96px !important; height: 96px !important; }
+    & #view-live[data-section="chain"] .workbench-icon { margin: auto !important; }
+    & #view-live[data-section="chain"] .workbench-name { font-size: var(--t-title) !important; line-height: 1.2 !important; }
+    & #view-live[data-section="chain"] .block-foot { margin-top: 14px !important; }
+    & #view-live[data-section="chain"] .block-sw { transform: scale(1.35) !important; }
+    & #view-live[data-section="chain"] .block-tagsw { min-height: 34px !important; min-width: 44px !important; }
+    & #view-live[data-section="chain"] .block-x { width: 36px !important; height: 36px !important; }
+    & #view-live:not([data-section="chain"]) #live-panel > .rigstage { flex: 0 0 52px !important; }
+    & #view-live:not([data-section="chain"]) .rig .signal { padding: 4px 0 !important; scroll-snap-type: none !important; }
+    & #view-live:not([data-section="chain"]) .chainstrip { gap: 8px !important; padding-inline: 4px !important; }
+    & #view-live:not([data-section="chain"]) .chainstrip .block.block { display: grid !important; place-items: center !important; width: auto !important; min-width: 84px !important; max-width: 170px !important; padding: 0 12px !important; }
+    & #view-live:not([data-section="chain"]) .chainstrip .block > :not(.workbench-name) { display: none !important; }
+    & #view-live:not([data-section="chain"]) .chainstrip .block::after { display: none !important; }
+    & #view-live:not([data-section="chain"]) .chainstrip .block .workbench-name { margin: 0 !important; white-space: nowrap !important; }
+  }
+  /* a chip is as wide as its name (the block's own size container would ignore it) */
+  html[data-skin="frost"] #view-live:not([data-section="chain"]) .rig .chainstrip .block.block { container-type: normal !important; flex: none !important; max-width: none !important; }
 }
 }

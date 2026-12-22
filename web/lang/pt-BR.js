@@ -14,6 +14,12 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    "Pedals": "Pedais",
+    "Menu": "Menu",
+    "USB cable": "Cabo USB",
+    "Pages": "Páginas",
+    "Skin": "Skin",
+    "Bluetooth only works on a secure address (https). Open the editor from its https page.": "O Bluetooth só funciona em um endereço seguro (https). Abra o editor na página https.",
     "Knobs": "Botões",
     "Chain": "Cadeia",
     "Buttons": "Botões",

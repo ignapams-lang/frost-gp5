@@ -2,17 +2,17 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.20';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.20';
-import { keepName } from './i18n.js?v=1.18.20';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.20';
-import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.20';
-import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.20';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.20';
-import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.20';
-import { ICONS } from './color_icons.js?v=1.18.20';
-import { tempo as globalTempo } from './tempo.js?v=1.18.20';
-import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.20';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.21';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.21';
+import { keepName } from './i18n.js?v=1.18.21';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.21';
+import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.21';
+import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.21';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.21';
+import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.21';
+import { ICONS } from './color_icons.js?v=1.18.21';
+import { tempo as globalTempo } from './tempo.js?v=1.18.21';
+import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.21';
 /** A phone-sized window (the layout of mobile.css). */
 const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -679,8 +679,8 @@ export class LiveView extends EventTarget {
       if (eff.loadBy?.param === pi) (sw || f).title = costList(catalog, eff);
       f.append(el('span', 'swdown', down)); place(f, c.x, c.y - (F.swH || 14) / 2);
     });
-    // a lever (color.js LEVER, colorFace levers): the bat points at the choice, the choices listed beside it; a press on a
-    // choice picks it, a press on the bat moves to the next one (round). Value, keyboard and 'sync' stay on a <select>.
+    // a lever (color.js LEVER, colorFace levers): the bat stands level with the choice, the choices listed beside it; a press on a
+    // choice picks it, a press on the bat moves one place, and back the other way from the ends. Value, keyboard and 'sync' stay on a <select>.
     (lay.selectors || []).forEach((pi, j) => {
       const p = eff.params[pi], L = F.levers[j], n = p.labels.length, cq = mm => `${(mm * u).toFixed(3)}cqw`, id = `m-${s}-${pi}`;
       const f = el('div', 'field leverfield'), inp = el('select', 'togglevalue'), name = el('label', 'levername', leverName(p)), bat = el('button', 'lever');
@@ -689,8 +689,8 @@ export class LiveView extends EventTarget {
       f.style.left = cq(L.x); f.style.top = cq(L.y); f.style.width = cq(L.w); f.style.height = cq(L.h);
       name.style.fontSize = cq(LEVER.name); name.style.top = cq(L.name.y - L.y - LEVER.name * .8);
       const b = LEVER.bat, bh = b * LEVER_NUT.h;
-      bat.type = 'button'; bat.innerHTML = toggleHtml(); bat.disabled = !editable; bat.tabIndex = -1;
-      Object.assign(bat.style, { left: cq(L.piv.x - L.x - b * LEVER_NUT.x), top: cq(L.piv.y - L.y - bh * LEVER_NUT.y), width: cq(b), height: cq(bh), transformOrigin: `${LEVER_NUT.x * 100}% ${LEVER_NUT.y * 100}%` });
+      bat.type = 'button'; bat.innerHTML = leverHtml(); bat.disabled = !editable; bat.tabIndex = -1;
+      Object.assign(bat.style, { left: cq(L.piv.x - L.x - b * LEVER_NUT.x), top: cq(L.piv.y - L.y - bh * LEVER_NUT.y), width: cq(b), height: cq(bh) });
       const opts = p.labels.map((l, k) => {
         const o = el('button', 'leveropt', l), O = L.opts[k];
         o.type = 'button'; o.tabIndex = -1; o.disabled = !editable; o.style.fontSize = cq(LEVER.opt); o.style.left = cq(O.x - L.x); o.style.top = cq(O.y - L.y - LEVER.opt * .6);
@@ -700,11 +700,12 @@ export class LiveView extends EventTarget {
       });
       const show = () => {
         const v = Math.round(Number(inp.value) - p.min), t = `${p.name}: ${p.labels[v] ?? ''}`;
-        bat.style.transform = `rotate(${(L.opts[v] || L.opts[0]).a.toFixed(1)}deg)`; bat.title = t; bat.setAttribute('aria-label', t);
+        bat.style.setProperty('--k', leverPos(v, n).toFixed(3)); bat.title = t; bat.setAttribute('aria-label', t);
         opts.forEach((o, k) => o.setAttribute('aria-pressed', String(k === v)));
       };
       const set = k => { if (inp.disabled) return; inp.value = p.min + k; show(); this.queue(s, pi, Number(inp.value)); };
-      bat.onclick = e => { e.stopPropagation(); set((Math.round(Number(inp.value) - p.min) + 1) % n); };
+      let step = 1;
+      bat.onclick = e => { e.stopPropagation(); const v = Math.round(Number(inp.value) - p.min); if (v + step < 0 || v + step >= n) step = -step; set(v + step); };
       inp.addEventListener('change', () => { show(); this.queue(s, pi, Number(inp.value)); });
       inp.addEventListener('sync', show);
       f.append(name, inp, bat, ...opts); show(); kit.append(f);
