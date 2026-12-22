@@ -12,6 +12,21 @@
 // CHAIN TOO BIG popups. Names the user stores (presets, songs, parts, models, cabinets) are never here.
 export default {
   text: {
+    "Knobs": "Perillas",
+    "Chain": "Cadena",
+    "Buttons": "Botones",
+    "Lights": "Luces",
+    "Connection": "Conexión",
+    "Tracks": "Pistas",
+    "DI file": "Archivo DI",
+    "Metronome": "Metrónomo",
+    "Patterns": "Patrones",
+    "From a file": "Desde archivo",
+    "Support": "Apoyo",
+    "Help": "Ayuda",
+    "Firmware": "Firmware",
+    "Presets": "Presets",
+    "Sections of this page": "Secciones de esta página",
     "Save here": "Guardar aquí",
     "Drag to reorder. Click a block to edit.": "Arrastra para reordenar. Haz clic en un bloque para editarlo.",
     "Drag effects from the Effects list into the chain. Drag blocks to reorder. Click a block to edit.": "Arrastra efectos de la lista Efectos a la cadena. Arrastra bloques para reordenar. Haz clic en un bloque para editarlo.",

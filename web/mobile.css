@@ -312,3 +312,226 @@
   html:root .sidebar.mopen :is(#nav, .utilitynav) a .navicon { width: 28px !important; height: 28px !important; }
   html:root .sidebar.mopen :is(#nav, .utilitynav) a .navicon svg { width: 24px !important; height: 24px !important; }
 }
+
+/* ================= One screen, one type scale =================
+   On a phone the page never scrolls: the top bar, the page and the pages' button share the screen, and only a list, a panel
+   or the chain scrolls inside it. A longer page is cut in sections (phone_sections.js: data-section on the page).
+   Everything is in a cascade layer because !important in a layer wins over !important outside it: this one place decides
+   the sizes, whatever each skin's stylesheet says. */
+.phonesections { display: none; }
+@layer phone {
+@media (max-width: 760px) {
+  /* ---- type: three sizes, two weights, one family (the drawn gear keeps its own lettering) ---- */
+  :root { --t-small: 12px; --t-text: 14px; --t-title: 18px; --t-bold: 700; --t-plain: 500; }
+  :where(body :not(svg, svg *, .glyph, .navglyph, .pnicon, .mpicon, .mpicon *, .mpcaret, .symbol, .ico, .gear-art *, .ctlbody *, [data-gear] .block *)) { font-family: Inter, system-ui, sans-serif !important; font-size: var(--t-text) !important; font-weight: var(--t-plain) !important; letter-spacing: 0 !important; }
+  body :is(b, strong, th, button, .btn, h1, h2, h3, h4, legend, .paneltitle, .libdname, .eyebrow):not([data-gear] .block *, .ctlbody *, .gear-art *) { font-weight: var(--t-bold) !important; }
+  body :is(small, th, .hint, .why, .muted, .micro, .eyebrow, .ctlnote, .ctlhelp, .ctlstate, .lpstatus, .mtloopmeta, .legal, .inputlabel, .presetnavcaption, #status-text, .status, .status b, .libdsub, .fx-info *, .fx-load, .fxp-group, .lpfs span, .lpfs b, .credits span):not([data-gear] .block *, .ctlbody *) { font-size: var(--t-small) !important; }
+  body :is(h1, h2, .paneltitle, .libdname, .mpname, .stname, .inspectorhead h2, .inspectorhead h3) { font-size: var(--t-title) !important; line-height: 1.2 !important; }
+  /* iOS zooms the page into a field under 16px; only there the fields are bigger */
+  @supports (-webkit-touch-callout: none) { body :is(input, select, textarea) { font-size: 16px !important; } }
+
+  /* ---- the screen ---- */
+  html:root, html:root body { height: 100dvh !important; min-height: 0 !important; overflow: hidden !important; }
+  html:root .main { position: relative !important; display: flex !important; flex-direction: column !important; box-sizing: border-box !important; width: 100% !important; height: calc(100dvh - var(--m-tabbar) - var(--m-safe-b)) !important; min-height: 0 !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
+  .main > .topbar { flex: none !important; position: relative !important; }
+  .main > .container { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; box-sizing: border-box !important; width: 100% !important; max-width: none !important; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
+  .container > .view:not([hidden]) { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; align-items: stretch !important; gap: 10px !important; box-sizing: border-box !important; width: 100% !important; min-width: 0 !important; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 10px var(--m-gap) !important; overflow: hidden !important; }
+  html:root .container > .view[hidden] { display: none !important; }
+  .view > * { flex: none !important; min-width: 0 !important; max-width: 100% !important; }
+  .view .panel, .view .panel.pad { margin: 0 !important; }
+  /* the button at the foot names the page: its headline stays for screen readers */
+  .view > .heading:not(.editor-heading) { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+  .container > .banner { flex: none !important; max-height: 40dvh !important; margin: 8px var(--m-gap) 0 !important; overflow-y: auto !important; }
+  /* the legal line belongs to About */
+  .container:not(:has(> #view-about:not([hidden]))) > .footer { display: none !important; }
+  .container > .footer { flex: none !important; margin: 0 !important; padding: 0 var(--m-gap) 8px !important; }
+
+  /* ---- the top bar: one row; skin, language, bug report and GitHub join it while the pages' list is open ---- */
+  .topright { display: flex !important; flex-wrap: wrap !important; align-items: center !important; justify-content: flex-start !important; gap: 6px !important; }
+  .main .topright { width: 100% !important; max-width: none !important; }
+  .topright > .status { order: 1 !important; flex: 1 1 80px !important; max-width: none !important; min-width: 0 !important; height: 36px !important; }
+  .topright > :is(#install-start, #connect, [data-connect-ble]) { order: 2 !important; flex: none !important; height: 36px !important; max-width: none !important; padding-inline: 10px !important; }
+  .topright > .edtempo { order: 3 !important; }
+  html:not(:has(.mopen)) .topright > :is(.skinpick, .lang, .ghlink) { display: none !important; }
+  html:has(.mopen) .topright > :is(.skinpick, .lang) { order: 5 !important; flex: 1 1 32% !important; width: auto !important; max-width: none !important; height: 36px !important; }
+  html:has(.mopen) .topright > .ghlink { order: 6 !important; }
+  .topright > .studiosearch { display: none !important; }
+  html:not(:has(#view-live:not([hidden]))) .topright > .edtempo { display: none !important; }
+  :is(.sidebar, .posterfoot).mopen { max-height: calc(100dvh - 100px) !important; overflow-y: auto !important; overscroll-behavior: contain !important; }
+
+  /* ---- the sections' buttons ---- */
+  .phonesections { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)) !important; gap: 6px !important; }
+  .phonesections button { min-width: 0 !important; min-height: 38px !important; padding: 4px 6px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 10px !important; background: transparent !important; color: inherit !important; line-height: 1.1 !important; cursor: pointer !important; }
+  .phonesections button[aria-pressed="true"] { background: var(--accent, #4ec3ff) !important; border-color: transparent !important; color: #06121d !important; }
+  html[data-palette="poster"] .phonesections button[aria-pressed="true"] { background: #0E0E0E !important; color: #fff !important; }
+  .phonesections button:focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px !important; }
+
+  /* what scrolls: the section on screen */
+  :is(#view-models > .model-pane, #view-presets .libdetail, #view-presets .libside, #view-usage .cvout, #setlist-editor > .grid2, #view-controller .ctl, #looper > :is(.lpstage, .lpside, .lpfeet2), #di-player, #metronome, #view-firmware > .grid2, #view-about > .grid2) { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; overflow: hidden auto !important; overscroll-behavior: contain !important; }
+  :is(#community, #setlist-editor, #looper) { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; gap: 10px !important; min-height: 0 !important; height: auto !important; margin: 0 !important; overflow: hidden !important; }
+
+  /* NAMs & IRs */
+  html:root[data-skin] #view-models:not([hidden]) > .model-tabs { display: flex !important; flex-direction: row !important; gap: 6px !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; }
+  html:root[data-skin] #view-models:not([hidden]) > .model-tabs .btn { flex: 1 !important; min-height: 38px !important; margin: 0 !important; padding: 4px 6px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 10px !important; background: transparent !important; color: inherit !important; text-align: center !important; text-transform: none !important; }
+  html:root[data-skin] #view-models:not([hidden]) > .model-tabs .btn[aria-pressed="true"] { background: var(--accent, #4ec3ff) !important; color: #06121d !important; }
+  html:root[data-palette="poster"] #view-models:not([hidden]) > .model-tabs .btn[aria-pressed="true"] { background: #0E0E0E !important; color: #fff !important; }
+  #view-models > .model-pane[hidden] { display: none !important; }
+  #view-models .library .btn { padding-inline: 8px !important; }
+
+  /* Presets */
+  #view-presets > .libhead { display: none !important; }
+  #view-presets > .lib { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; min-height: 0 !important; height: auto !important; margin: 0 !important; overflow: hidden !important; }
+  #view-presets .libmain { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; min-height: 0 !important; height: auto !important; margin: 0 !important; overflow: hidden !important; }
+  #view-presets .libmain > * { flex: none !important; }
+  #view-presets .libscroll { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; overflow: auto !important; overscroll-behavior: contain !important; }
+  #view-presets:not([data-section="list"]) .libmain, #view-presets:not([data-section="detail"]) .libdetail, #view-presets:not([data-section="backup"]) .libside { display: none !important; }
+
+  /* Effect usage */
+  #view-usage:not([data-section="effects"]) .cveffects, #view-usage:not([data-section="people"]) .cvpeople, #view-usage:not([data-section="firmware"]) .cvfirmware { display: none !important; }
+  #view-usage .cvcard { height: auto !important; max-height: none !important; overflow: visible !important; }
+
+  /* Setlists */
+  #view-setlists:not([data-section="songs"]) #setlist-editor > .grid2 > :nth-child(1), #view-setlists:not([data-section="setlist"]) #setlist-editor > .grid2 > :nth-child(2) { display: none !important; }
+
+  /* Controller */
+  #view-controller .ctl { display: flex !important; flex-direction: column !important; gap: 10px !important; }
+  #view-controller .ctl > * { flex: none !important; }
+  #view-controller:not([data-section="connect"]) .ctlbar, #view-controller:not([data-section="buttons"]) :is(.ctlpanel, .ctlbody, .ctllast), #view-controller:not([data-section="light"]) .ctlglow, #view-controller:not([data-section="connect"]) .ctlhelp, #view-controller:not([data-section="light"]) .ctlstage > .ctlnote { display: none !important; }
+
+  /* Looper */
+  #view-looper:not([data-section="tracks"]) #looper > :is(.lpstage, .lpbar), #view-looper:not([data-section="feet"]) #looper > .lpfeet2, #view-looper:not([data-section="file"]) #di-player, #view-looper[data-section="file"] #looper { display: none !important; }
+  #view-looper:is([data-section="tracks"], [data-section="feet"]) #looper > .lpside { display: none !important; }
+  #view-looper[data-section="tempo"] .lpside > :not(.lptempo), #view-looper[data-section="drums"] .lpside > :not(.lpdrums), #view-looper[data-section="audio"] .lpside > :not(.lpaudio) { display: none !important; }
+  #view-looper .lpside > .lpfeet { display: none !important; }
+  #view-looper[data-section="feet"] #looper > .lpside { display: flex !important; }
+  #view-looper[data-section="feet"] .lpside > .lpfeet { display: block !important; }
+  #view-looper[data-section="feet"] .lpside > :not(.lpfeet) { display: none !important; }
+  #view-looper[data-section="feet"] #looper > .lpfeet2 { flex: none !important; }
+
+  /* Drums */
+  #metronome { display: flex !important; flex-direction: column !important; gap: 10px !important; }
+  #metronome > * { flex: none !important; min-width: 0 !important; margin: 0 !important; }
+  #view-metronome:not([data-section="play"]) .mtsettings, #view-metronome:not([data-section="patterns"]) .mtlibrary { display: none !important; }
+
+  /* Firmware: the warning stays over both ways of installing */
+  #view-firmware:not([data-section="install"]) > :is(.banner:not(.warn), .help), #view-firmware:not([data-section="install"]) > .grid2 > :nth-child(1), #view-firmware:not([data-section="file"]) > .grid2 > :nth-child(2) { display: none !important; }
+  #view-firmware { overflow-y: auto !important; }
+  #view-firmware > .grid2 { flex: none !important; overflow: visible !important; }
+  :is(#view-firmware, #view-about) > .grid2 { display: flex !important; flex-direction: column !important; gap: 10px !important; margin: 0 !important; }
+
+  /* About */
+  #view-about:not([data-section="support"]) > .grid2 > :nth-child(1), #view-about:not([data-section="credits"]) > .grid2 > :nth-child(2), #view-about:not([data-section="help"]) > .grid2 > :nth-child(3) { display: none !important; }
+
+  /* ---- the Editor ---- */
+  #view-live > .editor-heading { flex: none !important; margin: 0 !important; }
+  #view-live > #live-panel:not([hidden]) { flex: 1 1 0 !important; display: flex !important; flex-direction: column !important; gap: 10px !important; min-height: 0 !important; height: auto !important; margin: 0 !important; overflow: hidden !important; }
+  #live-panel > .rigstage { display: flex !important; flex-direction: column !important; min-height: 0 !important; margin: 0 !important; }
+  #live-panel > .rigstage > .signal { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; }
+  #view-live:has(> #live-panel[hidden]) { overflow-y: auto !important; }
+  /* Frost: the chain over the knobs or the effects */
+  html[data-skin="frost"] {
+    & #live-panel > .rigstage { flex: 0 0 158px !important; }
+    & #live-panel .rigbar { display: none !important; }
+    & #live-panel .signal { padding: 10px 0 !important; }
+    & #live-panel .chainstrip { height: 100% !important; }
+    & #live-panel .chainstrip .block.block { width: 62vw !important; max-width: 250px !important; height: 100% !important; min-height: 0 !important; padding: 10px 12px !important; gap: 4px !important; }
+    & #live-panel .chainstrip .block :is(.icon, .gear-icon) { margin: 8px auto !important; transform: none !important; }
+    & #live-panel > .phonesections { flex: none !important; }
+    & #live-panel > :is(.inspector, .fx-palette) { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; margin: 0 !important; overflow: hidden auto !important; overscroll-behavior: contain !important; }
+    & #live-panel > .fx-palette { display: flex !important; flex-direction: column !important; overflow: hidden !important; }
+    & #live-panel .fxp-head { display: none !important; }
+    & #live-panel .fxp-list { flex: 1 1 0 !important; min-height: 0 !important; max-height: none !important; overflow-y: auto !important; }
+    & #live-panel .fxp-filters { flex: none !important; }
+    & #view-live:not([data-section="knobs"]) .inspector, & #view-live:not([data-section="effects"]) .fx-palette { display: none !important; }
+    & #view-live .headingbuttons { display: flex !important; flex-wrap: wrap !important; gap: 6px !important; }
+    & #view-live .presetnav { flex: 1 0 100% !important; }
+    & #view-live .edittools { flex: 1 1 auto !important; }
+    & #view-live .savebar { flex: 1 0 100% !important; order: 5 !important; }
+    & #view-live .savesplit { display: flex !important; width: 100% !important; }
+    & #view-live .savesplit > :first-child { flex: 1 !important; }
+    & #view-live .edtempo { flex: none !important; }
+    & #view-live .edtempobpm > span { display: none !important; }
+  }
+  /* Flat: the pedals fill the screen, their knobs on them */
+  html[data-palette="poster"] {
+    & #view-live:not([hidden]) { padding: 0 !important; gap: 0 !important; }
+    & .phonesections { color: #0E0E0E !important; }
+    & #live-panel > .phonesections { display: none !important; }
+    & #live-panel > .rigstage { flex: 1 1 0 !important; }
+    & #view-live:not([hidden]) > .editor-heading { padding: 8px var(--m-gap) !important; gap: 6px !important; }
+    & #view-live .editor-heading .studiotitle { flex: 1 0 100% !important; padding: 0 !important; align-items: center !important; }
+  }
+  /* ---- smaller room between things, notices clear of the button ---- */
+  .view .banner, .view > .grid2, .view .model-pane, #setlist-editor > .actions, #setlist-editor > p { margin: 0 !important; }
+  .view .panel.pad, .view .banner, .view .cvcard { padding: 12px !important; }
+  #view-models .library-toolbar { box-sizing: border-box !important; width: 100% !important; margin: 0 0 10px !important; }
+  #view-models .library-toolbar .search { flex: 1 1 0 !important; }
+  .toasts { bottom: calc(var(--m-tabbar) + var(--m-safe-b) + 8px) !important; }
+  html[data-skin="frost"] {
+    & #view-live .presetnav > button { height: 42px !important; min-height: 42px !important; }
+    & #view-live .edittools { justify-content: flex-start !important; }
+    & #live-panel .workbench-icon { width: 26px !important; height: 26px !important; margin: 0 auto !important; }
+    & #live-panel .workbench-icon svg { width: 26px !important; height: 26px !important; }
+    & #live-panel .block-state-text { display: none !important; }
+    & #live-panel > .inspector { padding: 10px !important; }
+    & #live-panel .inspectorhead { margin: 0 0 8px !important; padding: 0 !important; min-height: 0 !important; }
+    & #live-panel .pedalface { margin: 0 !important; padding: 10px !important; }
+  }
+  html[data-skin="frost"] {
+    /* tempo and Save share a row: Save as is its icon, and "Send to pedal" is on the Drums page */
+    & #view-live .savebar { flex: 1 1 0 !important; order: 5 !important; min-width: 0 !important; }
+    & #view-live .edtempo { order: 4 !important; }
+    & #view-live .edtempo > :nth-child(n+3) { display: none !important; }
+    & #view-live #save-as-toggle { flex: none !important; width: 40px !important; padding: 0 !important; }
+    & #view-live #save-as-toggle .glyph { display: none !important; }
+    & #view-live #save-as-toggle .ico { display: block !important; width: 18px !important; height: 18px !important; margin: auto !important; }
+    & #view-live #save-preset { padding-inline: 8px !important; white-space: nowrap !important; }
+    & #view-live .edittools { flex: 1 0 100% !important; }
+    & #view-live .edittools > .btn { flex: 1 1 auto !important; }
+  }
+  /* Looper: each section keeps only its own buttons */
+  #view-looper[data-section="feet"] #looper > .lpbar { display: flex !important; }
+  #view-looper[data-section="tracks"] .lpbar > :is(.lpfspair, .btn:nth-of-type(2)), #view-looper[data-section="feet"] .lpbar > :is(.lpmodes, .lpstatus, .btn:not(:nth-of-type(2))) { display: none !important; }
+  #looper > .lpbar { gap: 6px !important; margin: 0 !important; padding: 0 !important; }
+  #looper .lpmodes { flex: 1 0 100% !important; box-sizing: border-box !important; }
+  #looper .lpmodes > * { flex: 1 !important; }
+  #looper .lpbar > .btn { flex: 1 !important; }
+  html[data-palette="poster"] {
+    & .main::before, & .main::after { display: none !important; }
+    & #view-live:not([hidden]) > .editor-heading { display: flex !important; flex-flow: row wrap !important; height: auto !important; min-height: 0 !important; }
+    & #view-live .editor-heading .studiotitle { flex: 1 1 150px !important; height: 34px !important; min-width: 0 !important; overflow: hidden !important; }
+    & #view-live .editor-heading .studiotitle .stname { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+    & #view-live .editor-heading .postersearch { display: flex !important; flex: 1 1 130px !important; order: 0 !important; width: auto !important; min-width: 0 !important; }
+    & #view-live .editor-heading .postersearch kbd { display: none !important; }
+    & #view-live .editor-heading .edittools { flex: 1 0 100% !important; order: 2 !important; display: flex !important; gap: 4px !important; min-width: 0 !important; }
+    & #view-live .editor-heading .edittools > #all-bass, & #view-live .editor-heading .edittools > #compare-saved { flex: 1 1 auto !important; padding-inline: 8px !important; }
+    & #view-live .editor-heading .savebar { flex: 1 0 100% !important; order: 3 !important; }
+    & #view-live .editor-heading .savesplit { display: flex !important; width: 100% !important; }
+    /* cards lose their second frame: the list uses the whole width */
+    & .view .panel.pad, & .view .cvcard { padding: 10px 0 !important; }
+    & #view-usage .cvout { display: block !important; }
+    & #view-usage .cvcard { width: 100% !important; margin: 0 !important; }
+  }
+  /* a model or a cabinet: its name over its buttons */
+  #view-models .library > li { display: grid !important; grid-template-columns: 34px minmax(0, 1fr) !important; gap: 6px 10px !important; padding-block: 8px !important; }
+  #view-models .library > li > .btns { grid-column: 2 !important; grid-row: 2 !important; display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; justify-content: flex-start !important; margin: 0 !important; }
+  #view-models .library > li > .btns .btn { flex: 1 1 auto !important; min-width: 0 !important; min-height: 32px !important; margin: 0 !important; }
+  html .mpagebtn .mpname { font-weight: var(--t-bold) !important; }
+  #view-live .editor-heading .stname { font-weight: var(--t-bold) !important; }
+  .view :is(.model-pane, .libdetail, .libside, .cvout, .grid2, .ctl, .lpstage, .lpside, .lpfeet2, .mt, .fxp-list, .inspector, .libscroll) { scrollbar-width: thin !important; }
+  /* the open list is one column whatever the phone's height, its button always in reach */
+  :is(.sidebar, .posterfoot).mopen { flex-wrap: nowrap !important; }
+  :is(.sidebar, .posterfoot).mopen > * { flex: none !important; }
+  .sidebar.mopen :is(#nav, .utilitynav) a, .posterfoot.mopen .posternav a { flex: none !important; height: 44px !important; min-height: 44px !important; }
+  :is(.sidebar, .posterfoot).mopen > .mpagebtn { position: sticky !important; bottom: 0 !important; background: var(--m-btn, #1b2733) !important; }
+  html[data-palette="poster"] .posterfoot.mopen > .mpagebtn { background: color-mix(in srgb, var(--pp-ink) 14%, var(--pp-cream)) !important; }
+  /* the picked block is lit in the chain just above: the knobs start at once */
+  html[data-skin="frost"] #live-panel .inspectorhead { display: none !important; }
+  #view-looper .lprec { height: auto !important; min-height: 40px !important; padding: 4px 6px !important; white-space: normal !important; line-height: 1.15 !important; }
+  /* picking effects: the tools and Save step aside, and the search, the families and the list scroll as one */
+  html[data-skin="frost"] #view-live[data-section="effects"] :is(.edittools, .savebar, .edtempo) { display: none !important; }
+  html[data-skin="frost"] #view-live[data-section="effects"] #live-panel > .fx-palette { display: block !important; overflow: hidden auto !important; }
+  html[data-skin="frost"] #live-panel .fxp-list { overflow: visible !important; height: auto !important; }
+  @media (max-height: 700px) { html[data-skin="frost"] #live-panel > .rigstage { flex: 0 0 142px !important; } }
+}
+}

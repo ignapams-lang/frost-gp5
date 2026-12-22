@@ -14,6 +14,21 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    "Knobs": "Botões",
+    "Chain": "Cadeia",
+    "Buttons": "Botões",
+    "Lights": "Luzes",
+    "Connection": "Conexão",
+    "Tracks": "Trilhas",
+    "DI file": "Arquivo DI",
+    "Metronome": "Metrônomo",
+    "Patterns": "Padrões",
+    "From a file": "De um arquivo",
+    "Support": "Apoio",
+    "Help": "Ajuda",
+    "Firmware": "Firmware",
+    "Presets": "Presets",
+    "Sections of this page": "Seções desta página",
     "Save here": "Salvar aqui",
     "Drag to reorder. Click a block to edit.": "Arraste para reordenar. Clique em um bloco para editar.",
     "Drag effects from the Effects list into the chain. Drag blocks to reorder. Click a block to edit.": "Arraste efeitos da lista Efeitos para a cadeia. Arraste blocos para reordenar. Clique em um bloco para editar.",
