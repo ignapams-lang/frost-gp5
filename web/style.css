@@ -1096,6 +1096,7 @@ label {
   color: #7992af;
   margin-top: 2px;
 }
+.library .btns .btn:has(> .btnword) > svg { display:none; }
 .library .btns {
   display: flex;
   gap: 6px;

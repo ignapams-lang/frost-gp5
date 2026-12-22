@@ -661,5 +661,15 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
     & #view-live:not([hidden]) > .editor-heading { gap: 14px !important; padding-bottom: 2px !important; }
     & #view-live .editor-heading .postersearch:focus-within { bottom: 2px !important; }
   }
+  /* NAMs & IRs: a phone shows one list at a time, so the two titles are its tabs (on a computer Flat shows both lists, and
+     its titles take no clicks) */
+  html:root[data-skin] #view-models:not([hidden]) > .model-tabs .btn.btn.btn { pointer-events: auto !important; cursor: pointer !important; }
+  /* a stored capture: its name and, on the same line, round buttons with an icon */
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) > li:not(.empty) { grid-template-columns: 34px minmax(0, 1fr) auto !important; align-items: center !important; }
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) > li > .info { min-width: 0 !important; }
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) > li > .btns { grid-column: 3 !important; grid-row: 1 !important; width: auto !important; padding: 0 !important; gap: 6px !important; justify-content: flex-end !important; }
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) > li > .btns > .btn:has(> .btnword) { flex: none !important; width: 36px !important; height: 36px !important; min-width: 36px !important; min-height: 36px !important; padding: 0 !important; border-radius: 50% !important; display: grid !important; place-items: center !important; }
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) .btn > svg { display: block !important; }
+  html:root[data-skin] #view-models :is(#amp-list, #cab-list) .btn > .btnword { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
 }
 }

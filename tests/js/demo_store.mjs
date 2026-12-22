@@ -1,8 +1,8 @@
 // Demo preset store and the simulated pedal's preset recall / save (7E 1C, 1D, 20). Host evidence only.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.18.26';
-import { simulatedPedal } from '../../web/sim.js?v=1.18.26';
+import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.18.27';
+import { simulatedPedal } from '../../web/sim.js?v=1.18.27';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 const store = new DemoStore(catalog);
 // seeds
