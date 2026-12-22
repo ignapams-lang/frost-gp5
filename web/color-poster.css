@@ -963,6 +963,11 @@ html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hi
   & .lpsection { height: 32px; min-width: 52px; }
   & .lpfs.lpfspair { padding: 3px 16px 3px 4px !important; border-top: 0 !important; gap: 10px; align-items: center; }
   & .lpfspair .lpfsrow { gap: 8px; align-items: baseline; }
+  /* the stage goes on under the sheet: on a computer the tuner sits at its top, where all of it shows */
+  @media (min-width: 761px) and (min-height: 501px), (min-width: 1001px) {
+    & .lptuner { place-content: start center; padding-top: clamp(12px, 4vh, 48px); gap: clamp(8px, 1.8vh, 16px); }
+    & .lptnote { font-size: clamp(56px, 12vh, 132px); }
+  }
   /* the beat line under "No loop yet": a black line, the beat filling it thicker */
   & .lpbeat { height: 6px; background: linear-gradient(#0E0E0E, #0E0E0E) center / 100% 1.5px no-repeat; }
 }
