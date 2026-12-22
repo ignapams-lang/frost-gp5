@@ -113,11 +113,12 @@ assert.equal(await afterConnect({ ...base, url, storage: mem(), confirm: yes, re
 // the collector: one row per id, newest report wins, bad reports refused, no formulas from the outside
 const rows = [['id']], sheet = {
   getLastRow: () => rows.length,
-  getRange: (row, col, nr = 1, nc = 1) => ({
+  getRange: (row, col, nr = 1, nc = 1) => { const range = {
     getValues: () => rows.slice(row - 1, row - 1 + nr).map(x => x.slice(col - 1, col - 1 + nc)),
     getValue: () => rows[row - 1][col - 1],
-    setValues: v => { rows[row - 1] = v[0].slice(); },
-  }),
+    setValues: v => { rows[row - 1] = v[0].slice(); return range; },
+    setFontWeight: () => range,   // the collector bolds the head row
+  }; return range; },
   appendRow: row => rows.push(row.slice()),
 };
 const ctx = {
