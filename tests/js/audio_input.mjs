@@ -16,10 +16,10 @@ assert.equal(gp5Input([dev('audioinput', 'default', 'Default - GP-5'), dev('audi
 assert.ok(GP5_AUDIO.test('OpenGP5 USB'), 'the GP-5 pedal also names itself OpenGP5');
 assert.deepEqual(RAW_AUDIO, { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 }, 'the raw stream, as the Looper asks for it');
 const blocked = Object.assign(new Error('denied'), { name: 'NotAllowedError' });
-assert.match(audioError(blocked), /blocked the audio input.*choose Start audio again/, 'the Looper words, unchanged by default');
+assert.match(audioError(blocked), /blocked the audio input.*choose Start again/, 'the Looper words, unchanged by default');
 assert.match(audioError(blocked, { again: 'Start the tuner', where: 'the GP-5 input list' }), /choose Start the tuner again/, 'the Tuner words name its own button');
 assert.match(audioError({ name: 'NotFoundError' }, { again: 'Start the tuner', where: 'the GP-5 input list' }), /choose it in the GP-5 input list, then Start the tuner again/, 'a missing input names where to choose it');
-assert.match(audioError({ name: 'NotReadableError' }), /Close it \(DAW, Valeton Suite\), then Start audio again/, 'a busy input names what to close');
+assert.match(audioError({ name: 'NotReadableError' }), /Close it \(DAW, Valeton Suite\), then Start again/, 'a busy input names what to close');
 assert.equal(audioError(new Error('other')), 'other', 'anything else keeps the browser words');
 assert.equal(audioError(null), 'null');
 console.log('Audio input: the GP-5 is preferred, a live choice is kept, and blocked, missing and busy inputs say what to do.');

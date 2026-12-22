@@ -562,7 +562,7 @@ setlist on the pedal; exported JSON files can keep alternatives.
 **Looper** loops with the GP-5 as your USB audio interface: the pedal's USB input
 brings your finished tone (after Frost's effects) and the pedal mixes what the page
 plays into its outputs, so loops keep your sound and you play over them through
-the same amp. Choose **Start audio** with the GP-5 on USB (Chrome, Edge or Opera)
+the same amp. Choose **Start** with the GP-5 on USB (Chrome, Edge or Opera)
 and pick the GP-5 for input and output.
 
 - Four tracks in sync, with unlimited undo and redo per track, click-free joins

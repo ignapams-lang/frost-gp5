@@ -9,7 +9,7 @@ export const GP5_AUDIO = /GP-5|Open FW|OpenGP5/i;
 export const RAW_AUDIO = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 };
 
 /** What to do when the audio does not start, in words (the browser's own messages say little). */
-export function audioError(e, { again = 'Start audio', where = 'AUDIO' } = {}) {
+export function audioError(e, { again = 'Start', where = 'AUDIO' } = {}) {
   return e?.name === 'NotAllowedError' ? `The browser blocked the audio input. Allow the microphone for this page (the icon at the left of the address bar, and Windows Settings → Privacy → Microphone), then choose ${again} again.`
     : e?.name === 'NotFoundError' || e?.name === 'OverconstrainedError' ? `The chosen audio input is not there. Plug the GP-5 in by USB, choose it in ${where}, then ${again} again.`
     : e?.name === 'NotReadableError' ? `Another program is using the audio input. Close it (DAW, Valeton Suite), then ${again} again.`

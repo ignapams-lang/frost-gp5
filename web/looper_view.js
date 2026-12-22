@@ -5,11 +5,11 @@
 // play the looper); holding D in Loop mode enters drum mode, where A, B and C play drums. Loops keep running in Effects
 // mode, so you can change presets and come back to overdub. Sections (A, B, C), a drum machine, track effects, WAV
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
-import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.18.31';
-import { detectPitch, noteOf } from './tuner.js?v=1.18.31';
-import { DRUM_PATTERNS } from './drum_patterns.js?v=1.18.31';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.18.31';
-import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.18.31';
+import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.18.32';
+import { detectPitch, noteOf } from './tuner.js?v=1.18.32';
+import { DRUM_PATTERNS } from './drum_patterns.js?v=1.18.32';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.18.32';
+import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.18.32';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
@@ -84,7 +84,7 @@ export class LooperView {
         <span class="ctlgap"></span>
         <button class="btn ghost small" type="button" data-role="tuner" aria-pressed="false" title="The note of the guitar that comes in from the GP-5 by USB, on this screen">Tuner</button>
         <button class="btn ghost small" type="button" data-role="find">Find controller</button>
-        <button class="btn primary small" type="button" data-role="audio">Start audio</button>
+        <button class="btn primary small" type="button" data-role="audio">Start</button>
       </div>
       <div class="lpfeet2" role="group" aria-label="What each footswitch does now" data-role="feet"></div>
       <div class="lpstage">
@@ -320,7 +320,7 @@ export class LooperView {
       let ctx;
       try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate, sinkId: outId || '' }); }
       catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
-      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.18.31', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.18.32', import.meta.url));
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = ({ data }) => this.receive(data);
       ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);
@@ -511,11 +511,11 @@ export class LooperView {
     this.q('modes').querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === shown)));
     this.root.classList.toggle('lploop', shown === 'loop'); this.root.classList.toggle('lpdrums', shown === 'drums');
     this.renderFeet();
-    this.q('audio').textContent = this.ctx ? 'Stop audio' : 'Start audio';
+    this.q('audio').textContent = this.ctx ? 'Stop' : 'Start';
     this.q('audio').className = 'btn small ' + (this.ctx ? 'ghost' : 'primary');
     const ready = this.hooks.controllerReady?.();
     this.q('find').hidden = !!ready;
-    this.q('status').textContent = !this.ctx ? 'Audio off. Plug the GP-5 in by USB and choose Start audio.'
+    this.q('status').textContent = !this.ctx ? 'Audio off. Plug the GP-5 in by USB and choose Start.'
       : this.warn || (ready ? 'Ready. Press B+C together on the controller for Loop mode.' : 'Ready. Find the controller to play the looper with your feet, or use the buttons.');
     this.q('offsetv').textContent = `${this.offset > 0 ? '+' : ''}${this.offset} ms`;
     this.q('latency').textContent = this.lat ? `Measured delay: in ${this.lat.in.toFixed(1)} ms, out ${this.lat.out.toFixed(1)} ms.` : '';
