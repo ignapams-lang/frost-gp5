@@ -12,6 +12,7 @@
 // CHAIN TOO BIG popups. Names the user stores (presets, songs, parts, models, cabinets) are never here.
 export default {
   text: {
+    "The pedal did not send its chain over Bluetooth. Move closer to it and connect again.": "El pedal no envió su cadena por Bluetooth. Acércate y vuelve a conectar.",
     "Turn on Bluetooth for this page": "Activa el Bluetooth en esta página",
     "Chrome blocks Bluetooth on addresses without https. On Android you can allow this one:": "Chrome bloquea el Bluetooth en direcciones sin https. En Android puedes permitir esta:",
     "Copy this link, paste it in a new Chrome tab and open it:": "Copia este link, pégalo en una pestaña nueva de Chrome y ábrelo:",

@@ -14,6 +14,7 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    "The pedal did not send its chain over Bluetooth. Move closer to it and connect again.": "O pedal não enviou sua cadeia por Bluetooth. Chegue mais perto e conecte de novo.",
     "Turn on Bluetooth for this page": "Ative o Bluetooth nesta página",
     "Chrome blocks Bluetooth on addresses without https. On Android you can allow this one:": "O Chrome bloqueia o Bluetooth em endereços sem https. No Android você pode permitir este:",
     "Copy this link, paste it in a new Chrome tab and open it:": "Copie este link, cole em uma nova aba do Chrome e abra:",

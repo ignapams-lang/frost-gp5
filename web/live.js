@@ -2,17 +2,17 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.24';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.24';
-import { keepName } from './i18n.js?v=1.18.24';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.24';
-import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.24';
-import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.24';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.24';
-import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.24';
-import { ICONS } from './color_icons.js?v=1.18.24';
-import { tempo as globalTempo } from './tempo.js?v=1.18.24';
-import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.24';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.25';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.25';
+import { keepName } from './i18n.js?v=1.18.25';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.25';
+import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.25';
+import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.25';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.25';
+import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.25';
+import { ICONS } from './color_icons.js?v=1.18.25';
+import { tempo as globalTempo } from './tempo.js?v=1.18.25';
+import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.25';
 /** A phone-sized window (the layout of mobile.css). */
 const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -535,7 +535,9 @@ export class LiveView extends EventTarget {
     live.loadPreset = async (...a) => { try { return await load(...a); } finally { if (this.live === live) this.clearHistory(); } };
     const c = await this.live.chain();
     if (!c) { this.live = null; return false; }
-    this.selected = c.order[0]; this.refusalsSeen = c.refusals; await this.render(c); this.poll(); return true;
+    this.selected = c.order[0]; this.refusalsSeen = c.refusals;
+    await this.renderOwned(c);   // read the blocks even while another reading holds the poll: the first board shows the pedal's own values
+    this.poll(); return true;
   }
   detach() { this.ui?.tuner?.stop(); clearTimeout(this.timer); this.timer = null; this.live = null; this.chainState = null; this.pending = new Map(); this.paramWork = null; this.controlDrag = null; this.vals = {}; this.ctlMask = undefined; this.clearHistory(); this.strip.textContent = ''; this.inspector.textContent = ''; this.stripShown = null; }
   /** Pause polling. pause(true) returns a promise that settles when a poll and queued knob values already in flight are over: `await live.pause(true)` before a save, recall or upload so nothing overlaps. */

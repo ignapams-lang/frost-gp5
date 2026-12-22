@@ -50,7 +50,9 @@ export class MidiPedal {
   /** Send `payload` (7E xx ...) and resolve with the reply payload starting with the same two bytes, or null on timeout. */
   ask(payload, timeout = 1500) {
     return new Promise(resolve => {
-      const w = { match: pl => pl[0] === payload[0] && pl[1] === payload[1], resolve };
+      // a block (7E 14) and its cabinet (7E 19) name their slot: a late answer about another one is not taken for this one
+      const slot = (payload[1] === 0x14 || payload[1] === 0x19) && payload.length === 3 ? payload[2] : null;
+      const w = { match: pl => pl[0] === payload[0] && pl[1] === payload[1] && (slot == null || pl.length < 4 || pl[3] === slot), resolve };
       this.waiters.push(w);
       setTimeout(() => { const i = this.waiters.indexOf(w); if (i >= 0) { this.waiters.splice(i, 1); resolve(null); } }, timeout);
       try { this.out.send(buildSysex(payload)); } catch { /* port gone: the timeout answers null */ }

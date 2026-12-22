@@ -2,13 +2,18 @@
 // SysEx protocol over BLE-MIDI as over USB and answers on the port that asked, so
 // only the transport differs: this wraps a GATT characteristic as the two "ports"
 // MidiPedal (pedal.js) talks to. Firmware installation stays USB-only.
-import { MidiPedal } from './pedal.js?v=1.18.24';
+import { MidiPedal } from './pedal.js?v=1.18.25';
 
 export const BLE_MIDI_SERVICE = '03b80e5a-ede8-4b33-a751-6ce34ec4c700';
 export const BLE_MIDI_IO = '7772e5db-3868-4112-a1a9-f2669d106bf3';
 // Flash bytes per reply over BLE, largest first (USB asks for 64). A size whose replies go missing twice
 // in a row is dropped for the rest of the connection and the next one is used: the old fixed 16 stays the floor.
 export const READS = [64, 32, 16];
+// Questions that change nothing on the pedal, asked again when the reply goes missing (flash reads have their own
+// retries, readFlash): the chain, a block, its cabinet, the preset playing, the CTL group. One lost reply to the first
+// 7E 18 used to leave the editor with the preset's name and no pedals until the next connection.
+export const QUERY_TRIES = 3;
+const isQuery = p => p[0] === 0x7e && (((p[1] === 0x18 || p[1] === 0x1c || p[1] === 0x23) && p.length === 2) || ((p[1] === 0x14 || p[1] === 0x19) && p.length === 3));
 const PACKET = 20;   // fits the smallest BLE MTU (23); the browser does not tell us the real one
 // A write the browser refuses (its GATT queue is busy, "operation already in progress") is sent again after a
 // short pause instead of dropping the rest of the message, which cost a 4 s reply time-out.
@@ -165,9 +170,15 @@ export class BlePedal extends MidiPedal {
    *  at least 4 s for a reply, and flash reads in small, repeated pieces. */
   ask(payload, timeout = 1500) {
     const turn = (this.turn || Promise.resolve()).then(() =>
-      payload[0] === 0x7e && payload[1] === 0x05 ? this.readFlash(payload) : super.ask(payload, Math.max(timeout, 4000)));
+      payload[0] === 0x7e && payload[1] === 0x05 ? this.readFlash(payload) : isQuery(payload) ? this.query(payload) : super.ask(payload, Math.max(timeout, 4000)));
     this.turn = turn.catch(() => {});
     return turn;
+  }
+
+  async query(payload) {
+    let r = null;
+    for (let i = 0; i < QUERY_TRIES && !r && !this.gone; i++) r = await super.ask(payload, this.readTimeout);
+    return r;
   }
 
   /** 7E 05 addr(4) n -> 7E 05 01 data. A reply has no address in it, so a lost one is simply asked again.
@@ -207,5 +218,5 @@ export class BlePedal extends MidiPedal {
     throw this.flashSyncError;
   }
 
-  close() { super.close(); this.release?.(); this.release = null; }
+  close() { this.gone = true; super.close(); this.release?.(); this.release = null; }
 }

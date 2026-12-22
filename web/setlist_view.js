@@ -1,5 +1,5 @@
-import { emptySetlist, encodeSetlist, SetlistStore } from './setlist.js?v=1.18.24';
-import { keepName } from './i18n.js?v=1.18.24';
+import { emptySetlist, encodeSetlist, SetlistStore } from './setlist.js?v=1.18.25';
+import { keepName } from './i18n.js?v=1.18.25';
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 export class SetlistView {
   constructor(root, ui) {
