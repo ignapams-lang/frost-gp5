@@ -312,21 +312,21 @@
 /* ---- how to allow Bluetooth on an http address (bluetooth_help.js) ---- */
 .blehelp { box-sizing: border-box; width: min(480px, calc(100vw - 20px)); max-width: none; max-height: calc(100dvh - 20px); margin: auto; padding: 16px; border: 1px solid #ffffff33; border-radius: 16px; background: #0f1823; color: #fff; font-size: 14px; line-height: 1.35; overflow: hidden auto; }
 @layer phone { .blehelp, .blehelp * { text-transform: none !important; } }   /* the link and the address are read and typed as they are */
-.blehelp::backdrop { background: #000a; }
-html[data-palette="poster"]:not([data-tone="dark"]) .blehelp { background: #ECE6D6; color: #0E0E0E; border-color: #0E0E0E; }
-.blehelp h2 { margin: 0 0 6px; font-size: 18px; line-height: 1.2; }
-.blehelp p { margin: 0 0 8px; color: inherit; }
-.blehelp ol { display: grid; gap: 9px; margin: 0 0 10px; padding: 0; list-style: none; counter-reset: step; }
-.blehelp li { position: relative; min-height: 24px; padding-left: 34px; counter-increment: step; }
-.blehelp li::before { content: counter(step); position: absolute; left: 0; top: -2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent, #4ec3ff); color: #06121d; font-weight: 700; }
-.blehelp-copy { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
-.blehelp-copy code { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; font-family: inherit; font-size: 12px; line-height: 1.25; user-select: all; -webkit-user-select: all; }
-.blehelp button { flex: none; min-height: 44px; padding: 4px 12px; border: 0; border-radius: 12px; background: var(--accent, #4ec3ff); color: #06121d; font: inherit; font-weight: 700; cursor: pointer; }
-.blehelp-copy button { width: 118px; }
-.blehelp .blehelp-close { width: 100%; border: 1px solid currentColor; background: none; color: inherit; }
-.blehelp a { color: inherit; font-weight: 700; text-decoration: underline; }
-html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy button, html[data-palette="poster"]:not([data-tone="dark"]) .blehelp li::before { background: #0E0E0E; color: #fff; }
-.blehelp :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.blehelp::backdrop { background: #000a !important; }
+html[data-palette="poster"]:not([data-tone="dark"]) .blehelp { background: #ECE6D6 !important; color: #0E0E0E !important; border-color: #0E0E0E !important; }
+.blehelp h2 { margin: 0 0 6px !important; font-size: 18px !important; line-height: 1.2 !important; }
+.blehelp p { margin: 0 0 8px !important; color: inherit !important; }
+.blehelp ol { display: grid !important; gap: 9px !important; margin: 0 0 10px !important; padding: 0 !important; list-style: none !important; counter-reset: step !important; }
+.blehelp li { position: relative !important; min-height: 24px !important; padding-left: 34px !important; counter-increment: step !important; }
+.blehelp li::before { content: counter(step) !important; position: absolute !important; left: 0 !important; top: -2px !important; display: grid !important; place-items: center !important; width: 24px !important; height: 24px !important; border-radius: 50% !important; background: var(--accent, #4ec3ff) !important; color: #06121d !important; font-weight: 700 !important; }
+.blehelp-copy { display: flex !important; align-items: center !important; gap: 8px !important; margin-top: 5px !important; }
+.blehelp-copy code { flex: 1 1 0 !important; min-width: 0 !important; overflow-wrap: anywhere !important; font-family: inherit !important; font-size: 12px !important; line-height: 1.25 !important; user-select: all !important; -webkit-user-select: all !important; }
+.blehelp button { flex: none !important; min-height: 44px !important; padding: 4px 12px !important; border: 0 !important; border-radius: 12px !important; background: var(--accent, #4ec3ff) !important; color: #06121d !important; font: inherit !important; font-weight: 700 !important; cursor: pointer !important; }
+.blehelp-copy button { width: 118px !important; }
+.blehelp .blehelp-close { width: 100% !important; border: 1px solid currentColor !important; background: none !important; color: inherit !important; }
+.blehelp a { color: inherit !important; font-weight: 700 !important; text-decoration: underline !important; }
+html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy button, html[data-palette="poster"]:not([data-tone="dark"]) .blehelp li::before { background: #0E0E0E !important; color: #fff !important; }
+.blehelp :focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px !important; }
 @layer phone {
 @media (max-width: 760px) {
   /* ---- type: three sizes, two weights, one family (the drawn gear keeps its own lettering) ---- */
@@ -579,5 +579,66 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   html[data-skin="frost"] #view-live:not([data-section="chain"]) .rig .chainstrip .block.block { container-type: normal !important; flex: none !important; max-width: none !important; }
   .blehelp :is(code, .blehelp-note, .blehelp-note *) { font-size: var(--t-small) !important; }
   .blehelp a { font-weight: var(--t-bold) !important; }
+  .pmglyph { display: none !important; }
+  /* ================= Flat (Lite and Noir) =================
+     the phone's own parts in the skin's hand: the pages and the choices are the line-up of the foot (color-poster.css
+     .posternav: bold words between a thin rule and a heavy one, the chosen one underlined), the actions are its pills */
+  html[data-palette="poster"] {
+    /* the pedal's state: a pill as wide as its words, a green light when there is a pedal */
+    & .topright > .status { flex: 0 1 auto !important; max-width: 100% !important; gap: 8px !important; padding: 0 14px 0 12px !important; border-radius: 18px !important; justify-content: flex-start !important; align-items: center !important; overflow: hidden !important; }
+    & .topright > .status .dot { flex: none !important; width: 10px !important; height: 10px !important; border-radius: 50% !important; }
+    & .topright > .status[data-kind="ok"]:not([data-ready]) .dot { background: #2FD16B !important; }
+    & .topright > .status:not([data-ready], [data-kind="off"], [data-kind="error"], [data-kind="demo"]) #status-text { flex: 0 1 auto !important; min-width: 0 !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; line-height: 1.3 !important; }
+    /* the preset's name: a line of its own, in a size that holds the 16 characters a name can have */
+    & #view-live:not([hidden]) > .editor-heading { position: relative !important; }
+    & #view-live .editor-heading .studiotitle { flex: 1 0 100% !important; order: 0 !important; height: 32px !important; }
+    & #view-live .editor-heading .studiotitle .stname { flex: 1 1 auto !important; font-size: calc((100vw - 28px) / 15.2) !important; line-height: 32px !important; text-transform: uppercase !important; }
+    /* the search is a round button at the end of the save line; while it is used it takes the whole line */
+    & #view-live .editor-heading .savebar { flex: 1 1 0 !important; order: 3 !important; }
+    & #view-live .editor-heading .postersearch { flex: 0 0 34px !important; order: 4 !important; width: 34px !important; height: 34px !important; padding: 0 !important; justify-content: center !important; gap: 0 !important; overflow: hidden !important; }
+    & #view-live .editor-heading .postersearch:not(:focus-within) input { position: absolute !important; inset: 0 !important; width: 100% !important; opacity: 0 !important; }
+    & #view-live .editor-heading .postersearch:not(:focus-within) { position: relative !important; }
+    & #view-live .editor-heading .postersearch:focus-within { position: absolute !important; z-index: 2 !important; left: var(--m-gap) !important; right: var(--m-gap) !important; bottom: 8px !important; width: auto !important; padding: 0 12px !important; gap: 8px !important; justify-content: flex-start !important; background: var(--pp-cream) !important; }
+    & #view-live .editor-heading .postersearch:focus-within input { flex: 1 !important; width: auto !important; }
+    /* the button that opens the menu: the line-up's entry of the page on screen */
+    & .posterfoot { padding: 0 var(--m-gap) calc(6px + var(--m-safe-b)) !important; }
+    & .posterfoot > .mpagebtn { height: 54px !important; padding: 0 !important; gap: 6px !important; border-top: 3px solid var(--pp-ink) !important; border-bottom: 6px solid var(--pp-ink) !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+    & .mpagebtn .mpname { font-size: 24px !important; font-weight: var(--t-bold) !important; letter-spacing: -.025em !important; }
+    & .mpagebtn .mpicon { width: 30px !important; }
+    /* the menu */
+    & .phonemenu { gap: 8px !important; }
+    & .phonemenu, & .phonemenu * { text-transform: uppercase !important; }
+    & .phonemenu .pmclose { border: 0 !important; border-radius: 0 !important; font-weight: var(--t-bold) !important; }
+    & .phonemenu .pmhead { height: 40px !important; }
+    & .phonemenu .pmstate { display: flex !important; align-items: center !important; gap: 8px !important; font-weight: var(--t-bold) !important; }
+    & .phonemenu .pmstate::before { content: "" !important; flex: none !important; width: 10px !important; height: 10px !important; border-radius: 50% !important; background: #E0301E !important; }
+    & .phonemenu .pmstate[data-kind="ok"]::before { background: #2FD16B !important; }
+    & .phonemenu .pmstate[data-kind="demo"]::before { background: #4E8076 !important; }
+    & .phonemenu .pmstate[data-kind="busy"]::before { background: #E8A317 !important; }
+    & .phonemenu .pmtitle { margin: 0 !important; }
+    & .phonemenu .pmrow { gap: 8px !important; }
+    & .phonemenu .pmbtn { min-height: 38px !important; border: 0 !important; border-radius: 19px !important; background: none !important; color: inherit !important; box-shadow: inset 0 0 0 1.5px currentColor !important; }
+    & .phonemenu .pmchoice .pmrow { justify-content: flex-start !important; gap: 22px !important; }
+    & .phonemenu .pmchoice .pmbtn, & .phonemenu .pmchoice .pmbtn[aria-pressed="true"] { background: none !important; color: inherit !important; }
+    & .phonemenu .pmchoice .pmbtn { flex: none !important; min-height: 36px !important; padding: 0 !important; border-radius: 0 !important; box-shadow: none !important; font-size: var(--t-title) !important; font-weight: var(--t-bold) !important; letter-spacing: -.025em !important; }
+    & .phonemenu :is(.pmbtn[aria-pressed="true"], .pmpage[aria-current="page"] .pmname) { text-decoration: underline !important; text-decoration-thickness: 3px !important; text-underline-offset: 5px !important; }
+    & .phonemenu .pmpages { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: repeat(10, minmax(0, 46px)) !important; align-content: space-evenly !important; gap: 0 !important; padding: 4px 0 !important; border-top: 3px solid currentColor !important; border-bottom: 6px solid currentColor !important; }
+    & .phonemenu .pmpage, & .phonemenu .pmpage[aria-current="page"] { gap: 6px !important; padding: 0 !important; border-radius: 0 !important; background: none !important; color: inherit !important; }
+    & .phonemenu .pmpage .pmname { font-size: 24px !important; font-weight: var(--t-bold) !important; letter-spacing: -.025em !important; line-height: 1.1 !important; white-space: nowrap !important; }
+    & .phonemenu .pmpage .pmglyph { display: block !important; flex: none !important; width: 30px !important; font: 400 22px/1.1 "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", sans-serif !important; text-align: center !important; }
+    & .phonemenu .pmpage svg { display: none !important; }
+    /* the sections of a page */
+    &:root[data-skin] :is(.phonesections button, #view-models:not([hidden]) > .model-tabs .btn), &:root[data-skin] :is(.phonesections button, #view-models:not([hidden]) > .model-tabs .btn)[aria-pressed="true"] { border: 0 !important; border-radius: 0 !important; background: none !important; color: inherit !important; box-shadow: none !important; text-transform: uppercase !important; }
+    &:root[data-skin] :is(.phonesections button, #view-models:not([hidden]) > .model-tabs .btn)[aria-pressed="true"] { text-decoration: underline !important; text-decoration-thickness: 3px !important; text-underline-offset: 5px !important; }
+  }
+  /* the presets found, over the search (the selector that holds the list is not shown on a phone) */
+  html[data-palette="poster"] .studiopreset:has(#preset-pick:not([hidden])) { display: contents !important; }
+  html[data-palette="poster"] .studiopreset #preset-nav:has(#preset-pick:not([hidden])) { display: contents !important; }
+  html[data-palette="poster"] .studiopreset #preset-nav > :not(.presetpick, .preset-anchor) { display: none !important; }
+  html[data-palette="poster"] .studiopreset #preset-nav .presetpick:not([hidden]) { left: var(--m-gap) !important; right: var(--m-gap) !important; width: auto !important; max-width: none !important; }
+  /* a capture's buttons are as wide as their words */
+  html[data-palette="poster"] #view-models .library .btn { width: auto !important; min-width: max-content !important; max-width: none !important; padding-inline: 10px !important; font-size: var(--t-small) !important; }
+  html[data-palette="poster"] #view-models .library li > .btns { grid-column: 1 / -1 !important; justify-content: flex-end !important; margin: 0 !important; padding: 0 !important; gap: 6px !important; }
+  html[data-palette="poster"] #view-models .library li > .btns > .btn { flex: none !important; margin: 0 !important; }
 }
 }

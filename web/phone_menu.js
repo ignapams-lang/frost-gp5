@@ -43,8 +43,9 @@ export function startPhoneMenu() {
     pages.replaceChildren(...links().map(a => {
       const l = el('a', 'pmpage'); l.href = a.getAttribute('href'); l.setAttribute('data-i18n-skip', '');
       if (a.classList.contains('active')) l.setAttribute('aria-current', 'page');
+      const glyph = el('span', 'pmglyph', a.querySelector('.navglyph')?.textContent || ''); glyph.setAttribute('aria-hidden', 'true'); l.append(glyph);   // the Flat skins' pictogram; Frost draws the icon
       const icon = a.querySelector('.navicon svg')?.cloneNode(true); if (icon) l.append(icon);
-      l.append(el('span', '', pageName(a))); return l;
+      l.append(el('span', 'pmname', pageName(a))); return l;
     }));
   }
   const press = (b, target) => b.addEventListener('click', () => { menu.close(); target().click(); });   // inside the tap: the browser's own chooser needs it
