@@ -1,8 +1,8 @@
 // The Effect usage page: what everyone who shares anonymous usage reports (telemetry.js) runs: how many people,
 // which firmware version, and which effects their presets use. It shows the last counts at once (kept in this browser,
 // or on a first visit the reading shipped with the site) and reads them again in the background at most once a day.
-import { TELEMETRY_URL, COUNTER, COLLECTOR, readCounts, readSummary } from './telemetry.js?v=1.18.32';
-import { pickable } from './effect_usage.js?v=1.18.32';
+import { TELEMETRY_URL, COUNTER, COLLECTOR, readCounts, readSummary } from './telemetry.js?v=1.18.33';
+import { pickable } from './effect_usage.js?v=1.18.33';
 
 export const CACHE_KEY = 'frost-usage-counts', DAY = 24 * 3600 * 1000;
 /** The counts kept from the last reading: { at, counts } or null. */
@@ -33,7 +33,7 @@ function table(head, rows, max, label) {
 
 export class CommunityView {
   /** root: the page's container. catalog: () => effects.json (live.js loadCatalog), for the effect names. */
-  constructor(root, { catalog, url = TELEMETRY_URL, storage = globalThis.localStorage, snapshot = 'stats_before_sheets.json?v=1.18.32', now = () => Date.now() } = {}) {
+  constructor(root, { catalog, url = TELEMETRY_URL, storage = globalThis.localStorage, snapshot = 'stats_before_sheets.json?v=1.18.33', now = () => Date.now() } = {}) {
     this.root = root; this.catalog = catalog; this.url = url; this.storage = storage; this.snapshot = snapshot; this.now = now;
     this.loaded = false; this.busy = false; this.shown = false;
     root.replaceChildren();

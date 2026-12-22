@@ -733,6 +733,10 @@ html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hi
   & .lpfspair { border: 0 !important; box-shadow: inset 0 0 0 1.5px #0E0E0E !important; border-radius: 999px !important; }
   & .lpfspair .lpfsbtn { box-shadow: none !important; }
   & :is(.lpfsrow, .lpfsrow b, .lpfsrow.lpfsmain, .lpfsrow.lpfsmain b, .lpfspair .lpfsrow, .lpstatus, .lpmaster, .lpmaster span, .lptstate, .lptinfo, .lpmap th, .lpmap td, .lptrack, .lptrack :is(span, div, label), .lpaudio label, .lptemporow label, .lpcheck, .lptempo > label) { color: #0E0E0E !important; opacity: 1; }
+  /* the tuner's panel is dark: its words and its button are white */
+  & .lptuner .lptinfo, & .lptuner .lptinfo > [data-role="thz"], & .lptuner .lptnote small { color: #fff !important; }
+  & .lptuner .lptinfo > [data-role="tcents"] { color: var(--tc) !important; }
+  & .lptuner .btn { background: none !important; color: #fff !important; box-shadow: inset 0 0 0 1.5px #fff !important; }
   & .lpmap :is(th, td) { border-bottom: 1.5px solid #0E0E0E; }
   /* the modes and the side's tabs: pills, the chosen one filled */
   & :is(.lpmodes, .lptabs) { gap: 6px; padding: 0; }
