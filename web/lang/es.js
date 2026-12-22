@@ -12,6 +12,21 @@
 // CHAIN TOO BIG popups. Names the user stores (presets, songs, parts, models, cabinets) are never here.
 export default {
   text: {
+    "Turn on Bluetooth for this page": "Activa el Bluetooth en esta página",
+    "Chrome blocks Bluetooth on addresses without https. On Android you can allow this one:": "Chrome bloquea el Bluetooth en direcciones sin https. En Android puedes permitir esta:",
+    "Copy this link, paste it in a new Chrome tab and open it:": "Copia este link, pégalo en una pestaña nueva de Chrome y ábrelo:",
+    "Find \"Insecure origins treated as secure\".": "Busca \"Insecure origins treated as secure\".",
+    "Copy this address and paste it in the box under it:": "Copia esta dirección y pégala en el recuadro de esa opción:",
+    "Change Disabled to Enabled and tap Relaunch.": "Cambia Disabled a Enabled y toca Relaunch.",
+    "Open this page again and tap Bluetooth.": "Vuelve a abrir esta página y toca Bluetooth.",
+    "Or skip the steps and open": "O sin hacer estos pasos, abre",
+    "the https page on GitHub": "la página https de GitHub",
+    "On iPhone there is no way to do it.": "En iPhone no hay forma de hacerlo.",
+    "On iPhone and iPad there is no way: their browsers do not give web pages Bluetooth. Use an Android phone or a computer with Chrome.": "En iPhone y iPad no hay forma: sus navegadores no dan Bluetooth a las páginas web. Usa un celular Android o una computadora con Chrome.",
+    "Copy link": "Copiar link",
+    "Copy address": "Copiar dirección",
+    "Copied": "Copiado",
+    "Select and copy it": "Selecciona y copia",
     "Pedals": "Pedales",
     "Menu": "Menú",
     "USB cable": "Cable USB",

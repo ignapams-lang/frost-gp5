@@ -14,6 +14,21 @@
 // The pedal only shows unaccented English characters, so the name examples below have no accents either.
 export default {
   text: {
+    "Turn on Bluetooth for this page": "Ative o Bluetooth nesta página",
+    "Chrome blocks Bluetooth on addresses without https. On Android you can allow this one:": "O Chrome bloqueia o Bluetooth em endereços sem https. No Android você pode permitir este:",
+    "Copy this link, paste it in a new Chrome tab and open it:": "Copie este link, cole em uma nova aba do Chrome e abra:",
+    "Find \"Insecure origins treated as secure\".": "Procure \"Insecure origins treated as secure\".",
+    "Copy this address and paste it in the box under it:": "Copie este endereço e cole na caixa dessa opção:",
+    "Change Disabled to Enabled and tap Relaunch.": "Mude Disabled para Enabled e toque em Relaunch.",
+    "Open this page again and tap Bluetooth.": "Abra esta página de novo e toque em Bluetooth.",
+    "Or skip the steps and open": "Ou, sem estes passos, abra",
+    "the https page on GitHub": "a página https do GitHub",
+    "On iPhone there is no way to do it.": "No iPhone não há como fazer isso.",
+    "On iPhone and iPad there is no way: their browsers do not give web pages Bluetooth. Use an Android phone or a computer with Chrome.": "No iPhone e no iPad não há como: os navegadores deles não dão Bluetooth às páginas web. Use um celular Android ou um computador com Chrome.",
+    "Copy link": "Copiar link",
+    "Copy address": "Copiar endereço",
+    "Copied": "Copiado",
+    "Select and copy it": "Selecione e copie",
     "Pedals": "Pedais",
     "Menu": "Menu",
     "USB cable": "Cabo USB",

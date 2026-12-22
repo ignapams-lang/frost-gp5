@@ -309,6 +309,24 @@
    Everything is in a cascade layer because !important in a layer wins over !important outside it: this one place decides
    the sizes, whatever each skin's stylesheet says. */
 .phonesections { display: none; }
+/* ---- how to allow Bluetooth on an http address (bluetooth_help.js) ---- */
+.blehelp { box-sizing: border-box; width: min(480px, calc(100vw - 20px)); max-width: none; max-height: calc(100dvh - 20px); margin: auto; padding: 16px; border: 1px solid #ffffff33; border-radius: 16px; background: #0f1823; color: #fff; font-size: 14px; line-height: 1.35; overflow: hidden auto; }
+@layer phone { .blehelp, .blehelp * { text-transform: none !important; } }   /* the link and the address are read and typed as they are */
+.blehelp::backdrop { background: #000a; }
+html[data-palette="poster"]:not([data-tone="dark"]) .blehelp { background: #ECE6D6; color: #0E0E0E; border-color: #0E0E0E; }
+.blehelp h2 { margin: 0 0 6px; font-size: 18px; line-height: 1.2; }
+.blehelp p { margin: 0 0 8px; color: inherit; }
+.blehelp ol { display: grid; gap: 9px; margin: 0 0 10px; padding: 0; list-style: none; counter-reset: step; }
+.blehelp li { position: relative; min-height: 24px; padding-left: 34px; counter-increment: step; }
+.blehelp li::before { content: counter(step); position: absolute; left: 0; top: -2px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--accent, #4ec3ff); color: #06121d; font-weight: 700; }
+.blehelp-copy { display: flex; align-items: center; gap: 8px; margin-top: 5px; }
+.blehelp-copy code { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; font-family: inherit; font-size: 12px; line-height: 1.25; user-select: all; -webkit-user-select: all; }
+.blehelp button { flex: none; min-height: 44px; padding: 4px 12px; border: 0; border-radius: 12px; background: var(--accent, #4ec3ff); color: #06121d; font: inherit; font-weight: 700; cursor: pointer; }
+.blehelp-copy button { width: 118px; }
+.blehelp .blehelp-close { width: 100%; border: 1px solid currentColor; background: none; color: inherit; }
+.blehelp a { color: inherit; font-weight: 700; text-decoration: underline; }
+html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy button, html[data-palette="poster"]:not([data-tone="dark"]) .blehelp li::before { background: #0E0E0E; color: #fff; }
+.blehelp :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @layer phone {
 @media (max-width: 760px) {
   /* ---- type: three sizes, two weights, one family (the drawn gear keeps its own lettering) ---- */
@@ -559,5 +577,7 @@
   }
   /* a chip is as wide as its name (the block's own size container would ignore it) */
   html[data-skin="frost"] #view-live:not([data-section="chain"]) .rig .chainstrip .block.block { container-type: normal !important; flex: none !important; max-width: none !important; }
+  .blehelp :is(code, .blehelp-note, .blehelp-note *) { font-size: var(--t-small) !important; }
+  .blehelp a { font-weight: var(--t-bold) !important; }
 }
 }
