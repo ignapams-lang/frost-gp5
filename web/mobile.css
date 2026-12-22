@@ -640,5 +640,26 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   html[data-palette="poster"] #view-models .library .btn { width: auto !important; min-width: max-content !important; max-width: none !important; padding-inline: 10px !important; font-size: var(--t-small) !important; }
   html[data-palette="poster"] #view-models .library li > .btns { grid-column: 1 / -1 !important; justify-content: flex-end !important; margin: 0 !important; padding: 0 !important; gap: 6px !important; }
   html[data-palette="poster"] #view-models .library li > .btns > .btn { flex: none !important; margin: 0 !important; }
+  /* ---- Flat: the top bar is one line: the pedal's light, Bluetooth while there is no pedal, the tempo, and a tick that
+     sends the tempo to the pedal ---- */
+  html[data-palette="poster"] {
+    & .topright { flex-wrap: nowrap !important; gap: 8px !important; }
+    & .topright > .status { flex: 0 0 36px !important; width: 36px !important; height: 36px !important; min-width: 36px !important; padding: 0 !important; border-radius: 50% !important; justify-content: center !important; cursor: pointer !important; }
+    & .topright > .status::after { content: none !important; }
+    & .topright > .status .dot { width: 12px !important; height: 12px !important; }
+    & .topright > .status #status-text { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; white-space: nowrap !important; }
+    & .topright > [data-connect-ble] { max-width: none !important; padding-inline: 11px !important; font-size: var(--t-small) !important; }
+    & .topright > .edtempo { flex: 1 1 0 !important; min-width: 0 !important; height: 36px !important; border-radius: 18px !important; justify-content: stretch !important; overflow: hidden !important; }
+    & .topright > .edtempo > * { flex: 1 1 auto !important; justify-content: center !important; min-width: 0 !important; padding-inline: 6px !important; }
+    & .topright > .edtempo > .edsend { flex: 0 0 44px !important; position: relative !important; padding: 0 !important; gap: 0 !important; }
+    & .topright > .edtempo > .edsend > span { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; }
+    & .topright > .edtempo > .edsend > input { appearance: none !important; position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; cursor: pointer !important; }
+    & .topright > .edtempo > .edsend::after { content: "" !important; width: 8px !important; height: 14px !important; margin-top: -4px !important; border: solid currentColor !important; border-width: 0 3px 3px 0 !important; transform: rotate(45deg) !important; opacity: .4 !important; pointer-events: none !important; }
+    & .topright > .edtempo > .edsend:has(input:checked) { background: #2FD16B !important; color: #06121d !important; }
+    & .topright > .edtempo > .edsend:has(input:checked)::after { opacity: 1 !important; }
+    /* the sheet at the foot: the same room between all its lines and buttons (their outlines are drawn 1.5px outside them) */
+    & #view-live:not([hidden]) > .editor-heading { gap: 14px !important; padding-bottom: 2px !important; }
+    & #view-live .editor-heading .postersearch:focus-within { bottom: 2px !important; }
+  }
 }
 }

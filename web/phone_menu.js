@@ -53,6 +53,18 @@ export function startPhoneMenu() {
   press(usb, () => document.getElementById('connect'));
   press(bug, () => document.getElementById('bug-open'));
   close.addEventListener('click', () => menu.close());
+  // Flat on a phone: the state is a light alone (mobile.css). It opens the menu, which says it in words and has both ways to
+  // connect; on a computer a press reconnects at once (poster.js), too easy to do by accident under a thumb.
+  const light = document.getElementById('status'), flat = () => document.documentElement.dataset.palette === 'poster' && matchMedia('(max-width: 760px)').matches;
+  const words = document.getElementById('status-text'), tip = light.title;
+  const name = () => { if (flat()) { light.title = words.textContent; light.setAttribute('aria-label', words.textContent); } else if (light.hasAttribute('aria-label')) { light.title = tip; light.removeAttribute('aria-label'); } };
+  const openFromLight = ev => {
+    if (!flat() || (ev.type === 'keydown' && ev.key !== 'Enter' && ev.key !== ' ')) return;
+    ev.preventDefault(); ev.stopImmediatePropagation(); fill(); if (!menu.open) menu.showModal();
+  };
+  for (const type of ['click', 'keydown']) light.addEventListener(type, openFromLight, true);
+  new MutationObserver(name).observe(words, { childList: true, characterData: true, subtree: true });
+  addEventListener('resize', name); document.addEventListener('skinchange', name); name();
   pages.addEventListener('click', ev => { if (ev.target.closest('a')) menu.close(); });
   matchMedia('(max-width: 760px)').addEventListener('change', ev => { if (!ev.matches && menu.open) menu.close(); });
 
