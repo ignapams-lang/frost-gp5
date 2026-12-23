@@ -4,6 +4,6 @@
 export const LANGUAGES = [
   { code: 'en', name: 'English' },
   // The name is short on purpose: 'Português (Brasil)' made the top bar wrap on 1024px screens.
-  { code: 'pt-BR', name: 'Português', load: () => import('./pt-BR.js?v=1.18.35') },
-  { code: 'es', name: 'Español', load: () => import('./es.js?v=1.18.35') },
+  { code: 'pt-BR', name: 'Português', load: () => import('./pt-BR.js?v=1.18.36') },
+  { code: 'es', name: 'Español', load: () => import('./es.js?v=1.18.36') },
 ];

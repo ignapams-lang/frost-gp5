@@ -2,17 +2,17 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.35';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.35';
-import { keepName } from './i18n.js?v=1.18.35';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.35';
-import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.35';
-import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.35';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.35';
-import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.35';
-import { ICONS } from './color_icons.js?v=1.18.35';
-import { tempo as globalTempo } from './tempo.js?v=1.18.35';
-import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.35';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.36';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.36';
+import { keepName } from './i18n.js?v=1.18.36';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.36';
+import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.36';
+import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.36';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.36';
+import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.36';
+import { ICONS } from './color_icons.js?v=1.18.36';
+import { tempo as globalTempo } from './tempo.js?v=1.18.36';
+import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.36';
 /** A phone-sized window (the layout of mobile.css). */
 const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -1576,7 +1576,7 @@ export class LiveView extends EventTarget {
         if (p.name === 'QUALITY' && p.labels?.length === 2) { box.dataset.quality = 'true'; qualityControl = control; }
         else knobs.append(control);
       });
-      knobs.style.setProperty('--n', Math.max(1, knobs.children.length));
+      const rows = Math.max(1, Math.ceil(knobs.children.length / 4)); knobs.style.setProperty('--rows', rows); knobs.dataset.rows = rows;   // four to a row (studio.css)
       box.append(knobs);
       if (qualityControl) box.append(qualityControl);
       if (!eff.params.length) box.append(el('p', 'noparams', 'This effect has no settings.'));

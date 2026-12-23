@@ -177,7 +177,7 @@
 :root[data-skin="frost"] .rig .headbtns .move-block { width: 44px; height: 44px; min-height: 44px; padding: 0; color: var(--txt); }
 :root[data-skin="frost"] .move-block svg { width: 23px; height: 23px; }
 :root[data-skin="frost"] .rig .headbtns .btn[aria-checked="true"] { border-color: var(--blue); color: var(--blue); background: var(--surface2); }
-:root[data-skin="frost"] .rig .inspector fieldset.pedalface { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 20px; padding: 22px; margin: 0 18px; width: calc(100% - 36px); border: 1px solid var(--stroke); border-radius: 12px; overflow: visible; background: linear-gradient(180deg, color-mix(in srgb, var(--effect-color, var(--surface2)) 20%, var(--surface2)), var(--bg)); box-shadow: inset 0 1px 0 #ffffff07; color: var(--txt); filter: none; }
+:root[data-skin="frost"] .rig .inspector fieldset.pedalface { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 16px; padding: 6px 24px 16px; margin: 0; width: 100%; border: 0; border-radius: 0; overflow: visible; background: none; box-shadow: none; color: var(--txt); filter: none; }
 :root[data-skin="frost"] .rig .inspector fieldset[data-quality="true"] { grid-template-columns: minmax(0, 1fr) minmax(260px, 30%); column-gap: 30px; }
 :root[data-skin="frost"] .rig .inspector fieldset.pedalface::before { display: none; }
 :root[data-skin="frost"] .rig .inspector fieldset.pedalface.bypassed .knobrow { opacity: 1; }
@@ -189,17 +189,31 @@
 :root[data-skin="frost"] .workbench-controls .picker .noparams { grid-row: 3; margin: 6px 0 0; text-align: center; font-size: 11px; }
 :root[data-skin="frost"] .rig .workbench-controls:has(> .picker) > .knobrow { grid-column: 2; grid-row: 1; }
 :root[data-skin="frost"] .workbench-controls:has(> .picker) > .quality-field { grid-column: 3; grid-row: 1; }
-:root[data-skin="frost"] .rig .workbench-controls .knobrow { flex: none; display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: flex-start; gap: 22px; margin: 0; height: auto; container-type: normal; }
-:root[data-skin="frost"] .rig .workbench-controls .knobrow { grid-column: 1; }
-:root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: 100px; flex: none; width: 116px; min-width: 0; gap: 6px; }
+/* The panel is the knobs' only box. Four to a row, each with its name and value beside it (under it where a column is
+   narrow); a knob is as tall as its row, so up to twelve (three rows; the largest effects have ten) share the height
+   there is. --rows: live.js. */
+:root[data-skin="frost"] .rig .workbench-controls .knobrow { --gap: 12px; flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-content: start; align-items: center; justify-items: start; gap: var(--gap) 16px; grid-column: 1; margin: 0; height: auto; min-width: 0; container: frostknobs / inline-size; }
+:root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: 76px; display: grid; grid-template-columns: var(--knob) minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; justify-items: start; column-gap: 12px; row-gap: 5px; width: 100%; min-width: 0; min-height: var(--knob); }
+:root[data-skin="frost"] .rig .workbench-controls .knobfield > .knobdial { grid-area: 1 / 1 / 3 / 2; }
+:root[data-skin="frost"] .rig .workbench-controls .knobfield > .knoblabel { grid-area: 1 / 2; align-self: end; }
+:root[data-skin="frost"] .rig .workbench-controls .knobfield > .knobvalue { grid-area: 2 / 2; align-self: start; }
+@container frostknobs (max-width: 480px) {
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: 64px; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--knob) auto auto; justify-items: center; row-gap: 3px; }
+  :root[data-skin="frost"] .rig .workbench-controls .knobfield > :is(.knobdial, .knoblabel, .knobvalue) { grid-area: auto; align-self: center; }
+}
 :root[data-skin="frost"] .rig .workbench-controls .knobvalue { order: 2; font: 600 13px/1.3 var(--head); color: var(--txt); text-shadow: none; border: 1px solid var(--stroke2); border-radius: 16px; padding: 3px 12px; min-width: 68px; background: linear-gradient(180deg, var(--surface2), var(--bg)); box-shadow: none; }
 :root[data-skin="frost"] .rig .workbench-controls .knoblabel { order: 3; font: 500 11px/1.3 var(--head); letter-spacing: .06em; color: var(--muted); }
 :root[data-skin="frost"] .rig .workbench-controls .choicehead { display: none; }
-:root[data-skin="frost"] .rig .workbench-controls :is(.choicefield, .frost-togglefield) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--knob) 26px auto; row-gap: 6px; justify-items: center; align-items: center; }
-:root[data-skin="frost"] .rig .workbench-controls .choicepill { grid-row: 1; width: 100%; height: var(--knob); justify-content: center; align-items: center; }
-:root[data-skin="frost"] .rig .workbench-controls :is(.choicefield, .frost-togglefield) .knoblabel { grid-row: 3; margin: 0; }
-:root[data-skin="frost"] .rig .workbench-controls .choicepill select { min-width: 0; width: 116px; max-width: 116px; min-height: 42px; font-size: 12px; }
-:root[data-skin="frost"] .frost-toggle { grid-row: 1; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 48px; width: 116px; max-width: 100%; padding: 10px 8px; border: 1px solid var(--stroke2); border-radius: 9px; color: var(--txt); background: linear-gradient(160deg, var(--surface2), var(--bg)); font: 600 11px/1.2 var(--head); cursor: pointer; }
+/* a selector or a switch: its name over it, where the knobs have theirs */
+:root[data-skin="frost"] .rig .workbench-controls :is(.choicefield, .frost-togglefield) > .knoblabel { grid-area: 1 / 1 / 2 / -1; align-self: end; }
+:root[data-skin="frost"] .rig .workbench-controls :is(.choicefield > .choicepill, .frost-togglefield > .frost-toggle) { grid-area: 2 / 1 / 3 / -1; align-self: start; }
+:root[data-skin="frost"] .rig .workbench-controls .choicepill { width: 100%; max-width: 150px; height: auto; justify-content: center; align-items: center; }
+:root[data-skin="frost"] .rig .workbench-controls .choicepill select { width: 100%; min-width: 0; max-width: 100%; min-height: 38px; font-size: 12px; }
+@container frostknobs (max-width: 480px) {
+  :root[data-skin="frost"] .rig .workbench-controls :is(.choicefield > .choicepill, .frost-togglefield > .frost-toggle) { grid-area: 1 / 1; align-self: center; }
+  :root[data-skin="frost"] .rig .workbench-controls :is(.choicefield, .frost-togglefield) > .knoblabel { grid-area: 3 / 1; align-self: center; }
+}
+:root[data-skin="frost"] .frost-toggle { grid-row: 1; display: flex; align-items: center; justify-content: center; gap: 9px; min-height: 38px; width: 100%; max-width: 150px; padding: 6px 8px; border: 1px solid var(--stroke2); border-radius: 9px; color: var(--txt); background: linear-gradient(160deg, var(--surface2), var(--bg)); font: 600 11px/1.2 var(--head); cursor: pointer; }
 :root[data-skin="frost"] .frost-toggle:hover:not(:disabled) { border-color: var(--blue); }
 :root[data-skin="frost"] .frost-toggletrack { flex: none; position: relative; width: 36px; height: 20px; border-radius: 20px; background: var(--stroke2); box-shadow: inset 0 1px 3px #0006; transition: background .15s; }
 :root[data-skin="frost"] .frost-togglethumb { position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--txt); transition: transform .15s; }
@@ -213,7 +227,7 @@
 :root[data-skin="frost"] .quality-options { display: flex; border: 1px solid var(--stroke2); border-radius: 8px; }
 :root[data-skin="frost"] .quality-options .btn { flex: 1; padding: 10px 8px; border-color: transparent; box-shadow: none; background: transparent; font-size: 12px; min-height: 44px; min-width: 0; }
 :root[data-skin="frost"] .quality-options .btn[aria-pressed="true"] { border-color: var(--blue); background: linear-gradient(150deg, #164554, #0b2631); color: var(--txt); }
-:root[data-skin="frost"] .quality-note { margin: 0; padding: 12px 14px; border: 1px solid var(--stroke2); border-radius: 9px; color: var(--muted); font-size: 12px; line-height: 1.6; background: #142b3666; }
+:root[data-skin="frost"] .quality-note { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
 :root[data-skin="frost"] .workbench-power { gap: 8px; }
 :root[data-skin="frost"] .rig .workbench-power .stripled { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--muted); box-shadow: none; }
 :root[data-skin="frost"] .rig .workbench-power .stripled.lit { background: var(--blue); }
@@ -373,16 +387,11 @@
   :root[data-skin="frost"] .rig .inspectorhead { padding: 18px; }
   :root[data-skin="frost"] .rig .headbtns { justify-content: flex-start; width: 100%; }
   :root[data-skin="frost"] .rig .headbtns .btn { min-height: 44px; }
-  :root[data-skin="frost"] .rig .inspector fieldset.pedalface { padding: 18px 12px; margin-inline: 12px; width: calc(100% - 24px); }
+  :root[data-skin="frost"] .rig .inspector fieldset.pedalface { padding: 12px; }
   :root[data-skin="frost"] .rig .inspector fieldset.pedalface:has(> .picker) { grid-template-columns: minmax(0, 1fr); }
   :root[data-skin="frost"] .workbench-controls > .picker { grid-row: auto; }
   :root[data-skin="frost"] .rig .workbench-controls:has(> .picker) > .knobrow { grid-column: 1; grid-row: auto; }
   :root[data-skin="frost"] .workbench-controls:has(> .picker) > .quality-field { grid-column: 1; grid-row: auto; }
-  :root[data-skin="frost"] .rig .workbench-controls .knobrow { gap: 22px 10px; }
-  :root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: 80px; width: 86px; }
-  :root[data-skin="frost"] .rig .workbench-controls .knobrow > :is(.choicefield, .frost-togglefield) { width: 98px; }
-  :root[data-skin="frost"] .frost-toggle { width: 100%; }
-  :root[data-skin="frost"] .rig .workbench-controls .choicepill select { width: 98px; max-width: 98px; }
   :root[data-skin="frost"] .workbench-help { margin: 12px 24px 18px; padding-top: 10px; }
   :root[data-skin="frost"] .boardhint { display: none; }
   :root[data-skin="frost"] .footer .stkeys { margin-left: 0; }
@@ -430,6 +439,7 @@
   :root[data-skin="frost"] .view > .heading { margin: 0; }
   :root[data-skin="frost"] .view > .heading h1 { font-size: clamp(22px, 2vw, 30px); margin-bottom: 2px; }
   :root[data-skin="frost"] .view > .heading p { font-size: 13px; line-height: 1.45; }
+  :root[data-skin="frost"] #view-looper > .heading h1 { font-size: 18px; line-height: 1.2; margin: 0; }
   :root[data-skin="frost"] .main:not(#\#) .footer { flex: none; padding-top: 8px; }
   :root[data-skin="frost"] .footer .legal { flex-basis: auto; }
   /* Two panels side by side (setlists, firmware, about): they take the height left and each scrolls on its own. */
@@ -442,7 +452,12 @@
   :root[data-skin="frost"] #view-live .editor-heading { margin: 0; }
   :root[data-skin="frost"] #view-live > #live-empty:not([hidden]) { flex: 1 1 0; min-height: 0; overflow: auto; margin-top: 0; }
   :root[data-skin="frost"] #view-live:not([hidden]) > #live-panel:not([hidden]) { flex: 1 1 0; min-height: 0; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
-  :root[data-skin="frost"] #view-live .rig > .inspector { min-height: 0; overflow: auto; scrollbar-width: thin; }
+  :root[data-skin="frost"] #view-live .rig > .inspector { min-height: 0; overflow: auto; scrollbar-width: thin; display: flex; flex-direction: column; }
+  :root[data-skin="frost"] .rig .inspector > * { flex: none; }
+  :root[data-skin="frost"] .rig .inspector fieldset.pedalface { flex: 1 1 auto; grid-template-rows: minmax(min-content, 1fr); }
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow { container-type: size; min-height: calc(var(--rows, 1) * (46px + var(--gap)) - var(--gap)); }
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: clamp(46px, (100cqh - (var(--rows, 1) - 1) * var(--gap)) / var(--rows, 1), min(92px, max(46px, 25cqw - 84px))); }
+  @container frostknobs (max-width: 480px) { :root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { --knob: clamp(36px, (100cqh - (var(--rows, 1) - 1) * var(--gap)) / var(--rows, 1) - 48px, min(92px, 25cqw - 20px)); } }
   :root[data-skin="frost"] .fx-palette { min-height: 0; overflow: hidden; }
   :root[data-skin="frost"] #view-live .rig .signal { overflow-x: auto; overflow-y: hidden; }
   :root[data-skin="frost"] .fxp-list { min-height: 0; }
@@ -466,6 +481,7 @@
   /* Controller and looper: their own layouts (rig.css) already fit a given height; here the height is what is left. */
   :root[data-skin="frost"] #view-controller:not([hidden]) .ctl { flex: 1 1 0; min-height: 0; }
   :root[data-skin="frost"] #view-looper:not([hidden]) .lp, :root[data-skin="frost"] #view-looper:not([hidden]):has(> #di-player) > .lp:not(#\#) { flex: 1 1 0; height: auto; min-height: 0; }
+  :root[data-skin="frost"] .main:has(#view-looper:not([hidden]) > #di-player):not(#\#) { min-height: 0; }   /* rig.css gives this page a window of its own under the bars: the riff player was cut */
   :root[data-skin="frost"] #view-looper .lpstage { overflow: auto; scrollbar-width: thin; }
   :root[data-skin="frost"] #view-looper .lpside { overflow: auto; scrollbar-width: thin; }
   /* The DI riff player under the tracks is one band: the file on the left, the loop settings in the middle, play
@@ -513,10 +529,51 @@
   :root[data-skin="frost"] .workbench-badge { width: 52px; height: 44px; }
   :root[data-skin="frost"] .workbench-title h2 { font-size: 20px; }
   :root[data-skin="frost"] .rig .workbench-about { margin-bottom: 10px; padding-block: 8px; }
-  :root[data-skin="frost"] .rig .inspector fieldset.pedalface { padding-block: 14px; }
+  /* the block's name stands beside its knobs instead of over them, and the chain's hints stay on one line */
+  :root[data-skin="frost"] #view-live .rig > .inspector:has(> .pedalface) { flex-direction: row; align-items: stretch; }
+  :root[data-skin="frost"] .rig .inspector:has(> .pedalface) > .inspectorhead { flex: 0 0 190px; min-width: 0; align-content: center; padding: 10px 0 10px 18px; }
+  :root[data-skin="frost"] .rig .inspector:has(> .pedalface) > .inspectorhead .workbench-title { min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  :root[data-skin="frost"] .rig .inspector:has(> .pedalface) > .inspectorhead .workbench-title > * { grid-column: 1; grid-row: auto; }
+  :root[data-skin="frost"] .rig .inspector fieldset.pedalface { flex: 1 1 0; min-width: 0; padding: 10px 18px; }
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow { --gap: 8px; }
+  :root[data-skin="frost"] #view-live .workbench-help { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  :root[data-skin="frost"] .rigbar { flex-wrap: nowrap; }
+  :root[data-skin="frost"] .rigbar .boardtitle { flex: none; white-space: nowrap; }
+  :root[data-skin="frost"] .rigbar .boardhint { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root[data-skin="frost"] .rigbar #live-state { flex: none; }
   :root[data-skin="frost"] #di-player > .hint { display: none; }
+  :root[data-skin="frost"] #view-looper > .heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the menu says Looper; screen readers keep the title */
+  /* Looper: the sections, the loop's line and Play all share a row over the tracks, and the riff player is one row,
+     each name over its control, so the page fits. */
+  :root[data-skin="frost"] #view-looper .lpstage { grid-template: auto auto / auto minmax(0, 1fr) auto; grid-template-areas: "sections master all" "tracks tracks tracks"; align-items: center; gap: 6px 14px; padding: 8px 12px; }
+  :root[data-skin="frost"] #view-looper .lpsections { grid-area: sections; }
+  :root[data-skin="frost"] #view-looper .lpmaster { grid-area: master; }
+  :root[data-skin="frost"] #view-looper .lpall { grid-area: all; }
+  :root[data-skin="frost"] #view-looper .lpall .btn { height: 30px; min-height: 30px; }
+  :root[data-skin="frost"] #view-looper .lptracks { grid-area: tracks; }
+  :root[data-skin="frost"] #view-looper .lptabs button { flex: 1 1 auto; padding-inline: 4px; white-space: nowrap; }
+  :root[data-skin="frost"] #view-looper > #di-player { grid-template-columns: minmax(190px, 25%) minmax(0, 1fr) auto; padding: 8px 16px; }
+  :root[data-skin="frost"] #di-player > .drop { padding: 6px 10px; }
+  :root[data-skin="frost"] #di-player > .drop small { display: none; }
+  :root[data-skin="frost"] #di-player > .drop b { overflow-wrap: normal; word-break: normal; }
+  :root[data-skin="frost"] #di-player > .blendgrid { grid-template-columns: 104px 104px minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+  :root[data-skin="frost"] #di-player .blendrow { display: grid; grid-template-rows: 16px 32px; align-items: center; gap: 4px; }
+  :root[data-skin="frost"] #view-looper .lptempo .lptemporow { gap: 6px 8px; }
+  :root[data-skin="frost"] #view-looper .lptempo .lptemporow input { width: 60px; padding-inline: 8px; }
+  :root[data-skin="frost"] #di-player .blendrow > * { width: 100%; min-width: 0; }
+  :root[data-skin="frost"] #di-player .blendrow .inputlabel { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  :root[data-skin="frost"] #di-player .blendrow select { height: 32px; min-height: 32px; padding-block: 0; font-size: 13px; }
   :root[data-skin="frost"] .view > .heading p { display: none; }
   :root[data-skin="frost"] .footer .legal { display: none; }
+}
+/* The shortest windows: lower chain cards, so three rows of knobs still show whole. */
+@media (min-width: 761px) and (min-height: 560px) and (max-height: 720px) {
+  :root[data-skin="frost"] #view-live .rig .chainstrip .block { height: 122px; min-height: 122px; }
+  :root[data-skin="frost"] #view-live .rig .chainstrip .workbench-icon { display: none; }
+  :root[data-skin="frost"] .rig .inspector fieldset.pedalface { padding-block: 8px; }
+  :root[data-skin="frost"] .rig .workbench-controls .knobrow > .field { row-gap: 2px; }
+  :root[data-skin="frost"] .rig .workbench-controls .knobvalue { padding: 1px 8px; min-width: 60px; }
+  :root[data-skin="frost"] .rig .workbench-controls :is(.choicepill select, .frost-toggle) { min-height: 30px; height: 30px; padding-block: 2px; }
 }
 /* 761-1180px wide: the effects list stays a full-height column on the right, narrower, instead of a band between the
    chain and the block settings; the chain scrolls sideways when its cards no longer fit. The looper keeps its four

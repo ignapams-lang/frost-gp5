@@ -563,7 +563,10 @@ setlist on the pedal; exported JSON files can keep alternatives.
 brings your finished tone (after Frost's effects) and the pedal mixes what the page
 plays into its outputs, so loops keep your sound and you play over them through
 the same amp. Choose **Start** with the GP-5 on USB (Chrome, Edge or Opera)
-and pick the GP-5 for input and output.
+and pick the GP-5 for input and output in the **Audio** part. The small Start in
+the bar leaves once the audio runs; Start and Stop are always in Audio. On a
+phone, the button at the top names the part on screen and opens the list of all
+of them.
 
 - Four tracks in sync, with unlimited undo and redo per track, click-free joins
   and correction of the USB delay (adjust it under Timing correction).
@@ -588,7 +591,8 @@ the audio off, B+C run their action on the GP-5. The GP-5 shows the looper on it
 footswitch light and screen (CC 42 to 44 on channel 16, see
 [MIDI commands](MIDI%20Command.md)).
 
-The three buttons at the top of the Looper page choose the mode too:
+The three buttons at the top of the Looper page choose what the footswitches do
+(the beat, its volume and its grid are at the side, in **Drum machine**):
 
 - **Effects**: the footswitches do what the Controller page set; loops keep
   playing.
@@ -601,11 +605,6 @@ a 2-second hold of each footswitch do in the mode shown, as the looper stands
 now: A says Record, Overdub or Play for the selected track, and D taps the tempo
 until there is a loop. In Loop and Drums mode, clicking a footswitch there plays
 it like the real one (hold the mouse button 2 seconds for a hold).
-
-**Tuner** shows the note of the guitar that comes in from the GP-5 over USB,
-with how many cents it is off, so you can tune while looping without looking
-down at the pedal. It starts the audio if it is off and reads notes down to
-about 40 Hz (A1 on a 7-string in drop A, F#1 on an 8-string).
 
 **Drums** is a click and a drum loop player outside the Looper. Its library has
 26 patterns in 4/4 and 3/4 (rock, funk, shuffle, bossa, waltz and more), each

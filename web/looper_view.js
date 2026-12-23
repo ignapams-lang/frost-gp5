@@ -5,11 +5,10 @@
 // play the looper); holding D in Loop mode enters drum mode, where A, B and C play drums. Loops keep running in Effects
 // mode, so you can change presets and come back to overdub. Sections (A, B, C), a drum machine, track effects, WAV
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
-import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.18.35';
-import { detectPitch, noteOf } from './tuner.js?v=1.18.35';
-import { DRUM_PATTERNS } from './drum_patterns.js?v=1.18.35';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.18.35';
-import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.18.35';
+import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.18.36';
+import { DRUM_PATTERNS } from './drum_patterns.js?v=1.18.36';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.18.36';
+import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.18.36';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
@@ -75,6 +74,7 @@ export class LooperView {
   build() {
     this.root.innerHTML = `
       <div class="lpbar">
+        <span class="lpmodesname" aria-hidden="true">Footswitches</span>
         <div class="lpmodes" role="group" aria-label="Looper mode" data-role="modes">
           <button type="button" data-set="effects" title="The footswitches go to the GP-5, as the Controller page set them. Loops keep playing.">Effects</button>
           <button type="button" data-set="loop" title="The footswitches play the looper.">Loop</button>
@@ -82,18 +82,11 @@ export class LooperView {
         </div>
         <span class="lpstatus" data-role="status" role="status"></span>
         <span class="ctlgap"></span>
-        <button class="btn ghost small" type="button" data-role="tuner" aria-pressed="false" title="The note of the guitar that comes in from the GP-5 by USB, on this screen">Tuner</button>
+        <button class="btn primary small" type="button" data-role="start" title="Plug the GP-5 in by USB, then start the audio.">Start</button>
         <button class="btn ghost small" type="button" data-role="find">Find controller</button>
-        <button class="btn primary small" type="button" data-role="audio">Start</button>
       </div>
       <div class="lpfeet2" role="group" aria-label="What each footswitch does now" data-role="feet"></div>
       <div class="lpstage">
-        <div class="lptuner" data-role="tunerbox" hidden aria-live="polite">
-          <div class="lptnote"><span data-role="tnote">—</span><small data-role="toct"></small></div>
-          <div class="lptmeter" aria-hidden="true"><span class="lptmark"></span><span class="lptneedle" data-role="tneedle"></span></div>
-          <div class="lptinfo"><span data-role="tcents"></span><span data-role="thz">Play a string</span></div>
-          <button class="btn ghost small" type="button" data-role="tclose">Close the tuner</button>
-        </div>
         <div class="lpsections" role="group" aria-label="Sections" data-role="sections"></div>
         <div class="lpmaster"><span data-role="length">—</span><span class="lpcount" data-role="count" aria-live="assertive"></span><div class="lpbeat"><div data-role="pos"></div></div></div>
         <div class="lptracks" data-role="tracks"></div>
@@ -105,7 +98,7 @@ export class LooperView {
       </div>
       <div class="lpside">
         <div class="lptabs" role="tablist" aria-label="Looper settings">
-          <button type="button" role="tab" data-tab="tempo">Tempo</button><button type="button" role="tab" data-tab="drums">Drums</button><button type="button" role="tab" data-tab="audio">Audio</button><button type="button" role="tab" data-tab="feet">Footswitches</button>
+          <button type="button" role="tab" data-tab="tempo">Tempo</button><button type="button" role="tab" data-tab="drums">Drum machine</button><button type="button" role="tab" data-tab="audio">Audio</button><button type="button" role="tab" data-tab="feet">Footswitches</button>
         </div>
         <fieldset class="ctlpanel lptempo" data-panel="tempo"><legend>Tempo and count-in</legend>
           <div class="lptemporow">
@@ -137,6 +130,7 @@ export class LooperView {
           <p class="ctlnote" data-role="drumNote"></p>
         </fieldset>
         <fieldset class="ctlpanel lpaudio" data-panel="audio"><legend>Audio</legend>
+          <div class="lptemporow"><button class="btn primary small" type="button" data-role="audio" title="Plug the GP-5 in by USB, then start the audio.">Start</button></div>
           <label><span class="ctllabel">GP-5 input (guitar)</span><select data-role="in"></select></label>
           <label><span class="ctllabel">GP-5 output (loops)</span><select data-role="out"></select></label>
           <label><span class="ctllabel">Timing correction</span><span class="lpoffset"><input type="range" min="-40" max="40" step="1" data-role="offset"><output data-role="offsetv"></output></span></label>
@@ -243,8 +237,13 @@ export class LooperView {
       if (sw === 4) this.q('modes').after(card); else feet.append(card);   // B+C sits beside the modes it switches
     });
     this.q('find').onclick = () => this.hooks.findController?.();
-    this.q('tuner').onclick = () => this.toggleTuner(); this.q('tclose').onclick = () => this.toggleTuner(false);
+    // Start and Stop live in the Audio part. While the audio is off a second, small Start waits in the bar, so the way in
+    // shows from the tracks; it leaves when the audio runs, or while the Audio part (with its own Start) is open.
     this.q('audio').onclick = () => (this.ctx ? this.stopAudio() : this.startAudio());
+    this.q('start').onclick = async () => {
+      await this.startAudio();
+      if (this.ctx && (document.activeElement === document.body || document.activeElement === this.q('start'))) this.root.querySelector('.lptrack .lprec')?.focus({ preventScroll: true });   // the button is gone: on to the first track
+    };
     const off = this.q('offset'); off.value = this.offset;
     off.oninput = () => { this.offset = Number(off.value); localStorage.setItem(OFFSET_KEY, String(this.offset)); this.sendLatency(); this.render(); };
     this.q('in').onchange = this.q('out').onchange = () => { if (this.ctx) this.startAudio(); };
@@ -266,6 +265,7 @@ export class LooperView {
   showTab() {
     this.root.querySelectorAll('[data-tab]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === this.tab)));
     this.root.querySelectorAll('[data-panel]').forEach(p => p.classList.toggle('lpshown', p.dataset.panel === this.tab));
+    this.root.dataset.tab = this.tab;
   }
   // ---- tempo: kept in this browser and sent to the engine
   showTempo() {
@@ -320,7 +320,7 @@ export class LooperView {
       let ctx;
       try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate, sinkId: outId || '' }); }
       catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
-      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.18.35', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.18.36', import.meta.url));
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = ({ data }) => this.receive(data);
       ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);
@@ -368,45 +368,10 @@ export class LooperView {
     });
   }
   async stopAudio(quiet) {
-    this.toggleTuner(false);
     const ctx = this.ctx; this.ctx = null; this.node = null; this.state = null;
     this.stream?.getTracks().forEach(t => t.stop()); this.stream = null;
     if (ctx) try { await ctx.close(); } catch { /* closed */ }
     if (!quiet) { this.keepLight(true); this.render(); }
-  }
-  // ---- tuner: the GP-5's USB input analysed here (web/tuner.js), shown over the tracks
-  async toggleTuner(on = !this.tuner) {
-    if (!on) {
-      if (this.tuner) { clearInterval(this.tuner.timer); try { this.tuner.src.disconnect(); this.tuner.sink.disconnect(); } catch { /* closed */ } this.tuner = null; }
-      this.q('tunerbox').hidden = true; this.q('tuner').setAttribute('aria-pressed', 'false'); return;
-    }
-    if (this.tuner || this.tunerStarting) return;
-    // A second click while the audio starts must not start it again and build a second tuner whose timer never stops.
-    if (!this.ctx) { this.tunerStarting = true; try { await this.startAudio(); } finally { this.tunerStarting = false; } }
-    if (this.tuner) return;
-    if (!this.ctx || !this.stream) return;                          // the audio did not start: startAudio said why
-    const ctx = this.ctx, src = ctx.createMediaStreamSource(this.stream), an = ctx.createAnalyser(), sink = ctx.createGain();
-    an.fftSize = 4096; sink.gain.value = 0; src.connect(an); an.connect(sink); sink.connect(ctx.destination);   // pulled, silent
-    const buf = new Float32Array(an.fftSize), recent = [];
-    this.tuner = { src, sink, last: 0, timer: setInterval(() => {
-      an.getFloatTimeDomainData(buf);
-      const hz = detectPitch(buf, ctx.sampleRate), now = performance.now();
-      if (hz) { recent.push(hz); if (recent.length > 5) recent.shift(); this.tuner.last = now; }
-      else if (now - this.tuner.last > 600) recent.length = 0;
-      this.showTuner(recent.length ? [...recent].sort((a, b) => a - b)[recent.length >> 1] : null);
-    }, 50) };
-    this.q('tunerbox').hidden = false; this.q('tuner').setAttribute('aria-pressed', 'true'); this.showTuner(null);
-  }
-  showTuner(hz) {
-    const box = this.q('tunerbox'), n = hz ? noteOf(hz) : null, ok = n && Math.abs(n.cents) < 3;
-    const c = !n ? '' : ok ? '#3cf0b4' : Math.abs(n.cents) < 15 ? '#ffb020' : '#ff3b5c';
-    box.classList.toggle('ok', !!ok); box.style.setProperty('--tc', c || '#8fa5c0');
-    this.q('tnote').textContent = n ? n.name : '—'; this.q('toct').textContent = n ? String(n.octave) : '';
-    this.q('tneedle').style.left = `${50 + (n ? Math.max(-50, Math.min(50, n.cents)) : 0)}%`;
-    const cents = this.q('tcents'), en = !n ? '' : ok ? 'In tune' : `${n.cents > 0 ? '+' : '−'}${Math.abs(n.cents).toFixed(0)} cents`;
-    if (cents.dataset.en !== en) { cents.dataset.en = en; cents.textContent = en; }
-    const hzText = this.q('thz'), he = n ? `${hz.toFixed(1)} Hz` : 'Play a string';
-    if (hzText.dataset.en !== he) { hzText.dataset.en = he; hzText.textContent = he; }
   }
   sendLatency() {
     if (!this.ctx || !this.node) return;
@@ -418,7 +383,7 @@ export class LooperView {
   }
   send(m) { this.node?.port.postMessage(m); }
 
-  // ---- the GP-5: its light and screen show the looper in Loop mode; a footswitch action can be run on it (the tuner)
+  // ---- the GP-5: its light and screen show the looper in Loop mode; a footswitch action can be run on it (its tuner)
   ledValue() {
     if (this.mode !== 'loop') return 0;
     if (this.state?.drumMode) return 6;
@@ -511,11 +476,13 @@ export class LooperView {
     this.q('modes').querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.set === shown)));
     this.root.classList.toggle('lploop', shown === 'loop'); this.root.classList.toggle('lpdrums', shown === 'drums');
     this.renderFeet();
+    this.root.classList.toggle('lpon', !!this.ctx);
+    this.q('start').hidden = !!this.ctx;
     this.q('audio').textContent = this.ctx ? 'Stop' : 'Start';
     this.q('audio').className = 'btn small ' + (this.ctx ? 'ghost' : 'primary');
     const ready = this.hooks.controllerReady?.();
     this.q('find').hidden = !!ready;
-    this.q('status').textContent = !this.ctx ? 'Audio off. Plug the GP-5 in by USB and choose Start.'
+    this.q('status').textContent = !this.ctx ? ''   // the bar's Start says it; what went wrong is a notice (startAudio)
       : this.warn || (ready ? 'Ready. Press B+C together on the controller for Loop mode.' : 'Ready. Find the controller to play the looper with your feet, or use the buttons.');
     this.q('offsetv').textContent = `${this.offset > 0 ? '+' : ''}${this.offset} ms`;
     this.q('latency').textContent = this.lat ? `Measured delay: in ${this.lat.in.toFixed(1)} ms, out ${this.lat.out.toFixed(1)} ms.` : '';
@@ -536,7 +503,7 @@ export class LooperView {
       const cut = t.querySelector('[data-cut]'); if (document.activeElement !== cut) cut.value = k.cut;
       t.querySelectorAll('[data-cmd], [data-cut]').forEach(b => { b.disabled = !this.ctx; });
     });
-    this.root.querySelectorAll('.lpall [data-cmd], .lpdrums button, .lpdrums select, .lpaudio button').forEach(b => { b.disabled = !this.ctx; });
+    this.root.querySelectorAll('.lpall [data-cmd], .lpdrums button, .lpdrums select, .lpaudio button:not([data-role="audio"])').forEach(b => { b.disabled = !this.ctx; });
     this.renderGrid();
   }
 }

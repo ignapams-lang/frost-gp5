@@ -308,7 +308,7 @@
    or the chain scrolls inside it. A longer page is cut in sections (phone_sections.js: data-section on the page).
    Everything is in a cascade layer because !important in a layer wins over !important outside it: this one place decides
    the sizes, whatever each skin's stylesheet says. */
-.phonesections { display: none; }
+.phonesections, .phonepick { display: none; }
 /* ---- how to allow Bluetooth on an http address (bluetooth_help.js) ---- */
 .blehelp { box-sizing: border-box; width: min(480px, calc(100vw - 20px)); max-width: none; max-height: calc(100dvh - 20px); margin: auto; padding: 16px; border: 1px solid #ffffff33; border-radius: 16px; background: #0f1823; color: #fff; font-size: 14px; line-height: 1.35; overflow: hidden auto; }
 @layer phone { .blehelp, .blehelp * { text-transform: none !important; } }   /* the link and the address are read and typed as they are */
@@ -496,7 +496,7 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   }
   /* Looper: each section keeps only its own buttons */
   #view-looper[data-section="feet"] #looper > .lpbar { display: flex !important; }
-  #view-looper[data-section="tracks"] .lpbar > :is(.lpfspair, .btn:nth-of-type(2)), #view-looper[data-section="feet"] .lpbar > :is(.lpmodes, .lpstatus, .btn:not(:nth-of-type(2))) { display: none !important; }
+  #view-looper[data-section="tracks"] .lpbar > :is(.lpfspair, [data-role="find"]), #view-looper[data-section="feet"] .lpbar > :is(.lpmodes, .lpstatus, .btn:not([data-role="find"])) { display: none !important; }
   #looper > .lpbar { gap: 6px !important; margin: 0 !important; padding: 0 !important; }
   #looper .lpmodes { flex: 1 0 100% !important; box-sizing: border-box !important; }
   #looper .lpmodes > * { flex: 1 !important; }
@@ -748,7 +748,6 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   /* ---- the looper's loops: the four of them on the screen, each a row (its ring, then Rec, its state and the filter over
      its buttons), and what holds for all of them in one line above and one below ---- */
   #view-looper[data-section="tracks"] { gap: 6px !important; }
-  #view-looper[data-section="tracks"] > .phonesections button { min-height: 32px !important; }
   #view-looper[data-section="tracks"] #looper { gap: 6px !important; }
   #view-looper[data-section="tracks"] #looper > .lpbar { flex-wrap: wrap !important; align-items: center !important; }
   #view-looper .lpbar > .lpstatus { flex: 1 1 0 !important; min-width: 0 !important; line-height: 1.2 !important; }
@@ -756,7 +755,6 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   #view-looper .lpbar > .lpstatus ~ .btn { flex: 0 0 auto !important; }
   #view-looper #looper > .lpstage { display: grid !important; grid-template: auto minmax(0, 1fr) auto / auto minmax(0, 1fr) !important; grid-template-areas: "sections master" "tracks tracks" "all all" !important; align-content: stretch !important; gap: 6px 10px !important; padding-top: 6px !important; }
   html[data-skin="frost"] #view-looper #looper > .lpstage { padding: 8px !important; }
-  html #view-looper #looper .lptuner .lptnote > span { font-size: 88px !important; line-height: 1 !important; }   /* the note: read from a distance */
   #view-looper .lpsections { grid-area: sections !important; display: flex !important; gap: 6px !important; margin: 0 !important; padding: 0 !important; }
   #view-looper .lpsections > .lpsection { width: 40px !important; min-width: 40px !important; height: 32px !important; min-height: 32px !important; margin: 0 !important; padding: 0 !important; }
   #view-looper .lpmaster { grid-area: master !important; min-width: 0 !important; margin: 0 !important; font-size: var(--t-small) !important; }
@@ -781,24 +779,104 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   #view-looper .lpall { grid-area: all !important; display: flex !important; flex-wrap: nowrap !important; gap: 6px !important; margin: 0 !important; }
   #view-looper .lpall > .btn { flex: 1 1 auto !important; min-width: 0 !important; height: 32px !important; min-height: 0 !important; margin: 0 !important; padding: 0 6px !important; font-size: var(--t-small) !important; line-height: 1.05 !important; }
   @media (min-width: 560px) and (max-height: 500px) {
-    #view-looper .phonesections { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
-    #view-looper .phonesections button { min-height: 28px !important; }
     #view-looper[data-section="tracks"] #looper > .lpbar { flex-wrap: nowrap !important; }
     #view-looper[data-section="tracks"] #looper .lpmodes { flex: 0 0 36% !important; }
     #view-looper[data-section="tracks"] #looper .lpmodes > * { padding-inline: 8px !important; text-align: center !important; }
     #view-looper .lpbar > .lpstatus { line-height: 1.1 !important; }
     #view-looper #looper > .lpstage { grid-template: auto minmax(0, 1fr) / auto minmax(0, 1fr) auto !important; grid-template-areas: "sections master all" "tracks tracks tracks" !important; gap: 4px 10px !important; padding-top: 4px !important; }
     html[data-skin="frost"] #view-looper #looper > .lpstage { padding: 5px 8px !important; }
-    #view-looper .lptuner { gap: 8px !important; }
-    html body #view-looper #looper .lptuner .lptnote > span { font-size: 40px !important; line-height: 1 !important; }
     #view-looper .lpsections > .lpsection, #view-looper .lpall > .btn { height: 28px !important; min-height: 0 !important; }
     html #view-looper .lptracks { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-rows: minmax(50px, 1fr) !important; gap: 2px 14px !important; }
     #view-looper .lptracks > .lptrack { grid-template-rows: minmax(20px, 26px) minmax(20px, 26px) !important; gap: 2px 8px !important; grid-template-columns: 52px minmax(90px, 1.3fr) minmax(0, 1fr) minmax(0, 1fr) !important; padding: 1px 4px !important; }
     #view-looper .lptrack > .lpring { max-width: 50px !important; max-height: 50px !important; }
     #view-looper[data-section="tracks"] { gap: 4px !important; padding-block: 4px !important; }
-    #view-looper[data-section="tracks"] > .phonesections button { min-height: 26px !important; padding-block: 2px !important; }
     #view-looper[data-section="tracks"] #looper { gap: 4px !important; }
     #view-looper[data-section="tracks"] .lpbar :is(.btn, .lpmodes button) { height: 28px !important; min-height: 0 !important; padding-block: 0 !important; }
+  }
+  /* ---- the Looper's sections: one button with the name of the one shown, and its list (phone_sections.js) ---- */
+  .phonepick { display: block !important; flex: none !important; position: relative !important; z-index: 30 !important; }
+  .ppbtn { display: flex !important; align-items: center !important; justify-content: space-between !important; box-sizing: border-box !important; width: 100% !important; height: 38px !important; margin: 0 !important; padding: 0 14px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 12px !important; background: none !important; color: inherit !important; font-size: var(--t-title) !important; font-weight: var(--t-bold) !important; line-height: 1.1 !important; text-align: left !important; }
+  html body .phonepick .ppbtn > .ppname { font-size: var(--t-title) !important; font-weight: var(--t-bold) !important; }
+  .ppmenu:not([hidden]) { position: absolute !important; top: calc(100% + 4px) !important; left: 0 !important; right: 0 !important; display: grid !important; gap: 4px !important; box-sizing: border-box !important; padding: 6px !important; border: 1px solid color-mix(in srgb, currentColor 35%, transparent) !important; border-radius: 12px !important; background: #0b121b !important; color: #fff !important; box-shadow: 0 12px 32px #000a !important; }
+  .ppitem { min-width: 0 !important; min-height: 44px !important; margin: 0 !important; padding: 4px 12px !important; border: 0 !important; border-radius: 10px !important; background: color-mix(in srgb, currentColor 8%, transparent) !important; color: inherit !important; font-size: var(--t-text) !important; font-weight: var(--t-bold) !important; line-height: 1.15 !important; text-align: left !important; }
+  .ppitem[aria-checked="true"] { background: var(--accent, #4ec3ff) !important; color: #06121d !important; }
+  .phonepick :focus-visible { outline: 2px solid currentColor !important; outline-offset: 2px !important; }
+  html[data-palette="poster"] .ppbtn { border: 0 !important; border-radius: 19px !important; box-shadow: inset 0 0 0 1.5px #0E0E0E !important; color: #0E0E0E !important; }
+  html[data-palette="poster"] .ppmenu { border: 0 !important; background: #ECE6D6 !important; color: #0E0E0E !important; }
+  html[data-palette="poster"][data-tone="dark"] .ppmenu { background: #0E0E0E !important; color: #ECE6D6 !important; }
+  html[data-palette="poster"] .phonepick .ppitem { border-radius: 0 !important; background: none !important; color: inherit !important; }
+  html[data-palette="poster"] .phonepick .ppitem[aria-checked="true"] { text-decoration: underline !important; text-decoration-thickness: 3px !important; text-underline-offset: 5px !important; }
+  .lpmodesname { display: none !important; }
+  /* the modes and Start share a line; what the audio says goes under them, and takes no room while it is silent */
+  #view-looper[data-section="tracks"] #looper .lpmodes { flex: 1 1 0 !important; }
+  #view-looper .lpbar > .lpstatus { order: 5 !important; flex: 1 0 100% !important; }
+  #view-looper .lpbar > .lpstatus:empty { position: absolute !important; }
+  #view-looper .lpbar > .btn { flex: 0 0 auto !important; }
+  #view-looper[data-section="feet"] .lpbar > .btn { flex: 1 1 0 !important; }
+  /* the knobs share the height of their section: three rows of four fit */
+  html[data-skin="frost"] {
+    & #live-panel > .inspector { display: flex !important; flex-direction: column !important; }
+    & #live-panel > .inspector { padding: 8px 10px !important; }
+    & #live-panel > .inspector > .pedalface.pedalface { flex: 1 1 auto !important; grid-template-rows: minmax(min-content, 1fr) !important; gap: 5px !important; padding: 0 !important; width: 100% !important; }
+    & #live-panel > .inspector > .pedalface.pedalface:has(> .picker) { grid-template-rows: auto minmax(min-content, 1fr) !important; }
+    & #live-panel .workbench-controls > .picker { grid-template: auto auto / auto minmax(0, 1fr) !important; gap: 2px 10px !important; }
+    & #live-panel .workbench-controls > .picker > .inputlabel { grid-area: 1 / 1 !important; }
+    & #live-panel .workbench-controls > .picker > select { grid-area: 1 / 2 !important; height: 34px !important; min-height: 34px !important; max-width: none !important; padding-block: 0 !important; }
+    & #live-panel .workbench-controls > .picker > .noparams { grid-area: 2 / 1 / 3 / 3 !important; margin: 0 !important; }
+    & #live-panel .workbench-controls .knobrow { --gap: 6px !important; column-gap: 6px !important; container-type: size !important; min-height: calc(var(--rows, 1) * (70px + var(--gap)) - var(--gap)) !important; }
+    & #live-panel .workbench-controls .knobrow > .field { --knob: clamp(36px, (100cqh - (var(--rows, 1) - 1) * var(--gap)) / var(--rows, 1) - 36px, min(92px, 25cqw - 14px)) !important; row-gap: 1px !important; }
+    & #live-panel .workbench-controls .knobvalue { min-width: 0 !important; padding: 0 6px !important; border: 0 !important; background: none !important; font-size: var(--t-small) !important; line-height: 18px !important; }
+    & #live-panel .workbench-controls .knoblabel { max-width: 100% !important; font-size: 11px !important; line-height: 14px !important; letter-spacing: 0 !important; overflow: hidden !important; text-overflow: ellipsis !important; }
+    & #live-panel .workbench-controls .choicepill select { padding: 0 18px 0 6px !important; min-height: 34px !important; height: 34px !important; background-position: right 5px center !important; font-size: var(--t-small) !important; text-overflow: ellipsis !important; }
+    & #live-panel .workbench-controls .frost-toggle { min-height: 34px !important; height: 34px !important; gap: 4px !important; padding: 0 4px !important; font-size: var(--t-small) !important; }
+    & #live-panel .workbench-controls .frost-toggletrack { width: 30px !important; }
+    & #live-panel .workbench-controls .frost-toggle[aria-checked="true"] .frost-togglethumb { transform: translateX(10px) !important; }
+    & #live-panel .workbench-controls .quality-field { flex-flow: row wrap !important; align-items: center !important; gap: 4px 10px !important; max-width: none !important; padding: 4px 0 0 !important; }
+    & #live-panel .quality-field .quality-options { flex: 1 !important; }
+    & #live-panel .quality-options .btn { min-height: 30px !important; padding: 2px 8px !important; }
+    & #live-panel .quality-field .quality-note { flex: 1 0 100% !important; line-height: 1.2 !important; }
+    @media (max-height: 700px) { & #live-panel .quality-field .quality-note { position: absolute !important; width: 1px !important; height: 1px !important; overflow: hidden !important; clip-path: inset(50%) !important; } }
+  }
+  @media (min-width: 560px) and (max-height: 500px) {
+    .ppbtn { height: 28px !important; font-size: var(--t-text) !important; }
+    .ppmenu:not([hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; min-width: 320px !important; }
+    html body .phonepick .ppbtn > .ppname { font-size: 15px !important; }
+    .ppitem { min-height: 38px !important; }
+    #view-looper[data-section="tracks"] { position: relative !important; }
+    #view-looper[data-section="tracks"] > .phonepick { position: absolute !important; top: 4px !important; left: var(--m-gap) !important; width: 150px !important; }
+    html[data-skin="frost"] #view-looper[data-section="tracks"] .ppbtn { height: 36px !important; }
+    #view-looper[data-section="tracks"] #looper > .lpbar { padding-left: 158px !important; }
+    #view-looper .lpbar > .lpstatus { order: 0 !important; flex: 1 1 0 !important; }
+    /* the knobs of a phone on its side: the sections and the chain's names share a row, and more than eight knobs go six to a row */
+    html[data-skin="frost"] #view-live[data-section="knobs"] > #live-panel:not([hidden]) { display: grid !important; grid-template: 38px minmax(0, 1fr) / minmax(0, 5fr) minmax(0, 6fr) !important; gap: 6px !important; }
+    html[data-skin="frost"] #view-live[data-section="knobs"] > #live-panel > .phonesections { grid-area: 1 / 1 !important; align-self: stretch !important; }
+    html[data-skin="frost"] #view-live[data-section="knobs"] > #live-panel > .rigstage { grid-area: 1 / 2 !important; height: 38px !important; min-width: 0 !important; }
+    html[data-skin="frost"] #view-live[data-section="knobs"] > #live-panel > .rigstage .signal { padding: 0 !important; }
+    html[data-skin="frost"] #view-live[data-section="knobs"] > #live-panel > .inspector { grid-area: 2 / 1 / 3 / 3 !important; padding: 5px 10px !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow.knobrow { --gap: 4px !important; min-height: calc(min(var(--rows, 1), 2) * (38px + var(--gap)) - var(--gap)) !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow[data-rows="3"] { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow.knobrow > .field { --knob: clamp(36px, (100cqh - (min(var(--rows, 1), 2) - 1) * var(--gap)) / min(var(--rows, 1), 2), min(76px, 25cqw - 72px)) !important; column-gap: 6px !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow.knobrow .knobvalue { padding: 0 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow.knobrow :is(.choicepill select, .frost-toggle) { min-height: 26px !important; height: 26px !important; }
+    /* what picks a model on the left, the quality on the right, the knobs between them with their names beside them */
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow.knobrow > .field { grid-template: auto auto / var(--knob) minmax(0, 1fr) !important; justify-items: start !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow > .knobfield > .knobdial { grid-area: 1 / 1 / 3 / 2 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow > .knobfield > .knoblabel { grid-area: 1 / 2 !important; align-self: end !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow > .knobfield > .knobvalue { grid-area: 2 / 2 !important; align-self: start !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow > :is(.choicefield, .frost-togglefield) > .knoblabel { grid-area: 1 / 1 / 2 / 3 !important; align-self: end !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .knobrow > :is(.choicefield, .frost-togglefield) > :is(.choicepill, .frost-toggle) { grid-area: 2 / 1 / 3 / 3 !important; align-self: start !important; }
+    html[data-skin="frost"] #live-panel > .inspector > .pedalface.pedalface { column-gap: 12px !important; }
+    html[data-skin="frost"] #live-panel > .inspector > .pedalface.pedalface:has(> .picker) { grid-template: minmax(min-content, 1fr) / 170px minmax(0, 1fr) !important; }
+    html[data-skin="frost"] #live-panel > .inspector > .pedalface.pedalface[data-quality="true"] { grid-template: minmax(min-content, 1fr) / minmax(0, 1fr) 150px !important; }
+    html[data-skin="frost"] #live-panel > .inspector > .pedalface.pedalface[data-quality="true"]:has(> .picker) { grid-template: minmax(min-content, 1fr) / 150px minmax(0, 1fr) 140px !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .picker { grid-area: 1 / 1 !important; grid-template: auto 28px auto / minmax(0, 1fr) !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .picker > .inputlabel { grid-area: 1 / 1 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .picker > select { grid-area: 2 / 1 !important; height: 28px !important; min-height: 28px !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .picker > .noparams { grid-area: 3 / 1 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .quality-field.quality-field { grid-area: 1 / -2 / 2 / -1 !important; flex-flow: column nowrap !important; align-items: stretch !important; justify-content: flex-start !important; padding: 0 !important; border: 0 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls > .picker + .knobrow.knobrow { grid-area: 1 / 2 !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .quality-field .quality-options { flex: none !important; }
+    html[data-skin="frost"] #live-panel .workbench-controls .quality-options .btn { min-height: 28px !important; height: 28px !important; padding: 0 2px !important; font-size: 11px !important; }
   }
 }
 }
