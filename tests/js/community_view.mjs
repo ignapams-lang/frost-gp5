@@ -1,7 +1,7 @@
 // community_view.js: the Effect usage page keeps the last counts and shows them at once.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { cachedCounts, keepCounts, snapshotCounts, CACHE_KEY, DAY } from '../../web/community_view.js?v=1.18.40';
+import { cachedCounts, keepCounts, snapshotCounts, CACHE_KEY, DAY } from '../../web/community_view.js?v=1.18.41';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 const mem = new Map(), storage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
 assert.equal(cachedCounts(storage), null, 'nothing kept yet');

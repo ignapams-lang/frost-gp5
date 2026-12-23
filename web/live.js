@@ -2,24 +2,24 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.40';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.40';
-import { keepName } from './i18n.js?v=1.18.40';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.40';
-import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.40';
-import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.40';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.40';
-import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.40';
-import { ICONS } from './color_icons.js?v=1.18.40';
-import { tempo as globalTempo } from './tempo.js?v=1.18.40';
-import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.40';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.41';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.41';
+import { keepName } from './i18n.js?v=1.18.41';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.41';
+import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.41';
+import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.41';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.41';
+import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.41';
+import { ICONS } from './color_icons.js?v=1.18.41';
+import { tempo as globalTempo } from './tempo.js?v=1.18.41';
+import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.41';
 /** A phone-sized window (the layout of mobile.css). */
 const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
 const EMPTY = 255;
-const LANE_TIPS = { A: 'Path A: the blocks before the SPLIT', B: 'Path B: the blocks after the SPLIT, from the clean guitar or from a SPLIT set to TAP B', 'A+B': 'Joins paths A and B: the blocks after it play on both' };
+const LANE_TIPS = { A: 'Path A: the blocks before the SPLIT', B: 'Path B: the blocks after the SPLIT, from the clean guitar', 'A+B': 'Joins paths A and B: the blocks after it play on both' };
 const SPLIT = 84, RAINSEL = 79;   // effects/split: the first RAINSEL after a SPLIT joins its two paths (engine/effect.c frost_split_join)
 /** 1 when block `slot` comes after a SPLIT that no RAINSEL has joined yet (order[position] = slot), whatever the block is. */
 export function splitOpen(types, order, slot) {
@@ -33,8 +33,12 @@ const JOIN_NAME = 'Join A+B';
 /** Words that find an effect in the effects lists: its names and family, and "join" for the RAINSEL that joins a SPLIT. */
 const findText = t => { const e = catalog.effects[t]; return `${e.name} ${e.short} ${catalog.categories[e.category]} ${likeText(t)}${t === RAINSEL ? ' join merge a+b unir' : ''}`.toLowerCase(); };
 let catalog = null;
+/** Controls the page keeps out of sight until a published firmware has them: [effect, control]. SPLIT's MODE (TAP B) is
+ *  the last of its controls, so without it the page neither shows nor sends it. Empty the list to bring it back. */
+const UNRELEASED = [[84, 'MODE']];
+const hideUnreleased = c => { for (const [t, n] of UNRELEASED) { const p = c.effects[t]?.params; if (p?.at(-1)?.name === n) p.pop(); } return c; };
 export async function loadCatalog() {
-  if (!catalog) catalog = await (await fetch('effects.json', { cache: 'no-cache' })).json();
+  if (!catalog) catalog = hideUnreleased(await (await fetch('effects.json', { cache: 'no-cache' })).json());
   return catalog;
 }
 const i16 = (b, o) => { const v = b[o] | (b[o + 1] << 8); return v & 0x8000 ? v - 0x10000 : v; };

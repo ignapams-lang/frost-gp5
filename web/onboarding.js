@@ -1,5 +1,5 @@
 // Read-only identity check. Never prompts for permission or starts an editor session.
-import { buildSysex, parseSysex } from './pedal.js?v=1.18.40';
+import { buildSysex, parseSysex } from './pedal.js?v=1.18.41';
 
 export async function detectFrost(nav = navigator, idle = () => true, timeout = 1500) {
   if (!nav.requestMIDIAccess || !nav.permissions?.query || !idle()) return false;

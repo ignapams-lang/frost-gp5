@@ -7,7 +7,7 @@
 // them up: no affiliation, and Frost's models are its own DSP (see NOTE). When unsure, an effect has none.
 // tests/js/effect_info.mjs checks that every effect in effects.json has an entry.
 
-import { controlNotes, tipFor } from './effect_controls.js?v=1.18.40';
+import { controlNotes, tipFor } from './effect_controls.js?v=1.18.41';
 
 export const NOTE = 'References are for comparison only. Product and company names are trademarks of their owners; Frost is not affiliated with or endorsed by them, and its models are its own DSP, not exact copies.';
 export const LIKE = 'Similar to / inspired by';
@@ -121,7 +121,7 @@ export const INFO = {
   44: ['Makes an electric guitar sound like an acoustic, with body, top and four modes.', ['Boss AC-3']],
   78: ['A switch for everything after it: OFF sends the signal straight to the output, so delays and reverbs after it ring out.', ['Zoom MS-50G LineSel']],
   79: ['A switch and a blend for everything before it: mix the clean guitar with the blocks before it, or play clean only.', ['RainSel (community variation of the Zoom LineSel)']],
-  84: ['Splits the chain into two parallel paths, for two amps at once; a RAINSEL after it joins them. Set to MODE TAP B, it marks where the next SPLIT\'s path B starts.', []],
+  84: ['Splits the chain into two parallel paths, for two amps at once; a RAINSEL after it joins them.', []],
   // AMP / CAPTURE
   33: ['Plays a NAM amp capture that you converted on the website (MODEL picks it). It is an approximation of the capture, not native NAM.', ['Neural Amp Modeler (NAM)']],
   45: ['A sparkling American clean amp with a touch of grit when pushed.', ["Fender '65 Deluxe Reverb"]],
