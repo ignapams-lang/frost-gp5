@@ -1,4 +1,4 @@
-import { crc32 } from './pedal.js?v=1.18.39';
+import { crc32 } from './pedal.js?v=1.18.40';
 export const SETLIST_BYTES = 3968;
 const enc = new TextEncoder(), dec = new TextDecoder();
 export const emptySetlist = () => ({ format: 'frost-setlist', version: 1, name: 'My setlist', songs: [], order: [] });

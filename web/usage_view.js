@@ -1,10 +1,10 @@
 // Presets page, "Effect usage": which effects the presets on the pedal use, most used first, and which none uses.
 // Counted here from the records the Presets page already read (effect_usage.js); nothing is sent anywhere.
-import { effectUsage, presetBlocks, usageCsv } from './effect_usage.js?v=1.18.39';
-import { loadCatalog } from './live.js?v=1.18.39';
-import { chainColor } from './color.js?v=1.18.39';
-import { keepName } from './i18n.js?v=1.18.39';
-import { TELEMETRY_URL, consent, setConsent } from './telemetry.js?v=1.18.39';
+import { effectUsage, presetBlocks, usageCsv } from './effect_usage.js?v=1.18.40';
+import { loadCatalog } from './live.js?v=1.18.40';
+import { chainColor } from './color.js?v=1.18.40';
+import { keepName } from './i18n.js?v=1.18.40';
+import { TELEMETRY_URL, consent, setConsent } from './telemetry.js?v=1.18.40';
 
 const CODE = ['DRV', 'DST', 'DLY', 'RVB', 'MOD', 'DYN', 'UTL', 'AMP', 'PIT'];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
