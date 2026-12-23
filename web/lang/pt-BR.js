@@ -1023,6 +1023,7 @@ export default {
     'Looper settings': 'Ajustes do looper',
     'BPM': 'BPM',
     'TAP': 'TAP',
+    'Tap': 'Tap',
     'Time signature': 'Compasso',
     'Count-in': 'Contagem',
     '1 bar': '1 compasso',

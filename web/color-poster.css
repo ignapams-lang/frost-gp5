@@ -286,7 +286,7 @@ html[data-palette="poster"] .topright .edtempo { display: none; }
 html[data-palette="poster"] #edit-tools .btn { color: var(--pp-ink); }
 html[data-palette="poster"] #edit-tools .btn:hover:not(:disabled) { background: var(--pp-cream2); color: var(--pp-ink); }
 html[data-palette="poster"] #edit-tools :is(#compare-saved, #all-bass) { background: none; box-shadow: 0 0 0 1.5px var(--pp-ink); }
-html[data-palette="poster"] #edit-tools #all-bass { margin-right: 7px; }
+html[data-palette="poster"] #edit-tools #all-bass { margin-right: 7px; text-transform: uppercase; }   /* the label is written Guitar / Bass; the poster sets its buttons in capitals */
 html[data-palette="poster"] #edit-tools :is(#compare-saved, #all-bass)[aria-pressed="true"] { background: var(--pp-ink); color: var(--pp-cream); }
 html[data-palette="poster"] .savesplit { box-shadow: none; border-radius: 20px; }
 html[data-palette="poster"] .savesplit .btn { background: var(--pp-ink); color: var(--pp-cream); }

@@ -1,8 +1,8 @@
 // Effect usage (web/effect_usage.js): counting the effects of the presets on the pedal. Host evidence only.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { effectUsage, presetBlocks, pickable, usageCsv } from '../../web/effect_usage.js?v=1.18.35';
-import { buildPresetRecord } from '../../web/demo_store.js?v=1.18.35';
+import { effectUsage, presetBlocks, pickable, usageCsv } from '../../web/effect_usage.js?v=1.18.36';
+import { buildPresetRecord } from '../../web/demo_store.js?v=1.18.36';
 const catalog = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 const E = 255;
 const rec = (name, types, enabled, values = types.map(() => [])) =>
