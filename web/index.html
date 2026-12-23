@@ -10,17 +10,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.18.41">
-<link rel="stylesheet" href="rig.css?v=1.18.41">
-<link rel="stylesheet" href="color-shell.css?v=1.18.41">
-<link rel="stylesheet" href="color-kit.css?v=1.18.41">
-<link rel="stylesheet" href="color.css?v=1.18.41">
-<link rel="stylesheet" href="color-ui.css?v=1.18.41">
-<link rel="stylesheet" href="color-dark.css?v=1.18.41">
-<link rel="stylesheet" href="color-poster.css?v=1.18.41">
-<link rel="stylesheet" href="studio.css?v=1.18.41">
-<link rel="stylesheet" href="usage.css?v=1.18.41">
-<link rel="stylesheet" href="mobile.css?v=1.18.41">
+<link rel="stylesheet" href="style.css?v=1.18.42">
+<link rel="stylesheet" href="rig.css?v=1.18.42">
+<link rel="stylesheet" href="color-shell.css?v=1.18.42">
+<link rel="stylesheet" href="color-kit.css?v=1.18.42">
+<link rel="stylesheet" href="color.css?v=1.18.42">
+<link rel="stylesheet" href="color-ui.css?v=1.18.42">
+<link rel="stylesheet" href="color-dark.css?v=1.18.42">
+<link rel="stylesheet" href="color-poster.css?v=1.18.42">
+<link rel="stylesheet" href="studio.css?v=1.18.42">
+<link rel="stylesheet" href="usage.css?v=1.18.42">
+<link rel="stylesheet" href="mobile.css?v=1.18.42">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -296,6 +296,23 @@
       <div class="lib">
         <aside class="libside" aria-labelledby="lib-side-title">
           <h2 id="lib-side-title" class="libsidetitle">On this computer</h2>
+          <div class="libphone" id="backup-phone">
+            <h2>Back up and restore</h2>
+            <p id="backup-why" class="why"></p>
+            <div class="libpcard">
+              <h3>Back up everything</h3>
+              <p>Saves your presets, AMP models, cabinets, settings and setlists in one file, in this device's downloads.</p>
+              <button type="button" class="btn primary" data-go="backup">Back up now</button>
+            </div>
+            <div class="libpcard">
+              <h3>Restore backup</h3>
+              <p>Replaces what is on the pedal with a .frostbackup file. Presets, AMP models and cabinets that are not in the file are erased, so make a backup first.</p>
+              <button type="button" class="btn" data-go="restore">Choose a file…</button>
+            </div>
+            <h3>Latest backups</h3>
+            <ul id="backup-log" class="libplog"></ul>
+            <p id="backup-log-note" class="hint"></p>
+          </div>
           <button id="backup-card" class="libcard" type="button"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="14" height="4" rx="1"/><path d="M4.5 8v8h11V8M8 11.5h4"/></svg><span class="libcardtext"><b>Back up everything</b><small>One file: every preset, AMP model and cabinet.</small></span></button>
           <label class="libcard" id="restore-label"><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13V4M6.5 7.5L10 4l3.5 3.5M4 14v2h12v-2"/></svg><span class="libcardtext"><b>Restore backup</b><small>Replaces everything on the pedal with the file.</small></span><input id="restore-file" type="file" accept=".frostbackup,application/json" hidden></label>
           <label class="libcard" id="import-label" hidden><svg viewBox="0 0 20 20" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3v9M6.5 8.5L10 12l3.5-3.5M4 14v2h12v-2"/></svg><span class="libcardtext"><b>Import preset</b><small>A .frostpreset file, into the slot below.</small></span><input id="import-file" type="file" accept=".frostpreset,application/json" hidden></label>
@@ -412,6 +429,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.18.41"></script>
+<script type="module" src="app.js?v=1.18.42"></script>
 </body>
 </html>

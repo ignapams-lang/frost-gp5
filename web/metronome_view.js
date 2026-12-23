@@ -11,9 +11,9 @@
 // with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
 // file name ("80 BPM") when it has one, otherwise it is estimated from its length (whole 4/4 bars, closest
 // to 100 BPM) and can be corrected by hand. The tempo itself is the app-wide one (web/tempo.js).
-import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.18.41';
-import { tempo as globalTempo } from './tempo.js?v=1.18.41';
-import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.18.41';
+import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.18.42';
+import { tempo as globalTempo } from './tempo.js?v=1.18.42';
+import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.18.42';
 const libId = entry => `pattern:${entry.name}`;
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
