@@ -11,9 +11,9 @@
 // with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
 // file name ("80 BPM") when it has one, otherwise it is estimated from its length (whole 4/4 bars, closest
 // to 100 BPM) and can be corrected by hand. The tempo itself is the app-wide one (web/tempo.js).
-import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.18.36';
-import { tempo as globalTempo } from './tempo.js?v=1.18.36';
-import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.18.36';
+import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.18.37';
+import { tempo as globalTempo } from './tempo.js?v=1.18.37';
+import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.18.37';
 const libId = entry => `pattern:${entry.name}`;
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
@@ -70,7 +70,7 @@ export class MetronomeView {
         <div class="mtbeatlabel" data-role="beatlabel" role="status">Ready</div>
         <div class="mtactions">
           <button class="btn primary" type="button" data-role="start">Start</button>
-          <button class="btn ghost mttap" type="button" data-role="tap" title="Tap the tempo: the average of the last taps sets the BPM">TAP</button>
+          <button class="btn ghost mttap" type="button" data-role="tap" title="Tap the tempo: the average of the last taps sets the BPM">Tap</button>
         </div>
       </div>
       <fieldset class="ctlpanel mtsettings"><legend>Metronome</legend>

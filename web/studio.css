@@ -636,3 +636,37 @@
   :root[data-skin="frost"] .edtempo { height: var(--control-h); border-radius: var(--control-r); font-size: var(--fs-small) !important; font-weight: var(--fw-semibold) !important; }
   :root[data-skin="frost"] .edtempo input[type="number"] { font-size: var(--fs-body) !important; font-weight: var(--fw-semibold) !important; }
 }
+
+/* ===== Frost surfaces: flat fills, one blue accent (computer windows) =====
+   Three flat levels: --bg for the page, --surface for panels, --surface2 for controls (hover --surface3).
+   --blue is the only accent colour, used for the selected or primary thing; --ice is its hover and focus tint.
+   The page keeps its one ambient glow, and the pedal drawings (knobs, footswitches, the controller body) keep
+   their modelled look. Effect colours stay as the identity of each effect, as flat tints. */
+@media (min-width: 761px) and (min-height: 501px), (min-width: 1001px) {
+  :root[data-skin="frost"] {
+    --accent-tint: color-mix(in srgb, var(--blue) 16%, var(--surface));
+  }
+  :root[data-skin="frost"] :is(.btn, .btn.ghost, .topright .ghlink, .frost-toggle, .rig .workbench-controls .knobvalue),
+  :root[data-skin="frost"] #view-live .editor-heading :is(.presetnav > .btn, .presetnavname),
+  :root[data-skin="frost"] #view-live .rig .signal > .chainend {
+    background: var(--surface2); box-shadow: none;
+  }
+  :root[data-skin="frost"] :is(.btn, .btn.ghost, .topright .ghlink):hover:not(:disabled):not(.disabled),
+  :root[data-skin="frost"] #view-live .editor-heading :is(.presetnav > .btn, .presetnavname):hover:not(:disabled) { background: var(--surface3); }
+  :root[data-skin="frost"] .btn.primary:not(#\#) { background: var(--blue); }
+  :root[data-skin="frost"] .btn.primary:not(#\#):hover:not(:disabled):not(.disabled) { background: var(--ice); }
+  :root[data-skin="frost"] .nav a.active { background: var(--accent-tint); box-shadow: none; }
+  :root[data-skin="frost"] .quality-options .btn[aria-pressed="true"] { background: var(--accent-tint); }
+  :root[data-skin="frost"] :is(.rigstage, .fx-palette) { box-shadow: none; }
+  :root[data-skin="frost"] .rigstage { background: var(--rig-bg); }
+  :root[data-skin="frost"] .fx-palette { background: var(--surface); }
+  :root[data-skin="frost"] .fxp-item { background: var(--surface); }
+  :root[data-skin="frost"] #view-live .rig > .inspector { background: color-mix(in srgb, var(--effect-color, var(--surface)) 8%, var(--surface)); box-shadow: none; }
+  :root[data-skin="frost"] .rig .inspector fieldset.pedalface { background: color-mix(in srgb, var(--effect-color, var(--surface2)) 14%, var(--surface2)); box-shadow: none; }
+  :root[data-skin="frost"] .workbench-badge { background: color-mix(in srgb, var(--effect-color, var(--blue)) 16%, var(--surface)); box-shadow: none; }
+  /* looper, metronome and controller panels: the same flat panel as the rest of Frost */
+  :root[data-skin="frost"] :is(.lpstage, .ctlstage) { background: var(--rig-bg); }
+  :root[data-skin="frost"] .ctlpanel { background: var(--surface); color: var(--txt); }
+  :root[data-skin="frost"] .ctlpanel legend { background: var(--surface); }
+  :root[data-skin="frost"] .mttap { letter-spacing: 0 !important; }
+}
