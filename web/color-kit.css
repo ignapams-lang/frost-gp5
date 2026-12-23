@@ -107,12 +107,20 @@
 [data-gear="color"] #view-live .rig .colorkit .leverfield .levername { left: 0; width: max-content; font-family: var(--head); font-weight: 700; line-height: 1; letter-spacing: 0; color: #fff; pointer-events: none; text-shadow: 0 0 1px #0008; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .lever { padding: 0; border: 0; background: none; cursor: pointer; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .lever .bat { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; transition: transform .14s ease-out; }
-[data-gear="color"] #view-live .rig .colorkit .leverfield .lever .lever-nut { filter: drop-shadow(0 .4cqw .5cqw #000a); }
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever { filter: drop-shadow(0 calc(.8 * var(--mm)) calc(1 * var(--mm)) #000a); }   /* the switches' shadow */
 [data-gear="color"] #view-live .rig .colorkit .leverfield .lever .lever-shaft { transform-origin: 50% 52%; transform: scaleY(var(--k, 1)); }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .lever .lever-tip { transform: translateY(calc((1 - var(--k, 1)) * 35.4%)); }
+/* at its ends it is the switches' own photo, up or turned down: it comes in as the bat arrives, and the cuts leave behind it */
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever .lever-down { transform: translateY(4.167%) scaleY(-1); }
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever :is(.lever-up, .lever-down) { opacity: 0; transition: opacity .05s linear; }
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever[data-end="up"] .lever-up, [data-gear="color"] #view-live .rig .colorkit .leverfield .lever[data-end="down"] .lever-down { opacity: 1; transition: opacity .06s linear .1s; }
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever:is([data-end="up"], [data-end="down"]) :is(.lever-nut, .lever-shaft, .lever-tip) { opacity: 0; animation: lever-to-up .17s; }
+[data-gear="color"] #view-live .rig .colorkit .leverfield .lever[data-end="down"] :is(.lever-nut, .lever-shaft, .lever-tip) { animation-name: lever-to-down; }   /* two names: from one end straight to the other it starts again */
+@keyframes lever-to-up { 0%, 100% { opacity: 1; } }
+@keyframes lever-to-down { 0%, 100% { opacity: 1; } }
 /* a finger is wider than the words: each choice takes the room to its right and its half of the gaps */
 [data-gear="color"] #view-live .rig .colorkit .leverfield .leveropt::after { content: ""; position: absolute; inset: -.12em -2.5em -.12em -.4em; }
-@media (prefers-reduced-motion: reduce) { [data-gear="color"] #view-live .rig .colorkit .leverfield .lever .bat { transition: none; } }
+@media (prefers-reduced-motion: reduce) { [data-gear="color"] #view-live .rig .colorkit .leverfield .lever[data-end] .bat.bat { transition: none; animation: none; } }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .leveropt { padding: 0; border: 0; background: none; width: max-content; font-family: var(--head); font-weight: 500; line-height: 1.2; letter-spacing: 0; color: #fff; opacity: .6; text-transform: uppercase; cursor: pointer; text-shadow: 0 0 1px #0008; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .leveropt[aria-pressed="true"] { font-weight: 800; opacity: 1; }
 [data-gear="color"] #view-live .rig .colorkit .leverfield .leveropt:not(:disabled):hover { opacity: 1; }

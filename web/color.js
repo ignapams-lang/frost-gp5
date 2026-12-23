@@ -60,7 +60,7 @@ export function colorLayout(eff, graphicEq) {
  *  mm: name / option text sizes, the bat's width, its pivot and the options' x from the block's left, the name's height. */
 /** A lever's printed name: FOOT is what the footswitch does. */
 export const leverName = p => (p.name === 'FOOT' ? 'Footswitch' : knobLabel(p));
-export const LEVER = { name: 2.9, opt: 2.25, bat: 7.6, piv: 3.8, ox: 9, top: 4.6 };
+export const LEVER = { name: 2.9, opt: 2.25, bat: 9, piv: 3.7, ox: 9, top: 4.6 };
 const leverGap = n => (n === 2 ? 6 : n === 3 ? 4.2 : 3.2);
 const textW = (s, size) => String(s).length * size * .64;
 /** The levers' places on the left of the pedal (mm): left to right, a new row when the next one would reach the pictogram.
@@ -187,18 +187,21 @@ function title(name, T) {
 }
 /** The ring of 11 dots around a knob: [x, y] points. */
 export const ringDots = c => Array.from({ length: 11 }, (_, i) => { const a = (-135 + 27 * i) * Math.PI / 180, r = c.k * DS / KB * DOT_RING; return [c.x + r * Math.sin(a), c.y - r * Math.cos(a)]; });
-/** A lever: the toggle's photo in three cuts, the nut (it never moves), the bat and its tip. The nut's centre, where the
+/** A lever: at its two ends, the toggle's own photo, up and turned down (LEVER_DOWN keeps its nut in place). Between them,
+ *  that photo in three cuts: the nut (it never moves), the bat and its tip. The nut's centre, where the
  *  bat pivots, is at 50 % / 52 % of the picture; the tip travels LEVER_TIP of its height from there. leverPos: the bat's
  *  place for choice v of n, 1 = up (the first) to -1 = down (the last); between them it is seen from above, shorter. */
 export const LEVER_NUT = { x: .5, y: .52, h: 240 / 216 };
-const LEVER_TIP = 85 / 240;
+const LEVER_TIP = 85 / 240, LEVER_DOWN = 10 / 240;
 export const leverPos = (v, n) => (n < 2 ? 1 : 1 - 2 * Math.max(0, Math.min(n - 1, v)) / (n - 1));
-export const leverHtml = () => ['nut', 'shaft', 'tip'].map(k => `<img class="bat lever-${k}" src="${pic(`toggle-${k}`)}" alt="" draggable="false">`).join('');
+export const leverHtml = () => ['nut', 'shaft', 'tip'].map(k => `<img class="bat lever-${k}" src="${pic(`toggle-${k}`)}" alt="" draggable="false">`).join('') +
+  ['up', 'down'].map(k => `<img class="bat lever-${k}" src="${pic('toggle')}" alt="" draggable="false">`).join('');
 const leverArt = (L, v, labels) => {
   const b = LEVER.bat, h = b * LEVER_NUT.h, P = L.piv, k = leverPos(v, labels.length), x = P.x - b * LEVER_NUT.x, y = P.y - h * LEVER_NUT.y;
-  return img(pic('toggle-nut'), x, y, b, h) +
+  return (k === 1 ? img(pic('toggle'), x, y, b, h) : k === -1 ? img(pic('toggle'), x, y, b, h, ` transform="matrix(1 0 0 -1 0 ${(2 * y + h * (1 + LEVER_DOWN)).toFixed(3)})"`) :
+    img(pic('toggle-nut'), x, y, b, h) +
     img(pic('toggle-shaft'), x, y, b, h, ` transform="matrix(1 0 0 ${k.toFixed(3)} 0 ${(P.y * (1 - k)).toFixed(3)})"`) +
-    img(pic('toggle-tip'), x, y + (1 - k) * h * LEVER_TIP, b, h) +
+    img(pic('toggle-tip'), x, y + (1 - k) * h * LEVER_TIP, b, h)) +
     labels.map((l, i) => `<text x="${L.opts[i].x.toFixed(2)}" y="${(L.opts[i].y + LEVER.opt * .36).toFixed(2)}" class="gear-font" font-size="${LEVER.opt}" font-weight="${i === v ? 800 : 500}" fill="${INK}" fill-opacity="${i === v ? 1 : .6}">${esc(l)}</text>`).join('');
 };
 /** A stepped knob's names around it, where its dots would be: the first at the knob's lowest stop, the last at its highest. */

@@ -705,7 +705,7 @@ export class LiveView extends EventTarget {
       });
       const show = () => {
         const v = Math.round(Number(inp.value) - p.min), t = `${p.name}: ${p.labels[v] ?? ''}`;
-        bat.style.setProperty('--k', leverPos(v, n).toFixed(3)); bat.title = t; bat.setAttribute('aria-label', t);
+        bat.style.setProperty('--k', leverPos(v, n).toFixed(3)); bat.dataset.end = v <= 0 ? 'up' : v >= n - 1 ? 'down' : ''; bat.title = t; bat.setAttribute('aria-label', t);
         opts.forEach((o, k) => o.setAttribute('aria-pressed', String(k === v)));
       };
       const set = k => { if (inp.disabled) return; inp.value = p.min + k; show(); this.queue(s, pi, Number(inp.value)); };
