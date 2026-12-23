@@ -52,6 +52,7 @@ static const char *const frost_labels_vb2[]={"LATCH","UNLATCH"};
 static const char *const frost_labels_freeze_foot[]={"BYPASS","LATCH","MOMENT"};
 static const char *const frost_labels_pickup[]={"SINGLE","HUMBKR","BASS"};
 static const char *const frost_labels_ns2[]={"REDUCE","MUTE"};
+static const char *const frost_labels_split_mode[]={"SPLIT","TAP B"};   /* effects/split */
 static const char *const frost_labels_rotary[]={"SLOW","FAST"};
 static const char *const frost_labels_fcm_quality[]={"ENHANCED","STANDARD"};   /* 0 = 2x oversampled, 1 = 1x with ADAA (was 2X, LITE) */
 static const char *const frost_labels_shimmer_quality[]={"STD","HQ"};   /* SHIMMER, REVERSE */
@@ -228,7 +229,7 @@ static const char *const frost_labels_fz2[]={"BOOST","I","II"};
 /* effects/rainsel: levels of the clean guitar and of the blocks before it, 100 = unity. 50 + 50: no jump when switched. */
 #define FROST_LIB_RAINSEL(X) X("DRY","",0,150,1,50,1,0u,0),X("WET","",0,150,1,50,1,0u,0)
 /* effects/split: levels of the two paths, 100 = unity; 50 + 50: in STEREO with WIDTH 100 each side plays at unity. */
-#define FROST_LIB_SPLIT(X) X("AMP A","",0,150,1,50,1,0u,0),X("AMP B","",0,150,1,50,1,0u,0),FROST_KNOB(X,"WIDTH",100)
+#define FROST_LIB_SPLIT(X) X("AMP A","",0,150,1,50,1,0u,0),X("AMP B","",0,150,1,50,1,0u,0),FROST_KNOB(X,"WIDTH",100),FROST_SWITCH(X,"MODE",1,0,frost_labels_split_mode)
 /* effects/doubler: TIGHT (10..16 .. 10..40 ms), DETUNE (1..8 cents of drift), MIX (constant power), WIDTH (STEREO). */
 #define FROST_LIB_DOUBLER(X) FROST_KNOB(X,"TIGHT",40),FROST_KNOB(X,"DETUNE",40),FROST_KNOB(X,"MIX",50),FROST_KNOB(X,"WIDTH",100)
 #define FROST_LIB_CLIPPER(X) FROST_KNOB(X,"DRIVE",50),FROST_KNOB(X,"TONE",60),FROST_KNOB(X,"LEVEL",50),FROST_SWITCH(X,"TYPE",2,0,frost_labels_clipper),FROST_INSTR(X)

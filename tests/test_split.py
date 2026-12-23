@@ -11,6 +11,7 @@ sys.path.insert(0,str(ROOT/'tests'))
 import test_rainsel as rs
 from test_rainsel import build,chain,GAIN,DOUBLER,LINESEL,RAINSEL
 SPLIT,HPF,SLICER=84,37,82
+GATE,EQ,CHORUS=1,2,6
 noise=lambda n:((n*7919)%1000)/4000.0
 class SplitTests(unittest.TestCase):
     start,run_blocks,assertLevel=rs.RainSelTests.start,rs.RainSelTests.run_blocks,rs.RainSelTests.assertLevel
@@ -92,4 +93,45 @@ class SplitTests(unittest.TestCase):
         a,b,both=play(US),play(CHIME),play(US,SPLIT,CHIME)
         self.assertGreater(max(abs(x-y) for x,y in zip(a,b)),.01)
         for x,y,z in zip(a,b,both):self.assertAlmostEqual(z,.5*x+.5*y,delta=5e-4)
+    def tap_b(self,*types):
+        """Play types with every block ON and each SPLIT before the last one set to MODE TAP B; the rest at defaults."""
+        c=self.c;self.start(*types);splits=[i for i,t in enumerate(types) if t==SPLIT]
+        for s in range(len(types)):c.ls_enable(s,1)
+        for s in splits[:-1]:c.ls_set(s,3,1.0)
+        return splits
+    def test_tap_b_starts_path_b_where_it_is(self):
+        """GAIN x2 (shared), TAP B, GAIN x3 (path A), SPLIT, GAIN x0.5 (path B): the x2 reaches both paths once."""
+        c=self.c;self.tap_b(GAIN,SPLIT,GAIN,SPLIT,GAIN)
+        for s,g in ((0,2.0),(2,3.0),(4,.5)):c.ls_set(s,0,20*math.log10(g))
+        self.run_blocks(100);self.assertLevel(self.run_blocks(2),.25*(2*3*.5+2*.5*.5))
+        c.ls_set(1,3,0.0);self.run_blocks(100)                 # MODE SPLIT again: two SPLITs, three paths
+        self.assertLevel(self.run_blocks(2),.25*((2*.5+3*.5)*.5+.5*.5))   # (A1 + B1 x AMP B) x AMP A + B2 x AMP B
+    def test_tap_b_alone_changes_nothing(self):
+        c=self.c;self.tap_b(GAIN,SPLIT);c.ls_set(1,3,1.0);c.ls_set(0,0,20*math.log10(2.0))
+        for on in (1,0):
+            c.ls_enable(1,on);self.run_blocks(60)
+            self.assertLevel(self.run_blocks(2),.5)        # its footswitch and knobs do nothing either
+            out=self.run_blocks(6,noise)
+            for n in range(len(out)):self.assertAlmostEqual(out[n],2*noise(n),delta=4e-4)
+    def test_tap_b_follows_its_footswitch_not(self):
+        c=self.c;self.tap_b(GAIN,SPLIT,GAIN,SPLIT,GAIN)
+        for s,g in ((0,2.0),(2,3.0),(4,.5)):c.ls_set(s,0,20*math.log10(g))
+        self.run_blocks(100);c.ls_enable(1,0);self.run_blocks(100)
+        self.assertLevel(self.run_blocks(2),.25*(2*3*.5+2*.5*.5))
+    def shared(self,ending,*types):
+        """The same chain played as two whole chains, one per amp, then as one chain that shares what types put
+        before the TAP B: the parallel chain must be the mix of the two, with nothing played twice."""
+        c=self.c;US,CHIME=45,47;f=lambda n:.15*math.sin(n*.063)+.05*math.sin(n*.211)
+        def play(*chain_types):
+            self.tap_b(*chain_types);return self.run_blocks(150,f)[-1280:]
+        a=play(*types,*ending(US));b=play(*types,*ending(CHIME))
+        both=play(*types,SPLIT,*ending(US),SPLIT,*ending(CHIME))
+        self.assertGreater(max(abs(x-y) for x,y in zip(a,b)),.01)
+        for x,y,z in zip(a,b,both):self.assertAlmostEqual(z,.5*x+.5*y,delta=5e-4)
+    def test_nene_silva_eq_mod_then_gate_and_amp_on_each_path(self):
+        """EQ, MOD -> [A: GATE, AMP] + [B: GATE, AMP]: EQ, CHORUS, TAP B, GATE, US, SPLIT, GATE, CHIME."""
+        self.shared(lambda amp:(GATE,amp),EQ,CHORUS)
+    def test_nene_silva_eq_mod_gate_then_an_amp_on_each_path(self):
+        """EQ, MOD, GATE -> [A: AMP] + [B: AMP]: EQ, CHORUS, GATE, TAP B, US, SPLIT, CHIME."""
+        self.shared(lambda amp:(amp,),EQ,CHORUS,GATE)
 if __name__=='__main__':unittest.main()

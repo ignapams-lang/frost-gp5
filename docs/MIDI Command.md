@@ -636,7 +636,7 @@ For example, DELAY **2 MIX** is the third control, so use the **Param 2** row.
 | ACOUST | **0 BODY** (0–100); **1 TOP** (0–100); **2 MODE** (STANDARD / JUMBO / PIEZO / ENHANCE); **3 MIX** (0–100); **4 LEVEL** (0–100) |
 | LINESEL | **0 FX LEVEL** (0–150); **1 OUT LEVEL** (0–150) |
 | RAINSEL | **0 DRY** (0–150); **1 WET** (0–150) |
-| SPLIT | **0 AMP A** (0–150); **1 AMP B** (0–150); **2 WIDTH** (0–100) |
+| SPLIT | **0 AMP A** (0–150); **1 AMP B** (0–150); **2 WIDTH** (0–100); **3 MODE** (SPLIT / TAP B) |
 
 ### Amp / Capture
 

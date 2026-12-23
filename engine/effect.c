@@ -1313,7 +1313,6 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned name##_settl
     for(n=0;n<count;++n){float in=x[n],y=(expr);FROST_OPAQUE(y);x[n]=in+wet*(y-in);if(!settled_valid(x[n]))return n;} \
     return count; \
 }
-FROST_SETTLED_LOOP(gain,gain_sample(st,in,p))
 FROST_SETTLED_LOOP(gate,gate_sample(st,in,p))
 FROST_SETTLED_LOOP(eq,eq_sample(st,in,p))
 FROST_SETTLED_LOOP(ds1,frost_ds1_sample(&st->drive,in,p))
@@ -1476,11 +1475,12 @@ FROST_XCODE_TAIL_APPEND FROST_NOINLINE unsigned frost_linesel_off(FrostInstance 
     s->wet=g;s->current[FROST_PARAMETERS]=target;s->suspended=0;
     return count;
 }
-/* SPLIT, ON or OFF: path A goes into frost_split, the clean guitar into the next blocks. */
+/* SPLIT, ON or OFF: path A goes into frost_split, and the next blocks get the clean guitar, or the signal a SPLIT set
+ * to TAP B kept earlier in the chain (effects/split.h). MODE TAP B: keep this point's signal for path B and pass it on. */
 FROST_XCODE_TAIL_APPEND FROST_NOINLINE static unsigned frost_split_process(FrostInstance *s,float *x,unsigned count)
 {
     const float *in=frost_chain_dry;float *a=frost_split.a;unsigned n;
-    float g=s->wet,target=s->wet_target,p0=s->current[0],p1=s->current[1],p2=s->current[2],v;
+    float g=s->wet,target=s->wet_target,p0=s->current[0],p1=s->current[1],p2=s->current[2],v,t;
     const float width=frost_stereo_output && frost_split.wide?0.01f:0.0f;
     if(!in || count>FROST_SIDE_BLOCK)return FROST_TAIL_PASS;
     if(g>=FROST_RAINSEL_ON)g=1.0f;
@@ -1489,17 +1489,24 @@ FROST_XCODE_TAIL_APPEND FROST_NOINLINE static unsigned frost_split_process(Frost
         for(n=0;n<count;++n){b+=step;x[n]=a[n]+x[n]*b;}
     }
     s->current[FROST_PARAMETERS]=target;s->suspended=0;
+    if(s->target[3]>=0.5f){   /* TAP B: its footswitch and knobs do nothing; frost_split.a holds path B's start */
+        for(n=0;n<count;++n)a[n]=x[n];
+        s->wet=target!=0.0f?FROST_RAINSEL_ON:0.0f;
+        frost_line_used=(frost_line_used&~FROST_SPLIT_PENDING)|FROST_SPLIT_TAPPED;
+        return count;
+    }
+    if(frost_line_used&FROST_SPLIT_TAPPED)in=a;   /* path B starts where the TAP B block was */
     frost_split.b0=p1*0.01f;frost_split.w0=p2*g*width;
     for(n=0;n<count;++n){
         if(g<target){g+=FROST_SPLIT_STEP;if(g>target)g=target;}
         else if(g>target){g-=FROST_SPLIT_STEP;if(g<target)g=target;}
         p0=effect_smooth(p0,s->target[0]);p1=effect_smooth(p1,s->target[1]);p2=effect_smooth(p2,s->target[2]);
-        v=x[n]*p0*0.01f;a[n]=v;x[n]=in[n]*g;
+        t=in[n]*g;v=x[n]*p0*0.01f;a[n]=v;x[n]=t;   /* in may be a: read it before path A overwrites it */
         if(!(v<=16.0f && v>=-16.0f)){frost_line_used=0;return n;}
     }
     frost_split.b1=p1*0.01f;frost_split.w1=p2*g*width;
     s->current[0]=p0;s->current[1]=p1;s->current[2]=p2;s->wet=g==1.0f?FROST_RAINSEL_ON:g;
-    frost_line_used|=FROST_SPLIT_PENDING;
+    frost_line_used=(frost_line_used&~FROST_SPLIT_TAPPED)|FROST_SPLIT_PENDING;
     return count;
 }
 /* RAINSEL after a SPLIT: the two paths meet here. DRY is path A, WET is path B; OFF plays path A alone. */
@@ -1681,7 +1688,10 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstan
 #ifdef frost_active_spring_block
         case FROST_SPRING:return frost_spring_settled(s,x,count,wet);
 #endif
-        case FROST_GAIN:return gain_settled(s,x,count,wet);
+        /* 2026-12-22: GAIN through its block entry, one call a block. frost_gainboost_block is in
+         * flash; the per-sample loop reached it 64 times a block through a veneer (pedal 21,100
+         * against the emulator's ~6,000). Bit-identical: settled, the gain ramp step is 0. */
+        case FROST_GAIN:return fcm_settled(s,x,count,wet,frost_gainboost_block);
         case FROST_GATE:return gate_settled(s,x,count,wet);
         case FROST_EQ:return eq_settled(s,x,count,wet);
         case FROST_DS1:return ds1_settled(s,x,count,wet);

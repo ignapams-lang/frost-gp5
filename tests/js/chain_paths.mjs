@@ -35,5 +35,16 @@ assert.deepEqual(chainPaths([COMP, AMP, RAINSEL, LINESEL, DLY]), {
   const at = kind => levels[arcs.findIndex(a => a.kind === kind)];
   assert.equal(at('a'), 0); assert.equal(at('clean'), 1); assert.equal(at('out'), 0);
 }
+// TAP B (a SPLIT set to MODE TAP B): the blocks before it feed both paths; path B leaves it, not the input.
+{
+  const EQ = 2, MOD = 6, GATE = 1, taps = [false, false, true, false, false, false, false, false];
+  const { lanes, arcs } = chainPaths([EQ, MOD, SPLIT, GATE, AMP, SPLIT, GATE, AMP], taps);
+  assert.deepEqual(lanes, [null, null, null, 'A', 'A', null, 'B', 'B']);
+  assert.deepEqual(arcs, [{ from: 2, to: 6, kind: 'tap', label: 'B' }, { from: 5, to: OUT, kind: 'a', label: 'A' }]);
+  // Without the taps it is the old reading: two SPLITs, three paths.
+  assert.deepEqual(chainPaths([EQ, MOD, SPLIT, GATE, AMP, SPLIT, GATE, AMP]).arcs.filter(a => a.kind === 'clean').length, 2);
+  // A TAP B with no SPLIT after it changes nothing.
+  assert.deepEqual(chainPaths([EQ, SPLIT, AMP], [false, true, false]), { lanes: [null, null, null], arcs: [] });
+}
 assert.deepEqual(railLevels([], 3), []);
 console.log('chain paths ok');

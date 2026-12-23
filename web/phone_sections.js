@@ -2,7 +2,7 @@
 // so nothing scrolls but the section on screen. This only builds the buttons and keeps the choice on the page as
 // data-section; mobile.css hides the other sections, and hides the buttons on anything wider than a phone.
 // The Looper has six sections and needs the height for its loops: there one button names the section and opens the list.
-import { dropMenu } from './drop_menu.js?v=1.18.38';
+import { dropMenu } from './drop_menu.js?v=1.18.39';
 
 export const SECTIONS = {
   live: [['chain', 'Pedals'], ['knobs', 'Knobs'], ['effects', 'Effects']],

@@ -155,7 +155,9 @@ A **SPLIT**, **RAINSEL** or **LINESEL** changes where the sound goes, so the
 board draws its routes under the blocks. With a SPLIT, the blocks before it
 are tagged **A**, the blocks after it **B**, and the RAINSEL that joins them
 **A+B**; one rail shows path B leaving the input with the clean guitar, the
-other path A going round path B to the join (or to the output). A RAINSEL on
+other path A going round path B to the join (or to the output). With a SPLIT
+set to MODE TAP B before it, path B's rail leaves the TAP B instead of the input,
+and only the blocks between the two are tagged A. A RAINSEL on
 its own gets a **DRY** rail from the input, and a LINESEL an **OUT** rail
 straight to the output.
 
