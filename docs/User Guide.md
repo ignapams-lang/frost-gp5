@@ -23,7 +23,7 @@ by the website for pedal control and file transfers; listen through the pedal's
 normal audio output and your headphones, interface, amplifier or powered speaker.
 
 For website editing, use desktop Chrome, Edge or Opera. Open the website, connect the
-powered GP-5 using a USB data cable, and click **Connect GP-5**. Allow MIDI,
+powered GP-5 using a USB data cable, and click **Connect** > **USB cable** (**Connect GP-5** in other skins). Allow MIDI,
 including SysEx messages, when the browser asks. Close other pedal editors or
 browser tabs using the device.
 

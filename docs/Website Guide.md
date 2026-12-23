@@ -18,7 +18,7 @@ after changing the site (it needs a C compiler, Node.js and Chrome or Edge).
 
 **Still using Valeton stock firmware?** The welcome panel starts with
 **Install Frost first**, its main blue button. The header also offers
-**Install Frost**. Both open **Firmware**. Back up stock presets with
+**Install Frost** (in the Frost skin, inside **Connect**). Both open **Firmware**. Back up stock presets with
 Valeton's editor, close it, then install from that page. **Connect GP-5**
 connects the live editor after Frost is installed; it is not required before
 installation. The installer still asks you to confirm before writing.
@@ -33,7 +33,8 @@ reply keeps the installation guidance without claiming stock was detected.
 1. Use desktop Chrome, Edge or Opera. Power the pedal and connect a USB data cable.
 2. Close other editors and tabs connected to the GP-5.
 3. Open Frost Studio, click **Already installed? Connect GP-5** below the
-   installation section (or **Connect GP-5** in the header) and allow MIDI/SysEx access.
+   installation section (or, in the header, **Connect** > **USB cable**; other skins
+   and phones: **Connect GP-5**) and allow MIDI/SysEx access.
 4. Wait until the connection status shows the pedal is connected.
 
 If the pedal does not answer the Frost editor, the connection notice offers
@@ -63,14 +64,22 @@ stream phone audio.
 The main navigation has **Editor**, **NAMs & IRs**, **Presets**, **Setlists**,
 **Controller** and **Looper**. **Controller** sets up the footswitches of an
 M-VAVE Chocolate Plus; [MIDI commands](MIDI%20Command.md#connect-a-controller)
-describes it. In the default Frost skin it runs across the
-top, with Firmware and About alongside it. Click the **Frost logo** to return
+describes it. In the default Frost skin, on a
+computer, one bar runs across the top: the pages, **Connect** and the menu
+(☰). **Connect** opens a short list with **USB cable** and **Bluetooth** (and
+**Install Frost** while no pedal with Frost was found); once connected it shows
+a green light and offers **Reconnect**. The menu holds the skin, the language,
+**Firmware**, **Report a bug**, Frost on GitHub and the Ko-fi link. The bottom
+bar says in words whether a pedal is connected or the demo is running, and has
+**About & credits**. In narrow windows the pages lose their icons, and under
+about 1000 pixels they show the icons alone, with the name on hover. Click the **Frost logo** to return
 to the Editor from any page. Other skins keep their own navigation layout.
 The website header uses a geometric ice-blue Frost monogram.
 NAMs & IRs combines captures and cabinets in one library; use its
 **Amp models / Cabinet IRs** switch to choose which list to manage.
 
-The **language** menu beside the status (🌐) chooses the interface language:
+The **language** choice, in the menu of the Frost skin and beside the status
+(🌐) in the others, chooses the interface language:
 English, the default, or Brazilian Portuguese. It starts in your browser's
 language when the site has it, and your choice is remembered in this browser.
 Effect and knob names, the pedal's menu words and the names you store (songs,
@@ -88,7 +97,7 @@ the signal chain scrolls horizontally to keep its controls usable. Keyboard
 shortcuts appear below the active editor. In demo mode, use **Firmware** in
 the navigation to reach the installer.
 
-The **Skin** picker beside it changes the look of the Editor's drawn gear and
+The **Skin** choice beside it changes the look of the Editor's drawn gear and
 panels: **Frost** (the default), **Flat Lite** or **Flat Noir**. Browsers
 that previously selected Vintage or Noir now use Frost. It only changes the
 website, never the pedal.
@@ -632,7 +641,8 @@ the Ko-fi support link (ko-fi.com/freelender). It does not change pedal data.
 
 ### Report a bug
 
-The bug button in the top bar (and **Report a bug** on the About page) makes a
+**Report a bug** (in the menu of the Frost skin, the bug button in the top bar of
+the others, and on the About page) makes a
 short report: this website's version, the pedal's firmware version, how the
 pedal is connected (USB, Bluetooth, the demo or not at all), your browser and
 system, the interface language and skin, and what you write about the problem.
@@ -688,5 +698,6 @@ available. Website deployment does not update a connected pedal.
 
 The editor also connects over Bluetooth LE in Chrome or Edge on a computer or
 Android (not on iPhone or iPad). On the GP-5 turn on **SYSTEM > BLUETOOTH**,
-open the page, press **Bluetooth** and choose **Frost**. It is slower than USB.
+open the page, press **Connect** > **Bluetooth** (other skins and phones:
+**Bluetooth**) and choose **Frost**. It is slower than USB.
 Firmware installation still needs a USB cable.

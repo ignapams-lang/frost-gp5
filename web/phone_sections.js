@@ -2,6 +2,8 @@
 // so nothing scrolls but the section on screen. This only builds the buttons and keeps the choice on the page as
 // data-section; mobile.css hides the other sections, and hides the buttons on anything wider than a phone.
 // The Looper has six sections and needs the height for its loops: there one button names the section and opens the list.
+import { dropMenu } from './drop_menu.js?v=1.18.38';
+
 export const SECTIONS = {
   live: [['chain', 'Pedals'], ['knobs', 'Knobs'], ['effects', 'Effects']],
   presets: [['list', 'Presets'], ['detail', 'Chain'], ['backup', 'Backup']],
@@ -36,27 +38,14 @@ export function startSections(doc = document) {
 function sectionMenu(doc, page, list) {
   const make = (tag, cls, text) => { const e = doc.createElement(tag); e.className = cls; if (text) e.textContent = text; return e; };
   const box = make('div', 'phonepick'), btn = make('button', 'ppbtn'), name = make('span', 'ppname'), caret = make('span', 'ppcaret', '\u25BE');
-  const menu = make('div', 'ppmenu'); menu.id = `${page.id}-sections`; menu.setAttribute('role', 'menu'); menu.setAttribute('aria-label', 'Sections of this page'); menu.hidden = true;
-  btn.type = 'button'; btn.setAttribute('aria-haspopup', 'menu'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-controls', menu.id);
+  const menu = make('div', 'ppmenu'); menu.id = `${page.id}-sections`; menu.setAttribute('aria-label', 'Sections of this page');
+  btn.type = 'button';
   caret.setAttribute('aria-hidden', 'true'); btn.append(name, caret);
   const items = list.map(([id, text]) => { const b = make('button', 'ppitem', text); b.type = 'button'; b.tabIndex = -1; b.dataset.pick = id; b.setAttribute('role', 'menuitemradio'); return b; });
   menu.append(...items); box.append(btn, menu);
   const pick = id => { page.dataset.section = id; name.textContent = list.find(([x]) => x === id)[1]; for (const b of items) b.setAttribute('aria-checked', String(b.dataset.pick === id)); };
-  const open = on => {
-    if (menu.hidden !== on) return;
-    menu.hidden = !on; btn.setAttribute('aria-expanded', String(on));
-    if (on) items.find(b => b.dataset.pick === page.dataset.section).focus(); else if (menu.contains(doc.activeElement) || doc.activeElement === doc.body) btn.focus();
-  };
-  btn.addEventListener('click', () => open(menu.hidden));
-  btn.addEventListener('keydown', ev => { if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); open(true); } });
+  const open = dropMenu(btn, menu, { doc, start: () => items.find(b => b.dataset.pick === page.dataset.section) });
   for (const b of items) b.addEventListener('click', () => { pick(b.dataset.pick); open(false); dispatchEvent(new Event('resize')); });
-  menu.addEventListener('keydown', ev => {
-    const at = items.indexOf(doc.activeElement), to = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: -1 }[ev.key];
-    if (to !== undefined) { ev.preventDefault(); items.at(to % items.length).focus(); }
-    else if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); open(false); btn.focus(); }
-    else if (ev.key === 'Tab') open(false);
-  });
-  doc.addEventListener('pointerdown', ev => { if (!menu.hidden && !box.contains(ev.target)) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
   pick(list[0][0]); return box;
 }
 
