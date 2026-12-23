@@ -100,7 +100,7 @@ export const CONTROLS = {
   81: { DRIVE: 'How much fuzz.', OCTAVE: 'From the plain fuzz (0) to the octave up alone (100).' },
   82: { PATTERN: 'Which sixteenth notes of the bar sound: from simple halves to gallops and clave rhythms.', RATE: 'The tempo in beats a second; tap tempo and MIDI clock set it.', DEPTH: 'How far it cuts; 100 is silence between the pulses.', SHAPE: 'From a hard chop to a soft pulse.', WIDTH: 'In stereo, sends each pulse to the other side.' },
   83: { PEAK: 'How much it compresses.', GAIN: 'The level after it.', WARMTH: 'A little tube colour.' },
-  84: { 'AMP A': 'The level of path A (the blocks before it).', 'AMP B': 'The level of path B (the blocks after it).', WIDTH: 'In stereo, 100 puts A left and B right.' },
+  84: { 'AMP A': 'The level of path A (the blocks before it).', 'AMP B': 'The level of path B (the blocks after it).', WIDTH: 'In stereo, 100 puts A left and B right.', MODE: 'TAP B: the next SPLIT\'s path B starts here, so the blocks before it feed both paths.' },
   85: { DRIVE: 'How hard the preamp is pushed.', BLEND: 'From the clean DI (0) to the preamp (100).' },
   86: { DIRECT: 'The clean bass.', 'OCT 1': 'One octave below.', 'OCT 2': 'Two octaves below.', TONE: 'From a round sub (0) to a square one (100).' },
   87: { SENS: 'How far your attack opens the filter.', FREQ: 'Where the filter rests, 80 to 600 Hz.', RES: 'How sharp the peak is.', DECAY: 'How long it takes to close again.', BLEND: 'From the dry bass to the filter only.' },

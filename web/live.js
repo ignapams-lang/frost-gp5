@@ -19,7 +19,7 @@ const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 
 const workbench = () => typeof document !== 'undefined' && document.documentElement?.dataset?.skin === 'frost';
 const stateText = (eff, on) => workbench() ? (on ? 'ON' : 'OFF') : `${eff.short.length > 3 ? niceName(eff.short) : eff.short} ${on ? 'on' : 'off'}`;
 const EMPTY = 255;
-const LANE_TIPS = { A: 'Path A: the blocks before the SPLIT', B: 'Path B: the blocks after the SPLIT, from the clean guitar', 'A+B': 'Joins paths A and B: the blocks after it play on both' };
+const LANE_TIPS = { A: 'Path A: the blocks before the SPLIT', B: 'Path B: the blocks after the SPLIT, from the clean guitar or from a SPLIT set to TAP B', 'A+B': 'Joins paths A and B: the blocks after it play on both' };
 const SPLIT = 84, RAINSEL = 79;   // effects/split: the first RAINSEL after a SPLIT joins its two paths (engine/effect.c frost_split_join)
 /** 1 when block `slot` comes after a SPLIT that no RAINSEL has joined yet (order[position] = slot), whatever the block is. */
 export function splitOpen(types, order, slot) {
@@ -488,6 +488,25 @@ export class LiveView extends EventTarget {
     }
     this.drawPaths();
   }
+  /** this.paths and this.lanes for the loaded blocks in signal order (chain_paths.js); a SPLIT's MODE (parameter 3)
+   *  tells TAP B from SPLIT. */
+  computePaths(c, shown) {
+    const slots = shown.filter(s => catalog.effects[c.types[s]]);
+    const r = chainPaths(slots.map(s => c.types[s]), slots.map(s => c.types[s] === SPLIT && (this.vals?.[s]?.values?.[3] ?? 0) >= 0.5));
+    this.paths = { slots, ...r }; this.lanes = new Map(slots.map((s, i) => [s, r.lanes[i]]));
+  }
+  /** A SPLIT's MODE changed: redraw the routes and the A/B tags without rebuilding the board under the pointer. */
+  repaintPaths() {
+    const c = this.chainState; if (!c || !this.shownOrder) return;
+    this.computePaths(c, this.shownOrder);
+    for (const s of this.paths.slots) {
+      const b = this.strip.querySelector?.(`.block[data-slot="${s}"]`); if (!b) continue;
+      b.querySelector?.(':scope > .block-path')?.remove(); delete b.dataset.lane;
+      const lane = this.lanes.get(s);
+      if (lane) { const tag = el('span', `block-path ${lane === 'A+B' ? 'ab' : lane.toLowerCase()}`, lane); tag.title = LANE_TIPS[lane]; b.append(tag); b.dataset.lane = lane; }
+    }
+    this.drawPaths();
+  }
   /** The routes of SPLIT, RAINSEL and LINESEL under the blocks (chain_paths.js): rails from INPUT, between blocks and
    *  to OUTPUT, drawn in the board's padding (made deep enough for them), scrolling with the row. */
   drawPaths() {
@@ -518,7 +537,7 @@ export class LiveView extends EventTarget {
     const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('class', 'paths'); svg.setAttribute('aria-hidden', 'true');
     svg.setAttribute('width', row.scrollWidth); svg.setAttribute('height', row.scrollHeight);
-    const TIPS = { clean: 'Path B starts again from the clean guitar', a: 'Path A goes round path B and joins it', dry: 'The clean guitar to the RAIN SELECTOR (DRY)', out: 'The LINE SELECTOR\'s send straight to the output (OUT LEVEL)' };
+    const TIPS = { clean: 'Path B starts again from the clean guitar', tap: 'Path B starts at the SPLIT set to TAP B', a: 'Path A goes round path B and joins it', dry: 'The clean guitar to the RAIN SELECTOR (DRY)', out: 'The LINE SELECTOR\'s send straight to the output (OUT LEVEL)' };
     p.arcs.forEach((a, k) => {
       const s = end(a.from, false), d = end(a.to, true), y = low + 9 + levels[k] * STEP;
       const g = document.createElementNS(NS, 'g'); g.setAttribute('class', `route ${a.kind}`);
@@ -876,7 +895,7 @@ export class LiveView extends EventTarget {
     if (workbench() && !shown.includes(this.selected)) this.selected = shown[0];
     this.shownOrder = shown;
     // The routes the selectors make (chain_paths.js): the loaded blocks in signal order; empty ones pass the sound through.
-    { const slots = shown.filter(s => catalog.effects[c.types[s]]), r = chainPaths(slots.map(s => c.types[s])); this.paths = { slots, ...r }; this.lanes = new Map(slots.map((s, i) => [s, r.lanes[i]])); }
+    this.computePaths(c, shown);
     if (this.ui.tuner?.shown) this.strip.append(this.ui.tuner.element());   // before the chain; not one of its blocks
     shown.forEach(s => {
       const pos = workbench() ? shown.indexOf(s) : c.order.indexOf(s);
@@ -1868,6 +1887,7 @@ export class LiveView extends EventTarget {
     if (d) { const was = d.values[p]; if (record && was !== undefined && was !== v) this.record({ kind: 'param', s, p, from: was, to: v }); d.values[p] = v; }
     if (catalog?.effects[d?.type]?.loadBy?.param === p) this.paintDsp(this.strip.querySelector?.(`[data-slot="${s}"]`), s);
     if (catalog?.effects[d?.type]?.room === 2) this.syncCaps();   // a ring owner's QUALITY or TAPE's moves a tail delay's cap
+    if (d?.type === SPLIT && p === 3) this.repaintPaths();   // MODE: SPLIT or TAP B moves where path B starts
     this.mirror(s, p, v);
     this.pending.set(`${s}:${p}`, v);
     if (this.paramWork) return;
