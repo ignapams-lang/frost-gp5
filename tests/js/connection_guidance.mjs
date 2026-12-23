@@ -23,7 +23,7 @@ async function attempt(identity, error = null) {
     PedalFiles: class { async who() { return identity; } },
     live: { attach: async () => { attached = true; return true; } },
     meters: { start: () => { context.metersStarted = true; } },   // the level meters (level_meter.js): USB only
-    lost() {}, setLivePanel() {}, refreshAll: async () => {},
+    lost() {}, setLivePanel() {}, renderPresetNav() {}, refreshAll: async () => {},
   };
   vm.runInNewContext(notice + connect + '\nthis.run = connect; this.clear = () => notice(\'\');', context);
   await context.run();
