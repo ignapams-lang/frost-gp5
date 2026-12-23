@@ -2,17 +2,17 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.36';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.36';
-import { keepName } from './i18n.js?v=1.18.36';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.36';
-import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.36';
-import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.36';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.36';
-import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.36';
-import { ICONS } from './color_icons.js?v=1.18.36';
-import { tempo as globalTempo } from './tempo.js?v=1.18.36';
-import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.36';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, namCells } from './gear.js?v=1.18.37';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.18.37';
+import { keepName } from './i18n.js?v=1.18.37';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.18.37';
+import { addCost, costList, costText, loadedCost, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.18.37';
+import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.18.37';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.18.37';
+import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.18.37';
+import { ICONS } from './color_icons.js?v=1.18.37';
+import { tempo as globalTempo } from './tempo.js?v=1.18.37';
+import { effectInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.18.37';
 /** A phone-sized window (the layout of mobile.css). */
 const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -409,7 +409,7 @@ export class LiveView extends EventTarget {
     this.tempoStore = store;
     const box = el('div', 'edtempo');
     box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Tempo');
-    box.innerHTML = `<label class="edtempobpm"><span>Tempo</span><input type="number" min="30" max="300" step="1" data-role="edbpm" aria-label="Tempo in BPM" title="The tempo of the Metronome and the Looper, 30 to 300 BPM"></label><button class="edtap" type="button" data-role="edtap" title="Tap the tempo: the average of the last taps sets the BPM">TAP</button><label class="edsend" title="When on and the GP-5 is connected, a tempo change is tapped to the pedal: it sets the delay times and modulation rates of the current chain to the tap note"><input type="checkbox" data-role="edsend"><span>Send to pedal</span></label>`;
+    box.innerHTML = `<label class="edtempobpm"><span>Tempo</span><input type="number" min="30" max="300" step="1" data-role="edbpm" aria-label="Tempo in BPM" title="The tempo of the Metronome and the Looper, 30 to 300 BPM"></label><button class="edtap" type="button" data-role="edtap" title="Tap the tempo: the average of the last taps sets the BPM">Tap</button><label class="edsend" title="When on and the GP-5 is connected, a tempo change is tapped to the pedal: it sets the delay times and modulation rates of the current chain to the tap note"><input type="checkbox" data-role="edsend"><span>Send to pedal</span></label>`;
     const input = box.querySelector('[data-role="edbpm"]'), send = box.querySelector('[data-role="edsend"]');
     input.value = store.bpm;
     send.checked = store.sendToPedal;

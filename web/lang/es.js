@@ -994,6 +994,7 @@ export default {
     "Looper settings": "Ajustes del looper",
     "BPM": "BPM",
     "TAP": "TAP",
+    "Tap": "Tap",
     "Time signature": "Compás",
     "Count-in": "Cuenta",
     "1 bar": "1 compás",

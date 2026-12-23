@@ -608,3 +608,88 @@
   :root[data-skin="frost"] .sidebar { gap: 14px; }
   :root[data-skin="frost"] .nav a { padding: 9px 8px; gap: 6px; }
 }
+
+/* ===== Frost type system (computer windows; phones keep mobile.css's own scale) =====
+   One family (Inter; a monospace only for keyboard keys), six sizes, three weights, three text colours plus the
+   accent and the state colours. Each text role is defined once below and lists the parts that use it, so a new part
+   takes a role instead of a new size. Reusable classes: .t-display .t-page .t-title .t-heading .t-body .t-small
+   .t-caption .t-overline .t-num. The Frost logo keeps its own lettering. */
+:root[data-skin="frost"] {
+  --font-ui: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Consolas, monospace;
+  --fs-caption: 11px; --fs-small: 12px; --fs-body: 13px; --fs-heading: 15px; --fs-title: 20px; --fs-page: 28px; --fs-display: 48px;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600;
+  --text-1: var(--txt); --text-2: var(--muted); --text-3: #8296a6;
+  --ok: #59deb7; --warn: #f3c98e; --bad: #ff7b72;
+  --control-h: 40px; --control-r: 7px;
+}
+@media (min-width: 761px) and (min-height: 501px), (min-width: 1001px) {
+  /* one family everywhere but the logo and keyboard keys */
+  :root[data-skin="frost"] body :is(*, ::before, ::after):not(.brandname, .brandsub, kbd, kbd *, code, .stkeys kbd) { font-family: var(--font-ui) !important; }
+  :root[data-skin="frost"] :is(kbd, code) { font-family: var(--font-mono) !important; }
+
+  /* Display: the few big numbers (metronome BPM, people sharing) */
+  :root[data-skin="frost"] :is(.t-display, .mtbpmbig, .cvbig) { font-size: var(--fs-display) !important; font-weight: var(--fw-semibold) !important; letter-spacing: -.02em !important; line-height: 1 !important; }
+  /* Page: the title of each page */
+  :root[data-skin="frost"] :is(.t-page, .view > .heading h1, #h-presets, #h-presets .libstop) { font-size: var(--fs-page) !important; font-weight: var(--fw-semibold) !important; letter-spacing: -.02em !important; line-height: 1.15 !important; }
+  /* Title: the thing being edited (preset name, block name, preset in the library) */
+  :root[data-skin="frost"] :is(.t-title, .workbench-title h2, #preset-nav-name, .libdname) { font-size: var(--fs-title) !important; font-weight: var(--fw-semibold) !important; letter-spacing: -.01em !important; line-height: 1.2 !important; }
+  /* Heading: panel and section titles */
+  :root[data-skin="frost"] :is(.t-heading, .panelhead h2, .boardtitle, .fxp-head h2, .libtitle, .libsidetitle, .paneltitle, .model-pane h2, .banner strong, .step strong, .libdsec, .credits b, #fw-file-name, #di-player > .panelhead h2) { font-size: var(--fs-heading) !important; font-weight: var(--fw-semibold) !important; letter-spacing: 0 !important; line-height: 1.3 !important; }
+  /* Body: reading text, table cells, inputs */
+  :root[data-skin="frost"] :is(.t-body, .view p, .hint, .help, .banner span, .credits span, .cvstatus, .libtable td, .libcardtext b, .fxp-info strong, .workbench-abouttext, .lpmaster span, .mtloopname, .ctlpair, .ctlletter, input:not([type="checkbox"]):not([type="radio"]), select, textarea) { font-size: var(--fs-body) !important; line-height: 1.45; letter-spacing: 0 !important; }
+  /* Small: buttons, labels beside a field, secondary lines */
+  :root[data-skin="frost"] :is(.t-small, .workbench-name, .btn, button:not(.fxp-item):not(.block-sw):not(.knob), .inputlabel, .ctllabel, .micro, .libcardtext small, .libnote, .libsub, label.lpcheck, .lpfsrow, .ctlplate, .frost-toggle, .knobvalue, .fxp-filter, .mtlibrow, .presetstate, #status-text, .why, .libicon, .code, .drop b, .drop small, .fx-about-like) { font-size: var(--fs-small) !important; letter-spacing: 0 !important; }
+  /* Caption: the smallest plain text (hints under the chain, notes, the footer) */
+  :root[data-skin="frost"] :is(.t-caption, .boardhint, .workbench-help, #live-state, #edit-state, .ctlnote, .ctlglownote, .fxp-hint, .footer, .footer *, .workbench-drophint, .block-total, .block-total *, .workbench-meta, .workbench-meta *, .fxp-info small, .fxp-count, .ctlpairdo, .lptrack .btn.small) { font-size: var(--fs-caption) !important; letter-spacing: 0 !important; }
+  :root[data-skin="frost"] :is(.stkeys kbd) { font-size: 10px !important; }
+  /* Overline: the one uppercase style, for small labels over a group (never on buttons) */
+  :root[data-skin="frost"] :is(.t-overline, .eyebrow, .presetnavcaption, .libtable th, legend, .fxp-group, .knoblabel, .lptstate, .mtlibgroup, .mtbeatlabel, .ctlname, .ctlglowtitle, .ctlswitch, .chainend > span, .block-state-text, .cvcard h2, .workbench-title .eyebrow, .mtbpm > span) { font-size: var(--fs-caption) !important; font-weight: var(--fw-semibold) !important; letter-spacing: .06em !important; text-transform: uppercase !important; line-height: 1.3 !important; }
+  /* Numbers that change keep a steady width */
+  :root[data-skin="frost"] :is(.t-num, .knobvalue, .presetnum, .fxp-count, .block-total, .mtlibnum, .mtloopbpm, .libtable .c-slot, .edtempo input, output) { font-variant-numeric: tabular-nums; }
+
+  /* a narrow chain card keeps its smaller name, so three words still fit */
+  @container (max-width: 118px) { :root[data-skin="frost"] .block .workbench-name { font-size: var(--fs-caption) !important; } }
+  /* the looper's footswitch rows: their labels keep one line in the narrow column */
+  :root[data-skin="frost"] .lpfsrow b {
+    white-space: nowrap; text-transform: none !important; letter-spacing: 0 !important;
+    font-size: var(--fs-small) !important; font-weight: var(--fw-medium) !important;
+  }
+  /* the rest found by the audit: the steps' numbers, the beat circles, credits, the model and cabinet lists */
+  :root[data-skin="frost"] :is(.stepindex, .mtbeat, .credits a, .library li .info b) { font-size: var(--fs-body) !important; font-weight: var(--fw-semibold) !important; }
+  :root[data-skin="frost"] .library li .info small { font-size: var(--fs-caption) !important; color: var(--text-2) !important; }
+  :root[data-skin="frost"] :is(.lpfsrow b, .ctlswitch b) { color: var(--text-2) !important; }
+  :root[data-skin="frost"] .linkbtn { color: var(--text-1) !important; }
+
+  /* Three weights: 400 for text, 500 for labels, 600 for anything that stands out (no 700-900) */
+  :root[data-skin="frost"] :is(b, strong, th, h1, h2, h3, h4, .btn, button, .lpmodes button, .lpsection, .lptabs button, .lpfsbtn, .lpfsrow span, .lpmaster span, .edtap, .edtempo input, .mtbeat, .mtloopname, .ctlletter, .ctlplate, .ctlpairname, .libicon, .libdchain .code, .stepindex, .mtvol output, .libtable td.c-name, .libactive, .presetnum, .fx-infobtn) { font-weight: var(--fw-semibold) !important; }
+  :root[data-skin="frost"] :is(.ctllabel, label.lpcheck, .mtcheck, .inputlabel, .knobvalue, .fxp-filter, .nav a) { font-weight: var(--fw-medium) !important; }
+  :root[data-skin="frost"] :is(.view p, .hint, .help, .banner span, .credits span, .ctlnote, .boardhint, .workbench-help, .micro, .libnote, .fxp-info small, input:not([type="checkbox"]):not([type="radio"]), .mtbpmrange input, .mtcheck input) { font-weight: var(--fw-regular) !important; }
+
+  /* Three text colours: primary, secondary, tertiary (plus the accent and the state colours) */
+  :root[data-skin="frost"] :is(.ctlnote, .ctllabel, label.lpcheck, legend, .ctlswitch, .ctlpair, .ctlpairname, .ctlname, .ctlglowtitle, .ctlletter, .ctlplate, .lpmaster span, .mtloopname, .mtvol output, .lpfsrow span, .lpfsbtn, .lpmodes button[aria-pressed="true"]) { color: var(--text-1) !important; }
+  :root[data-skin="frost"] :is(.view p, .hint, .help, .banner span, .credits span, .step p, .inputlabel, .drop small, .lptstate, .mtbpm > span, .mtbeatlabel, .libdchain .code, .heading p) { color: var(--text-2) !important; }
+  :root[data-skin="frost"] :is(.micro, #amps-summary, #cabs-summary, .footer .legal) { color: var(--text-3) !important; }
+  :root[data-skin="frost"] :is(.libicon, .stepindex, .drop .symbol, .presetnum) { color: var(--blue) !important; }
+  :root[data-skin="frost"] :is(.why, .banner.warn strong) { color: var(--warn) !important; }
+  :root[data-skin="frost"] :is(.block-sum, .block-total.near .block-sum, .fxp-info .fxp-load.tight) { color: var(--bad) !important; }
+  :root[data-skin="frost"] .libactive { color: var(--ok) !important; }
+  :root[data-skin="frost"] .fx-infobtn { font-style: italic; }
+
+  /* Buttons and tabs say their words in sentence case; only overlines stay in capitals */
+  :root[data-skin="frost"] :is(.btn, button, .lpmodes button, .lptabs button, .lpsection, .rig .headbtns .btn, .fxp-filter, .quality-options .btn) { text-transform: none !important; letter-spacing: 0 !important; }
+
+  /* The editor bar: every control the same height, the preset name at the title size without the caption */
+  :root[data-skin="frost"] #view-live .editor-heading .presetnav > .btn { width: var(--control-h); height: var(--control-h); min-height: var(--control-h); border-radius: var(--control-r); }
+  :root[data-skin="frost"] #view-live .editor-heading .presetnavname { height: var(--control-h); padding: 0 6px 0 6px; gap: 10px; border-radius: var(--control-r); font-size: var(--fs-heading) !important; }
+  :root[data-skin="frost"] #view-live .editor-heading #preset-nav-name { font-size: var(--fs-heading) !important; }
+  :root[data-skin="frost"] #view-live .editor-heading .presetnavcaption { display: none; }
+  :root[data-skin="frost"] #view-live .editor-heading .presetnum { min-width: 28px; height: 28px; font-size: var(--fs-small) !important; border-radius: 5px; }
+  :root[data-skin="frost"] #view-live .editor-heading .presetcaret { width: 28px; height: 28px; padding-left: 6px; }
+  :root[data-skin="frost"] #view-live .editor-heading :is(.edittools, .savesplit) .btn { height: var(--control-h); min-height: var(--control-h); border-radius: var(--control-r); }
+  :root[data-skin="frost"] #view-live .editor-heading .edittools .iconbtn { width: var(--control-h); padding: 0; }
+  :root[data-skin="frost"] #view-live .editor-heading .savesplit .btn:first-child { border-radius: var(--control-r) 0 0 var(--control-r); }
+  :root[data-skin="frost"] #view-live .editor-heading .savesplit .btn:last-child { border-radius: 0 var(--control-r) var(--control-r) 0; }
+  :root[data-skin="frost"] .edtempo { height: var(--control-h); border-radius: var(--control-r); font-size: var(--fs-small) !important; font-weight: var(--fw-semibold) !important; }
+  :root[data-skin="frost"] .edtempo input[type="number"] { font-size: var(--fs-body) !important; font-weight: var(--fw-semibold) !important; }
+}
