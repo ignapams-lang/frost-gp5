@@ -1313,7 +1313,6 @@ FROST_NOINLINE FROST_HOT FROST_CORE FROST_AUDIO_RAM static unsigned name##_settl
     for(n=0;n<count;++n){float in=x[n],y=(expr);FROST_OPAQUE(y);x[n]=in+wet*(y-in);if(!settled_valid(x[n]))return n;} \
     return count; \
 }
-FROST_SETTLED_LOOP(gain,gain_sample(st,in,p))
 FROST_SETTLED_LOOP(gate,gate_sample(st,in,p))
 FROST_SETTLED_LOOP(eq,eq_sample(st,in,p))
 FROST_SETTLED_LOOP(ds1,frost_ds1_sample(&st->drive,in,p))
@@ -1681,7 +1680,10 @@ FROST_HOT FROST_CORE FROST_AUDIO_RAM unsigned frost_instance_process(FrostInstan
 #ifdef frost_active_spring_block
         case FROST_SPRING:return frost_spring_settled(s,x,count,wet);
 #endif
-        case FROST_GAIN:return gain_settled(s,x,count,wet);
+        /* 2026-12-22: GAIN through its block entry, one call a block. frost_gainboost_block is in
+         * flash; the per-sample loop reached it 64 times a block through a veneer (pedal 21,100
+         * against the emulator's ~6,000). Bit-identical: settled, the gain ramp step is 0. */
+        case FROST_GAIN:return fcm_settled(s,x,count,wet,frost_gainboost_block);
         case FROST_GATE:return gate_settled(s,x,count,wet);
         case FROST_EQ:return eq_settled(s,x,count,wet);
         case FROST_DS1:return ds1_settled(s,x,count,wet);

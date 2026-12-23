@@ -15,7 +15,7 @@ for (const [id, e] of Object.entries(cat.effects)) {
 }
 const by = s => Object.entries(cat.effects).find(([, e]) => e.short === s);
 // STD before HQ whatever the switch's order; a costlier HQ.
-assert.match(costText(cat, by('REVERB')[1]), /^STD ≈29% · HQ ≈42%$/);   // pedal-measured 2026-12-17
+assert.match(costText(cat, by('REVERB')[1]), /^STD ≈31% · HQ ≈42%$/);   // pedal-measured 2026-12-17, STD 2026-12-22
 assert.match(costText(cat, by('NAM')[1]), /^STD ≈15% · HQ ≈28%$/);
 assert.match(costText(cat, by('SPACE')[1]), /^≈15–25% DSP$/);
 assert.match(costList(cat, by('SPACE')[1]), /^ROOM ≈15% DSP, HALL/);
