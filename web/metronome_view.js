@@ -11,13 +11,14 @@
 // with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
 // file name ("80 BPM") when it has one, otherwise it is estimated from its length (whole 4/4 bars, closest
 // to 100 BPM) and can be corrected by hand. The tempo itself is the app-wide one (web/tempo.js).
-import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.18.41';
-import { tempo as globalTempo } from './tempo.js?v=1.18.41';
-import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.18.41';
+import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.18.42';
+import { tempo as globalTempo } from './tempo.js?v=1.18.42';
+import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.18.42';
 const libId = entry => `pattern:${entry.name}`;
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SETTINGS_KEY = 'frost.metronome';
+const SIG_KEY = 'frost.drumSig';     // the time signature shown in the built-in pattern list
 const GP5 = /GP-5|Open FW|OpenGP5/i;
 // Drum loops in IndexedDB: the looper's own database and store (looper_view.js), our keys beside its session.
 const DB = 'frost', STORE = 'looper', LOOP_INDEX_KEY = 'mtloops:index';
@@ -97,6 +98,7 @@ export class MetronomeView {
         <p class="ctlnote" data-role="loopnote"></p>
       </fieldset>
       <fieldset class="ctlpanel mtlibrary"><legend>Built-in drum patterns</legend>
+        <div class="mtsigseg" role="group" aria-label="Time signature" data-role="libsig"></div>
         <div class="mtlibgroups" data-role="libgroups"></div>
       </fieldset>`;
     const beats = this.q('beats');
@@ -317,29 +319,39 @@ export class MetronomeView {
     if (!this.scheduler.running) await this.toggle();
     this.renderLibrary();
   }
-  /** The library rows, grouped by signature; a pattern already added says so instead of offering itself again. */
+  /** The library: one list, of the time signature picked in the row of buttons above it (4/4 or 3/4, remembered in
+   *  this browser); a pattern already added says so instead of offering itself again. */
   renderLibrary() {
     const box = this.q('libgroups'); if (!box) return;
-    box.replaceChildren(...['4/4', '3/4'].filter(sig => DRUM_LIBRARY.some(x => x.sig === sig)).map(sig => {
-      const wrap = el('div', 'mtlibgroupwrap');
-      wrap.append(el('div', 'mtlibgroup', `${sig} patterns`));
-      const list = el('ul', 'mtlooplist mtliblist');
-      let n = 0;
-      for (const entry of DRUM_LIBRARY.filter(x => x.sig === sig)) {
-        const rec = this.loops.find(x => x.lib === libId(entry));
-        const playing = !!rec && rec.id === this.selectedLoopId && this.scheduler.running;
-        const li = el('li', 'mtlibrow' + (rec ? ' added' : '') + (playing ? ' playing' : ''));
-        const btn = el('button', 'btn ghost small mtlibadd', playing ? 'Stop' : 'Play');
-        btn.type = 'button';
-        li.onclick = () => this.toggleLibraryPattern(entry, btn);
-        const name = el('span', 'mtloopname', entry.name); name.title = entry.name;
-        const check = el('span', 'mtlibcheck' + (rec ? ' on' : '')); check.setAttribute('aria-hidden', 'true');
-        li.append(check, el('span', 'mtlibnum', String(++n).padStart(2, '0')), name, el('span', 'mtloopmeta', `${entry.bpm} BPM`), btn);
-        list.append(li);
-      }
-      wrap.append(list);
-      return wrap;
-    }));
+    const sigs = ['4/4', '3/4'].filter(sig => DRUM_LIBRARY.some(x => x.sig === sig));
+    if (!sigs.includes(this.libSig)) { let kept = null; try { kept = localStorage.getItem(SIG_KEY); } catch {} this.libSig = sigs.includes(kept) ? kept : sigs[0]; }
+    const seg = this.q('libsig');
+    if (seg) {
+      seg.replaceChildren(...sigs.map(sig => {
+        const b = el('button', 'mtsigbtn', sig); b.type = 'button'; b.dataset.sig = sig;
+        b.setAttribute('aria-pressed', String(sig === this.libSig));
+        b.onclick = () => { if (sig === this.libSig) return; this.libSig = sig; try { localStorage.setItem(SIG_KEY, sig); } catch {} this.renderLibrary(); };
+        return b;
+      }));
+      seg.hidden = sigs.length < 2;
+    }
+    const sig = this.libSig, wrap = el('div', 'mtlibgroupwrap'), list = el('ul', 'mtlooplist mtliblist');
+    list.setAttribute('aria-label', `${sig} patterns`);
+    let n = 0;
+    for (const entry of DRUM_LIBRARY.filter(x => x.sig === sig)) {
+      const rec = this.loops.find(x => x.lib === libId(entry));
+      const playing = !!rec && rec.id === this.selectedLoopId && this.scheduler.running;
+      const li = el('li', 'mtlibrow' + (rec ? ' added' : '') + (playing ? ' playing' : ''));
+      const btn = el('button', 'btn ghost small mtlibadd', playing ? 'Stop' : 'Play');
+      btn.type = 'button';
+      li.onclick = () => this.toggleLibraryPattern(entry, btn);
+      const name = el('span', 'mtloopname', entry.name); name.title = entry.name;
+      const check = el('span', 'mtlibcheck' + (rec ? ' on' : '')); check.setAttribute('aria-hidden', 'true');
+      li.append(check, el('span', 'mtlibnum', String(++n).padStart(2, '0')), name, el('span', 'mtloopmeta', `${entry.bpm} BPM`), btn);
+      list.append(li);
+    }
+    wrap.append(list);
+    box.replaceChildren(wrap);
   }
   /** Add one built-in pattern to this browser's loops (rendered as WAV, at its own tempo and signature). */
   async addLibraryPattern(entry, btn) {

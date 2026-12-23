@@ -525,6 +525,9 @@ counts are on the website's `stats.html` page, with **Download CSV**.
 Click **Back up everything** and keep the downloaded `.frostbackup` file.
 It contains stored presets, AMP models, IRs, global settings and songs/setlist.
 Use a dated backup before firmware updates or large reorganizations.
+The file goes to your browser's downloads as `frost-` and the date; the website
+keeps no copy, only the date of the last backup made in that browser (on a phone,
+**Presets > Backup** shows it with both buttons).
 
 ### Restore backup
 
@@ -619,7 +622,8 @@ it like the real one (hold the mouse button 2 seconds for a hold).
 
 **Drums** is a click and a drum loop player outside the Looper. Its library has
 26 patterns in 4/4 and 3/4 (rock, funk, shuffle, bossa, waltz and more), each
-with its own tempo and swing. They are written for Frost and played by the
+with its own tempo and swing; the **4/4** and **3/4** buttons above the list
+pick which ones it shows. They are written for Frost and played by the
 looper's synthesized kit, so adding one makes the loop in the browser and
 nothing is downloaded. You can also add your own loops.
 

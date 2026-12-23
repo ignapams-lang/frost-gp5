@@ -469,11 +469,14 @@ html[data-palette="poster"][data-gear] .main > .container > #view-live:not([hidd
   & .banner.warn { border-top-width: 2px !important; }
   & .grid2 { gap: clamp(28px, 4vw, 72px); }
   /* pills */
-  & .btn, & .libact, & .libseg button { border: 0; border-radius: 999px; background: none; color: #0E0E0E; box-shadow: inset 0 0 0 1.5px #0E0E0E; font-family: var(--pp-head); font-weight: 700; }
-  & :is(.btn, .libact, .libseg button):hover:not(:disabled) { background: #0E0E0E; color: var(--pp-band); }
-  & :is(.btn.primary, .libseg button[aria-pressed="true"]) { background: #0E0E0E; color: var(--pp-band); box-shadow: none; }
+  & .btn, & .libact, & .libseg button, & .mtsigbtn { border: 0; border-radius: 999px; background: none; color: #0E0E0E; box-shadow: inset 0 0 0 1.5px #0E0E0E; font-family: var(--pp-head); font-weight: 700; }
+  & :is(.btn, .libact, .libseg button, .mtsigbtn):hover:not(:disabled) { background: #0E0E0E; color: var(--pp-band); }
+  & :is(.btn.primary, .libseg button[aria-pressed="true"], .mtsigbtn[aria-pressed="true"]) { background: #0E0E0E; color: var(--pp-band); box-shadow: none; }
   & .btn:disabled { opacity: .45; }
-  & .libseg { background: none; box-shadow: none; border: 0; gap: 6px; }
+  & :is(.libseg, .mtsigseg) { background: none; box-shadow: none; border: 0; gap: 6px; }
+  & .libfacts { border-top: 2px solid #0E0E0E; }
+  & .libfacts code { text-transform: none !important; }   /* the file name as the browser saves it */
+  & .mtsigseg { padding: 0; }
   & :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea, .libsearch) { background: none; border: 0; border-radius: 19px; box-shadow: inset 0 0 0 1.5px #0E0E0E; color: #0E0E0E; }
   & .libsearch input { box-shadow: none; }
   & a { color: #0E0E0E; }

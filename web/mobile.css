@@ -390,6 +390,15 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   #view-presets .libmain > * { flex: none !important; }
   #view-presets .libscroll { flex: 1 1 0 !important; min-height: 0 !important; height: auto !important; max-height: none !important; overflow: auto !important; overscroll-behavior: contain !important; }
   #view-presets:not([data-section="list"]) .libmain, #view-presets:not([data-section="detail"]) .libdetail, #view-presets:not([data-section="backup"]) .libside { display: none !important; }
+  /* Backup: one column from the top (the tablet row of buttons, stretched to the phone's height, scattered them),
+     each button with its explanation, then what to know before restoring. */
+  #view-presets .libside { flex-direction: column !important; flex-wrap: nowrap !important; align-items: stretch !important; justify-content: flex-start !important; gap: 12px !important; padding: 14px !important; }
+  #view-presets .libside > * { flex: none !important; margin-right: 0 !important; }
+  #view-presets .libside .libcard { width: 100% !important; padding: 12px !important; }
+  #view-presets .libside :is(.libnote, .libsidelead) { display: block !important; }
+  #view-presets .libside .libcard svg { display: block !important; }
+  #view-presets .libside .libcardtext small { display: block !important; }
+  #view-presets .libside .libfacts { display: grid !important; }
 
   /* Effect usage */
   #view-usage:not([data-section="effects"]) .cveffects, #view-usage:not([data-section="people"]) .cvpeople, #view-usage:not([data-section="firmware"]) .cvfirmware { display: none !important; }
@@ -417,6 +426,8 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   #metronome { display: flex !important; flex-direction: column !important; gap: 10px !important; }
   #metronome > * { flex: none !important; min-width: 0 !important; margin: 0 !important; }
   #view-metronome:not([data-section="play"]) .mtsettings, #view-metronome:not([data-section="patterns"]) .mtlibrary { display: none !important; }
+  /* Patterns: the one list runs down the section, which scrolls (no box scrolling inside a scrolling box) */
+  #view-metronome .mtliblist { max-height: none !important; overflow: visible !important; margin-bottom: 8px !important; padding-right: 0 !important; }
 
   /* Firmware: the warning stays over both ways of installing */
   #view-firmware:not([data-section="install"]) > :is(.banner:not(.warn), .help), #view-firmware:not([data-section="install"]) > .grid2 > :nth-child(1), #view-firmware:not([data-section="file"]) > .grid2 > :nth-child(2) { display: none !important; }
