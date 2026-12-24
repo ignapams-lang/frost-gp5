@@ -10,14 +10,15 @@ sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 NAMES='''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
 poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs
-put sent unasked full ops0 ops1 ops2 ops3'''.split()
+put sent dropped full ops0 ops1 ops2 ops3'''.split()
 OFF,SCAN,FIRST,LINK,GAVE_UP=range(5)
 CLK=0x7FFFFFF
 
 class FrostBtc(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        c=cls.c=ct.CDLL(str(build(ROOT/('build/frost_btc'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/frost_btc_host.c')))
+        c=cls.c=ct.CDLL(str(build(ROOT/('build/frost_btc'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/frost_btc_host.c',
+            flags=('-DFROST_LMP_HOST',*(str(ROOT/'firmware/controller'/n) for n in('frost_lmp.c','frost_ssp.c'))))))
         c.sim_start.argtypes=[ct.c_uint32,ct.c_uint32,ct.c_double,ct.c_double,ct.c_int,ct.c_double]
         c.sim_run.argtypes=[ct.c_double,ct.c_double]
         c.sim_true_offset.restype=c.sim_reg.restype=ct.c_uint32
@@ -65,11 +66,12 @@ class FrostBtc(unittest.TestCase):
             self.start(every=every);self.run_ms(60);self.set(call=1);self.run_ms(3000);r=self.report()
             log=(ct.c_uint8*400)();n=self.c.sim_replies(log)
             replies=[bytes(log[20*i+1:20*i+1+log[20*i]]) for i in range(n)]
-            self.assertEqual([x[0]&1 for x in replies],[0]*n)                       # the caller began every one
-            self.assertEqual([(x[0]>>1,len(x)) for x in replies],[(38,6),(40,9),(127,12),(3,2),(2,17),(4,3),(49,1)])
-            self.assertEqual(replies[3][1],51);self.assertEqual(replies[4][1:],b'\0\x0bFrost Audio\0\0\0')
-            self.assertEqual(replies[5][1],19)
-            self.assertEqual((r['put'],r['sent'],r['full'],r['unasked']),(7,7,0,1));self.assertEqual(r['lmp'],8)
+            self.assertEqual([(x[0]>>1,x[0]&1,len(x)) for x in replies],
+                             [(38,0,6),(40,0,9),(127,0,12),(3,0,2),(49,1,1),(2,0,17),(4,0,3),(4,0,3)])
+            self.assertEqual(replies[1][1:],bytes((0x14,0,0,0,0,0,0x18,0x80)))      # one slot, no adaptive hopping
+            self.assertEqual(replies[3][1],51);self.assertEqual(replies[5][1:],b'\0\x0bFrost Audio\0\0\0')
+            self.assertEqual((replies[6][1:],replies[7][1:]),(bytes((19,0x1A)),bytes((11,6))))    # no role switch; no key
+            self.assertEqual((r['put'],r['sent'],r['lmp']),(8,8,8))
     def test_ten_seconds_at_every_phase(self):
         for phase in (0.0,1.0,67.0,68.0,69.0,300.0,556.0,557.0,612.0,624.0):
             for theirs in (777778,777779):self.check_ten_seconds(phase=phase,theirs=theirs)

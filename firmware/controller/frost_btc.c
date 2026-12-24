@@ -1,7 +1,6 @@
 /* Frost's own Bluetooth Classic link, first step (a test image only, FROST_BT_OWN): the pedal waits to be called
- * (page scan), takes the caller's FHS, follows it to its channel and keeps the link in step. It answers the
- * first LMP messages (frost_btc_answer.c) but doesn't pair, so a computer never shows it as connected; what happened is
- * counted here and read over USB.
+ * (page scan), takes the caller's FHS, follows it to its channel and keeps the link in step. The
+ * messages of the link itself go to frost_btc_link.c; what happened is counted here and read over USB.
  *
  * The core finds the access code, answers with the ID packet, hops and checks the CRC. This file prepares its memory,
  * places each receive window (the window table, 16 entries, one a slot) and corrects the clock from what came in.
@@ -68,8 +67,7 @@ static struct {
     volatile uint8_t state;
     uint8_t addr[6], lt, rx, tx, armed, resets;
     uint8_t pend;                                              /* bit n: TXD(n) holds a message the PC hasn't taken */
-    volatile uint8_t in, out;                                  /* messages received (interrupt) and answered (main loop) */
-    uint8_t got[4][18];
+    uint8_t peer[6], head[2][2];                               /* the caller; the start of each message in TXD(n) */
     uint32_t slot, until;                                      /* the placed window; when it must have ended */
     uint32_t off, fine;                                        /* the caller's clock minus ours; our place in its slot */
     uint32_t seen, began, began_ms;                            /* our slot at the last packet, at the link's start */
@@ -193,18 +191,19 @@ static void lost(void)
     uint32_t ms = gp5_ms() - s.began_ms;
     frost_btc_count.link_ms = ms; if (ms > frost_btc_count.link_ms_most) frost_btc_count.link_ms_most = ms;
     frost_btc_count.lost++;
+    frost_btc_link_down();
     scan();
 }
 
-static void heard(void)                                        /* an LMP message: to the main loop */
+static void heard(void)                                        /* an LMP message */
 {
-    uint8_t *p = s.got[s.in & 3u], op;
+    uint8_t p[18], op;
     unsigned i, k = frost_btc_count.lmp++ & 15u;
-    for (i = 0; i < 18u; i += 2u) { unsigned v = MEM(RXCTL(s.rx) + i); s.got[s.in & 3u][i] = (uint8_t)v; p[i + 1u] = (uint8_t)(v >> 8); }
+    for (i = 0; i < 18u; i += 2u) { unsigned v = MEM(RXCTL(s.rx) + i); p[i] = (uint8_t)v; p[i + 1u] = (uint8_t)(v >> 8); }
     op = p[0] >> 1; if (op == 127u) op = 0x80u | p[1];
     frost_btc_count.last_lmp = op;
     frost_btc_count.ops[k / 4u] = (frost_btc_count.ops[k / 4u] & ~(255u << (k % 4u * 8u))) | (uint32_t)op << (k % 4u * 8u);
-    if ((uint8_t)(s.in - s.out) < 4u) s.in++; else frost_btc_count.full++;
+    frost_btc_link_heard(p, 17u);
 }
 /* The packets received; each descriptor goes back at once. Returns a bit for each type; an FHS is copied to `fhs`. */
 static uint32_t received(uint8_t *fhs)
@@ -252,6 +251,7 @@ static void called(const uint8_t *fhs)                         /* to the caller'
     s.seen = s.began = at;
     SETMEM(LINK + L_MODE, M_LINK);
     SETMEM(LINK + L_ID, 3u | (unsigned)s.lt << 8);
+    memcpy(s.peer, a, 6);
     set_address(a, 0);                                         /* its first packet carries no data */
     SETMEM(LINK + L_TX, 0);
     SETMEM(LINK + L_TRIES, 0x0100u | FIRST_SLOTS / 2u);
@@ -268,7 +268,8 @@ static void linked(void)
         SETMEM(TXD(i) + 6u, 0); SETMEM(TXD(i) + 8u, TXCTL(i)); }
     SETMEM(LINK + L_PAR2_MAX, (MEM(LINK + L_PAR2_MAX) & 3u) | 1021u << 6);
     SETMEM(LINK + L_OPTIONS, 1u << 6);                         /* NULL packets stay in the core */
-    SETMEM(LINK + L_TX, TXD(0)); s.tx = 0; s.pend = 0; s.in = s.out = 0;
+    SETMEM(LINK + L_TX, TXD(0)); s.tx = 0; s.pend = 0;
+    frost_btc_link_up(s.peer, (s.seen + s.off) & CLK, s.seen);
     SETMEM(LINK + L_TRIES, 0x0101u);
     s.state = FROST_BTC_LINK; s.began_ms = gp5_ms(); frost_btc_count.links++;
 }
@@ -327,7 +328,7 @@ static void recover(uint32_t why)                              /* after an error
 {
     unsigned i, n;
     frost_btc_count.why = why; frost_btc_count.where = s.state | (uint32_t)s.slot << 4; frost_btc_count.resets++;
-    if (s.state == FROST_BTC_LINK) frost_btc_count.link_ms = gp5_ms() - s.began_ms;
+    if (s.state == FROST_BTC_LINK) { frost_btc_count.link_ms = gp5_ms() - s.began_ms; frost_btc_link_down(); }
     off();
     if (++s.resets > RESETS) { s.state = FROST_BTC_GAVE_UP; return; }
     for (i = 31; i >= 30u; i--) { bits(CTRL, 1u << i, 1u << i); for (n = 0; n < 20000u && (REG(CTRL) & 1u << i); n++) { } }
@@ -342,6 +343,7 @@ int frost_btc_start(const uint8_t addr[6])
     memset(&frost_btc_count, 0, sizeof frost_btc_count);
     for (i = 0; i < 6u; i++) { s.addr[i] = addr[i]; s.saved[i] = REG(keep[i]); }
     s.resets = 0;
+    frost_btc_link_start(addr);
     prepare();
     scan();
     return 0;
@@ -349,7 +351,8 @@ int frost_btc_start(const uint8_t addr[6])
 void frost_btc_stop(void)
 {
     unsigned g = gp5_irq_global_state();
-    gp5_irq_global(0); off(); s.state = FROST_BTC_OFF; if (g) gp5_irq_global(1);
+    gp5_irq_global(0); if (s.state == FROST_BTC_LINK) frost_btc_link_down();
+    off(); s.state = FROST_BTC_OFF; if (g) gp5_irq_global(1);
 }
 int frost_btc_on(void) { return s.state != FROST_BTC_OFF; }
 
@@ -359,7 +362,7 @@ void frost_btc_irq(void)
     unsigned n = 0;
     while ((v = REG(IRQ_NOW)) != 0u && ++n < 8u) { SETREG(IRQ_CLEAR, v); st |= v; }
     if (s.state == FROST_BTC_OFF || s.state == FROST_BTC_GAVE_UP) return;
-    frost_btc_count.irqs++;
+    frost_btc_count.irqs++; frost_btc_stir(REG(CLOCK) ^ (uint32_t)MEM(LINK + L_AT_FINE) << 20);
     if (st & I_ERROR) { frost_btc_count.errors++; recover(REG(WHY)); return; }
     if (st & I_ENDED) ended();
     else if (st & I_SKIPPED) { frost_btc_count.skipped++; ended(); }
@@ -367,7 +370,7 @@ void frost_btc_irq(void)
 static void taken(void)                                        /* the core marks a message empty again once it was acknowledged */
 {
     unsigned i;
-    for (i = 0; i < 2u; i++) if ((s.pend & 1u << i) && (MEM(TXD(i)) & 0x8000u)) { s.pend &= (uint8_t)~(1u << i); frost_btc_count.sent++; }
+    for (i = 0; i < 2u; i++) if ((s.pend & 1u << i) && (MEM(TXD(i)) & 0x8000u)) { s.pend &= (uint8_t)~(1u << i); frost_btc_count.sent++; frost_btc_link_sent(s.head[i]); }
 }
 int frost_btc_send(const uint8_t *p, unsigned n)
 {
@@ -379,6 +382,7 @@ int frost_btc_send(const uint8_t *p, unsigned n)
     ok = s.state == FROST_BTC_LINK && !(s.pend & 1u << s.tx);
     if (ok) {
         for (i = 0; i < n; i += 2u) SETMEM(TXCTL(s.tx) + i, p[i] | (i + 1u < n ? p[i + 1u] : 0u) << 8);
+        s.head[s.tx][0] = p[0]; s.head[s.tx][1] = n > 1u ? p[1] : 0;
         SETMEM(d + 2u, s.lt | 3u << 3);                        /* DM1 */
         SETMEM(d + 4u, 3u | 1u << 2 | n << 3);                 /* LMP */
         SETMEM(d + 8u, TXCTL(s.tx));
@@ -387,6 +391,13 @@ int frost_btc_send(const uint8_t *p, unsigned n)
     }
     if (g) gp5_irq_global(1);
     return ok;
+}
+void frost_btc_drop(void)                                      /* main loop */
+{
+    unsigned g = gp5_irq_global_state();
+    gp5_irq_global(0);
+    if (s.state == FROST_BTC_LINK) { frost_btc_count.dropped++; lost(); }
+    if (g) gp5_irq_global(1);
 }
 /* Main loop: the answers, and what no interrupt will say. */
 void frost_btc_poll(void)
@@ -401,24 +412,25 @@ void frost_btc_poll(void)
     }
     taken();
     if (g) gp5_irq_global(1);
-    if (s.state == FROST_BTC_LINK && s.in != s.out) {
-        uint8_t reply[17];
-        unsigned n = frost_btc_answer(s.got[s.out & 3u], reply);
-        if (!n) { frost_btc_count.unasked++; s.out++; }
-        else if (frost_btc_send(reply, n)) s.out++;
-    }
+    frost_btc_link_poll();
 }
 /* 7E 5B 0E page, the state, then 64 bytes. Pages 0 to 2: 16 words of the counters each, low byte first. Page 3: the start
- * of the link structure; 4: its end and the send descriptors, as the core left them. */
+ * of the link structure; 4: its end and the send descriptors, as the core left them. Page 5: the link manager's events;
+ * 6: how many, the cipher asked for, pairing allowed, keys held (never a key). */
 unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
 {
     uint32_t v[48];
     unsigned i;
-    if (max < 72u || page > 4u) return 0;
+    if (max < 72u || page > 6u) return 0;
     memset(v, 0, sizeof v); memcpy(v, &frost_btc_count, sizeof frost_btc_count);
     memset(p, 0, 72);
     p[0] = 0x7E; p[1] = 0x5B; p[2] = 0x0E; p[3] = (uint8_t)page; p[4] = s.state;
     if (s.state == FROST_BTC_LINK && !page) { uint32_t ms = gp5_ms() - s.began_ms; p[5] = (uint8_t)(ms / 250u > 255u ? 255u : ms / 250u); }
+    if (page == 5u) { for (i = 0; i < 64u; i++) p[8u + i] = (uint8_t)(frost_btc_events.log[i / 2u] >> (i & 1u) * 8u); return 72; }
+    if (page == 6u) {
+        for (i = 0; i < 4u; i++) { p[8u + i] = (uint8_t)(frost_btc_events.n >> 8u * i); p[12u + i] = (uint8_t)(frost_btc_events.cipher >> 8u * i); }
+        p[16] = frost_btc_events.pairing; p[17] = frost_btc_events.keys; return 72;
+    }
     if (page > 2u) {
         for (i = 0; i < 64u; i += 2u) {
             unsigned at = page == 3u ? LINK + i : i < 40u ? LINK + 64u + i : TXD(0) + i - 40u, w = i < 60u || page == 3u ? MEM(at) : 0;

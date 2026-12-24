@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Frost's own Bluetooth Classic link over USB (a --bt-own test image): start it, watch it, stop it.
 
-  bt_own.py start | stop | read | watch [seconds]
+  bt_own.py start | pair | stop | read | watch [seconds]
 """
 import struct
 import sys
@@ -9,7 +9,7 @@ import time
 STATES=('off','waiting to be called','called: waiting for the first packet','linked','gave up after core errors')
 NAMES='''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
 poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs
-put sent unasked full ops0 ops1 ops2 ops3'''.split()
+put sent dropped full ops0 ops1 ops2 ops3'''.split()
 
 def parse(pages):
     words=[]
@@ -21,6 +21,15 @@ def parse(pages):
     r['state']=pages[0][4];r['linked_s']=pages[0][5]/4.0
     r['fine'],r['lt_addr']=r['fine_lt']&0xFFFF,r.pop('fine_lt')>>16
     return r
+
+EVENTS='''- link-up connected pairing-started paired pairing-failed auth-answered key-missing central-verified central-key-missing
+auth-failed encryption-on encryption-off supervision max-slots-tx max-slots-rx poll-interval detached drop-link link-down overflow'''.split()
+
+def events(a,b):
+    """The link manager's last events, from report pages 5 and 6."""
+    n,cipher=struct.unpack('<2I',bytes(b[8:16]));log=struct.unpack('<32H',bytes(a[8:72]))
+    names=['%s(%d)'%(EVENTS[v&255] if v&255<len(EVENTS) else v&255,v>>8) for v in(log[k%32] for k in range(max(0,n-32),n))]
+    return dict(events=names,cipher=cipher,pairing=b[16],keys=b[17])
 
 def show(r):
     print(STATES[r['state']],'| linked now %.1f s'%r['linked_s'],'| longest gap %.0f ms'%(r['gap_most']*0.625))
@@ -34,10 +43,11 @@ def main(argv):
         if not r:raise SystemExit('No answer: is this the --bt-own test image?')
         return r
     what=argv[0] if argv else 'read'
-    if what in('start','stop'):ask(bytes((0x7E,0x5B,0x0E,0x10 if what=='start' else 0x11)))
+    if what in('start','stop','pair'):ask(bytes((0x7E,0x5B,0x0E,dict(start=0x10,stop=0x11,pair=0x12)[what])))
     end=time.time()+(float(argv[1]) if len(argv)>1 else 30.0 if what=='watch' else 0)
     while 1:
-        show(parse([ask(bytes((0x7E,0x5B,0x0E,k))) for k in(0,1,2)]))
+        page=lambda k:ask(bytes((0x7E,0x5B,0x0E,k)))
+        show(parse([page(k) for k in(0,1,2)]));print(events(page(5),page(6)))
         if time.time()>=end:return
         time.sleep(1)
 

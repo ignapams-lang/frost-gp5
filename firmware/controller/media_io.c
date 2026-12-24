@@ -35,12 +35,13 @@ unsigned fw_media_host(const uint8_t *q,unsigned n,uint8_t *p,unsigned max)
         return 64;
     }
 #ifdef FROST_BT_OWN
-    /* 7E 5B 0E k: Frost's own classic link (frost_btc.c; a --bt-own test image only). k 0 to 4: the counters and
-     * the link's memory;
-     * 0x10: start (Bluetooth MIDI goes off until the pedal is switched off); 0x11: stop. */
-    if(n==4 && q[0]==0x7e && q[1]==0x5b && q[2]==0x0e && (q[3]<5 || q[3]==0x10 || q[3]==0x11)){
+    /* 7E 5B 0E k: Frost's own classic link (frost_btc.c; a --bt-own test image only). k 0 to 6: the counters,
+     * the link's memory and its events (never a key);
+     * 0x10: start (Bluetooth MIDI goes off until the pedal is switched off); 0x11: stop; 0x12: accept a new pairing for two minutes. */
+    if(n==4 && q[0]==0x7e && q[1]==0x5b && q[2]==0x0e && (q[3]<7 || (q[3]>=0x10 && q[3]<0x13))){
         extern void frost_btc_request(int);extern unsigned frost_btc_report(uint8_t *,unsigned,unsigned);
-        if(q[3]>=0x10)frost_btc_request(q[3]==0x10);
+        extern void frost_btc_pair(int);
+        if(q[3]==0x12)frost_btc_pair(1);else if(q[3]>=0x10)frost_btc_request(q[3]==0x10);
         return frost_btc_report(p,max,q[3]<0x10?q[3]:0u);
     }
 #endif

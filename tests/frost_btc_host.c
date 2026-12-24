@@ -1,7 +1,7 @@
 /* A simulated Bluetooth Classic core and one caller, for firmware/controller/frost_btc.c. Time in us of the pedal's clock. */
 #define FROST_BTC_HOST 1
 #include "firmware/controller/frost_btc.c"
-#include "firmware/controller/frost_btc_answer.c"
+#include "firmware/controller/frost_btc_link.c"
 #ifdef _WIN32
 #define API __declspec(dllexport)
 #else
@@ -109,7 +109,7 @@ static double window(uint32_t e, double start)                 /* one entry; ret
                     waiting = 0; mem[(LINK + L_TX) / 2] = mem[d / 2]; mem[d / 2] |= 0x8000u;
                 }
             }
-            if (!waiting && asked < 8 && sim.heard % 7 == 6) { deliver(3u, asks[asked++], 12, g); waiting = 1; return g + 366.0; }   /* DM1 */
+            if (!waiting && asked < 8 && sim.heard % 7 == 6) { waiting = asks[asked][0] >> 1 != 49; deliver(3u, asks[asked++], 12, g); return g + 366.0; }   /* DM1 */
             deliver(1u, asks[0], 0, g);
             return g + 126.0;                                  /* POLL */
         }
@@ -158,6 +158,7 @@ API unsigned sim_report(uint8_t *p, unsigned page) { return frost_btc_report(p, 
 API int sim_early(void) { return sim.early; }
 API int sim_replies(uint8_t *p) { memcpy(p, replies, sizeof replies); return answered; }
 API void sim_first(int turns) { sim.first_after = turns; }
+API void sim_pair(void) { frost_btc_pair(1); }
 API int sim_wrong_clock(void) { return sim.wrong_clock; }
 API int sim_heard(void) { return sim.heard; }
 API unsigned sim_mem(unsigned a) { return mem[a / 2]; }

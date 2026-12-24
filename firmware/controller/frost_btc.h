@@ -9,7 +9,7 @@ struct frost_btc_count {
     uint32_t offset, fine_lt, link_ms, link_ms_most, windows, synced, missed, late;
     uint32_t poll, null, lmp, other, bad, last_status, last_lmp, gap_most;
     uint32_t errors, why, where, resets, skipped, irqs, half, half_fhs;
-    uint32_t put, sent, unasked, full, ops[4];                 /* messages queued, taken by the PC, left unanswered, not queued; the last 16 */
+    uint32_t put, sent, dropped, full, ops[4];                 /* messages queued, taken by the PC, links we ended, not used; the last 16 */
 };
 extern struct frost_btc_count frost_btc_count;
 int frost_btc_start(const uint8_t addr[6]);                    /* main loop; addr[0] the least significant byte; BLE off */
@@ -21,7 +21,17 @@ int frost_btc_send(const uint8_t *message, unsigned bytes);    /* main loop; an 
 unsigned frost_btc_report(uint8_t *out, unsigned max, unsigned page);
 void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uint32_t *place);
 unsigned frost_btc_widen(uint32_t gone, uint32_t *off, uint32_t *place);
-/* The first answers (frost_btc_answer.c): the reply to an LMP message in `out`, its length, or 0 for none. */
-unsigned frost_btc_answer(const uint8_t *in, uint8_t *out);
+void frost_btc_drop(void);                                     /* end the link, wait for a call again */
+/* frost_btc_link.c: the link manager on this radio */
+struct frost_btc_events { uint16_t log[32]; uint32_t n, cipher; uint8_t pairing, keys; };   /* log: event | value << 8 (frost_lmp.h) */
+extern struct frost_btc_events frost_btc_events;
+void frost_btc_link_start(const uint8_t addr[6]);
+void frost_btc_link_up(const uint8_t peer[6], uint32_t clk, uint32_t ours);
+void frost_btc_link_down(void);
+void frost_btc_link_heard(const uint8_t *message, unsigned bytes);
+void frost_btc_link_sent(const uint8_t *message);
+void frost_btc_link_poll(void);
+void frost_btc_stir(uint32_t v);
+void frost_btc_pair(int on);                                   /* accept a new pairing, for two minutes at most */
 int frost_btc_read_fhs(const uint8_t p[18], uint8_t addr[6], uint8_t *lt, uint32_t *clk);
 #endif

@@ -127,7 +127,7 @@ static void features_page(const frost_lmp *l, unsigned page, uint8_t f[8])
         if (l->cfg.max_slots >= 3) f[0] |= 0x01;      /* 3-slot packets */
         if (l->cfg.max_slots >= 5) f[0] |= 0x02;      /* 5-slot packets */
         f[0] |= 0x04 | 0x10;                          /* encryption, timing accuracy */
-        f[4] |= 0x08;                                 /* AFH capable Peripheral (bit 35) */
+        if (l->ops.set_afh) f[4] |= 0x08;             /* AFH capable Peripheral (bit 35) */
         f[6] |= 0x08 | 0x10;                          /* SSP controller (51), encapsulated PDU (52) */
         f[7] |= 0x80;                                 /* extended features (63) */
     } else if (page == 1) {
