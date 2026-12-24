@@ -184,6 +184,15 @@ class FrostBtc(unittest.TestCase):
                 self.start(ours,every=3,delay=delay);self.c.sim_big();self.set(call=1);self.run_ms(900)
                 import bt_own;p=(ct.c_uint8*72)();self.c.sim_report(p,9);a=bt_own.data(p)['got'];self.run_ms(3000);self.c.sim_report(p,9);d=bt_own.data(p)
                 self.assertGreater(d['got']-a,3000/3.75*.97);self.assertEqual(self.report()['errors'],0)          # one every six slots
+    def test_fixed_places_are_mapped_and_apart(self):
+        """The processor sees the radio's 32 KB only at 0x80000000; anywhere else past 0x20048000 it stops (seen on the pedal)."""
+        import re
+        c=ROOT/'firmware/controller';used=0x2000+8*0x400                                        # the radio's: the last receive buffer's end
+        text=''.join((c/n).read_text(encoding='utf-8') for n in('frost_btc.c','frost_btc_link.c','frost_btc_music.c'))
+        self.assertEqual(re.findall('0x2004[89A-Fa-f][0-9A-Fa-f]{3}u',text),[])
+        ring=int(re.search(r'bts_ring \(\(uint32_t \*\)(0x\w+)u',text)[1],16)-0x80000000;l2=int(re.search(r'l2 \(\*\(frost_l2cap \*\)(0x\w+)u',text)[1],16)-0x80000000
+        words=int(re.search(r'define PRING (\d+)u',text)[1]);self.assertIn('RXDATA(n) (0x2000u + 0x400u * (n))',text);self.assertIn('define RXN 8u',text)
+        self.assertLessEqual(used,ring);self.assertLessEqual(ring+4*words,l2);self.assertLessEqual(l2+0x2000,0x8000)
     def test_switched_off_in_the_middle_of_a_link_it_links_again(self):
         self.start();self.set(call=1);self.run_ms(503.3);self.assertEqual(self.report()['state'],LINK)
         self.c.sim_stop();self.run_ms(50);self.c.sim_again();self.set(call=1);self.run_ms(600)

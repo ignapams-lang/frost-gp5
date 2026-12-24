@@ -23,7 +23,7 @@ static BTS_LOW struct sbc bts_sbc;
 #ifdef FROST_BTC_HOST
 static uint32_t bts_ring[PRING];
 #else
-#define bts_ring ((uint32_t *)0x2004C000u)                     /* 8 KB past what the radio uses of its exchange memory */
+#define bts_ring ((uint32_t *)0x80004000u)                     /* 8 KB past what the radio uses of its exchange memory */
 #endif
 static volatile uint32_t bts_head, bts_tail, bts_queued;       /* bts_queued: frames still packed */
 static volatile uint8_t bts_flow;                              /* the link's handler takes frames */

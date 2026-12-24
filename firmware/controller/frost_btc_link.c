@@ -22,7 +22,7 @@ static frost_lmp lm;
 #ifdef FROST_BTC_HOST
 static frost_l2cap l2;
 #else
-#define l2 (*(frost_l2cap *)0x2004E000u)                       /* past what the radio uses of its exchange memory */
+#define l2 (*(frost_l2cap *)0x80006000u)                       /* past what the radio uses of its exchange memory */
 typedef char l2_fits[sizeof(frost_l2cap) <= 0x2000u ? 1 : -1];
 #endif
 static frost_sdp sdp;
