@@ -161,6 +161,8 @@ API unsigned sim_report(uint8_t *p, unsigned page) { return frost_btc_report(p, 
 API int sim_early(void) { return sim.early; }
 API int sim_replies(uint8_t *p) { memcpy(p, replies, sizeof replies); return answered; }
 API void sim_first(int turns) { sim.first_after = turns; }
+API int sim_try(const uint8_t *p) { return frost_btc_try_set(p); }
+API void sim_cipher(const uint8_t *k) { frost_btc_cipher(k); }
 API void sim_repeat(int on) { repeat = on; }
 API void sim_pair(void) { frost_btc_pair(1); }
 API int sim_wrong_clock(void) { return sim.wrong_clock; }

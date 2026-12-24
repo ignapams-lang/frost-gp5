@@ -29,7 +29,8 @@ def events(a,b):
     """The link manager's last events, from report pages 5 and 6."""
     n,cipher=struct.unpack('<2I',bytes(b[8:16]));log=struct.unpack('<32H',bytes(a[8:72]))
     names=['%s(%d)'%(EVENTS[v&255] if v&255<len(EVENTS) else v&255,v>>8) for v in(log[k%32] for k in range(max(0,n-32),n))]
-    return dict(events=names,cipher=cipher,pairing=b[16],keys=b[17])
+    after=['%04x:%04x'%(w>>16,w&0xFFFF) for w in struct.unpack('<12I',bytes(b[20:68]))[:min(b[18],12)]]     # header:status
+    return dict(events=names,cipher=cipher,pairing=b[16],keys=b[17],after=after)
 
 def show(r):
     print(STATES[r['state']],'| linked now %.1f s'%r['linked_s'],'| longest gap %.0f ms'%(r['gap_most']*0.625))

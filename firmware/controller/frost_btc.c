@@ -63,6 +63,8 @@ enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7 };
 #define RESETS 5u
 
 struct frost_btc_count frost_btc_count;
+struct frost_btc_try frost_btc_try;
+uint32_t frost_btc_after[12]; uint8_t frost_btc_afters = 255;
 static struct {
     volatile uint8_t state;
     uint8_t addr[6], lt, rx, tx, armed, resets;
@@ -216,6 +218,7 @@ static uint32_t received(uint8_t *fhs)
     for (n = 0; n < 2u && (MEM(RXD(s.rx)) & 0x8000u); n++) {
         unsigned d = RXD(s.rx), st = MEM(d + 2u), h = MEM(d + 4u), type = h >> 3 & 15u;
         frost_btc_count.last_status = st | h << 16;
+        if (frost_btc_afters < 12u && type && (MEM(LINK + L_AT_FINE) & 0x8000u) && type != 1u) frost_btc_after[frost_btc_afters++] = st | h << 16;
         if (st & 0x47u) { if (MEM(LINK + L_AT_FINE) & 0x8000u) frost_btc_count.bad++; }   /* else a window nobody talked in */
         else {
             types |= 1u << type;
@@ -376,6 +379,33 @@ static void taken(void)                                        /* the core marks
     unsigned i;
     for (i = 0; i < 2u; i++) if ((s.pend & 1u << i) && (MEM(TXD(i)) & 0x8000u)) { s.pend &= (uint8_t)~(1u << i); frost_btc_count.sent++; frost_btc_link_sent(s.head[i]); }
 }
+int frost_btc_try_set(const uint8_t *p)
+{
+    struct frost_btc_try t;
+    unsigned i;
+    t.key_at = (uint16_t)(p[0] | p[1] << 8); t.reversed = p[2];
+    for (i = 0; i < 2u; i++) { t.at[i] = (uint16_t)(p[3u + 4u * i] | p[4u + 4u * i] << 8); t.set[i] = (uint16_t)(p[5u + 4u * i] | p[6u + 4u * i] << 8); }
+    /* only this link's own structure and the cipher's work area */
+#define OURS(a, n) (!(a) || (!((a) & 1u) && (((a) >= LINK && (a) + (n) <= LINK + L_BYTES) || ((a) >= CIPHER && (a) + (n) <= 0x1000u))))
+    if (!OURS(t.key_at, 16u) || !OURS(t.at[0], 2u) || !OURS(t.at[1], 2u) || t.reversed > 1u) return 0;
+#undef OURS
+    frost_btc_try = t;
+    return 1;
+}
+void frost_btc_cipher(const uint8_t *key)
+{
+    const struct frost_btc_try *t = &frost_btc_try;
+    unsigned g = gp5_irq_global_state(), i;
+    if (!key) return;                                          /* the next link starts with a clean structure */
+    gp5_irq_global(0);
+    if (s.state == FROST_BTC_LINK) {
+        if (t->key_at) for (i = 0; i < 16u; i += 2u)
+            SETMEM(t->key_at + i, t->reversed ? key[15u - i] | key[14u - i] << 8 : key[i] | key[i + 1u] << 8);
+        for (i = 0; i < 2u; i++) if (t->at[i]) SETMEM(t->at[i], MEM(t->at[i]) | t->set[i]);
+        frost_btc_afters = 0; memset(frost_btc_after, 0, sizeof frost_btc_after);
+    }
+    if (g) gp5_irq_global(1);
+}
 int frost_btc_send(const uint8_t *p, unsigned n)
 {
     unsigned g = gp5_irq_global_state(), i, d = TXD(s.tx);
@@ -433,7 +463,9 @@ unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
     if (page == 5u) { for (i = 0; i < 64u; i++) p[8u + i] = (uint8_t)(frost_btc_events.log[i / 2u] >> (i & 1u) * 8u); return 72; }
     if (page == 6u) {
         for (i = 0; i < 4u; i++) { p[8u + i] = (uint8_t)(frost_btc_events.n >> 8u * i); p[12u + i] = (uint8_t)(frost_btc_events.cipher >> 8u * i); }
-        p[16] = frost_btc_events.pairing; p[17] = frost_btc_events.keys; return 72;
+        p[16] = frost_btc_events.pairing; p[17] = frost_btc_events.keys; p[18] = frost_btc_afters;
+        for (i = 0; i < 48u; i++) p[20u + i] = (uint8_t)(frost_btc_after[i / 4u] >> (i & 3u) * 8u);
+        return 72;
     }
     if (page > 2u) {
         for (i = 0; i < 64u; i += 2u) {

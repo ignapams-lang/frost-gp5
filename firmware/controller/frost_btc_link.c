@@ -66,8 +66,11 @@ static void key_store(void *ctx, const uint8_t a[6], const uint8_t key[16])
     keys[i].used = 1; memcpy(keys[i].addr, a, 6); memcpy(keys[i].key, key, 16);
 }
 static int send(void *ctx, const uint8_t *p, uint8_t n) { (void)ctx; return frost_btc_send(p, n); }
-/* The radio's cipher isn't known yet: only that the PC got this far is kept. */
-static void set_encryption(void *ctx, const frost_lmp_crypt *c) { (void)ctx; frost_btc_events.cipher = c->on ? 0x100u | c->key_size : 0; }
+static void set_encryption(void *ctx, const frost_lmp_crypt *c)
+{
+    (void)ctx; frost_btc_events.cipher = c->on ? 0x100u | c->key_size : 0;
+    frost_btc_cipher(c->on && c->key_size == 16u ? c->key : 0);
+}
 static void event(void *ctx, int ev, uint32_t v)
 {
     unsigned k = frost_btc_events.n++ & 31u;

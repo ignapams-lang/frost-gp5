@@ -32,6 +32,13 @@ void frost_btc_link_heard(const uint8_t *message, unsigned bytes);
 void frost_btc_link_sent(const uint8_t *message);
 void frost_btc_link_poll(void);
 void frost_btc_stir(uint32_t v);
+/* The radio's cipher, being looked for: where the key goes in the exchange memory (0: nowhere), its byte order, and the words
+ * to change with it: place, bits to set. Set over USB, used when the PC asks for the cipher. */
+struct frost_btc_try { uint16_t key_at, at[2], set[2]; uint8_t reversed; };
+extern struct frost_btc_try frost_btc_try;
+void frost_btc_cipher(const uint8_t *key);                     /* main loop; 0: off */
+int frost_btc_try_set(const uint8_t *p);                       /* 11 bytes, low byte first; 1: taken */
+extern uint32_t frost_btc_after[12]; extern uint8_t frost_btc_afters;   /* status | header << 16 of the packets after it */
 void frost_btc_pair(int on);                                   /* accept a new pairing, for two minutes at most */
 int frost_btc_read_fhs(const uint8_t p[18], uint8_t addr[6], uint8_t *lt, uint32_t *clk);
 #endif

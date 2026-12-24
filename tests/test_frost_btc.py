@@ -129,6 +129,15 @@ class FrostBtc(unittest.TestCase):
     def test_windows_that_never_end(self):
         self.start();self.set(wedge=1);self.run_ms(150);r=self.report()
         self.assertGreater(r['resets'],0);self.assertEqual(r['why'],0xFFFFFFFF)
+    def test_the_cipher_trial_writes_only_where_it_may(self):
+        t=lambda key,rev,a,b,c,d:self.c.sim_try(struct.pack('<HBHHHH',key,rev,a,b,c,d))
+        for bad in ((0xFE,0,0,0,0,0),(0x158,0,0,0,0,0),(0x1000,0,0,0,0,0),(0x12D,0,0,0,0,0),(0,2,0,0,0,0),(0,0,0x166,1,0,0),(0,0,0,0,0x40,1)):self.assertEqual(t(*bad),0,bad)
+        self.addCleanup(t,0,0,0,0,0,0);key=bytes(range(16))
+        for rev in (0,1):
+            self.start();self.run_ms(60);self.assertEqual(t(0x12C,rev,0x108,0x1800,0,0),1);self.c.sim_cipher(key);self.assertEqual(self.c.sim_mem(0x12C),0)     # no link yet
+            self.set(call=1);self.run_ms(500);before=self.c.sim_mem(0x108);self.c.sim_cipher(key)
+            got=b''.join(struct.pack('<H',self.c.sim_mem(0x12C+i)) for i in range(0,16,2));self.assertEqual(got,key[::-1] if rev else key)
+            self.assertEqual(self.c.sim_mem(0x108),before|0x1800)
     def test_the_tool_reads_the_same_names(self):
         import bt_own;self.assertEqual(bt_own.NAMES,NAMES)
         self.start();self.run_ms(60);self.set(call=1);self.run_ms(3000)
