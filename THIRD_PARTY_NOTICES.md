@@ -22,6 +22,9 @@ RAM placement, MIDI parser isolation and USB-only loader rule, and integrates
 them with its existing IR transport and float/master output path. The media
 profile also ports the upstream SPI DMA error-flag recovery rule. The OpenGP5
 MIT notice below applies. No vendor radio library or stock firmware is linked.
+`firmware/controller/ble_midi_port.h` restates the BLE-MIDI framing of the same
+`bt/ble.c` (with Frost's connection reset) for Bluetooth stacks other than that
+driver, under the same notice.
 
 ## Built-in cabinet impulse response
 
