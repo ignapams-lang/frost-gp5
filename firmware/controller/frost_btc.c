@@ -63,7 +63,8 @@ enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7 };
 #define RESETS 5u
 
 struct frost_btc_count frost_btc_count;
-struct frost_btc_try frost_btc_try;
+struct frost_btc_try frost_btc_try = { LINK + 0x2Eu, { LINK + L_OPTIONS, 0 }, { 0x101u, 0 }, 0 };   /* measured on the pedal, 2026-12-24 */
+static uint16_t seen[3][10]; static uint8_t seen_n;            /* descriptor words 1 to 6, then the start of the data: the first kinds of packet after the cipher */
 static uint8_t cipher_key[16], ciphered, undo_n;
 static struct { uint16_t at, was; } undo[10];
 uint32_t frost_btc_after[12]; uint8_t frost_btc_afters = 255;
@@ -221,6 +222,12 @@ static uint32_t received(uint8_t *fhs)
         unsigned d = RXD(s.rx), st = MEM(d + 2u), h = MEM(d + 4u), type = h >> 3 & 15u;
         frost_btc_count.last_status = st | h << 16;
         if (frost_btc_afters < 12u && type && (MEM(LINK + L_AT_FINE) & 0x8000u) && type != 1u) frost_btc_after[frost_btc_afters++] = st | h << 16;
+        if (ciphered && seen_n < 3u && !(st & 0x43u) && type > 1u && !(seen_n && seen[seen_n - 1u][0] == st && !((seen[seen_n - 1u][1] ^ h) & 0x27Fu))) {
+            uint16_t *w = seen[seen_n++];
+            for (i = 0; i < 6u; i++) w[i] = MEM(d + 2u + 2u * i);
+            for (i = 0; i < 3u; i++) w[6u + i] = MEM(RXDATA(s.rx) + 2u * i);
+            w[9] = MEM(RXCTL(s.rx));
+        }
         if (st & 0x47u) { if (MEM(LINK + L_AT_FINE) & 0x8000u) frost_btc_count.bad++; }   /* else a window nobody talked in */
         else {
             types |= 1u << type;
@@ -404,7 +411,7 @@ static void try_now(void)
             change(t->key_at + i, t->reversed & 2u ? key[k + 1u] | key[k] << 8 : key[k] | key[k + 1u] << 8);
         }
         for (i = 0; i < 2u; i++) if (t->at[i]) change(t->at[i], MEM(t->at[i]) | t->set[i]);
-        frost_btc_afters = 0; memset(frost_btc_after, 0, sizeof frost_btc_after);
+        seen_n = 0; frost_btc_afters = 0; memset(frost_btc_after, 0, sizeof frost_btc_after);
     }
     if (g) gp5_irq_global(1);
 }
@@ -477,12 +484,12 @@ void frost_btc_poll(void)
 }
 /* 7E 5B 0E page, the state, then 64 bytes. Pages 0 to 2: 16 words of the counters each, low byte first. Page 3: the start
  * of the link structure; 4: its end and the send descriptors, as the core left them. Page 5: the link manager's events;
- * 6: how many, the cipher asked for, pairing allowed, keys held (never a key). */
+ * 8: the first kinds of packet after the cipher; 6: how many, the cipher asked for, pairing allowed, keys held (never a key). */
 unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
 {
     uint32_t v[48];
     unsigned i;
-    if (max < 72u || page > 7u) return 0;
+    if (max < 72u || page > 8u) return 0;
     memset(v, 0, sizeof v); memcpy(v, &frost_btc_count, sizeof frost_btc_count);
     memset(p, 0, 72);
     p[0] = 0x7E; p[1] = 0x5B; p[2] = 0x0E; p[3] = (uint8_t)page; p[4] = s.state;
@@ -494,6 +501,7 @@ unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
         for (i = 0; i < 48u; i++) p[20u + i] = (uint8_t)(frost_btc_after[i / 4u] >> (i & 3u) * 8u);
         return 72;
     }
+    if (page == 8u) { p[5] = seen_n; for (i = 0; i < 60u; i++) p[8u + i] = (uint8_t)(seen[i / 20u][i % 20u / 2u] >> (i & 1u) * 8u); return 72; }
     if (page == 7u) {                                          /* a bit for each word the core uses: the link's, the cipher's area. Not what is in them */
         for (i = 0; i < L_BYTES / 2u; i++) if (MEM(LINK + 2u * i)) p[8u + i / 8u] |= (uint8_t)(1u << (i & 7u));
         for (i = 0; i < (0x1000u - CIPHER) / 2u; i++) if (MEM(CIPHER + 2u * i)) p[16u + i / 8u] |= (uint8_t)(1u << (i & 7u));
