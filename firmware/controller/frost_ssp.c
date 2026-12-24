@@ -341,6 +341,36 @@ int frost_p192_on_curve(const uint8_t x[24], const uint8_t y[24])
     return fe_cmp(l, r) == 0;
 }
 
+void frost_p192_check_start(frost_p192_check *c, const uint8_t x[24], const uint8_t y[24])
+{
+    fe_from_bytes(c->x, x);
+    fe_from_bytes(c->y, y);
+    c->step = 0;
+    c->state = (fe_cmp(c->x, P192) >= 0 || fe_cmp(c->y, P192) >= 0) ? FROST_ECC_FAILED : FROST_ECC_BUSY;
+}
+
+int frost_p192_check_run(frost_p192_check *c, uint32_t limit_mul32)
+{
+    uint32_t spent = 0;
+    while (c->state == FROST_ECC_BUSY) {
+        if (spent && spent + FROST_ECC_MUL32_PER_FIELD > limit_mul32) break;
+        switch (c->step++) {
+        case 0: fe_mul(c->l, c->y, c->y); break;          /* y^2 */
+        case 1: fe_mul(c->r, c->x, c->x); break;
+        default:
+            fe_mul(c->r, c->r, c->x);                     /* x^3 - 3x + b */
+            fe_sub(c->r, c->r, c->x);
+            fe_sub(c->r, c->r, c->x);
+            fe_sub(c->r, c->r, c->x);
+            fe_add(c->r, c->r, B192);
+            c->state = fe_cmp(c->l, c->r) == 0 ? FROST_ECC_DONE : FROST_ECC_FAILED;
+            break;
+        }
+        spent += FROST_ECC_MUL32_PER_FIELD;
+    }
+    return c->state;
+}
+
 int frost_p192_private_ok(const uint8_t d[24])
 {
     fe D;

@@ -66,6 +66,13 @@ extern const uint8_t frost_p192_gx[24], frost_p192_gy[24];
 int frost_p192_on_curve(const uint8_t x[24], const uint8_t y[24]);   /* 1: a valid point, 0: not */
 int frost_p192_private_ok(const uint8_t d[24]);                      /* 1: 0 < d < n */
 
+/* The same check spread over several calls, one field multiplication at a time:
+ * frost_p192_check_run returns FROST_ECC_BUSY, FROST_ECC_DONE (on the curve) or
+ * FROST_ECC_FAILED (not a valid point). */
+typedef struct { uint32_t x[FROST_P192_LIMBS], y[FROST_P192_LIMBS], l[FROST_P192_LIMBS], r[FROST_P192_LIMBS]; uint8_t step, state; } frost_p192_check;
+void frost_p192_check_start(frost_p192_check *c, const uint8_t x[24], const uint8_t y[24]);
+int frost_p192_check_run(frost_p192_check *c, uint32_t limit_mul32);
+
 enum { FROST_ECC_IDLE = 0, FROST_ECC_BUSY = 1, FROST_ECC_DONE = 2, FROST_ECC_FAILED = 3 };
 #define FROST_ECC_REGS 14
 typedef struct {
