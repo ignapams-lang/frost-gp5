@@ -1,0 +1,23 @@
+/* Frost's own Bluetooth Classic link (frost_btc.c). */
+#ifndef FROST_BTC_H
+#define FROST_BTC_H
+#include <stdint.h>
+enum { FROST_BTC_OFF, FROST_BTC_SCAN, FROST_BTC_FIRST, FROST_BTC_LINK, FROST_BTC_GAVE_UP };
+/* tools/bt_own.py reads these words in this order */
+struct frost_btc_count {
+    uint32_t calls, fhs, fhs_bad, unfinished, first, first_none, links, lost;
+    uint32_t offset, fine_lt, link_ms, link_ms_most, windows, synced, missed, late;
+    uint32_t poll, null, lmp, other, bad, last_status, last_lmp, gap_most;
+    uint32_t errors, why, where, resets, skipped, irqs;
+};
+extern struct frost_btc_count frost_btc_count;
+int frost_btc_start(const uint8_t addr[6]);                    /* main loop; addr[0] the least significant byte; BLE off */
+void frost_btc_stop(void);
+int frost_btc_on(void);
+void frost_btc_irq(void);                                      /* interrupt line 18 */
+void frost_btc_poll(void);                                     /* main loop */
+unsigned frost_btc_report(uint8_t *out, unsigned max, unsigned page);
+void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uint32_t *place);
+unsigned frost_btc_widen(uint32_t gone, uint32_t *off, uint32_t *place);
+int frost_btc_read_fhs(const uint8_t p[18], uint8_t addr[6], uint8_t *lt, uint32_t *clk);
+#endif

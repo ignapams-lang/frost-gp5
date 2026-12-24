@@ -1,9 +1,16 @@
 /* Included by the media BLE driver after ble_start. Main loop only.
  * Stop/resume BLE events without touching shared clocks or recalibrating RF.
  * A local OFF drops a connection; the phone will observe link loss. */
+#ifdef FROST_BT_OWN
+#include "frost_btc.h"
+static uint8_t frost_btc_used;           /* its memory lies over BLE's: no BLE again until the pedal is switched off */
+#endif
 void gp5_bt_set_enabled(int on)
 {
     unsigned irq;
+#ifdef FROST_BT_OWN
+    if(on && frost_btc_used)return;
+#endif
     if(!frost_ble_ready || (!!on)==(ble.state!=BLE_OFF))return;
     irq=gp5_irq_global_state();gp5_irq_global(0);
     BIT_SET(BLE+0x00,1u<<8,0);
@@ -21,6 +28,18 @@ void gp5_bt_set_enabled(int on)
     }
     if(irq)gp5_irq_global(1);
 }
+
+#ifdef FROST_BT_OWN
+void frost_btc_request(int on)           /* main loop, from the USB command */
+{
+    if(!frost_ble_ready)return;
+    if(frost_btc_on())frost_btc_stop();
+    if(!on)return;
+    gp5_bt_set_enabled(0);
+    frost_btc_used=1;
+    frost_btc_start(our_addr);
+}
+#endif
 
 /* Ask the central for a short connection interval. Phones pick ~30-50 ms on their own (Android: 45 ms measured
  * on the pedal, 2026-12-14), and every editor request needs at least two connection events; OpenGP5's driver never

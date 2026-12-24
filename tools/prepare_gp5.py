@@ -10,7 +10,7 @@ import subprocess
 ROOT=Path(__file__).resolve().parents[1]
 # The overlay modules, in dsp-data order; firmware/dsp/firmware.h FROST_OVL_MODULES has the same ones.
 OVERLAYS=['ts', 'bd2', 'klon', 'bb', 'ocd', 'rat', 'distplus', 'dynacomp', 'compplus', 'ge9', 'ns2', 'phase90', 'univibe', 'tr2', 'mistress', 'm117', 'vb2', 'dd3', 'dm2', 'pog', 'nam', 'drop', 'ns1x', 'multiband', 'hlpf', 'autowah', 'treble_boost', 'foxx', 'tape', 'vintage_fuzz', 'acoustic', 'ampheads', 'rotary', 'ringmod', 'crusher', 'harmtrem', 'muff', 'swell', 'cali_eq', 'pingpong', 'sl100', 'sd1', 'mt2', 'hm2', 'fz2', 'bass', 'wah', 'shimmer', 'tapesat', 'freeze', 'reverse', 'lofi', 'verbity2', 'duckverb', 'clearcoat', 'clipper', 'doubler', 'dualecho', 'octavia', 'slicer', 'opto', 'timmy', 'deess', 'stutter', 'tapestop', 'glitch', 'fracture', 'autopan', 'pitchdly', 'ricochet', 'filtramp', 'havoc', 'bassdrv', 'freqout', 'point', 'gatelope', 'powersag', 'nasty', 'ensemble', 'flutter', 'formant', 'antdly', 'bassamp', 'suboct', 'basswah', 'exciter', 'ampleads', 'steps', 'synth', 'whammy', 'grain', 'pad', 'harmny', 'basseq', 'dm2_ring', 'tape_ring', 'pingpong_ring', 'clearcoat_ring', 'verbity2_ring', 'duckverb_ring', 'shimmer_ring', 'reverse_ring']
-def stage(platform,destination,controller='generic',bank=None,audio_input='synthetic',audio_output='muted',cab_ir=None,hot_ram=False,service_window_cycles=None,control_scheduler=False,cab_ir_taps=128,large_code=False,dsp_64k=False,flash_hash=False,xflash=False,overlays=False,reverb_int16=False,dsp_usage=False,ir_link=False,media_platform=None,channel='release',beta_number=1):
+def stage(platform,destination,controller='generic',bank=None,audio_input='synthetic',audio_output='muted',cab_ir=None,hot_ram=False,service_window_cycles=None,control_scheduler=False,cab_ir_taps=128,large_code=False,dsp_64k=False,flash_hash=False,xflash=False,overlays=False,reverb_int16=False,dsp_usage=False,ir_link=False,media_platform=None,channel='release',beta_number=1,bt_own=False):
     from version import build_version,staged_header
     release_version=build_version(ROOT,channel,beta_number)
     if audio_output not in ('muted','line-test'):raise ValueError('Unknown audio output profile')
@@ -27,6 +27,7 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     if type(overlays) is not bool or (overlays and not xflash):raise ValueError('overlays require xflash')
     if type(reverb_int16) is not bool or (reverb_int16 and not overlays):raise ValueError('reverb_int16 requires the overlay line-test profile')
     if type(ir_link) is not bool or (ir_link and (not overlays or not dsp_usage)):raise ValueError('ir_link requires the overlay + DSP-usage profile (stage 4)')
+    if bt_own and media_platform is None:raise ValueError('bt_own requires the USB audio and BLE profile (--media-platform)')
     if media_platform is not None:
         if not ir_link:raise ValueError('USB audio/BLE requires --ir-link (one shared audio transport)')
         from media_compat import validate
@@ -286,7 +287,7 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
     media=None
     if media_platform is not None:
         from media_compat import apply
-        media=apply(destination,media_platform)
+        media=apply(destination,media_platform,bt_own=bt_own)
     inputs={str(p.relative_to(ROOT)).replace('\\','/'):hashlib.sha256(p.read_bytes()).hexdigest()
             for name in ('engine','effects','firmware','assets/branding','tests/fixtures')
             for p in (ROOT/name).rglob('*') if p.is_file()}
@@ -305,6 +306,7 @@ if __name__=='__main__':
     p.add_argument('--platform',type=Path,default=ROOT/'.deps/OpenGP5')
     p.add_argument('--stage',type=Path,default=ROOT/'build/gp5-muted')
     p.add_argument('--media-platform',type=Path,help='Pinned OpenGP5Media checkout: enable experimental USB audio and BLE-MIDI')
+    p.add_argument('--bt-own',action='store_true',help="a TEST image with Frost's own Bluetooth Classic link, started over USB (needs --media-platform; never a release)")
     p.add_argument('--controller',choices=('generic','diagnostic'),default='generic')
     p.add_argument('--bank',type=Path,help='Validated lossless .fbank; immutable controller ROM, never flash storage')
     p.add_argument('--audio-input',choices=('synthetic','adc'),default='synthetic',help='chain input; both profiles always write stereo silence')
@@ -323,4 +325,4 @@ if __name__=='__main__':
     p.add_argument('--dsp-usage',action='store_true',help='31m: top-right DSP block-load meter from existing reports, no polling')
     p.add_argument('--xflash',action='store_true',help='31g: LARGE-code load image in a Frost-owned section 0x67 at DSP 0x14000 (needs --large-code)')
     p.add_argument('--dsp-64k',action='store_true',help='31e experiment: 64 KB DSP section and read-only flash hash command (needs --large-code)')
-    a=p.parse_args();print(stage(a.platform,a.stage,a.controller,a.bank,a.audio_input,a.audio_output,a.cab_ir,a.hot_ram,a.service_window_cycles,a.control_scheduler,a.cab_ir_taps,a.large_code,a.dsp_64k,a.flash_hash,a.xflash,a.overlays,a.reverb_int16,a.dsp_usage,a.ir_link,a.media_platform,a.channel,a.beta_number))
+    a=p.parse_args();print(stage(a.platform,a.stage,a.controller,a.bank,a.audio_input,a.audio_output,a.cab_ir,a.hot_ram,a.service_window_cycles,a.control_scheduler,a.cab_ir_taps,a.large_code,a.dsp_64k,a.flash_hash,a.xflash,a.overlays,a.reverb_int16,a.dsp_usage,a.ir_link,a.media_platform,a.channel,a.beta_number,a.bt_own))

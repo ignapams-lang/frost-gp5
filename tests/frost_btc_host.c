@@ -1,0 +1,148 @@
+/* A simulated Bluetooth Classic core and one caller, for firmware/controller/frost_btc.c. Time in us of the pedal's clock. */
+#define FROST_BTC_HOST 1
+#include "firmware/controller/frost_btc.c"
+#ifdef _WIN32
+#define API __declspec(dllexport)
+#else
+#define API __attribute__((visibility("default")))
+#endif
+static uint32_t reg[0x400 / 4];
+static uint16_t mem[0x4000 / 2];
+static double t, caller_t0, caller_rate;                       /* the caller's slot grid: slot k starts at t0 + k * 625 * rate */
+static uint32_t base, caller_clk;                              /* our clock at t = 0; the caller's at its slot 0 */
+static uint32_t pend;
+static int calling, silent, irqs_off, wedge, fault_at, corrupt, answer_only;
+static double irq_delay;
+static uint8_t caller_addr[6] = { 0x56, 0x34, 0x12, 0x9A, 0xBC, 0xDE };
+static struct { int early, bad_parity, window_us, every, irq_calls, heard, fresh, wrong_clock; } sim;
+uint32_t gp5_ms(void) { return (uint32_t)(t / 1000.0); }
+unsigned gp5_irq_global_state(void) { return !irqs_off; }
+void gp5_irq_global(int on) { irqs_off = !on; }
+static uint32_t halves(void) { return (uint32_t)((uint64_t)(t / 312.5) + 2ull * base) & 0x0FFFFFFFu; }
+static uint32_t slot_at(double x) { return ((uint32_t)(uint64_t)(x / 625.0) + base) & CLK; }
+uint32_t btc_host_read(uint32_t a)
+{
+    if (a == CLOCK) return halves();
+    if (a == IRQ_NOW) return pend & reg[IRQ_ON / 4];
+    return reg[a / 4];
+}
+void btc_host_write(uint32_t a, uint32_t v)
+{
+    if (a == IRQ_CLEAR) { pend &= ~v; return; }
+    if (a == CTRL) v &= ~(3u << 30);
+    reg[a / 4] = v;
+}
+uint16_t btc_host_mem(uint32_t a) { return mem[a / 2]; }
+void btc_host_mem_set(uint32_t a, uint16_t v)
+{
+    if (a < 0x40u && !(a & 3u) && v == 1u) {                   /* a window: its slot must still be ahead */
+        uint32_t n = slot_at(t), d = ((a >> 2) - n) & 15u;
+        if (d < 2u || d > 13u) sim.early++;
+    }
+    mem[a / 2] = v;
+}
+static void deliver(unsigned type, const uint8_t *body, unsigned n, double when)
+{
+    unsigned d = reg[RX_FIRST / 4], i, k;
+    static unsigned at;
+    if (body && n == 255u) { at = 0; return; }
+    for (k = 0; k < at; k++) d = mem[d / 2] & 0x7FFFu;
+    if (mem[d / 2] & 0x8000u) { reg[WHY / 4] = 1u << 19; pend |= I_ERROR; return; }
+    mem[(d + 2) / 2] = (uint16_t)(corrupt ? 2u : 0u);
+    mem[(d + 4) / 2] = (uint16_t)(type << 3 | (type == 2u ? 0x280u : 1u));
+    for (i = 0; i < n; i += 2u) mem[(mem[(d + 12) / 2] + i) / 2] = (uint16_t)(body[i] | body[i + 1u] << 8);
+    mem[d / 2] |= 0x8000u; at ^= 1u;
+    (void)when;
+}
+static void stamp(double start)                                /* the access code's end, 68 us after the packet's start */
+{
+    double x = start + 68.0; uint32_t s0 = slot_at(x); unsigned f = (unsigned)(x - 625.0 * (double)(uint64_t)(x / 625.0));
+    mem[(LINK + L_AT0) / 2] = (uint16_t)s0; mem[(LINK + L_AT1) / 2] = (uint16_t)(s0 >> 16);
+    mem[(LINK + L_AT_FINE) / 2] = (uint16_t)(f | 0x8000u);
+}
+static double grid(double after, uint32_t *k)                  /* the caller's first slot start at or after that time */
+{
+    double n = (after - caller_t0) / (625.0 * caller_rate); uint64_t i = n <= 0 ? 0 : (uint64_t)n;
+    while (caller_t0 + (double)i * 625.0 * caller_rate < after) i++;
+    *k = (caller_clk + (uint32_t)i) & CLK; return caller_t0 + (double)i * 625.0 * caller_rate;
+}
+static double window(uint32_t e, double start)                 /* one entry; returns when it ends */
+{
+    unsigned mode = mem[LINK / 2] & 31u, w = mem[(LINK + L_WINDOW) / 2], tries = mem[(LINK + L_TRIES) / 2] & 255u, i;
+    double len = w & 0x8000u ? (w & 0x7FFFu) * 625.0 : w;
+    uint32_t k; double g;
+    (void)e; sim.window_us = (int)len;
+    if (mode == M_WAIT) {
+        uint8_t fhs[18];
+        if (!calling || mem[(LINK + L_ADDR) / 2] != 0x0201u) return start + len;   /* our address, to be called by */
+        mem[LINK / 2] = M_ANSWER;
+        if (answer_only) { answer_only = 0; return start + 1e9; }
+        g = grid(start + 1250.0, &k); if (k & 1u) { g = grid(g + 1.0, &k); }
+        frost_btc_fhs(fhs, caller_addr, 0x5A020Cu, 5, k >> 1, 0, 1);
+        if (sim.bad_parity) fhs[0] ^= 1u;
+        stamp(g); deliver(2, fhs, 18, g); calling = 0; sim.fresh = 1;
+        return g + 625.0;
+    }
+    for (i = 0; i < tries; i++) {
+        double open = start + 1250.0 * i + mem[(LINK + L_FINE) / 2] - 13.0;
+        if (mem[(LINK + L_ADDR) / 2] != 0x3456u || (mem[(LINK + L_ID) / 2] >> 8 & 7u) != 5u) break;   /* the caller's channel */
+        g = grid(open, &k);
+        if (g <= open + len && !(k & 1u) && !silent && (sim.fresh || (k >> 1) % (unsigned)sim.every == 0u))   /* POLL in every turn until answered */ {
+            uint8_t lmp[2] = { 0x4E, 0 };                      /* LMP_features_req, sent by the caller */
+            if (((slot_at(start + 1.0) + 2u * i + (uint32_t)(mem[(LINK + L_OFF0) / 2] | mem[(LINK + L_OFF1) / 2] << 16) - k) & CLK) != 0u) { sim.wrong_clock++; continue; }
+            stamp(g); sim.heard++; sim.fresh = 0;
+            deliver(sim.heard % 7 == 6 ? 3u : 1u, lmp, 2, g);
+            return g + 366.0;
+        }
+    }
+    return start + 1250.0 * (tries - 1u) + mem[(LINK + L_FINE) / 2] + len;
+}
+API void sim_start(uint32_t our, uint32_t theirs, double phase, double ppm, int every, double delay)
+{
+    static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 };
+    memset(reg, 0, sizeof reg); memset(mem, 0, sizeof mem); memset(&sim, 0, sizeof sim); memset(&s, 0, sizeof s);
+    t = 0; base = our; caller_clk = theirs; caller_t0 = phase; caller_rate = 1.0 + ppm * 1e-6; pend = 0; sim.every = every;
+    calling = silent = irqs_off = wedge = fault_at = corrupt = answer_only = 0; irq_delay = delay;
+    { uint8_t z = 0; deliver(0, &z, 255, 0); }
+    frost_btc_start(a);
+}
+API void sim_set(int c, int q, int w, int f, int bad, int cor, int only)
+{ calling = c; silent = q; wedge = w; fault_at = f; sim.bad_parity = bad; corrupt = cor; answer_only = only; }
+/* Runs that many ms; the main loop's poll comes every `loop` us. */
+API void sim_run(double ms, double loop)
+{
+    double end = t + ms * 1000.0, mainloop = t + loop, ends = 1e18, irq = 1e18;
+    static double kept_ends = 1e18, kept_irq = 1e18; static int busy;
+    if (t == 0) { kept_ends = kept_irq = 1e18; busy = 0; }
+    ends = kept_ends; irq = kept_irq;
+    while (t < end) {
+        double slot_next = 625.0 * ((double)(uint64_t)(t / 625.0) + 1.0), n = slot_next;
+        if (ends < n) n = ends;
+        if (irq < n) n = irq;
+        if (mainloop < n) n = mainloop;
+        t = n;
+        if (t >= ends) { ends = 1e18; busy = 0; if (!wedge) { pend |= 1u << 14; } }
+        if (!busy && t == slot_next && (reg[CTRL / 4] & CTRL_ON)) {
+            uint32_t e = 4u * (slot_at(t + 0.5) & 15u);
+            if (mem[e / 2] == 1u) { busy = 1; ends = window(e, t); if (ends < t) ends = t; }
+        }
+        if (fault_at) { fault_at = 0; reg[WHY / 4] = 1u << 3; pend |= I_ERROR; ends = 1e18; busy = 0; }
+        if (!(reg[CTRL / 4] & CTRL_ON)) { busy = 0; ends = 1e18; }
+        if ((pend & reg[IRQ_ON / 4]) && irq > 1e17) irq = t + irq_delay;
+        if (t >= irq) { irq = 1e18; sim.irq_calls++; frost_btc_irq(); }
+        if (t >= mainloop) { mainloop = t + loop; frost_btc_poll(); }
+        if (busy && ends > t + 1e8 && s.state == FROST_BTC_SCAN && mem[LINK / 2] == M_WAIT) { busy = 0; ends = 1e18; }
+    }
+    kept_ends = ends; kept_irq = irq;
+}
+API unsigned sim_report(uint8_t *p, unsigned page) { return frost_btc_report(p, 72, page); }
+API int sim_early(void) { return sim.early; }
+API int sim_wrong_clock(void) { return sim.wrong_clock; }
+API int sim_heard(void) { return sim.heard; }
+API unsigned sim_mem(unsigned a) { return mem[a / 2]; }
+API unsigned sim_reg(unsigned a) { return reg[a / 4]; }
+API uint32_t sim_true_offset(void)                             /* the caller's slot minus ours, now */
+{ uint32_t k; double g = grid(t, &k); return (k - slot_at(g + 1e-6)) & CLK; }
+API void sim_stop(void) { frost_btc_stop(); }
+API void h_sync(uint32_t clk, uint32_t at, uint32_t f, uint32_t *o, uint32_t *p) { frost_btc_sync(clk, at, f, o, p); }
+API unsigned h_widen(uint32_t gone, uint32_t *o, uint32_t *p) { return frost_btc_widen(gone, o, p); }

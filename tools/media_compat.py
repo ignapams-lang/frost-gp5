@@ -96,7 +96,9 @@ static void system_on(void)''')
                   '        if (proto_port) return PROTO_NONE; /* flashing is USB-only */\n        proto_reply(0x01, 0, ack, 3);')
     return s
 
-def apply(stage,source):
+def apply(stage,source,bt_own=False):
+    # bt_own: a local test image with Frost's own Bluetooth Classic link (firmware/controller/frost_btc.c), started by a
+    # USB command only. Off by default; with it off nothing here changes.
     source,revision=validate(source)
     app=stage/'platform/nds32';up=source/'platform/nds32'
     hashes={}
@@ -107,6 +109,14 @@ def apply(stage,source):
         # The base linker has ample ordinary RAM but no .lowram region.
         s=s.replace('#define LOWRAM __attribute__((section(".lowram")))','#define LOWRAM')
         s=adapt(name,s)
+        if bt_own and name=='bt/ble.c':
+            s='#define FROST_BT_OWN 1\n'+s
+            s=replace(s,'void gp5_bt_irq(void)                   /* BT core: the fine timer, a few slots before an event */\n{\n',
+                'extern int frost_btc_on(void);\nextern void frost_btc_irq(void);\nextern void frost_btc_poll(void);\n'
+                'void gp5_bt_irq(void)                   /* BT core: the fine timer, a few slots before an event */\n{\n'
+                '    if (frost_btc_on()) { frost_btc_irq(); return; }\n')
+            s=replace(s,'    uint32_t now = gp5_ms(), on;\n    if (ble.state == BLE_OFF) return;',
+                '    uint32_t now = gp5_ms(), on;\n    frost_btc_poll();\n    if (ble.state == BLE_OFF) return;')
         p.write_text(s,encoding='utf-8',newline='\n')
     shutil.copy2(source/'platform/dsp/gp5_fmt.h',app/'gp5_fmt.h')
     # Add only the API declarations the imported drivers use. Frost's own
@@ -148,7 +158,10 @@ uint32_t gp5_ms(void);
         'CF="$CF -DFROST_USB_AUDIO=1 -DGP5_USB_AUDIO=1 -DGP5_USB_PLAY_AT=166u -DGP5_USB_REC_AT=166u"\n\n# Platform (start-up,')
     s=replace(s,'"$APP/main.c"', '"$APP/usb_audio.c" "$APP/gp5_log.c" "$APP/bt/radio.c" "$APP/bt/ble.c" "$APP/bt/gp5_bt.c" "$APP/main.c"')
     p.write_text(s,newline='\n')
+    if bt_own:
+        for name in('media_io.c','frost_btc.c'):
+            p=stage/'firmwares/frost/nds32'/name;p.write_text('#define FROST_BT_OWN 1\n'+p.read_text(),newline='\n')
     p=stage/'platform/dsp/responder.c';p.write_text('#define FROST_USB_AUDIO 1\n'+p.read_text(),newline='\n')
     p=stage/'firmwares/frost/nds32/firmware.c';p.write_text('#define FROST_USB_AUDIO 1\n'+p.read_text(),newline='\n')
-    return dict(commit=revision,source_sha256=hashes,usb_audio='stereo-16bit-44100',bluetooth='BLE-MIDI',
+    return dict(commit=revision,source_sha256=hashes,usb_audio='stereo-16bit-44100',bluetooth='BLE-MIDI + own classic link (test)' if bt_own else 'BLE-MIDI',
                 recording='post-effects/pre-master/pre-playback',physical_validation=False)

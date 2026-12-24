@@ -34,6 +34,15 @@ unsigned fw_media_host(const uint8_t *q,unsigned n,uint8_t *p,unsigned max)
         for(i=0;i<13u;++i)frost_wire_put32(p+12+4*i,v[i]);
         return 64;
     }
+#ifdef FROST_BT_OWN
+    /* 7E 5B 0E k: Frost's own classic link (frost_btc.c; a --bt-own test image only). k 0, 1: the counters;
+     * 0x10: start (Bluetooth MIDI goes off until the pedal is switched off); 0x11: stop. */
+    if(n==4 && q[0]==0x7e && q[1]==0x5b && q[2]==0x0e && (q[3]<2 || q[3]==0x10 || q[3]==0x11)){
+        extern void frost_btc_request(int);extern unsigned frost_btc_report(uint8_t *,unsigned,unsigned);
+        if(q[3]>=0x10)frost_btc_request(q[3]==0x10);
+        return frost_btc_report(p,max,q[3]&15u?q[3]==1u:0u);
+    }
+#endif
     /* 7E 21 [direct 0/1]; upstream 7E 19 is Frost's live-slot query already. */
     if(n<2 || n>3 || q[0]!=0x7e || q[1]!=0x21 || max<32)return 0;
     if(n==3){if(q[2]>1)return 0;gp5_usb_audio_set_direct(q[2]);}

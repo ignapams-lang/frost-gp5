@@ -1,0 +1,122 @@
+"""Frost's own Bluetooth Classic link (firmware/controller/frost_btc.c) against a simulated radio and caller."""
+import ctypes as ct
+import os
+from pathlib import Path
+import struct
+import sys
+import unittest
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/'tools'))
+from host import build
+NAMES='''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
+poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs'''.split()
+OFF,SCAN,FIRST,LINK,GAVE_UP=range(5)
+CLK=0x7FFFFFF
+
+class FrostBtc(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        c=cls.c=ct.CDLL(str(build(ROOT/('build/frost_btc'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/frost_btc_host.c')))
+        c.sim_start.argtypes=[ct.c_uint32,ct.c_uint32,ct.c_double,ct.c_double,ct.c_int,ct.c_double]
+        c.sim_run.argtypes=[ct.c_double,ct.c_double]
+        c.sim_true_offset.restype=c.sim_reg.restype=ct.c_uint32
+    def start(self,our=1000,theirs=777778,phase=300.0,ppm=0.0,every=1,delay=60.0):
+        self.c.sim_start(our,theirs,phase,ppm,every,delay)
+    def set(self,call=0,silent=0,wedge=0,fault=0,parity=0,corrupt=0,only=0):self.c.sim_set(call,silent,wedge,fault,parity,corrupt,only)
+    def run_ms(self,ms,loop=200.0):self.c.sim_run(ms,loop)
+    def report(self):
+        words=[]
+        for page in (0,1):
+            p=(ct.c_uint8*72)();self.assertEqual(self.c.sim_report(p,page),72)
+            b=bytes(p);self.assertEqual(b[:4],bytes((0x7E,0x5B,0x0E,page)));words+=struct.unpack('<16I',b[8:])
+        r=dict(zip(NAMES,words));r['state']=b[4];return r
+
+    def test_the_place_of_a_packet_at_the_edges_of_our_slot(self):
+        o,p=ct.c_uint32(),ct.c_uint32()
+        for clk,at,f,off,place in ((100,40,68,60,0),(100,40,67,61,624),(100,40,0,61,557),(100,40,624,60,556),(100,40,692,60,624),
+                                   (100,40,693,59,0),(3,CLK,68,4,0),(0,1,68,CLK,0),(0,1,0,0,557)):
+            self.c.h_sync(clk,at,f,ct.byref(o),ct.byref(p));self.assertEqual((o.value,p.value),(off,place),(clk,at,f))
+    def test_the_window_grows_and_starts_earlier(self):
+        for gone,place,off,w,wo,wp in ((0,300,5,26,5,300),(39,300,5,26,5,300),(40,300,5,28,5,299),(3200,300,5,186,5,220),
+                                      (3200,10,5,186,6,555),(3200,10,CLK,186,0,555),(80000,0,5,4026,9,500)):
+            o,p=ct.c_uint32(off),ct.c_uint32(place)
+            self.assertEqual((self.c.h_widen(gone,ct.byref(o),ct.byref(p)),o.value,p.value),(w,wo,wp),gone)
+        o,p=ct.c_uint32(0),ct.c_uint32(0)
+        self.assertEqual(self.c.h_widen(90000,ct.byref(o),ct.byref(p)),0x8000|8)
+    def test_waits_without_a_caller(self):
+        self.start();self.run_ms(3000);r=self.report()
+        self.assertEqual((r['state'],r['calls'],r['errors'],r['resets'],r['late']),(SCAN,0,0,0,0))
+        self.assertGreater(r['windows'],130);self.assertEqual(self.c.sim_early(),0)
+    def test_the_prepared_memory(self):
+        self.start();m=self.c.sim_mem;g=self.c.sim_reg
+        self.assertEqual((m(0x100),m(0x11A),m(0x12A),m(0x162),m(0x116)),(5,0x8012,0x0104,0x2808,0x8013))
+        self.assertEqual([m(0x11E+i) for i in range(0,10,2)],[0xFFFF]*4+[0x7FFF])
+        self.assertEqual((m(0x170),m(0x17E),m(0x114)>>6),(0x17E,0x170,18))
+        self.assertEqual((g(0x2C),g(0x98),g(0xB0),g(0x1E0),g(0x00)&0x100),(0x170,0x0F5E,0x81D600E6,0x8028,0x100))
+    def check_ten_seconds(self,**k):
+        self.start(**k);self.run_ms(60);self.set(call=1);self.run_ms(10500);r=self.report()
+        self.assertEqual((r['state'],r['links'],r['lost'],r['errors'],r['resets']),(LINK,1,0,0,0),(k,r))
+        self.assertLess(r['gap_most'],3200 if k.get('delay',0)>1000 and k.get('every',1)>1 else 800,k)   # 500 ms, but for a seldom caller and very late interrupts
+        self.assertGreater(r['poll'],0);self.assertGreater(r['lmp'],0);self.assertEqual(r['last_lmp'],0x27)
+        self.assertEqual((self.c.sim_early(),self.c.sim_wrong_clock()),(0,0));return r
+    def test_ten_seconds_at_every_phase(self):
+        for phase in (0.0,1.0,67.0,68.0,69.0,300.0,556.0,557.0,612.0,624.0):
+            for theirs in (777778,777779):self.check_ten_seconds(phase=phase,theirs=theirs)
+    def test_ten_seconds_with_the_clocks_apart(self):
+        for ppm in (-40.0,-20.0,20.0,40.0):
+            for every in (1,20):self.check_ten_seconds(ppm=ppm,every=every)
+    def test_a_caller_that_talks_seldom_is_heard_at_every_phase(self):
+        for phase in range(0,1250,31):
+            for ppm in (-40.0,40.0):
+                for delay in (20.0,400.0,1300.0):self.check_ten_seconds(phase=float(phase),ppm=ppm,every=20,delay=delay)
+    def test_the_clock_difference_is_the_callers(self):
+        for phase in (0.0,300.0,560.0,624.0):
+            r=self.check_ten_seconds(phase=phase);self.assertLessEqual(abs(r['offset']-self.c.sim_true_offset()),1)
+    def test_ten_seconds_over_the_clocks_wrap(self):
+        self.check_ten_seconds(our=CLK-4000);self.check_ten_seconds(theirs=CLK-4001);self.check_ten_seconds(our=CLK-300,theirs=CLK-5000)
+    def test_a_slow_interrupt_only_skips_windows(self):
+        for delay in (5.0,400.0,1300.0,3000.0):self.check_ten_seconds(delay=delay)
+    def test_a_busy_main_loop_is_no_matter(self):
+        self.start();self.run_ms(60);self.set(call=1);self.run_ms(5000,64000.0);r=self.report()
+        self.assertEqual((r['state'],r['resets']),(LINK,0))
+    def test_a_silent_caller_is_dropped_and_the_next_one_taken(self):
+        self.start();self.run_ms(60);self.set(call=1);self.run_ms(1000);self.set(silent=1);self.run_ms(1500)
+        self.assertEqual(self.report()['state'],LINK)
+        self.run_ms(1000);r=self.report();self.assertEqual((r['state'],r['lost'],r['errors']),(SCAN,1,0));self.assertGreater(r['link_ms'],2000)
+        self.set(call=1);self.run_ms(500);r=self.report();self.assertEqual((r['state'],r['links']),(LINK,2))
+    def test_a_caller_that_never_polls(self):
+        self.start();self.run_ms(60);self.set(call=1,silent=1);self.run_ms(200);r=self.report()
+        self.assertEqual((r['state'],r['fhs'],r['first'],r['first_none'],r['links']),(SCAN,1,1,1,0))
+    def test_a_short_silence_is_survived(self):
+        self.start(ppm=30.0);self.run_ms(60);self.set(call=1);self.run_ms(500);self.set(silent=1);self.run_ms(1500);self.set();self.run_ms(500)
+        r=self.report();self.assertEqual((r['state'],r['links'],r['lost']),(LINK,1,0));self.assertGreater(r['gap_most'],2300)
+    def test_a_wrong_fhs_goes_back_to_wait(self):
+        self.start();self.run_ms(60);self.set(call=1,parity=1);self.run_ms(100);r=self.report()
+        self.assertEqual((r['state'],r['fhs'],r['fhs_bad'],r['first']),(SCAN,0,1,0))
+        self.set(call=1,corrupt=1);self.run_ms(100);r=self.report();self.assertEqual((r['fhs'],r['bad'],r['state']),(0,1,SCAN))
+    def test_a_call_that_stops_half_way(self):
+        self.start();self.run_ms(60);self.set(call=1,only=1);self.run_ms(30);self.set();self.run_ms(200);r=self.report()
+        self.assertEqual((r['state'],r['unfinished'],r['resets']),(SCAN,1,0))
+        self.set(call=1);self.run_ms(300);self.assertEqual(self.report()['state'],LINK)
+    def test_an_error_restarts_the_core_and_five_more_give_up(self):
+        self.start();self.run_ms(60);self.set(call=1);self.run_ms(300);self.set(fault=1);self.run_ms(50);r=self.report()
+        self.assertEqual((r['state'],r['errors'],r['why'],r['where']&15),(SCAN,1,8,LINK))
+        self.set(call=1);self.run_ms(300);self.assertEqual(self.report()['state'],LINK)
+        for _ in range(5):self.set(fault=1);self.run_ms(50)
+        r=self.report();self.assertEqual((r['state'],r['errors']),(GAVE_UP,6));self.assertEqual(self.c.sim_reg(0)&0x100,0)
+    def test_windows_that_never_end(self):
+        self.start();self.set(wedge=1);self.run_ms(150);r=self.report()
+        self.assertGreater(r['resets'],0);self.assertEqual(r['why'],0xFFFFFFFF)
+    def test_the_tool_reads_the_same_names(self):
+        import bt_own;self.assertEqual(bt_own.NAMES,NAMES)
+        self.start();self.run_ms(60);self.set(call=1);self.run_ms(3000)
+        pages=[]
+        for page in (0,1):
+            p=(ct.c_uint8*72)();self.c.sim_report(p,page);pages.append(bytes(p))
+        r=bt_own.parse(pages);self.assertEqual((r['state'],r['links'],r['lt_addr']),(LINK,1,5));self.assertGreater(r['linked_s'],2.5)
+    def test_stop(self):
+        self.start();self.run_ms(60);self.c.sim_stop();self.run_ms(50);r=self.report()
+        self.assertEqual((r['state'],self.c.sim_reg(0)&0x100,self.c.sim_reg(0x0C)),(OFF,0,0));self.assertEqual([self.c.sim_mem(4*i) for i in range(16)],[0]*16)
+
+if __name__=='__main__':
+    unittest.main()
