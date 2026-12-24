@@ -39,11 +39,12 @@ enum { CTRL = 0x00, IRQ_ON = 0x0C, IRQ_NOW = 0x10, IRQ_CLEAR = 0x18, CLOCK = 0x1
 #define I_SKIPPED (1u << 17)
 /* the exchange memory: 0x040..0x08F is the frequency table (ble.c fills it in the classic core's order too) */
 #define LINK 0x100u                                            /* 102 bytes */
-#define RXD(n) (0x170u + 14u * (n))
+#define RXN 8u                                                 /* a window uses one, heard or not: 10 ms of a late interrupt */
+#define RXD(n) (0x240u + 14u * (n))
 #define TXD(n) (0x190u + 10u * (n))
-#define RXCTL(n) (0x1B0u + 32u * (n))
+#define RXCTL(n) (0x2C0u + 32u * (n))
 #define TXCTL(n) (0x1F0u + 32u * (n))
-#define RXDATA(n) (0x1400u + 0x400u * (n))
+#define RXDATA(n) (0x2000u + 0x400u * (n))
 #define TXDATA(n) (0x1C00u + 32u * (n))
 #define CIPHER 0x0F5Eu
 enum { L_MODE = 0x00, L_FINE = 0x02, L_OFF0 = 0x04, L_OFF1 = 0x06, L_ID = 0x08, L_ADDR = 0x0A, L_PAR0 = 0x10, L_PAR1 = 0x12,
@@ -75,7 +76,8 @@ static struct {
     uint8_t addr[6], lt, rx, tx, armed, resets;
     uint8_t pend;                                              /* bit n: TXD(n) holds a message the PC hasn't taken */
     uint8_t peer[6], data, again, head[2][2];
-    uint32_t sum;                          /* the caller; the start of each message in TXD(n) */
+    uint32_t sum; uint8_t hit, steady;                         /* the last window had a packet; windows in every turn */
+                /* the caller; the start of each message in TXD(n) */
     uint32_t slot, until;                                      /* the placed window; when it must have ended */
     uint32_t off, fine;                                        /* the caller's clock minus ours; our place in its slot */
     uint32_t seen, began, began_ms;                            /* our slot at the last packet, at the link's start */
@@ -158,7 +160,31 @@ static int place(uint32_t slot, uint32_t length)
     s.slot = slot & CLK; s.until = (slot + length + STUCK) & CLK; s.armed = 1; frost_btc_count.windows++;
     return 1;
 }
-static void unplace(void) { if (s.armed) SETMEM(4u * (s.slot & 15u), 0); s.armed = 0; }
+static void unplace(void) { unsigned i; if (s.armed) for (i = 0; i < 0x40u; i += 4u) SETMEM(i, 0); s.armed = 0; s.steady = 0; }
+/* In a link: a window in every turn of the caller, all written long before. One at a time, as each ends, is too late for the
+ * next turn when the caller's slots start in the second half of ours. The core skips those that fall in a long packet. */
+static void keep_windows(void)
+{
+    uint32_t n, off = s.off, fine = s.fine;
+    unsigned g = gp5_irq_global_state(), w, k;
+    gp5_irq_global(0);
+    n = now();
+    w = frost_btc_widen((n + 1u - s.seen) & CLK, &off, &fine);
+    if (s.steady && ((off - s.used_off) & CLK) == 1u && fine >= 615u) { off = s.used_off; fine = 0; }     /* not to and fro at the edge */
+    if (!s.steady || off != s.used_off) {                      /* other slots of ours */
+        for (k = 0; k < 0x40u; k += 4u) SETMEM(k, 0);
+        s.used_off = off; s.steady = 1;
+        s.slot = (n + 1u + ((n + 1u + off) & 1u)) & CLK;
+    }
+    if (MEM(LINK + L_FINE) != fine || MEM(LINK + L_OFF0) != (off & 0xFFFFu)) set_clock(off, fine);
+    if (MEM(LINK + L_WINDOW) != w) SETMEM(LINK + L_WINDOW, w);
+    for (k = 1; k < 15u; k++) {
+        uint32_t at = n + k, e = 4u * (at & 15u);
+        if (!((at + off) & 1u) && MEM(e) != 1u) { SETMEM(e + 2u, LINK); SETMEM(e, 1u); }
+    }
+    s.until = (n + STUCK) & CLK; s.armed = 1; frost_btc_count.windows++;
+    if (g) gp5_irq_global(1);
+}
 
 static void scan(void)
 {
@@ -185,9 +211,6 @@ static void next(uint32_t after, uint32_t length)
         uint32_t at = (now() + (uint32_t)AHEAD) & CLK, off = s.off, fine = s.fine;
         unsigned w;
         if (apart(after, at) >= 0) at = after;
-        else if (length == 2u && (s.skips = s.skips * 1664525u + 1013904223u) >> 31) at = (at + 2u) & CLK;
-                                    /* The next turn is gone. Skip irregularly: in a fixed step with a caller that talks
-                                     * every 40 slots, it might never be heard. */
         w = frost_btc_widen((at - s.seen) & CLK, &off, &fine);
         if ((at + off) & 1u) at = (at + 1u) & CLK;
         set_clock(off, fine); SETMEM(LINK + L_WINDOW, w); s.used_off = off;
@@ -244,21 +267,21 @@ static void heard_data(unsigned h, unsigned head)                    /* a piece 
     if (!frost_btc_link_data((head & 3u) == 2u, p, n)) frost_btc_data.full++;
 }
 /* The packets received; each descriptor goes back at once. Returns a bit for each type; an FHS is copied to `fhs`. */
-static uint32_t received(uint8_t *fhs)
+static uint32_t received(uint8_t *fhs)                         /* in a link: of the last window, its place already used */
 {
     uint32_t types = 0;
     unsigned n, i;
-    for (n = 0; n < 2u && (MEM(RXD(s.rx)) & 0x8000u); n++) {
+    for (n = 0; n < RXN && (MEM(RXD(s.rx)) & 0x8000u); n++) {
         unsigned d = RXD(s.rx), st = MEM(d + 2u), h = MEM(d + 4u), type = h >> 3 & 15u;
         frost_btc_count.last_status = st | h << 16;
-        if (frost_btc_afters < 12u && type && (MEM(LINK + L_AT_FINE) & 0x8000u) && type != 1u) frost_btc_after[frost_btc_afters++] = st | h << 16;
+        if (frost_btc_afters < 12u && type && s.hit && type != 1u) frost_btc_after[frost_btc_afters++] = st | h << 16;
         if (ciphered && seen_n < 3u && !(st & 0x43u) && type > 1u && !(seen_n && seen[seen_n - 1u][0] == st && !((seen[seen_n - 1u][1] ^ h) & 0x27Fu))) {
             uint16_t *w = seen[seen_n++];
             for (i = 0; i < 6u; i++) w[i] = MEM(d + 2u + 2u * i);
             for (i = 0; i < 3u; i++) w[6u + i] = MEM(RXDATA(s.rx) + 2u * i);
             w[9] = MEM(RXCTL(s.rx));
         }
-        if (st & 0x47u) { if (MEM(LINK + L_AT_FINE) & 0x8000u) frost_btc_count.bad++; }   /* else a window nobody talked in */
+        if (st & 0x47u) { if (s.state == FROST_BTC_LINK ? s.hit : MEM(LINK + L_AT_FINE) & 0x8000u) frost_btc_count.bad++; }   /* else a window nobody talked in */
         else {
             types |= 1u << type;
             if (type == 2u && fhs) for (i = 0; i < 18u; i += 2u) {
@@ -270,8 +293,8 @@ static uint32_t received(uint8_t *fhs)
             else if (type != 2u) frost_btc_count.other++;
         }
         if (type == 2u || type == 3u) for (i = 0; i < 18u; i += 2u) SETMEM(RXCTL(s.rx) + i, 0);   /* no rest of it behind a shorter one */
-        SETMEM(d, RXD(s.rx ^ 1u));                             /* back to the core */
-        s.rx ^= 1u;
+        s.rx = (uint8_t)((s.rx + 1u) % RXN);
+        SETMEM(d, RXD(s.rx));                                  /* back to the core */
     }
     return types;
 }
@@ -330,6 +353,14 @@ static void ended(void)
     if (s.state == FROST_BTC_SCAN && mode == M_ANSWER && !(MEM(RXD(s.rx)) & 0x8000u)) {
         /* It answered, and the window ended without the FHS. On the pedal the FHS never came later (0 of 17): listen again. */
         frost_btc_count.half++; frost_btc_count.calls++; frost_btc_count.unfinished++; scan(); return; }
+    if (s.state == FROST_BTC_LINK) {
+        s.hit = (uint8_t)in_step();
+        if ((uint32_t)apart(now(), s.seen) > LOST) { received(0); lost(); return; }
+        SETMEM(LINK + L_AT_FINE, 0);
+        keep_windows();
+        received(0);
+        return;
+    }
     unplace();
     types = received(fhs);
     if (s.state == FROST_BTC_SCAN) {
@@ -342,20 +373,16 @@ static void ended(void)
         if (types & 2u) linked();                              /* the POLL: the caller hears us */
         else if (apart(now(), s.began) > (int32_t)(FIRST_SLOTS + 8u)) { frost_btc_count.first_none++; scan(); return; }
         SETMEM(LINK + L_AT_FINE, 0);
-        next((s.slot + 2u) & CLK, s.state == FROST_BTC_FIRST ? FIRST_SLOTS : 2u);
+        if (s.state == FROST_BTC_LINK) keep_windows(); else next((s.slot + 2u) & CLK, FIRST_SLOTS);
         return;
     }
-    in_step();
-    if ((uint32_t)apart(now(), s.seen) > LOST) { lost(); return; }
-    SETMEM(LINK + L_AT_FINE, 0);
-    next((s.slot + 2u) & CLK, 2u);
 }
 
 static void prepare(void)
 {
     unsigned i;
     for (i = 0; i < 0x40u; i += 2u) SETMEM(i, 0);
-    for (i = LINK; i < TXCTL(2u); i += 2u) SETMEM(i, 0);
+    for (i = LINK; i < RXCTL(RXN); i += 2u) SETMEM(i, 0);
     bits(CTRL, CTRL_ON, 0);
     SETREG(DIAG, 0);
     bits(RADIO, 0x3Fu << 24, 0x1Au << 24);
@@ -363,7 +390,7 @@ static void prepare(void)
     SETREG(CIPHER_AT, CIPHER);
     SETREG(ARBITER, 0x8028u);
     bits(WAKE, 1u << 31, 0);
-    for (i = 0; i < 2u; i++) { SETMEM(RXD(i), RXD(i ^ 1u)); SETMEM(RXD(i) + 10u, RXDATA(i)); SETMEM(RXD(i) + 12u, RXCTL(i)); }
+    for (i = 0; i < RXN; i++) { SETMEM(RXD(i), RXD((i + 1u) % RXN)); SETMEM(RXD(i) + 10u, RXDATA(i)); SETMEM(RXD(i) + 12u, RXCTL(i)); }
     s.rx = 0; s.armed = 0;
     SETREG(RX_FIRST, RXD(0));
     SETREG(IRQ_CLEAR, 0xFFFFFFFFu);
@@ -418,7 +445,7 @@ void frost_btc_irq(void)
     frost_btc_count.irqs++; frost_btc_stir(REG(CLOCK) ^ (uint32_t)MEM(LINK + L_AT_FINE) << 20);
     if (st & I_ERROR) { frost_btc_count.errors++; recover(REG(WHY)); return; }
     if (st & I_ENDED) ended();
-    else if (st & I_SKIPPED) { frost_btc_count.skipped++; ended(); }
+    else if (st & I_SKIPPED) { frost_btc_count.skipped++; if (s.state != FROST_BTC_LINK) ended(); }     /* in a link: a long packet went over it */
 }
 static void taken(void)                                        /* the core marks a message empty again once it was acknowledged */
 {

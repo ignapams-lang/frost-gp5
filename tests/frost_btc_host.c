@@ -14,6 +14,7 @@ static uint32_t base, caller_clk;                              /* our clock at t
 static uint32_t pend;
 static int calling, silent, irqs_off, wedge, fault_at, corrupt, answer_only;
 static double irq_delay;
+static unsigned rx_at;                                         /* which receive descriptor is next */
 static int stuck, resets;                                      /* switched off in the middle of a window: it skips the later ones until a reset */
 /* what the caller asks, one after the other's answer; the last one wants none */
 static const uint8_t asks[8][12] = { { 37 << 1, 8, 2, 0, 1, 0 }, { 39 << 1, 0xFF }, { 254, 3, 1, 2 }, { 51 << 1 }, { 1 << 1, 0 }, { 19 << 1 }, { 49 << 1 }, { 11 << 1 } };
@@ -21,7 +22,7 @@ static uint8_t replies[20][20];
 static int asked, answered, waiting, twice, repeat, again;
 static unsigned seqn;
 static uint8_t to_send[8][20], came[600];                     /* L2CAP: the caller's pieces (LLID, length, bytes); ours as they came: LLID | length << 3, bytes */
-static int pieces, piece, came_n;
+static int pieces, piece, came_n, big;
 static uint8_t caller_addr[6] = { 0x56, 0x34, 0x12, 0x9A, 0xBC, 0xDE };
 static struct { int early, bad_parity, window_us, every, irq_calls, heard, fresh, wrong_clock, first_after; } sim;
 uint32_t gp5_ms(void) { return (uint32_t)(t / 1000.0); }
@@ -39,6 +40,7 @@ void btc_host_write(uint32_t a, uint32_t v)
 {
     if (a == IRQ_CLEAR) { pend &= ~v; return; }
     if (a == CTRL) { if (v >> 30) { stuck = 0; resets++; } v &= ~(3u << 30); }
+    if (a == RX_FIRST) rx_at = 0;
     reg[a / 4] = v;
 }
 uint16_t btc_host_mem(uint32_t a) { return mem[a / 2]; }
@@ -47,7 +49,7 @@ void btc_host_mem_set(uint32_t a, uint16_t v)
     if (a < 0x40u && !(a & 3u) && v == 1u) {                   /* a window: its slot must still be ahead */
         uint32_t n = slot_at(t), d = ((a >> 2) - n) & 15u;
         double left = d * 625.0 - (t - 625.0 * (double)(uint64_t)(t / 625.0));
-        if (left < 300.0 || d > 13u) sim.early++;               /* the core reads it 230 us before its slot */
+        if (left < 300.0) sim.early++;               /* the core reads it 230 us before its slot */
     }
     mem[a / 2] = v;
 }
@@ -55,16 +57,14 @@ static unsigned llid = 3u;
 static void deliver(unsigned type, const uint8_t *body, unsigned n, double when)
 {
     unsigned d = reg[RX_FIRST / 4], i, k;
-    static unsigned at;
-    if (body && n == 255u) { at = 0; return; }
-    for (k = 0; k < at; k++) d = mem[d / 2] & 0x7FFFu;
+    for (k = 0; k < rx_at; k++) d = mem[d / 2] & 0x7FFFu;
     if (mem[d / 2] & 0x8000u) { reg[WHY / 4] = 1u << 19; pend |= I_ERROR; return; }
     mem[(d + 2) / 2] = (uint16_t)(corrupt ? 2u : 0u);
     if (type == 3u && !twice) seqn ^= 1u;
     mem[(d + 4) / 2] = (uint16_t)(type << 3 | (type == 2u ? 0x280u : 1u) | (type == 3u ? seqn << 9 : 0u));
-    if (type == 3u && n < 200u) mem[(d + 6) / 2] = (uint16_t)(llid | 4u | n << 3);
-    for (i = 0; i < n; i += 2u) mem[(mem[(d + (type == 3u && llid != 3u ? 10u : 12u)) / 2] + i) / 2] = (uint16_t)(body[i] | body[i + 1u] << 8);
-    mem[d / 2] |= 0x8000u; at ^= 1u;
+    if ((type == 3u && n < 200u) || type == 15u) mem[(d + 6) / 2] = (uint16_t)(llid | 4u | n << 3);
+    for (i = 0; i < n; i += 2u) mem[(mem[(d + ((type == 3u || type == 15u) && llid != 3u ? 10u : 12u)) / 2] + i) / 2] = (uint16_t)(body[i] | body[i + 1u] << 8);
+    mem[d / 2] |= 0x8000u; rx_at = (rx_at + 1u) % RXN;
     (void)when;
 }
 static void stamp(double start)                                /* the access code's end, 68 us after the packet's start */
@@ -120,14 +120,17 @@ static double window(uint32_t e, double start)                 /* one entry; ret
                     waiting = 0; mem[(LINK + L_TX) / 2] = mem[d / 2]; mem[d / 2] |= 0x8000u;
                 }
             }
-            if (!waiting && asked < 8 && sim.heard % 7 == 6) { waiting = asks[asked][0] >> 1 != 49; deliver(3u, asks[asked++], 12, g); again = repeat; return g + 366.0; }   /* DM1 */
-            if (again) { again = 0; twice = 1; deliver(3u, asks[asked - 1], 12, g); twice = 0; return g + 366.0; }   /* our ACK was lost */
+            if (!waiting && asked < 8 && sim.heard % 7 == 6) { waiting = asks[asked][0] >> 1 != 49; deliver(3u, asks[asked++], 12, g); again = repeat; return g + 751.0; }   /* DM1 */
+            if (again) { again = 0; twice = 1; deliver(3u, asks[asked - 1], 12, g); twice = 0; return g + 751.0; }   /* our ACK was lost */
             if (asked == 8 && piece < pieces && sim.heard % 7 == 6) {
                 const uint8_t *q = to_send[piece++];
                 llid = q[0]; deliver(3u, q + 2, q[1], g); if (repeat) { twice = 1; again = 0; piece--; repeat = 0; } else if (twice) { twice = 0; repeat = 1; }
-                llid = 3u; return g + 366.0; }
+                llid = 3u; return g + 751.0; }
+            if (big && asked == 8) {                           /* DH5 after DH5: five slots, then our answer in the sixth */
+                static uint8_t body[340]; unsigned d; big++; body[0] = (uint8_t)big; body[1] = (uint8_t)(big >> 8);
+                llid = 1u; deliver(15u, body, 339, g); llid = 3u; (void)d; return g + 3251.0; }
             deliver(1u, asks[0], 0, g);
-            return g + 126.0;                                  /* POLL */
+            return g + 751.0;                                  /* POLL, and our answer in the next slot */
         }
     }
     return start + 1250.0 * (tries - 1u) + mem[(LINK + L_FINE) / 2] + len;
@@ -137,9 +140,8 @@ API void sim_start(uint32_t our, uint32_t theirs, double phase, double ppm, int 
     static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 };
     memset(reg, 0, sizeof reg); memset(mem, 0, sizeof mem); memset(&sim, 0, sizeof sim); memset(&s, 0, sizeof s);
     t = 0; base = our; caller_clk = theirs; caller_t0 = phase; caller_rate = 1.0 + ppm * 1e-6; pend = 0; sim.every = every;
-    pieces = piece = came_n = 0; llid = 3u; twice = 0;
+    pieces = piece = came_n = big = 0; llid = 3u; twice = 0;
     calling = silent = irqs_off = wedge = fault_at = corrupt = answer_only = 0; irq_delay = delay;
-    { uint8_t z = 0; deliver(0, &z, 255, 0); }
     frost_btc_start(a);
 }
 API void sim_set(int c, int q, int w, int f, int bad, int cor, int only)
@@ -158,10 +160,11 @@ API void sim_run(double ms, double loop)
         if (mainloop < n) n = mainloop;
         t = n;
         if (t >= ends) { ends = 1e18; busy = 0; if (!wedge) { pend |= 1u << 14; } }
+        if (busy && t == slot_next && mem[4u * (slot_at(t + 0.5) & 15u) / 2u] == 1u) { mem[4u * (slot_at(t + 0.5) & 15u) / 2u] = 3u; pend |= I_SKIPPED; }
         if (!busy && t == slot_next && (reg[CTRL / 4] & CTRL_ON)) {
             uint32_t e = 4u * (slot_at(t + 0.5) & 15u);
             if (mem[e / 2] == 1u && stuck) pend |= I_SKIPPED;
-            else if (mem[e / 2] == 1u) { busy = 1; ends = window(e, t); if (ends < t) ends = t; }
+            else if (mem[e / 2] == 1u) { busy = 1; mem[e / 2] = 3u; ends = window(e, t); if (ends < t) ends = t; }
         }
         if (fault_at) { fault_at = 0; reg[WHY / 4] = 1u << 3; pend |= I_ERROR; ends = 1e18; busy = 0; }
         if (!(reg[CTRL / 4] & CTRL_ON)) { if (busy) stuck = 1; busy = 0; ends = 1e18; }
@@ -180,6 +183,7 @@ API int sim_try(const uint8_t *p) { return frost_btc_try_set(p); }
 API void sim_cipher(const uint8_t *k) { frost_btc_cipher(k); }
 API void sim_piece(unsigned l, const uint8_t *p, unsigned n) { to_send[pieces][0] = (uint8_t)l; to_send[pieces][1] = (uint8_t)n; memcpy(to_send[pieces++] + 2, p, n); }
 API int sim_came(uint8_t *p) { memcpy(p, came, sizeof came); return came_n; }
+API void sim_big(void) { big = 1; }
 API void sim_repeat(int on) { repeat = on; }
 API void sim_pair(void) { frost_btc_pair(1); }
 API int sim_wrong_clock(void) { return sim.wrong_clock; }

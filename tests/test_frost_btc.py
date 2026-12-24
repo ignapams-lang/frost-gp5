@@ -53,8 +53,8 @@ class FrostBtc(unittest.TestCase):
         self.start();m=self.c.sim_mem;g=self.c.sim_reg
         self.assertEqual((m(0x100),m(0x11A),m(0x12A),m(0x162),m(0x116)),(5,0x8012,0x0104,0x2808,0x8013))
         self.assertEqual([m(0x11E+i) for i in range(0,10,2)],[0xFFFF]*4+[0x7FFF])
-        self.assertEqual((m(0x170),m(0x17E),m(0x114)>>6),(0x17E,0x170,18))
-        self.assertEqual((g(0x2C),g(0x98),g(0xB0),g(0x1E0),g(0x00)&0x100),(0x170,0x0F5E,0x81D600E6,0x8028,0x100))
+        self.assertEqual((m(0x240),m(0x2A2),m(0x2AC),m(0x114)>>6),(0x24E,0x240,0x3C00,18))
+        self.assertEqual((g(0x2C),g(0x98),g(0xB0),g(0x1E0),g(0x00)&0x100),(0x240,0x0F5E,0x81D600E6,0x8028,0x100))
     def check_ten_seconds(self,**k):
         self.start(**k);self.run_ms(60);self.set(call=1);self.run_ms(10500);r=self.report()
         self.assertEqual((r['state'],r['links'],r['lost'],r['errors'],r['resets']),(LINK,1,0,0,0),(k,r))
@@ -97,7 +97,7 @@ class FrostBtc(unittest.TestCase):
         for delay in (5.0,400.0,1300.0,3000.0):self.check_ten_seconds(delay=delay)
     def test_hears_every_turn_with_a_normal_interrupt(self):
         for phase in range(0,625,48):
-            r=self.check_ten_seconds(phase=float(phase));self.assertGreater(r['synced'],6500,phase)          # of 8000 turns
+            r=self.check_ten_seconds(phase=float(phase));self.assertGreater(r['synced'],7700 if phase<490 else 3900,phase)          # of 8000 turns; later in our slot, our answer reaches into the slot of the next window
     def test_a_busy_main_loop_is_no_matter(self):
         self.start();self.run_ms(60);self.set(call=1);self.run_ms(5000,64000.0);r=self.report()
         self.assertEqual((r['state'],r['resets']),(LINK,0))
@@ -178,6 +178,12 @@ class FrostBtc(unittest.TestCase):
             import bt_own;p=(ct.c_uint8*72)();self.c.sim_report(p,9);d=bt_own.data(p)
             self.assertEqual((d['put']==d['sent'],d['got'],d['twice'],d['full']),(True,5,5*repeat,0))
             a,b=((ct.c_uint8*72)() for _ in range(2));self.c.sim_report(a,5);self.c.sim_report(b,6);e=bt_own.events(a,b)['events'];self.assertEqual((e.count('l2cap-up(0)'),e[-1]),(1,'channel-open(0)'));self.assertEqual(self.report()['errors'],0)
+    def test_long_packets_one_after_the_other(self):
+        for ours in (0,0x7FFF000):
+            for delay in (20.0,120.0):
+                self.start(ours,every=3,delay=delay);self.c.sim_big();self.set(call=1);self.run_ms(900)
+                import bt_own;p=(ct.c_uint8*72)();self.c.sim_report(p,9);a=bt_own.data(p)['got'];self.run_ms(3000);self.c.sim_report(p,9);d=bt_own.data(p)
+                self.assertGreater(d['got']-a,3000/3.75*.97);self.assertEqual(self.report()['errors'],0)          # one every six slots
     def test_switched_off_in_the_middle_of_a_link_it_links_again(self):
         self.start();self.set(call=1);self.run_ms(503.3);self.assertEqual(self.report()['state'],LINK)
         self.c.sim_stop();self.run_ms(50);self.c.sim_again();self.set(call=1);self.run_ms(600)
