@@ -25,6 +25,12 @@ static unsigned l2cap_calls,l2cap_cid,l2cap_len;
 static uint8_t l2cap_last[16];
 static void l2cap_send(unsigned cid,const uint8_t *p,unsigned n)
 {unsigned i;++l2cap_calls;l2cap_cid=cid;l2cap_len=n;for(i=0;i<n && i<sizeof l2cap_last;++i)l2cap_last[i]=p[i];}
+/* Interrupt levels gp5_bt_coexist sets: lines 18 and 19. */
+static unsigned level[32];
+static void gp5_irq_priority(unsigned line,unsigned p){level[line]=p;}
+/* The main-loop packet queue (ble.c with lighten_bluetooth): a new connection drops what is left in it. */
+#define L2Q 16u
+static unsigned l2q_head,l2q_n;
 #include "firmware/controller/media_bluetooth.inc"
 #ifdef _WIN32
 #define API __declspec(dllexport)
@@ -51,10 +57,14 @@ API unsigned asked(void){return frost_ble_upd_asked;}
 /* The central's 0x13 answer as ble.c's patched l2cap_rx keeps it: 0x80 accepted, 0x81 rejected. */
 API void answer(unsigned r){frost_ble_upd_result=(uint8_t)r;}
 API unsigned retried(void){return frost_ble_upd_retry;}
+/* Classic audio on/off (gp5_bt_coexist) and what it set: the mode and the advertising gap in slots. */
+API void coexist(int on){gp5_bt_coexist(on);}
+API unsigned coex(unsigned i){return i==0?frost_ble_coex:i==1?frost_ble_adv_gap:level[16+i];}   /* 2: line 18, 3: line 19 */
+API void ready(unsigned r){frost_ble_ready=r;level[18]=level[19]=2;}
 /* conn_start's reset: a half-filled reply, SysEx and channel message from the last connection, then the call. */
-API void stale(void){oxn=7;sxn=2;in_sx=1;ch_n=1;ch_status=0xB0;portq_n=3;cccd[0]=1;ble.midi_notify=1;}
+API void stale(void){oxn=7;sxn=2;in_sx=1;ch_n=1;ch_status=0xB0;portq_n=3;cccd[0]=1;ble.midi_notify=1;l2q_head=5;l2q_n=2;}
 API void fresh(void){frost_ble_conn_fresh();}
-API unsigned parser(unsigned i){unsigned v[]={oxn,sxn,in_sx,ch_n,ch_status,portq_n,cccd[0],ble.midi_notify};return i<8u?v[i]:0;}
+API unsigned parser(unsigned i){unsigned v[]={oxn,sxn,in_sx,ch_n,ch_status,portq_n,cccd[0],ble.midi_notify,l2q_head|l2q_n};return i<9u?v[i]:0;}
 API unsigned get(unsigned i)
 {
     unsigned v[]={ble.state,ble.disconnects,ble.last_reason,irq_on,core_calls,adv_calls,schedules,tx_calls,

@@ -11,7 +11,7 @@ import zlib
 from pathlib import Path
 
 from build_native_nam import (
-    HOT_CODE, adapt_flash, adapt_hot_code, adapt_kernel, check_capture, check_hot_code, read_cab, replace_once, shorten_request_wait, write_array,
+    HOT_CODE, adapt_flash, adapt_hot_code, adapt_kernel, check_capture, check_hot_code, read_cab, replace_once, shorten_request_wait, lighten_bluetooth, write_array,
 )
 from ir_normalize import response_gain
 from build_native_nam_baseline import NAM_LOADER_COMMIT, ROOT, git, require, run, stage_reference, tool_output
@@ -94,6 +94,7 @@ def adapt_controller(stage, platform):
         shutil.copyfile(platform / "platform/nds32" / name, controller / name)
     adapt_flash(controller, *FILES, also=STORE)
     shorten_request_wait(controller, stage / "firmwares/frost/nds32/media_bluetooth.inc")
+    lighten_bluetooth(controller)
 
     dsp = stage / "platform/dsp"
     edit(dsp / "gp5_dsp.h", ("#define GP5_SAMPLE_RATE 44100u", "#define GP5_SAMPLE_RATE 48000u"))

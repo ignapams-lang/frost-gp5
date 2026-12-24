@@ -151,6 +151,7 @@ def adapt_bluetooth(platform):
         path.write_text(adapt_media(name, path.read_text()))
     shutil.copyfile(ROOT / "firmware/controller/media_bluetooth.inc", controller / "bt/media_bluetooth.inc")
     shorten_request_wait(controller, controller / "bt/media_bluetooth.inc")
+    lighten_bluetooth(controller)
 
 
 def shorten_request_wait(controller, switch):
@@ -220,6 +221,145 @@ void gp5_bt_irq(void) """)
     header.write_text(replace_once(header.read_text(), "extern struct ble_state ble;\n", "extern struct ble_state ble;\n"
         "/* requests whose payload never came; the longest radio interrupt; the last real request's wait (us) */\n"
         "extern uint32_t frost_ble_empty, frost_ble_worst_us, frost_ble_request_us;\n"))
+
+
+
+def lighten_bluetooth(controller):
+    """Make the BLE driver share the controller with a classic Bluetooth audio stack (run after shorten_request_wait).
+
+    - The radio interrupts only move packets: L2CAP, ATT, BLE-MIDI and the SysEx port run in the main loop, from a
+      16-packet queue. LL control stays in the interrupt (connection updates and channel maps have an instant).
+      The interrupt's deepest call chain drops from 288 to about 140 bytes of the shared 4 KB stack.
+    - Main-loop sections that share queues with the radio interrupts mask only the Bluetooth lines (FROST_BT_LINES,
+      18 and 19 unless the build says otherwise) instead of every interrupt: a long reply no longer holds up the
+      audio link or a classic stack's interrupt.
+    - gp5_bt_coexist(1) (media_bluetooth.inc) asks a connected central for 30..45 ms and advertises every 417.5 ms
+      while classic audio streams; gp5_bt_coexist(0) goes back to 7.5..15 ms and 100 ms.
+    - The SysEx port queue holds 128 events instead of 256 (the parser now fills it right before the main loop reads
+      it, at most 16 events at a time).
+    """
+    driver = controller / "bt/ble.c"
+    source = driver.read_text()
+    source = replace_once(source, "static void frost_ble_conn_fresh(void);   /* media_bluetooth.inc */\n",
+                          "static void frost_ble_conn_fresh(void);   /* media_bluetooth.inc */\n"
+                          "static void frost_ble_l2cap_poll(void);   /* the main loop's share of the radio's packets */\n"
+                          "extern uint16_t frost_ble_adv_gap;       /* media_bluetooth.inc: slots between advertising events */\n")
+    source = replace_once(source, "    adv_next = (after + 160u + (slot_now() & 7u)) & SLOT_MASK;  /* about every 100 ms */",
+                          "    adv_next = (after + frost_ble_adv_gap + (slot_now() & 7u)) & SLOT_MASK;  /* 100 ms; 417.5 ms beside classic audio */")
+    source = replace_once(source, "extern unsigned gp5_irq_global_state(void);\n#define TXQ 32u", """extern unsigned gp5_irq_global_state(void);
+/* Frost: what the main loop shares with the radio interrupts is guarded by masking only their lines, so the audio link
+ * and any other interrupt (a classic Bluetooth stack's, USB) keep running through a long reply. Every interrupt is off
+ * only for the few instructions that change the mask. Inside a radio interrupt the lines are masked already (same
+ * level): the lock then changes nothing. A build whose classic stack owns line 18 can pass -DFROST_BT_LINES. */
+#ifndef FROST_BT_LINES
+#define FROST_BT_LINES ((1u << 18) | (1u << 19))
+#endif
+static uint32_t frost_bt_lock(void)
+{
+    unsigned g = gp5_irq_global_state();
+    uint32_t m;
+    gp5_irq_global(0);
+    m = __nds32__mfsr(NDS32_SR_INT_MASK2);
+    __nds32__mtsr(m & ~(uint32_t)FROST_BT_LINES, NDS32_SR_INT_MASK2);
+    __nds32__dsb();
+    if (g) gp5_irq_global(1);
+    return m & FROST_BT_LINES;
+}
+static void frost_bt_unlock(uint32_t was)
+{
+    unsigned g;
+    if (!was) return;
+    g = gp5_irq_global_state();
+    gp5_irq_global(0);
+    __nds32__mtsr(__nds32__mfsr(NDS32_SR_INT_MASK2) | was, NDS32_SR_INT_MASK2);
+    __nds32__dsb();
+    if (g) gp5_irq_global(1);
+}
+#define TXQ 32u""")
+    source = replace_once(source, """    unsigned i;
+    unsigned g = gp5_irq_global_state();                         /* also called from the main loop */
+    gp5_irq_global(0);
+    if (txq_n >= TXQ || len > 27u) { ble.tx_drop++; if (g) gp5_irq_global(1); return; }""", """    unsigned i;
+    uint32_t g = frost_bt_lock();                                /* also called from the main loop */
+    if (txq_n >= TXQ || len > 27u) { ble.tx_drop++; frost_bt_unlock(g); return; }""")
+    source = replace_once(source, "    txq_n++;\n    if (g) gp5_irq_global(1);\n}", "    txq_n++;\n    frost_bt_unlock(g);\n}")
+    # LL control replies are built in the interrupt only: a static buffer keeps them off the stack.
+    source = replace_once(source, "static void ll_ctrl(const uint8_t *p, unsigned len)\n{\n    uint8_t r[27];",
+                          "static void ll_ctrl(const uint8_t *p, unsigned len)\n{\n    static uint8_t r[27];             /* radio interrupts only */")
+    source = replace_once(source, "#define PORTQ 256u                       /* events (4 bytes each) waiting for the main loop */",
+                          "#define PORTQ 128u                       /* events (4 bytes each) waiting for the main loop (Frost: was 256) */")
+    for old in ("        on = gp5_irq_global_state(); gp5_irq_global(0);\n        if (ble.state == BLE_ADVERTISING && ble.events == seen) {",
+                "    on = gp5_irq_global_state(); gp5_irq_global(0);\n    if (ble.state == BLE_CONNECTED && ble.events == seen) {"):
+        source = replace_once(source, old, old.replace("on = gp5_irq_global_state(); gp5_irq_global(0);", "on = frost_bt_lock();"))
+    source = replace_once(source, "        if (on) gp5_irq_global(1);\n        seen = ble.events; since = gp5_ms();\n        return;",
+                          "        frost_bt_unlock(on);\n        seen = ble.events; since = gp5_ms();\n        return;")
+    source = replace_once(source, "    if (on) gp5_irq_global(1);\n    seen = ble.events; since = gp5_ms();\n}",
+                          "    frost_bt_unlock(on);\n    seen = ble.events; since = gp5_ms();\n}")
+    source = replace_once(source, """    ble_watchdog();
+    unsigned k = 0, g = gp5_irq_global_state();
+    gp5_irq_global(0);""", """    ble_watchdog();
+    frost_ble_l2cap_poll();
+    unsigned k = 0;
+    uint32_t g = frost_bt_lock();""")
+    source = replace_once(source, "        portq_head = (uint16_t)((portq_head + 1u) % PORTQ); portq_n--; k += 4u;\n    }\n    if (g) gp5_irq_global(1);",
+                          "        portq_head = (uint16_t)((portq_head + 1u) % PORTQ); portq_n--; k += 4u;\n    }\n    frost_bt_unlock(g);")
+    source = replace_once(source, "    unsigned i, j, g;\n    uint32_t ms;\n    if (ble.state != BLE_CONNECTED || !ble.midi_notify) return 0;",
+                          "    unsigned i, j;\n    uint32_t ms, g;\n    if (ble.state != BLE_CONNECTED || !ble.midi_notify) return 0;")
+    source = replace_once(source, "    g = gp5_irq_global_state(); gp5_irq_global(0);\n    for (i = 0; i + 4u <= n; i += 4u) {",
+                          "    g = frost_bt_lock();\n    for (i = 0; i + 4u <= n; i += 4u) {")
+    source = replace_once(source, "            if (b == 0xF7) { ox_flush(); ble.sysex_tx++; }\n        }\n    }\n    if (g) gp5_irq_global(1);",
+                          "            if (b == 0xF7) { ox_flush(); ble.sysex_tx++; }\n        }\n    }\n    frost_bt_unlock(g);")
+    # The queue between the interrupt and the main loop, inside the part the host test runs (ble_receive.h).
+    source = replace_once(source, "static void rx_service(void)            /* every received packet since the last look */", """/* Frost: L2CAP packets (ATT, BLE-MIDI, signaling) received in the radio interrupt wait here for the main loop, so the
+ * interrupt never parses MIDI, walks the attribute table or builds replies. Written by the interrupt only; the main
+ * loop takes from the front with the radio lines masked. A full queue drops the packet (frost_ble_l2q_drop). */
+#define L2Q 16u
+static struct { uint8_t len, data[27]; } l2q[L2Q];
+static volatile uint8_t l2q_head, l2q_n;
+uint32_t frost_ble_l2q_drop, frost_ble_l2q_peak;
+static void l2q_push(const uint8_t *p, unsigned len)
+{
+    unsigned i, at;
+    if (l2q_n >= L2Q || len > sizeof l2q[0].data) { frost_ble_l2q_drop++; return; }
+    at = (l2q_head + l2q_n) % L2Q;
+    l2q[at].len = (uint8_t)len;
+    for (i = 0; i < len; i++) l2q[at].data[i] = p[i];
+    l2q_n++;
+    if (l2q_n > frost_ble_l2q_peak) frost_ble_l2q_peak = l2q_n;
+}
+/* Main loop: everything waiting, while the SysEx queue has room for one packet's events (at most 9; 16 kept free). */
+static void frost_ble_l2cap_poll(void)
+{
+    uint8_t p[27];
+    unsigned len, i;
+    uint32_t g;
+    while (l2q_n && PORTQ - portq_n >= 16u) {
+        g = frost_bt_lock();
+        len = l2q[l2q_head].len;
+        for (i = 0; i < len; i++) p[i] = l2q[l2q_head].data[i];
+        l2q_head = (uint8_t)((l2q_head + 1u) % L2Q); l2q_n--;
+        frost_bt_unlock(g);
+        l2cap(p, len);
+    }
+}
+static void rx_service(void)            /* every received packet since the last look */""")
+    source = replace_once(source, "        uint8_t buf[40];\n        if (!(cntl & 0x8000u)) break;",
+                          "        static uint8_t buf[40];          /* radio interrupts only (one level: they never nest) */\n        if (!(cntl & 0x8000u)) break;")
+    source = replace_once(source, "            else if ((ph & 3u) == 2u) l2cap(buf, len);",
+                          "            else if ((ph & 3u) == 2u) l2q_push(buf, len);   /* the main loop parses it */")
+    source = replace_once(source, "void ble_poll(void) { ble.clock = slot_now(); }",
+                          "void ble_poll(void) { ble.clock = slot_now(); frost_ble_l2cap_poll(); }")
+    driver.write_text(source)
+    header = controller / "bt/ble.h"
+    header.write_text(replace_once(header.read_text(), "void gp5_bt_set_enabled(int on);\n",
+        "void gp5_bt_set_enabled(int on);\n"
+        "#define FROST_BLE_LIGHT 1                    /* lighten_bluetooth: 7E 5A 7F (media_io.c) */\n"
+        "/* 1 while classic Bluetooth audio streams: a connected central is asked for 30..45 ms and advertising slows to\n"
+        " * 417.5 ms, so the BLE link takes less radio time and fewer interrupts; 0 goes back. Main loop only. */\n"
+        "void gp5_bt_coexist(int classic_busy);\n"
+        "extern uint8_t frost_ble_coex;\n"
+        "/* main-loop queue: packets dropped because it was full; the most it held */\n"
+        "extern uint32_t frost_ble_l2q_drop, frost_ble_l2q_peak;\n"))
 
 
 # Everything the audio interrupt runs in each block, in calling order.

@@ -55,7 +55,19 @@ static void conn_start(const uint8_t *p)
     }
 }
 static void ll_ctrl(const uint8_t *p, unsigned n) { (void)p; (void)n; ++heard; }
-static void l2cap(const uint8_t *p, unsigned n) { (void)p; (void)n; ++heard; }
+/* L2CAP is parsed in the main loop (frost_ble_l2cap_poll): what reaches it, in order, and whether the radio lines were
+ * masked while the queue was touched. */
+static unsigned parsed, parsed_len, locked, lock_calls;
+static uint8_t parsed_first;
+static void l2cap(const uint8_t *p, unsigned n)
+{
+    assert(!locked);                              /* parsing runs with the radio interrupts allowed */
+    ++heard; ++parsed; parsed_len = n; parsed_first = p[0];
+}
+#define PORTQ 128u
+static uint16_t portq_n;
+static uint32_t frost_bt_lock(void) { assert(!locked); locked = 1; ++lock_calls; return 3u << 18; }
+static void frost_bt_unlock(uint32_t was) { assert(locked && was == 3u << 18); locked = 0; }
 #include "ble_receive.h"
 
 static unsigned next, longest;
@@ -160,14 +172,38 @@ int main(void)
     event_end();
     assert(started == before + 1 && longest < 25);
 
-    /* Connected: data still gets through, an empty window is nothing. */
+    /* Connected: LL control is answered in the interrupt; L2CAP waits for the main loop, which gets it whole. */
     packet(9 << 8 | 2, 0, scan, 9, 0);
     packet(6 << 8 | 3, 0, scan, 6, 0);
     event_end();
-    assert(heard == 2 && cn.ever_rx);
+    assert(heard == 1 && cn.ever_rx && l2q_n == 1 && !parsed);
+    frost_ble_l2cap_poll();
+    assert(heard == 2 && parsed == 1 && parsed_len == 9 && parsed_first == 1 && l2q_n == 0 && !locked);
     packet(-1, 0, 0, 0, 0);
     event_end();
+    frost_ble_l2cap_poll();
     assert(heard == 2);
-    printf("Bluetooth interrupts: late requests connect, requests to others hold the sound %u us at most: OK\n", longest);
+
+    /* A burst while the main loop is busy: 16 packets wait, more are counted as dropped, none is parsed twice. */
+    for (unsigned n = 0; n < 20; ++n) {
+        uint8_t data[20];
+        for (unsigned i = 0; i < sizeof data; ++i) data[i] = (uint8_t)(n + i);
+        packet(20 << 8 | 2, 0, data, 20, 0);
+        if (n % 4 == 3) event_end();
+    }
+    assert(l2q_n == 16 && frost_ble_l2q_drop == 4 && frost_ble_l2q_peak == 16 && parsed == 1);
+    /* The SysEx queue keeps room for one packet's events: with less, the packets wait. */
+    portq_n = PORTQ - 15u;
+    frost_ble_l2cap_poll();
+    assert(parsed == 1 && l2q_n == 16);
+    portq_n = 0;
+    unsigned locks = lock_calls;
+    frost_ble_l2cap_poll();
+    assert(parsed == 17 && l2q_n == 0 && parsed_len == 20 && parsed_first == 15 && lock_calls == locks + 16);
+    /* A packet longer than an LL data packet can be is not queued. */
+    packet(30 << 8 | 2, 0, request, 30, 0);
+    event_end();
+    assert(l2q_n == 0 && frost_ble_l2q_drop == 5);
+    printf("Bluetooth interrupts: late requests connect, requests to others hold the sound %u us at most, L2CAP waits for the main loop: OK\n", longest);
     return 0;
 }
