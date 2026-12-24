@@ -8,7 +8,7 @@ struct frost_btc_count {
     uint32_t calls, fhs, fhs_bad, unfinished, first, first_none, links, lost;
     uint32_t offset, fine_lt, link_ms, link_ms_most, windows, synced, missed, late;
     uint32_t poll, null, lmp, other, bad, last_status, last_lmp, gap_most;
-    uint32_t errors, why, where, resets, skipped, irqs;
+    uint32_t errors, why, where, resets, skipped, irqs, half, half_fhs;
 };
 extern struct frost_btc_count frost_btc_count;
 int frost_btc_start(const uint8_t addr[6]);                    /* main loop; addr[0] the least significant byte; BLE off */

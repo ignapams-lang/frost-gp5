@@ -14,7 +14,7 @@ static uint32_t pend;
 static int calling, silent, irqs_off, wedge, fault_at, corrupt, answer_only;
 static double irq_delay;
 static uint8_t caller_addr[6] = { 0x56, 0x34, 0x12, 0x9A, 0xBC, 0xDE };
-static struct { int early, bad_parity, window_us, every, irq_calls, heard, fresh, wrong_clock; } sim;
+static struct { int early, bad_parity, window_us, every, irq_calls, heard, fresh, wrong_clock, first_after; } sim;
 uint32_t gp5_ms(void) { return (uint32_t)(t / 1000.0); }
 unsigned gp5_irq_global_state(void) { return !irqs_off; }
 void gp5_irq_global(int on) { irqs_off = !on; }
@@ -37,7 +37,8 @@ void btc_host_mem_set(uint32_t a, uint16_t v)
 {
     if (a < 0x40u && !(a & 3u) && v == 1u) {                   /* a window: its slot must still be ahead */
         uint32_t n = slot_at(t), d = ((a >> 2) - n) & 15u;
-        if (d < 2u || d > 13u) sim.early++;
+        double left = d * 625.0 - (t - 625.0 * (double)(uint64_t)(t / 625.0));
+        if (left < 300.0 || d > 13u) sim.early++;               /* the core reads it 230 us before its slot */
     }
     mem[a / 2] = v;
 }
@@ -88,11 +89,12 @@ static double window(uint32_t e, double start)                 /* one entry; ret
         if (mem[(LINK + L_ADDR) / 2] != 0x3456u || (mem[(LINK + L_ID) / 2] >> 8 & 7u) != 5u) break;   /* the caller's channel */
         g = grid(open, &k);
         if (g <= open + len && !(k & 1u) && !silent && (sim.fresh || (k >> 1) % (unsigned)sim.every == 0u))   /* POLL in every turn until answered */ {
+            if (sim.first_after) { sim.first_after--; continue; }   /* its first POLLs weren't heard */
             uint8_t lmp[2] = { 0x4E, 0 };                      /* LMP_features_req, sent by the caller */
             if (((slot_at(start + 1.0) + 2u * i + (uint32_t)(mem[(LINK + L_OFF0) / 2] | mem[(LINK + L_OFF1) / 2] << 16) - k) & CLK) != 0u) { sim.wrong_clock++; continue; }
             stamp(g); sim.heard++; sim.fresh = 0;
             deliver(sim.heard % 7 == 6 ? 3u : 1u, lmp, 2, g);
-            return g + 366.0;
+            return g + (sim.heard % 7 == 6 ? 366.0 : 126.0);    /* DM1, POLL */
         }
     }
     return start + 1250.0 * (tries - 1u) + mem[(LINK + L_FINE) / 2] + len;
@@ -137,6 +139,7 @@ API void sim_run(double ms, double loop)
 }
 API unsigned sim_report(uint8_t *p, unsigned page) { return frost_btc_report(p, 72, page); }
 API int sim_early(void) { return sim.early; }
+API void sim_first(int turns) { sim.first_after = turns; }
 API int sim_wrong_clock(void) { return sim.wrong_clock; }
 API int sim_heard(void) { return sim.heard; }
 API unsigned sim_mem(unsigned a) { return mem[a / 2]; }

@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 NAMES='''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
-poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs'''.split()
+poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs'''.split()
 OFF,SCAN,FIRST,LINK,GAVE_UP=range(5)
 CLK=0x7FFFFFF
 
@@ -72,10 +72,18 @@ class FrostBtc(unittest.TestCase):
     def test_the_clock_difference_is_the_callers(self):
         for phase in (0.0,300.0,560.0,624.0):
             r=self.check_ten_seconds(phase=phase);self.assertLessEqual(abs(r['offset']-self.c.sim_true_offset()),1)
+    def test_the_first_poll_heard_only_after_some_turns(self):
+        for turns in range(15):
+            for phase in (0.0,300.0,560.0,624.0):
+                self.start(phase=phase);self.run_ms(60);self.set(call=1);self.c.sim_first(turns);self.run_ms(3000);r=self.report()
+                self.assertEqual((r['state'],r['links'],r['lost'],self.c.sim_wrong_clock()),(LINK,1,0,0),(turns,phase,r))
     def test_ten_seconds_over_the_clocks_wrap(self):
         self.check_ten_seconds(our=CLK-4000);self.check_ten_seconds(theirs=CLK-4001);self.check_ten_seconds(our=CLK-300,theirs=CLK-5000)
     def test_a_slow_interrupt_only_skips_windows(self):
         for delay in (5.0,400.0,1300.0,3000.0):self.check_ten_seconds(delay=delay)
+    def test_hears_every_turn_with_a_normal_interrupt(self):
+        for phase in range(0,625,48):
+            r=self.check_ten_seconds(phase=float(phase));self.assertGreater(r['synced'],6500,phase)          # of 8000 turns
     def test_a_busy_main_loop_is_no_matter(self):
         self.start();self.run_ms(60);self.set(call=1);self.run_ms(5000,64000.0);r=self.report()
         self.assertEqual((r['state'],r['resets']),(LINK,0))

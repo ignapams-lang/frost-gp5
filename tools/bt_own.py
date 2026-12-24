@@ -8,7 +8,7 @@ import sys
 import time
 STATES=('off','waiting to be called','called: waiting for the first packet','linked','gave up after core errors')
 NAMES='''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
-poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs'''.split()
+poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs'''.split()
 
 def parse(pages):
     words=[]

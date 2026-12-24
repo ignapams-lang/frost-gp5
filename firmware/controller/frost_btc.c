@@ -51,7 +51,8 @@ enum { L_MODE = 0x00, L_FINE = 0x02, L_OFF0 = 0x04, L_OFF1 = 0x06, L_ID = 0x08, 
 enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7 };
 #define POWER 19u                                              /* 0 dBm, as BLE */
 #define CLK 0x07FFFFFFu
-#define AHEAD 2                                                /* slots a window must be placed before it starts */
+#define AHEAD 1                                                /* slots from now(), which rounds up: a window is placed 312 us or more
+                                                                * before it starts; the core reads it 230 us before (PREFETCH) */
 #define SCAN_AHEAD 12u
 #define SCAN_SLOTS 18u
 #define FIRST_SLOTS 32u                                        /* the caller's first POLL comes within these (Core spec) */
@@ -64,7 +65,7 @@ enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7 };
 struct frost_btc_count frost_btc_count;
 static struct {
     volatile uint8_t state;
-    uint8_t addr[6], lt, rx, armed, resets;
+    uint8_t addr[6], lt, rx, armed, resets, half;
     uint32_t slot, until;                                      /* the placed window; when it must have ended */
     uint32_t off, fine;                                        /* the caller's clock minus ours; our place in its slot */
     uint32_t seen, began, began_ms;                            /* our slot at the last packet, at the link's start */
@@ -163,7 +164,7 @@ static void scan(void)
     SETMEM(LINK + L_WINDOW, 0x8000u | SCAN_SLOTS);
     SETMEM(LINK + L_TRIES, 0x0104u);
     SETMEM(LINK + L_PRIO, 0x2808u);
-    s.state = FROST_BTC_SCAN;
+    s.state = FROST_BTC_SCAN; s.half = 0;
     for (i = 0; i < 4u && !place(now() + SCAN_AHEAD, SCAN_SLOTS); i++) { }
 }
 /* The next window where the caller talks: an even slot of its clock, at least `after` and not too near. */
@@ -199,7 +200,7 @@ static uint32_t received(uint8_t *fhs)
     for (n = 0; n < 2u && (MEM(RXD(s.rx)) & 0x8000u); n++) {
         unsigned d = RXD(s.rx), st = MEM(d + 2u), h = MEM(d + 4u), type = h >> 3 & 15u;
         frost_btc_count.last_status = st | h << 16;
-        if (st & 0x47u) frost_btc_count.bad++;
+        if (st & 0x47u) { if (MEM(LINK + L_AT_FINE) & 0x8000u) frost_btc_count.bad++; }   /* else a window nobody talked in */
         else {
             types |= 1u << type;
             if (type == 2u && fhs) for (i = 0; i < 18u; i += 2u) {
@@ -220,7 +221,8 @@ static int in_step(void)
     unsigned f = MEM(LINK + L_AT_FINE);
     uint32_t at = ((uint32_t)MEM(LINK + L_AT0) | (uint32_t)MEM(LINK + L_AT1) << 16) & CLK;
     if (!(f & 0x8000u)) { frost_btc_count.missed++; return 0; }
-    frost_btc_sync((s.slot + s.used_off) & CLK, at, f, &s.off, &s.fine);
+    /* The first window has 16 tries, two slots apart: count from the one that heard it. */
+    frost_btc_sync((s.slot + s.used_off + ((at - s.slot) & CLK & ~1u)) & CLK, at, f, &s.off, &s.fine);
     if (apart(at, s.seen) > (int32_t)frost_btc_count.gap_most && s.state == FROST_BTC_LINK) frost_btc_count.gap_most = (uint32_t)apart(at, s.seen);
     s.seen = at; frost_btc_count.synced++;
     return 1;
@@ -229,6 +231,7 @@ static void called(const uint8_t *fhs)                         /* to the caller'
 {
     uint8_t a[6];
     uint32_t clk, at = ((uint32_t)MEM(LINK + L_AT0) | (uint32_t)MEM(LINK + L_AT1) << 16) & CLK;
+    if (s.half) frost_btc_count.half_fhs++;
     if (!frost_btc_read_fhs(fhs, a, &s.lt, &clk)) { frost_btc_count.fhs_bad++; scan(); return; }
     frost_btc_count.fhs++;
     frost_btc_sync(clk, at, MEM(LINK + L_AT_FINE), &s.off, &s.fine);
@@ -263,7 +266,7 @@ static void ended(void)
     uint32_t types;
     unsigned mode = MEM(LINK + L_MODE) & 31u;
     if (!s.armed) return;
-    if (s.state == FROST_BTC_SCAN && mode == M_ANSWER && !(MEM(RXD(s.rx)) & 0x8000u)) return;   /* still answering: poll waits */
+    if (s.state == FROST_BTC_SCAN && mode == M_ANSWER && !(MEM(RXD(s.rx)) & 0x8000u)) { frost_btc_count.half++; s.half = 1; return; }   /* still answering: poll waits */
     unplace();
     types = received(fhs);
     if (s.state == FROST_BTC_SCAN) {
