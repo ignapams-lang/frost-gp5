@@ -243,7 +243,7 @@ API unsigned ge_preset_state(void){return preset_client.state;}
 API unsigned ge_preset_error(void){return preset_client.error;}
 API void ge_full_type(unsigned type){host_full_type=type;}
 API void ge_load_budget(uint32_t cycles){host_load_budget=cycles;}
-API uint32_t ge_load_default(void){return FROST_LOAD_BUDGET_DEFAULT;}
+API uint32_t ge_load_default(void){return FROST_LOAD_BUDGET_MARGINED;}   /* the admission limit: the budget less the one margin */
 API uint32_t ge_load_estimate(const unsigned *types){return frost_load_estimate(types);}
 API uint32_t ge_load_estimate_modes(const unsigned *types,const unsigned *modes){return frost_load_estimate_modes(types,modes)*100u;}
 API uint32_t ge_load_chain(void){unsigned i,t[FROST_SLOT_COUNT];for(i=0;i<FROST_SLOT_COUNT;++i)t[i]=frost_chain.slots[i].type;return frost_load_estimate(t);}

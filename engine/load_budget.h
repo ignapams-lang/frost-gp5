@@ -8,6 +8,8 @@
  *
  * Estimate = FROST_LOAD_BASE_CYCLES + sum of the per-type costs of every
  * non-empty slot (bypassed slots included: they can be switched on later).
+ * 2026-12-24 (round 4): FROST_LOAD_BUDGET_CYCLES is the budget less one margin of
+ * FROST_LOAD_MARGIN_PERCENT (engine/load_costs.h); the costs carry none of their own.
  * Costs are the slot-load meter maxima measured on the pedal, each type alone
  * with default settings, rounded up to 100 cycles: the larger of the silent
  * sweep (2026-11-23, build 32h) and a sweep WHILE PLAYING (2026-11-24, build
@@ -28,8 +30,13 @@
  * code flash has no room.
  * Include from exactly one translation unit (firmware/protocol/slots.c). */
 #include "load_costs.h"
+/* The admission's limit: the budget less the one margin (FROST_LOAD_MARGIN_PERCENT, round 4), in whole hundreds as the
+ * estimate adds. A chain is admitted at its worst case: every non-empty slot counts, on or bypassed, at the cost of its
+ * present QUALITY / MODE, so a footswitch never meets a refusal live, and a TAIL ON fade or a crossfade between two
+ * blocks plays inside the margin. */
+#define FROST_LOAD_BUDGET_MARGINED (FROST_LOAD_BUDGET_DEFAULT/100u*(100u-FROST_LOAD_MARGIN_PERCENT)/100u*100u)
 #ifndef FROST_LOAD_BUDGET_CYCLES
-#define FROST_LOAD_BUDGET_CYCLES FROST_LOAD_BUDGET_DEFAULT
+#define FROST_LOAD_BUDGET_CYCLES FROST_LOAD_BUDGET_MARGINED
 #endif
 /* GRAIN by QUALITY 0 = ECO (24,000 Hz), 1 = HQ (48,000 Hz) shares DUALECHO's two numbers (STD 22,100, HQ 23,000):
  * the LARGE estimator code (frost_load_mode_cost) is at its pinned size, and a table of its own, or a RAM copy

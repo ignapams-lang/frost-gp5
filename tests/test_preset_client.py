@@ -130,22 +130,24 @@ class PresetClientTests(unittest.TestCase):
         def est(chain):   # a type, or (type, value of the parameter that sets its cost)
             pairs=[(b,255) if isinstance(b,int) else b for b in chain]+[(255,255)]*(L.N-len(chain))
             return c.ge_load_estimate_modes((ct.c_uint*L.N)(*[t for t,_ in pairs]),(ct.c_uint*L.N)(*[m for _,m in pairs]))
-        budget=c.ge_load_default();self.assertEqual((budget,est([])),(211000,45400))
+        budget=c.ge_load_default();self.assertEqual((budget,est([])),(200400,45400))   # 211,000 less the 5 % margin (load_costs.h)
         self.assertLessEqual(est([30,45,3,20]),budget)
         self.assertGreater(est([33,28,13,45]),budget)
         for row in json.loads((ROOT/'presets/factory.json').read_text())['presets']:
             chain=[(b['type'],int(b['params'].get('MODE',1)) if b['type']==19 else 255) for b in row['chain']]
             self.assertLessEqual(est(chain),budget,row['name'])                         # SPACE costed by its MODE
         room,hall,plate,mod=[est([9,49,3,17,(19,m)]) for m in range(4)]                 # a lead chain: only PLATE and MOD are too much
-        self.assertLessEqual(max(room,hall),budget);self.assertGreater(min(plate,mod),budget)
+        self.assertLessEqual(max(room,hall),211000);self.assertGreater(min(plate,mod),211000)   # for the budget itself
+        self.assertGreater(min(room,hall),budget)                                       # round 4: the 5 % margin refuses ROOM and HALL too
         # nine-slot work: native NAM and eight effects
         live=[1,57,9,2,33,6,17,(19,1),255];self.assertLessEqual(est(live),budget)
         def swap(i,b):return est(live[:i]+[b]+live[i+1:])
         for t in (11,10,14,15,56,62,64,13,63,65):self.assertLessEqual(swap(2,t),budget,t)
         for t in (42,18):self.assertLessEqual(swap(6,t),budget,t)
-        self.assertEqual(swap(6,42)-est(live),25600-18400)                              # TAPE in DIGI's place
-        self.assertLessEqual(swap(3,31),budget);self.assertLessEqual(swap(7,(19,2)),budget);self.assertLessEqual(swap(8,37),budget)
-        self.assertGreater(swap(8,28),budget)                                           # OCTAVE as the ninth block
+        self.assertEqual(swap(6,42)-est(live),25100-18100)                              # TAPE in DIGI's place (round 4: without the +2 %)
+        self.assertLessEqual(swap(7,(19,2)),budget);self.assertLessEqual(swap(8,37),budget)
+        self.assertLessEqual(swap(3,31),211000);self.assertGreater(swap(3,31),budget)   # round 4: fits the budget, not its 5 % margin
+        self.assertGreater(swap(8,28),211000)                                           # OCTAVE as the ninth block
     def test_space_mode_edit_is_refused_when_the_chain_would_not_fit(self):
         """beta.10: SPACE MODE costs 61-106k cycles (measured while playing). On a
         full chain a costlier MODE is refused with the DSP LIMIT popup and the

@@ -247,8 +247,10 @@ that does not fit is not loaded. Replace one of the larger effects.
 
 The pedal also estimates the processing load of a chain before it plays, from
 costs measured for each effect while playing guitar. A chain estimated above
-about 83% of the DSP is refused with **DSP LIMIT**, so it does not overload,
-crackle or mute. The rest is kept for the work around the effects and for
+about 78% of the DSP (a budget of about 83% less one safety margin of 5% of it)
+is refused with **DSP LIMIT**, so it does not overload, crackle or mute. Every
+block counts, on or bypassed, so switching one on never meets a refusal live.
+The rest is kept for the work around the effects and for
 knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are
 REVERB (about 23% in STD, the default, or 38% in HQ), OCTAVE (about 38%), WHAMMY and HARMNY (see below),
 the UK-800, CALI and BROWN heads (about 28%).
