@@ -12,12 +12,15 @@ struct frost_btc_count {
     uint32_t put, sent, dropped, repeats, ops[4];                 /* messages queued, taken by the PC, links we ended, messages that came twice; the last 16 */
 };
 extern struct frost_btc_count frost_btc_count;
+struct frost_btc_data { uint32_t put, sent, got, twice, full, media, frames, bad_frames, lost_media, rate, state, mtu; };   /* L2CAP's packets, then the stream */
+extern struct frost_btc_data frost_btc_data;
 int frost_btc_start(const uint8_t addr[6]);                    /* main loop; addr[0] the least significant byte; BLE off */
 void frost_btc_stop(void);
 int frost_btc_on(void);
 void frost_btc_irq(void);                                      /* interrupt line 18 */
 void frost_btc_poll(void);                                     /* main loop */
 int frost_btc_send(const uint8_t *message, unsigned bytes);    /* main loop; an LMP message, up to 17 bytes; 0: no room */
+int frost_btc_send_data(int start, const uint8_t *p, unsigned bytes);   /* the same, up to 17 bytes of L2CAP */
 unsigned frost_btc_report(uint8_t *out, unsigned max, unsigned page);
 void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uint32_t *place);
 unsigned frost_btc_widen(uint32_t gone, uint32_t *off, uint32_t *place);
@@ -25,10 +28,12 @@ void frost_btc_drop(void);                                     /* end the link, 
 /* frost_btc_link.c: the link manager on this radio */
 struct frost_btc_events { uint16_t log[32]; uint32_t n, cipher; uint8_t pairing, keys; };   /* log: event | value << 8 (frost_lmp.h) */
 extern struct frost_btc_events frost_btc_events;
+extern uint8_t frost_btc_slots;                                /* 1, 3 or 5: the longest packets we take, from the next start */
 void frost_btc_link_start(const uint8_t addr[6]);
 void frost_btc_link_up(const uint8_t peer[6], uint32_t clk, uint32_t ours);
 void frost_btc_link_down(void);
 void frost_btc_link_heard(const uint8_t *message, unsigned bytes);
+int frost_btc_link_data(int start, const uint8_t *p, unsigned bytes);   /* the radio's interrupt; 0: no room */
 void frost_btc_link_sent(const uint8_t *message);
 void frost_btc_link_poll(void);
 void frost_btc_stir(uint32_t v);

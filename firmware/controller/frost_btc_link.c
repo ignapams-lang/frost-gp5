@@ -4,6 +4,9 @@
 #include <string.h>
 #include "frost_btc.h"
 #include "frost_lmp.h"
+#include "frost_l2cap.h"
+#include "frost_sdp.h"
+#include "frost_avdtp.h"
 extern uint32_t gp5_ms(void);
 extern unsigned gp5_irq_global_state(void);
 extern void gp5_irq_global(int on);
@@ -16,10 +19,14 @@ static uint32_t cycles(void) { return __nds32__mfsr(NDS32_SR_PFMC0); }
 #define KEYS 2u
 #define PAIRING_MS 120000u
 static frost_lmp lm;
+static frost_l2cap l2;
+static frost_sdp sdp;
+static frost_avdtp av;
 static struct { uint8_t used, addr[6], key[16]; } keys[KEYS];
 static uint32_t pool[8], drawn, pair_until;
 static uint8_t pool_at, pairing;
 struct frost_btc_events frost_btc_events;
+uint8_t frost_btc_slots = 1;
 
 /* Randomness: the CPU's cycle count at every radio interrupt and where in the slot each packet came; the two clocks are
  * independent. Enough to try pairing; before a release it needs a measured source. */
@@ -71,11 +78,18 @@ static void set_encryption(void *ctx, const frost_lmp_crypt *c)
     (void)ctx; frost_btc_events.cipher = c->on ? 0x100u | c->key_size : 0;
     frost_btc_cipher(c->on && c->key_size == 16u ? c->key : 0);
 }
+static void note(unsigned ev, uint32_t v) { frost_btc_events.log[frost_btc_events.n++ & 31u] = (uint16_t)(ev | (v > 255u ? 255u : v) << 8); }
+static int l2_send(void *ctx, int start, const uint8_t *p, uint16_t n) { (void)ctx; return frost_btc_send_data(start, p, n); }
+static void l2_event(void *ctx, int ev, uint32_t v) { (void)ctx; note(0x40u | (unsigned)ev, v); }
+static void av_event(void *ctx, int ev, uint32_t v) { (void)ctx; note(0x60u | (unsigned)ev, ev == FROST_AVDTP_EV_REJECTED ? v >> 8 : v); }
+static void av_frame(void *ctx, const frost_a2dp_frame *f) { (void)ctx; (void)f; }      /* not decoded yet: counted */
 static void event(void *ctx, int ev, uint32_t v)
 {
-    unsigned k = frost_btc_events.n++ & 31u;
     (void)ctx;
-    frost_btc_events.log[k] = (uint16_t)(ev | (v > 255u ? 255u : v) << 8);
+    note((unsigned)ev, v);
+    if (ev == FROST_LMP_EV_CONNECTED) { unsigned g = gp5_irq_global_state(); gp5_irq_global(0); frost_l2cap_link_up(&l2); if (g) gp5_irq_global(1); }
+    if (ev == FROST_LMP_EV_ENCRYPTION_ON) frost_l2cap_set_encrypted(&l2, 1);
+    if (ev == FROST_LMP_EV_ENCRYPTION_OFF) frost_l2cap_set_encrypted(&l2, 0);
     if (ev == FROST_LMP_EV_PAIRED) pairing = 0;
     if (ev == FROST_LMP_EV_DROP_LINK) frost_btc_drop();
 }
@@ -86,13 +100,22 @@ void frost_btc_link_start(const uint8_t addr[6])               /* before the rad
     frost_lmp_ops o;
     memset(&c, 0, sizeof c); memset(&o, 0, sizeof o);
     memcpy(c.local_addr, addr, 6);
-    c.max_slots = 1;                                           /* the receive buffers and windows are for one slot yet */
+    c.max_slots = frost_btc_slots;                             /* longer packets aren't measured yet */
     c.drift_ppm = 50; c.ecc_limit = 4u * FROST_ECC_MUL32_PER_FIELD;
     o.send = send; o.set_encryption = set_encryption; o.key_find = key_find; o.key_store = key_store; o.key_delete = key_delete;
     o.random = random_bytes; o.event = event;                  /* no set_afh: not declared then */
     memset(&frost_btc_events, 0, sizeof frost_btc_events);
     pairing = 0;
     frost_lmp_init(&lm, &c, &o);
+    {
+        frost_l2cap_config lc; frost_l2cap_ops lo; frost_sdp_config sc; frost_avdtp_config ac; frost_avdtp_ops ao;
+        memset(&lc, 0, sizeof lc); memset(&lo, 0, sizeof lo); memset(&sc, 0, sizeof sc); memset(&ac, 0, sizeof ac); memset(&ao, 0, sizeof ao);
+        lc.fragment = 17; lo.send = l2_send; lo.event = l2_event;      /* DM1 */
+        frost_l2cap_init(&l2, &lc, &lo);
+        frost_sdp_init(&sdp, &l2, &sc);
+        ao.event = av_event; ao.frame = av_frame;
+        frost_avdtp_init(&av, &l2, &ac, &ao);
+    }
 }
 void frost_btc_pair(int on) { pairing = (uint8_t)on; pair_until = gp5_ms() + PAIRING_MS; }
 /* From the radio, in its interrupt or with interrupts off */
@@ -100,7 +123,8 @@ void frost_btc_link_up(const uint8_t peer[6], uint32_t clk, uint32_t ours)
 {
     frost_lmp_link_up(&lm, peer, clk * 2u, (uint16_t)(((ours - clk) >> 1) & 0x7FFFu));
 }
-void frost_btc_link_down(void) { frost_lmp_link_down(&lm, 0x08); }
+void frost_btc_link_down(void) { frost_lmp_link_down(&lm, 0x08); frost_l2cap_link_down(&l2); }
+int frost_btc_link_data(int start, const uint8_t *p, unsigned n) { return frost_l2cap_acl_rx(&l2, start, p, (uint16_t)n); }
 void frost_btc_link_heard(const uint8_t *p, unsigned n) { frost_lmp_rx(&lm, p, (uint8_t)n); }
 void frost_btc_link_sent(const uint8_t *p) { frost_lmp_acked(&lm, p, 2); }
 
@@ -111,5 +135,8 @@ void frost_btc_link_poll(void)                                 /* main loop */
     frost_btc_events.pairing = pairing;
     frost_btc_events.keys = (uint8_t)(keys[0].used + keys[1].used);
     frost_lmp_poll(&lm, gp5_ms());
+    frost_l2cap_poll(&l2, gp5_ms()); frost_avdtp_poll(&av, gp5_ms());
+    frost_btc_data.media = av.rx.packets; frost_btc_data.frames = av.rx.frames; frost_btc_data.lost_media = av.rx.lost;
+    frost_btc_data.bad_frames = av.rx.bad_frames + av.rx.crc_errors + av.rx.bad_packets; frost_btc_data.state = av.state; frost_btc_data.rate = av.sbc.rate_hz;
 }
 #endif

@@ -18,7 +18,7 @@ class FrostBtc(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         c=cls.c=ct.CDLL(str(build(ROOT/('build/frost_btc'+('.dll' if os.name=='nt' else '.so')),ROOT/'tests/frost_btc_host.c',
-            flags=('-DFROST_LMP_HOST',*(str(ROOT/'firmware/controller'/n) for n in('frost_lmp.c','frost_ssp.c'))))))
+            flags=('-DFROST_LMP_HOST',*(str(ROOT/'firmware/controller'/n) for n in('frost_lmp.c','frost_ssp.c','frost_l2cap.c','frost_sdp.c','frost_avdtp.c','frost_a2dp.c'))))))
         c.sim_start.argtypes=[ct.c_uint32,ct.c_uint32,ct.c_double,ct.c_double,ct.c_int,ct.c_double]
         c.sim_run.argtypes=[ct.c_double,ct.c_double]
         c.sim_true_offset.restype=c.sim_reg.restype=ct.c_uint32
@@ -152,6 +152,32 @@ class FrostBtc(unittest.TestCase):
         for page in (0,1,2):
             p=(ct.c_uint8*72)();self.c.sim_report(p,page);pages.append(bytes(p))
         r=bt_own.parse(pages);self.assertEqual((r['state'],r['links'],r['lt_addr']),(LINK,1,5));self.assertGreater(r['linked_s'],2.5)
+    def test_the_service_channel_opens_and_a_question_is_answered(self):
+        sig=lambda code,ident,body:struct.pack('<HHBBH',4+len(body),1,code,ident,len(body))+body
+        def frames():
+            b=(ct.c_uint8*600)();n=self.c.sim_came(b);b=bytes(b[:n]);out=[];i=0
+            while i<n:
+                k=b[i]>>3;piece=b[i+1:i+1+k];i+=1+k
+                if b[i-1-k]&3==2:out.append(piece)
+                else:out[-1]+=piece
+            return out
+        def say(b):
+            for i in range(0,len(b),17):self.c.sim_piece(1 if i else 2,b[i:i+17],len(b[i:i+17]))
+            self.run_ms(400)
+        self.addCleanup(self.c.sim_repeat,0)
+        for repeat in (0,1):
+            self.start();self.set(call=1);self.run_ms(900);self.c.sim_repeat(repeat)
+            say(sig(2,0x78,struct.pack('<HH',1,0x40)))                                          # connect: SDP
+            f=frames();self.assertEqual(f[0][4:6],bytes((3,0x78)));dcid,scid,res=struct.unpack('<HHH',f[0][8:14]);self.assertEqual((scid,res),(0x40,0))
+            say(sig(4,0x79,struct.pack('<HH',dcid,0)))
+            ours=next(x for x in frames() if x[4]==4)
+            say(sig(5,ours[5],struct.pack('<HHH',dcid,0,0)))
+            q=bytes((6,0,1,0,15,0x35,3,0x19,0x11,0x0B,0,100,0x35,5,0x0A,0,0,0xFF,0xFF,0))       # everything about the audio sink
+            say(struct.pack('<HH',len(q),dcid)+q)
+            answer=frames()[-1];self.assertEqual(struct.unpack('<HH',answer[:4]),(len(answer)-4,0x40));self.assertEqual(answer[4],7);self.assertIn(b'Frost Audio',b''.join(frames()[-1:]))
+            import bt_own;p=(ct.c_uint8*72)();self.c.sim_report(p,9);d=bt_own.data(p)
+            self.assertEqual((d['put']==d['sent'],d['got'],d['twice'],d['full']),(True,5,5*repeat,0))
+            a,b=((ct.c_uint8*72)() for _ in range(2));self.c.sim_report(a,5);self.c.sim_report(b,6);e=bt_own.events(a,b)['events'];self.assertEqual((e.count('l2cap-up(0)'),e[-1]),(1,'channel-open(0)'));self.assertEqual(self.report()['errors'],0)
     def test_switched_off_in_the_middle_of_a_link_it_links_again(self):
         self.start();self.set(call=1);self.run_ms(503.3);self.assertEqual(self.report()['state'],LINK)
         self.c.sim_stop();self.run_ms(50);self.c.sim_again();self.set(call=1);self.run_ms(600)

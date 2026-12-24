@@ -20,6 +20,8 @@ static const uint8_t asks[8][12] = { { 37 << 1, 8, 2, 0, 1, 0 }, { 39 << 1, 0xFF
 static uint8_t replies[20][20];
 static int asked, answered, waiting, twice, repeat, again;
 static unsigned seqn;
+static uint8_t to_send[8][20], came[600];                     /* L2CAP: the caller's pieces (LLID, length, bytes); ours as they came: LLID | length << 3, bytes */
+static int pieces, piece, came_n;
 static uint8_t caller_addr[6] = { 0x56, 0x34, 0x12, 0x9A, 0xBC, 0xDE };
 static struct { int early, bad_parity, window_us, every, irq_calls, heard, fresh, wrong_clock, first_after; } sim;
 uint32_t gp5_ms(void) { return (uint32_t)(t / 1000.0); }
@@ -49,6 +51,7 @@ void btc_host_mem_set(uint32_t a, uint16_t v)
     }
     mem[a / 2] = v;
 }
+static unsigned llid = 3u;
 static void deliver(unsigned type, const uint8_t *body, unsigned n, double when)
 {
     unsigned d = reg[RX_FIRST / 4], i, k;
@@ -59,7 +62,8 @@ static void deliver(unsigned type, const uint8_t *body, unsigned n, double when)
     mem[(d + 2) / 2] = (uint16_t)(corrupt ? 2u : 0u);
     if (type == 3u && !twice) seqn ^= 1u;
     mem[(d + 4) / 2] = (uint16_t)(type << 3 | (type == 2u ? 0x280u : 1u) | (type == 3u ? seqn << 9 : 0u));
-    for (i = 0; i < n; i += 2u) mem[(mem[(d + 12) / 2] + i) / 2] = (uint16_t)(body[i] | body[i + 1u] << 8);
+    if (type == 3u && n < 200u) mem[(d + 6) / 2] = (uint16_t)(llid | 4u | n << 3);
+    for (i = 0; i < n; i += 2u) mem[(mem[(d + (type == 3u && llid != 3u ? 10u : 12u)) / 2] + i) / 2] = (uint16_t)(body[i] | body[i + 1u] << 8);
     mem[d / 2] |= 0x8000u; at ^= 1u;
     (void)when;
 }
@@ -109,11 +113,19 @@ static double window(uint32_t e, double start)                 /* one entry; ret
                         for (j = 0; j < n; j++) replies[answered][1u + j] = (uint8_t)(mem[(mem[(d + 8) / 2] + j) / 2] >> (j & 1u) * 8u);
                         answered++;
                     }
+                    if (((mem[(d + 4) / 2] & 7u) == 6u || (mem[(d + 4) / 2] & 7u) == 5u) && came_n + (int)n < 599 && (mem[(d + 2) / 2] & 0x7Fu) == (5u | 3u << 3)) {
+                        came[came_n++] = (uint8_t)((mem[(d + 4) / 2] & 3u) | n << 3);
+                        for (j = 0; j < n; j++) came[came_n++] = (uint8_t)(mem[(mem[(d + 6) / 2] + j) / 2] >> (j & 1u) * 8u);
+                    }
                     waiting = 0; mem[(LINK + L_TX) / 2] = mem[d / 2]; mem[d / 2] |= 0x8000u;
                 }
             }
             if (!waiting && asked < 8 && sim.heard % 7 == 6) { waiting = asks[asked][0] >> 1 != 49; deliver(3u, asks[asked++], 12, g); again = repeat; return g + 366.0; }   /* DM1 */
             if (again) { again = 0; twice = 1; deliver(3u, asks[asked - 1], 12, g); twice = 0; return g + 366.0; }   /* our ACK was lost */
+            if (asked == 8 && piece < pieces && sim.heard % 7 == 6) {
+                const uint8_t *q = to_send[piece++];
+                llid = q[0]; deliver(3u, q + 2, q[1], g); if (repeat) { twice = 1; again = 0; piece--; repeat = 0; } else if (twice) { twice = 0; repeat = 1; }
+                llid = 3u; return g + 366.0; }
             deliver(1u, asks[0], 0, g);
             return g + 126.0;                                  /* POLL */
         }
@@ -125,6 +137,7 @@ API void sim_start(uint32_t our, uint32_t theirs, double phase, double ppm, int 
     static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 };
     memset(reg, 0, sizeof reg); memset(mem, 0, sizeof mem); memset(&sim, 0, sizeof sim); memset(&s, 0, sizeof s);
     t = 0; base = our; caller_clk = theirs; caller_t0 = phase; caller_rate = 1.0 + ppm * 1e-6; pend = 0; sim.every = every;
+    pieces = piece = came_n = 0; llid = 3u; twice = 0;
     calling = silent = irqs_off = wedge = fault_at = corrupt = answer_only = 0; irq_delay = delay;
     { uint8_t z = 0; deliver(0, &z, 255, 0); }
     frost_btc_start(a);
@@ -165,6 +178,8 @@ API int sim_replies(uint8_t *p) { memcpy(p, replies, sizeof replies); return ans
 API void sim_first(int turns) { sim.first_after = turns; }
 API int sim_try(const uint8_t *p) { return frost_btc_try_set(p); }
 API void sim_cipher(const uint8_t *k) { frost_btc_cipher(k); }
+API void sim_piece(unsigned l, const uint8_t *p, unsigned n) { to_send[pieces][0] = (uint8_t)l; to_send[pieces][1] = (uint8_t)n; memcpy(to_send[pieces++] + 2, p, n); }
+API int sim_came(uint8_t *p) { memcpy(p, came, sizeof came); return came_n; }
 API void sim_repeat(int on) { repeat = on; }
 API void sim_pair(void) { frost_btc_pair(1); }
 API int sim_wrong_clock(void) { return sim.wrong_clock; }

@@ -25,6 +25,11 @@ def parse(pages):
 EVENTS='''- link-up connected pairing-started paired pairing-failed auth-answered key-missing central-verified central-key-missing
 auth-failed encryption-on encryption-off supervision max-slots-tx max-slots-rx poll-interval detached drop-link link-down overflow'''.split()
 
+EVENTS+=['?']*(0x40-len(EVENTS))+'- l2cap-up l2cap-down channel-open channel-closed channel-refused rx-overflow bad-pdu l2cap-timeout'.split()
+EVENTS+=['?']*(0x60-len(EVENTS))+'- signaling-up signaling-down stream-state sbc-configured media-up media-down rejected'.split()
+DATA='put sent got twice full media frames bad_frames lost_media rate state mtu'.split()
+def data(b):return dict(zip(DATA,struct.unpack('<12I',bytes(b[8:56]))))        # report page 9
+
 def events(a,b):
     """The link manager's last events, from report pages 5 and 6."""
     n,cipher=struct.unpack('<2I',bytes(b[8:16]));log=struct.unpack('<32H',bytes(a[8:72]))
@@ -48,7 +53,7 @@ def main(argv):
     end=time.time()+(float(argv[1]) if len(argv)>1 else 30.0 if what=='watch' else 0)
     while 1:
         page=lambda k:ask(bytes((0x7E,0x5B,0x0E,k)))
-        show(parse([page(k) for k in(0,1,2)]));print(events(page(5),page(6)))
+        show(parse([page(k) for k in(0,1,2)]));print(events(page(5),page(6)));print(data(page(9)))
         if time.time()>=end:return
         time.sleep(1)
 
