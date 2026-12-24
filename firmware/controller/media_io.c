@@ -17,6 +17,25 @@ unsigned fw_media_host(const uint8_t *q,unsigned n,uint8_t *p,unsigned max)
      * source (1 factory, 0 default 0x18), factory byte, factory mark (1 = "MVBT" found), state,
      * last end reason, interval request (bit 7 answered, bit 0 rejected, bit 6 the central updated, bit 5 the 15 ms retry went out), then u32: events, missed, late, errors, rx_ok, rx_err, connects,
      * disconnects, interval (slots), tx_ok, tx_drop, port_drop, stalls. */
+#ifdef FROST_BLE_LIGHT
+    /* 7E 5A 7F: the BLE driver's load beside classic audio (lighten_bluetooth); 7E 5A 7E the same, then the two peaks
+     * start again (to measure one test). Reply, 64 bytes: 7E 5A 02 01, classic-audio mode, 0, advertising gap
+     * (slots, u16), then u32: longest radio interrupt (us), most packets waiting for the main loop, packets dropped
+     * (queue full), tx_drop, port_drop, interval (slots), central's updates, interval requests sent, rx_dup, missed,
+     * late, SysEx in, SysEx out. */
+    if(n==3 && q[0]==0x7e && q[1]==0x5a && (q[2]==0x7f || q[2]==0x7e) && max>=64){
+        extern uint8_t frost_ble_upd_asked;extern uint16_t frost_ble_adv_gap;
+        p[0]=0x7e;p[1]=0x5a;p[2]=2;p[3]=1;p[4]=frost_ble_coex;p[5]=0;
+        p[6]=(uint8_t)frost_ble_adv_gap;p[7]=(uint8_t)(frost_ble_adv_gap>>8);
+        v[0]=frost_ble_worst_us;v[1]=frost_ble_l2q_peak;v[2]=frost_ble_l2q_drop;v[3]=ble.tx_drop;v[4]=ble.port_drop;
+        v[5]=ble.interval;v[6]=ble.updates;v[7]=frost_ble_upd_asked;v[8]=ble.rx_dup;v[9]=ble.missed;v[10]=ble.late;
+        v[11]=ble.sysex_rx;v[12]=ble.sysex_tx;
+        for(i=0;i<13u;++i)frost_wire_put32(p+8+4*i,v[i]);
+        for(i=60;i<64u;++i)p[i]=0;
+        if(q[2]==0x7e){frost_ble_worst_us=0;frost_ble_l2q_peak=0;}
+        return 64;
+    }
+#endif
     if((n==2 || n==3) && q[0]==0x7e && q[1]==0x5a && max>=64){
         extern unsigned frost_bt_trim,frost_bt_trim_boot,frost_bt_trim_src,frost_bt_trim_raw;
         volatile uint32_t *reg=(volatile uint32_t *)0x40021070u;

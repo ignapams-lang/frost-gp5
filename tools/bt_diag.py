@@ -3,6 +3,8 @@
     python bt_diag.py            read the crystal trim choice and the BLE counters
     python bt_diag.py 0x1a       set the trim live (0x05..0x1D, RAM only: a power cycle restores the boot choice)
     python bt_diag.py watch      read every 2 s and show what changed (Ctrl+C to stop)
+    python bt_diag.py load       the BLE driver's load beside classic audio (7E 5A 7F, 48 kHz builds)
+    python bt_diag.py load-reset the same, then its longest interrupt and fullest queue start again (7E 5A 7E)
 
 Needs the MIDI port free (close the web editor's tab) and PYTHONPATH=frost-perf\\tools, as backup.py."""
 import struct, sys, time
@@ -27,6 +29,22 @@ def read(link, trim=None):
     return head, dict(zip(NAMES, struct.unpack_from("<13I", bytes(r), 12)))
 
 
+LOAD = ("worst_irq_us", "queue_peak", "queue_drop", "tx_drop", "port_drop", "interval", "updates", "asked",
+        "rx_dup", "missed", "late", "sysex_rx", "sysex_tx")
+
+
+def load(link, reset=False):
+    r = gp5_link.ask(link, [0x7E, 0x5A, 0x7E if reset else 0x7F], timeout=3.0)
+    if not r or len(r) < 64 or r[2] != 2:
+        raise SystemExit("no 7E 5A 7F reply: the firmware was built without lighten_bluetooth")
+    c = dict(zip(LOAD, struct.unpack_from("<13I", bytes(r), 8)))
+    print("classic audio mode %s, advertising every %.1f ms, interval %.2f ms" % (
+        "on" if r[4] else "off", (r[6] | r[7] << 8) * 0.625, c["interval"] * 0.625))
+    print("  longest radio interrupt %d us; main-loop queue: most %d of 16, dropped %d" % (
+        c["worst_irq_us"], c["queue_peak"], c["queue_drop"]))
+    print("  " + ", ".join("%s %d" % (k, v) for k, v in c.items() if k not in ("worst_irq_us", "queue_peak", "queue_drop", "interval")))
+
+
 def show(head, c):
     print("trim now 0x%02X, at boot 0x%02X (%s); factory byte 0x%02X, MVBT mark %s" % (
         head["trim_now"], head["trim_boot"], head["source"], head["factory_byte"], "found" if head["factory_mark"] else "missing"))
@@ -36,7 +54,9 @@ def show(head, c):
 
 link = gp5_link.open_link()
 arg = sys.argv[1] if len(sys.argv) > 1 else None
-if arg == "watch":
+if arg in ("load", "load-reset"):
+    load(link, arg == "load-reset")
+elif arg == "watch":
     head, last = read(link); show(head, last)
     try:
         while True:
