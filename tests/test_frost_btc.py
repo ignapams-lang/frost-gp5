@@ -10,7 +10,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 NAMES='''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
 poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs
-put sent dropped full ops0 ops1 ops2 ops3'''.split()
+put sent dropped repeats ops0 ops1 ops2 ops3'''.split()
 OFF,SCAN,FIRST,LINK,GAVE_UP=range(5)
 CLK=0x7FFFFFF
 
@@ -62,8 +62,9 @@ class FrostBtc(unittest.TestCase):
         self.assertGreater(r['poll'],0);self.assertGreater(r['lmp'],0)
         self.assertEqual((self.c.sim_early(),self.c.sim_wrong_clock()),(0,0));return r
     def test_the_first_messages_are_answered_in_order(self):
-        for every in (1,20):
-            self.start(every=every);self.run_ms(60);self.set(call=1);self.run_ms(3000);r=self.report()
+        self.addCleanup(self.c.sim_repeat,0)
+        for every,repeat in ((1,0),(20,0),(1,1)):
+            self.c.sim_repeat(repeat);self.start(every=every);self.run_ms(60);self.set(call=1);self.run_ms(3000);r=self.report()
             log=(ct.c_uint8*400)();n=self.c.sim_replies(log)
             replies=[bytes(log[20*i+1:20*i+1+log[20*i]]) for i in range(n)]
             self.assertEqual([(x[0]>>1,x[0]&1,len(x)) for x in replies],
@@ -71,7 +72,7 @@ class FrostBtc(unittest.TestCase):
             self.assertEqual(replies[1][1:],bytes((0x14,0,0,0,0,0,0x18,0x80)))      # one slot, no adaptive hopping
             self.assertEqual(replies[3][1],51);self.assertEqual(replies[5][1:],b'\0\x0bFrost Audio\0\0\0')
             self.assertEqual((replies[6][1:],replies[7][1:]),(bytes((19,0x1A)),bytes((11,6))))    # no role switch; no key
-            self.assertEqual((r['put'],r['sent'],r['lmp']),(8,8,8))
+            self.assertEqual((r['put'],r['sent'],r['lmp'],r['repeats']),(8,8,8,8*repeat))
     def test_ten_seconds_at_every_phase(self):
         for phase in (0.0,1.0,67.0,68.0,69.0,300.0,556.0,557.0,612.0,624.0):
             for theirs in (777778,777779):self.check_ten_seconds(phase=phase,theirs=theirs)

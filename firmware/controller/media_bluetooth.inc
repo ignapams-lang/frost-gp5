@@ -32,12 +32,17 @@ void gp5_bt_set_enabled(int on)
 #ifdef FROST_BT_OWN
 void frost_btc_request(int on)           /* main loop, from the USB command */
 {
+    uint8_t a[6];unsigned i;
     if(!frost_ble_ready)return;
     if(frost_btc_on())frost_btc_stop();
     if(!on)return;
     gp5_bt_set_enabled(0);
     frost_btc_used=1;
-    frost_btc_start(our_addr);
+    /* The classic address isn't a random one: its top two bits are 0, as in every classic image before. Computers
+     * remember it, and pairing computes with all of it. */
+    for(i=0;i<6u;i++)a[i]=our_addr[i];
+    a[5]&=0x3Fu;
+    frost_btc_start(a);
 }
 #endif
 

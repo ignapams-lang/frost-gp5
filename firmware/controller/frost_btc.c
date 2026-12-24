@@ -67,7 +67,7 @@ static struct {
     volatile uint8_t state;
     uint8_t addr[6], lt, rx, tx, armed, resets;
     uint8_t pend;                                              /* bit n: TXD(n) holds a message the PC hasn't taken */
-    uint8_t peer[6], head[2][2];                               /* the caller; the start of each message in TXD(n) */
+    uint8_t peer[6], again, last[17], head[2][2];                               /* the caller; the start of each message in TXD(n) */
     uint32_t slot, until;                                      /* the placed window; when it must have ended */
     uint32_t off, fine;                                        /* the caller's clock minus ours; our place in its slot */
     uint32_t seen, began, began_ms;                            /* our slot at the last packet, at the link's start */
@@ -195,12 +195,15 @@ static void lost(void)
     scan();
 }
 
-static void heard(void)                                        /* an LMP message */
+static void heard(unsigned h)                                  /* an LMP message; h: the packet's header */
 {
     uint8_t p[18], op;
-    unsigned i, k = frost_btc_count.lmp++ & 15u;
+    unsigned i, k;
     for (i = 0; i < 18u; i += 2u) { unsigned v = MEM(RXCTL(s.rx) + i); p[i] = (uint8_t)v; p[i + 1u] = (uint8_t)(v >> 8); }
-    op = p[0] >> 1; if (op == 127u) op = 0x80u | p[1];
+    /* When our acknowledgment is lost the message comes again, with the same sequence bit; the core doesn't sort that out. */
+    if (s.again == (0x80u | (h >> 9 & 1u)) && !memcmp(p, s.last, 17)) { frost_btc_count.repeats++; return; }
+    s.again = (uint8_t)(0x80u | (h >> 9 & 1u)); memcpy(s.last, p, 17);
+    k = frost_btc_count.lmp++ & 15u; op = p[0] >> 1; if (op == 127u) op = 0x80u | p[1];
     frost_btc_count.last_lmp = op;
     frost_btc_count.ops[k / 4u] = (frost_btc_count.ops[k / 4u] & ~(255u << (k % 4u * 8u))) | (uint32_t)op << (k % 4u * 8u);
     frost_btc_link_heard(p, 17u);
@@ -220,9 +223,10 @@ static uint32_t received(uint8_t *fhs)
                 unsigned v = MEM(RXCTL(s.rx) + i); fhs[i] = (uint8_t)v; fhs[i + 1u] = (uint8_t)(v >> 8); }
             if (type == 0u) frost_btc_count.null++;
             else if (type == 1u) frost_btc_count.poll++;
-            else if (type == 3u) heard();
+            else if (type == 3u) heard(h);
             else if (type != 2u) frost_btc_count.other++;
         }
+        if (type == 2u || type == 3u) for (i = 0; i < 18u; i += 2u) SETMEM(RXCTL(s.rx) + i, 0);   /* no rest of it behind a shorter one */
         SETMEM(d, RXD(s.rx ^ 1u));                             /* back to the core */
         s.rx ^= 1u;
     }
@@ -268,7 +272,7 @@ static void linked(void)
         SETMEM(TXD(i) + 6u, 0); SETMEM(TXD(i) + 8u, TXCTL(i)); }
     SETMEM(LINK + L_PAR2_MAX, (MEM(LINK + L_PAR2_MAX) & 3u) | 1021u << 6);
     SETMEM(LINK + L_OPTIONS, 1u << 6);                         /* NULL packets stay in the core */
-    SETMEM(LINK + L_TX, TXD(0)); s.tx = 0; s.pend = 0;
+    SETMEM(LINK + L_TX, TXD(0)); s.tx = 0; s.pend = 0; s.again = 0;
     frost_btc_link_up(s.peer, (s.seen + s.off) & CLK, s.seen);
     SETMEM(LINK + L_TRIES, 0x0101u);
     s.state = FROST_BTC_LINK; s.began_ms = gp5_ms(); frost_btc_count.links++;

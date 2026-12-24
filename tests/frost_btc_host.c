@@ -17,7 +17,8 @@ static double irq_delay;
 /* what the caller asks, one after the other's answer; the last one wants none */
 static const uint8_t asks[8][12] = { { 37 << 1, 8, 2, 0, 1, 0 }, { 39 << 1, 0xFF }, { 254, 3, 1, 2 }, { 51 << 1 }, { 1 << 1, 0 }, { 19 << 1 }, { 49 << 1 }, { 11 << 1 } };
 static uint8_t replies[20][20];
-static int asked, answered, waiting;
+static int asked, answered, waiting, twice, repeat, again;
+static unsigned seqn;
 static uint8_t caller_addr[6] = { 0x56, 0x34, 0x12, 0x9A, 0xBC, 0xDE };
 static struct { int early, bad_parity, window_us, every, irq_calls, heard, fresh, wrong_clock, first_after; } sim;
 uint32_t gp5_ms(void) { return (uint32_t)(t / 1000.0); }
@@ -55,7 +56,8 @@ static void deliver(unsigned type, const uint8_t *body, unsigned n, double when)
     for (k = 0; k < at; k++) d = mem[d / 2] & 0x7FFFu;
     if (mem[d / 2] & 0x8000u) { reg[WHY / 4] = 1u << 19; pend |= I_ERROR; return; }
     mem[(d + 2) / 2] = (uint16_t)(corrupt ? 2u : 0u);
-    mem[(d + 4) / 2] = (uint16_t)(type << 3 | (type == 2u ? 0x280u : 1u));
+    if (type == 3u && !twice) seqn ^= 1u;
+    mem[(d + 4) / 2] = (uint16_t)(type << 3 | (type == 2u ? 0x280u : 1u) | (type == 3u ? seqn << 9 : 0u));
     for (i = 0; i < n; i += 2u) mem[(mem[(d + 12) / 2] + i) / 2] = (uint16_t)(body[i] | body[i + 1u] << 8);
     mem[d / 2] |= 0x8000u; at ^= 1u;
     (void)when;
@@ -109,7 +111,8 @@ static double window(uint32_t e, double start)                 /* one entry; ret
                     waiting = 0; mem[(LINK + L_TX) / 2] = mem[d / 2]; mem[d / 2] |= 0x8000u;
                 }
             }
-            if (!waiting && asked < 8 && sim.heard % 7 == 6) { waiting = asks[asked][0] >> 1 != 49; deliver(3u, asks[asked++], 12, g); return g + 366.0; }   /* DM1 */
+            if (!waiting && asked < 8 && sim.heard % 7 == 6) { waiting = asks[asked][0] >> 1 != 49; deliver(3u, asks[asked++], 12, g); again = repeat; return g + 366.0; }   /* DM1 */
+            if (again) { again = 0; twice = 1; deliver(3u, asks[asked - 1], 12, g); twice = 0; return g + 366.0; }   /* our ACK was lost */
             deliver(1u, asks[0], 0, g);
             return g + 126.0;                                  /* POLL */
         }
@@ -158,6 +161,7 @@ API unsigned sim_report(uint8_t *p, unsigned page) { return frost_btc_report(p, 
 API int sim_early(void) { return sim.early; }
 API int sim_replies(uint8_t *p) { memcpy(p, replies, sizeof replies); return answered; }
 API void sim_first(int turns) { sim.first_after = turns; }
+API void sim_repeat(int on) { repeat = on; }
 API void sim_pair(void) { frost_btc_pair(1); }
 API int sim_wrong_clock(void) { return sim.wrong_clock; }
 API int sim_heard(void) { return sim.heard; }
