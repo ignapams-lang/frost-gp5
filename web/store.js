@@ -6,7 +6,7 @@
 //   presets:    firmware FPST, six-slot pedals (storage 2): pst-0..pst-3, 15 x 264-byte records (1..60);
 //               nine-slot pedals: storage 3 psn-* (8 parameters), storage 4 psx-* (10); 42 IR slots
 // Legacy single amp-NN files (Frost 31s/31t3) are migrated into the groups.
-import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.18.42';
+import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.18.43';
 
 export const GROUPS = {
   amp: { firm: 0x4d434646, prefix: 'amp-', files: 7, slots: 10, size: 400 },
@@ -139,9 +139,20 @@ export function parsePresetFile(text) {
   return { record, name: presetName(record), used, models: take(j.models, 'model', GROUPS.amp.size), cabs: take(j.cabs, 'cab', GROUPS.ir.size) };
 }
 
+/** The groups as last read, kept in this browser (Bluetooth: reading them takes long). An entry is used only for the very
+ * same stored file (sequence number, length, checksum) and its bytes are checked again, so it can be old but never wrong. */
+export function groupCache(storage, key = 'frost.groups') {
+  const all = () => { try { return JSON.parse(storage.getItem(key)) || {}; } catch { return {}; } }, id = h => `${h.seq}|${h.length}|${h.crc}`;
+  return {
+    get(h) { const e = all()[h.name]; if (e?.id !== id(h)) return null; try { const d = b64dec(e.data); return d.length === h.length && crc32(d) === h.crc ? d : null; } catch { return null; } },
+    set(h, d) { try { storage.setItem(key, JSON.stringify({ ...all(), [h.name]: { id: id(h), data: b64enc(d) } })); } catch { /* full or blocked: read from the pedal each time */ } },
+  };
+}
+
 export class Store {
   /** files: a PedalFiles (pedal.js); storage: who().storage (2 six-slot, 3 nine-slot). */
-  constructor(files, storage = 2) { this.f = files; this.layout = storageLayout(storage); this.slots = this.layout.slots; this.irSlots = this.layout.irSlots; }
+  constructor(files, storage = 2, cache = null) { this.f = files; this.cache = cache; this.damaged = new Set();   // groups that do not read back intact
+    this.layout = storageLayout(storage); this.slots = this.layout.slots; this.irSlots = this.layout.irSlots; }
   group(kind) {
     const group = this.layout.groups[kind];
     if (!group) throw new Error(`Unknown storage group "${kind}". Reload the website with Ctrl+Shift+R to update its files.`);
@@ -150,13 +161,26 @@ export class Store {
   scan(onProgress) { return this.f.files(onProgress); }
   newest(files, firm, name) { let best = null; for (const h of files) if (h.firm === firm && h.name === name && (!best || h.seq > best.seq)) best = h; return best; }
   async readGroup(kind, g, files) {
-    const G = this.group(kind), h = this.newest(files || await this.scan(), G.firm, G.prefix + String(g).padStart(G.digits || 1, '0')), bytes = G.slots * G.size;
-    if (!h || (h.length !== bytes && !(kind === 'glb' && h.length === 64))) return null;
-    const d = await this.f.read(FILES.BASE + h.sector * FILES.SECTOR + FILES.HEADER, h.length);
-    if (crc32(d) !== h.crc) return null;
+    const G = this.group(kind), name = G.prefix + String(g).padStart(G.digits || 1, '0'), bytes = G.slots * G.size;
+    let d = null, h = null;
+    // A bad checksum is a reply gone wrong, or a group the pedal has just written elsewhere (it saves by itself): look
+    // for it again. Never null for a group that exists: the callers would take it as empty, and a save would erase it.
+    for (let i = 0; !d; i++) {
+      if (i === 3) { this.damaged.add(name); throw Object.assign(new Error(`The pedal's file ${name} could not be read correctly. Nothing was changed: try again.`), { damaged: true }); }
+      h = this.newest(!i && files || await this.scan(), G.firm, name);
+      if (!h || (h.length !== bytes && !(kind === 'glb' && h.length === 64))) return null;
+      d = this.cache?.get(h);
+      if (d) break;
+      d = await this.f.read(FILES.BASE + h.sector * FILES.SECTOR + FILES.HEADER, h.length);
+      if (crc32(d) !== h.crc) d = null; else this.cache?.set(h, d);
+    }
+    this.damaged.delete(name);
+    if (kind === 'glb') this.globals = d;
     if (d.length === bytes) return d;
     const padded = new Uint8Array(bytes); padded.set(d); return padded;
   }
+  /** For lists and backups: a damaged group is left out and named in `damaged`, the others are still shown. */
+  async listGroup(kind, g, files) { try { return await this.readGroup(kind, g, files); } catch (e) { if (e.damaged) return null; throw e; } }
   /** Write data as the new copy of kind/g; null or all-zero data removes the group file. */
   async writeGroup(kind, g, data, say = () => {}, expected) {
     const G = this.group(kind);
@@ -222,6 +246,7 @@ export class Store {
   /** Move legacy amp-NN single files into the groups (MODEL numbers kept). Returns how many moved. */
   async migrate(say = () => {}) {
     const files = await this.scan(), legacy = files.filter(h => h.firm === GROUPS.amp.firm && /^amp-\d\d$/.test(h.name));
+    this.scanned = legacy.length ? null : files;   // the first load after connecting starts from this scan
     if (!legacy.length) return 0;
     const best = {}; for (const h of legacy) if (!best[h.name] || h.seq > best[h.name].seq) best[h.name] = h;
     const groups = {};
@@ -236,10 +261,10 @@ export class Store {
     await this.f.changed();
     return Object.keys(best).length;
   }
-  async amps(onProgress) {
-    const files = await this.scan(onProgress), out = {};
+  async amps(onProgress, files) {
+    files = files || await this.scan(onProgress); const out = {};
     for (let g = 0; g < GROUPS.amp.files; g++) {
-      const d = await this.readGroup('amp', g, files); if (!d) continue;
+      const d = await this.listGroup('amp', g, files); if (!d) continue;
       for (let s = 0; s < 10; s++) { const r = d.subarray(s * 400, s * 400 + 400); if (slotOk(r, 400)) out[g * 10 + s] = { label: recordLabel(r), crc: recordCrc(r) }; }
     }
     for (const h of files) if (h.firm === GROUPS.amp.firm && /^amp-\d\d$/.test(h.name)) {
@@ -252,10 +277,10 @@ export class Store {
   async ampPut(i, rec, say) { checkRecord(rec); if (!(i >= 0 && i < 64)) throw new Error('MODEL must be 0..63'); await this.migrate(say); await this.putSlot('amp', i, rec, say); }
   async ampRemove(i) { await this.migrate(); await this.putSlot('amp', i, null); }
   // ---- cabinet IRs (CAB 1..63, or 1..42 on nine-slot pedals; storage indices from 0) ----
-  async irs() {
-    const files = await this.scan(), out = {};
+  async irs(files) {
+    files = files || await this.scan(); const out = {};
     for (let g = 0; g < this.group('ir').files; g++) {
-      const d = await this.readGroup('ir', g, files); if (!d) continue;
+      const d = await this.listGroup('ir', g, files); if (!d) continue;
       for (let k = 0; k < 3; k++) { const r = d.subarray(k * 1048, (k + 1) * 1048); if (slotOk(r, 1048)) out[g * 3 + k] = { label: recordLabel(r), crc: recordCrc(r) }; }
     }
     return out;
@@ -268,11 +293,13 @@ export class Store {
   }
   irRemove(i) { return this.irPut(i, null); }
   // ---- presets ----
-  async presets(files) {
+  /** step(0..1): how much of the list is in. */
+  async presets(files, step) {
     files = files || await this.scan(); const out = {}, records = {};
-    const G = this.group('pst');
+    const G = this.group('pst'), stored = new Set(files.filter(h => h.firm === G.firm && h.name.startsWith(G.prefix)).map(h => h.name)).size || 1; let done = 0;
     for (let g = 0; g < G.files; g++) {
-      const d = await this.readGroup('pst', g, files); if (!d) continue;
+      const d = await this.listGroup('pst', g, files); if (!d) continue;
+      step?.(Math.min(1, ++done / stored));
       for (let s = 0; s < G.slots && g * G.slots + s < PRESETS; s++) { const r = d.subarray(s * G.size, (s + 1) * G.size); if (isPreset(r)) { out[g * G.slots + s] = { name: presetName(r) }; records[g * G.slots + s] = Uint8Array.from(r); } }
     }
     // the whole records came in this same read: the preset list draws every chain from them, with no read per preset
@@ -342,7 +369,7 @@ export class Store {
   // ---- backup / restore (all group files) ----
   async backup() {
     await this.migrate(); const files = await this.scan(), out = [];
-    for (const kind of Object.keys(GROUPS)) for (let g = 0; g < this.group(kind).files; g++) { const d = await this.readGroup(kind, g, files); if (d) out.push({ kind, g, data: b64enc(d) }); }
+    for (const kind of Object.keys(GROUPS)) for (let g = 0; g < this.group(kind).files; g++) { const d = await this.listGroup(kind, g, files); if (d) out.push({ kind, g, data: b64enc(d) }); }
     return JSON.stringify({ format: 'frost-backup', version: 1, storage: this.layout.storage, created: new Date().toISOString(), files: out }, null, 1);
   }
   async restore(text, say = () => {}) {

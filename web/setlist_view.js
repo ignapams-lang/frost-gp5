@@ -1,5 +1,5 @@
-import { emptySetlist, encodeSetlist, SetlistStore } from './setlist.js?v=1.18.42';
-import { keepName } from './i18n.js?v=1.18.42';
+import { emptySetlist, encodeSetlist, SetlistStore } from './setlist.js?v=1.18.43';
+import { keepName } from './i18n.js?v=1.18.43';
 const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
 export class SetlistView {
   constructor(root, ui) {
@@ -9,12 +9,12 @@ export class SetlistView {
   }
   changed(render = true) { this.dirty = true; try { localStorage.setItem('frost-setlist-draft', JSON.stringify(this.data)); } catch { /* export remains available */ } if (render) this.render(); else if (this.summary) this.summary.textContent = this.summaryText(); }
   summaryText() { let usage; try { const { used, capacity } = encodeSetlist(this.data); usage = `${used} / ${capacity} song bytes`; } catch (e) { usage = e.message; } return `${this.dirty ? 'Unsaved browser draft' : 'Song library'} · ${usage}. ${this.storage ? '' : 'Connect the pedal to read or save.'}`; }
-  async attach(store, presets) {
+  async attach(store, presets, files) {
     this.presets = presets || {};
     if (store && this.storage?.store === store && this.storage.base !== undefined) { this.render(); return; }
     this.storage = store ? new SetlistStore(store) : null;
     if (this.storage) {
-      try { const data = await this.storage.read(); if (!this.dirty) this.data = data; }
+      try { const data = await this.storage.read(files); if (!this.dirty) this.data = data; }
       catch (e) { this.ui.error(e.message); }
     }
     this.render();

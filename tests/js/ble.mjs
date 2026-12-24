@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { encodeBle, bleDecoder, BlePedal, QUERY_TRIES, READS, RECONNECT } from '../../web/ble.js';
 import { LiveChain } from '../../web/live.js';
-import { buildSysex, parseSysex } from '../../web/pedal.js';
+import { buildSysex, parseSysex, PedalFiles } from '../../web/pedal.js';
 
 for (let n = 0; n <= 100; n++) {   // every split position, the longest frames included
   const msg = buildSysex(Array.from({ length: n }, (_, i) => i & 255)), got = [];
@@ -107,6 +107,20 @@ RECONNECT.splice(0, RECONNECT.length, 10, 20, 30);   // short pauses for the tes
   dev.drop();
   assert.deepEqual(await flashRead(p, 0x40, 64), Array.from(FLASH.subarray(0x40, 0x80)));
   assert.equal(p.readSize, 64, 'replies lost to a drop do not shrink the pieces');
+  p.close();
+}
+{ // the link drops in the middle of a long load and stays down longer than every retry: the load goes on, whole
+  const dev = fakeDevice({ delay: 5 }), p = await BlePedal.attach(dev), files = new PedalFiles(q => p.ask(q)); p.readTimeout = 40;
+  RECONNECT.splice(0, RECONNECT.length, 300);
+  setTimeout(() => dev.drop(), 60);
+  assert.deepEqual([...await files.read(0, 2048)], [...FLASH.subarray(0, 2048)]);
+  assert.equal(p.reconnects, 1); assert.equal(p.readSize, 64);
+  RECONNECT.splice(0, RECONNECT.length, 10, 20, 30);
+  p.close();
+}
+{ // gone for good while a question waits: it ends without an answer, it does not hang
+  const dev = fakeDevice({ opens: 1 }), p = await BlePedal.attach(dev); dev.drop();
+  assert.equal(await p.ask([0x7e, 0x18]), null);
   p.close();
 }
 { // a reply that comes late, after the page asked again: the next address must not get it (it has no address in it)

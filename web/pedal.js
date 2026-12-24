@@ -155,7 +155,11 @@ export class PedalFiles {
   async changed() { await this.ask([0x7e, 0x0e, ...le32(FILES.FIRM)]); }
   async files(onProgress) {
     const out = [];
-    for (let s = 0; s < FILES.SECTORS; s++) { const h = parseHeader(await this.read(FILES.BASE + s * FILES.SECTOR, 64), s); if (h) out.push(h); if (onProgress) onProgress((s + 1) / FILES.SECTORS); }
+    for (let s = 0; s < FILES.SECTORS; s++) {
+      let raw = await this.read(FILES.BASE + s * FILES.SECTOR, 64), h = parseHeader(raw, s);
+      // a header that starts right but fails its checksum: read again before its file is taken as missing
+      for (let i = 0; i < 2 && !h && u32(raw, 0) === FILES.MAGIC; i++) { raw = await this.read(FILES.BASE + s * FILES.SECTOR, 64); h = parseHeader(raw, s); }
+      if (h) out.push(h); if (onProgress) onProgress((s + 1) / FILES.SECTORS); }
     return out;
   }
   /** {index: {file header, label}} of the newest copy of each amp-NN. */

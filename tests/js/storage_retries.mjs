@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { FILES, PedalFiles, crc32, recordLabel } from '../../web/pedal.js';
-import { Store, assetName, recordCrc } from '../../web/store.js';
+import { Store, assetName, groupCache, recordCrc } from '../../web/store.js';
 
 // NOR-like flash with faults at the protocol boundary: a refused pause does
 // not write, whereas a lost acknowledgement can follow a completed write.
@@ -112,4 +112,36 @@ assert.equal(assetName('123456789012345'),'123456789012345');
 const empty=pedal();await assert.rejects(()=>empty.store.irRename(0,'EMPTY'),/missing or damaged/);
 await assert.rejects(()=>empty.store.ampRename(0,'BUILT IN'),/stored user/);
 await assert.rejects(()=>empty.store.irRename(63,'OUTSIDE'),/stored user/);
+// ---- a group that reads back wrong (a Bluetooth reply gone astray) is never taken as an empty one ----
+for (const lasting of [false, true]) {
+  const p = pedal(), a = record(400, 'KEEP A'), b = record(400, 'KEEP B');
+  await p.store.ampPut(1, a); await p.store.ampPut(2, b);
+  const h = (await p.store.scan())[0], real = p.store.f.read.bind(p.store.f); let bad = lasting ? Infinity : 1;
+  p.store.f.read = async (addr, n) => { const d = await real(addr, n); if (n === h.length && bad-- > 0) d[500] ^= 1; return d; };
+  const writes = () => p.calls.filter(q => q[1] === 7 || q[1] === 8).length, before = writes();
+  if (lasting) {
+    await assert.rejects(p.store.ampPut(3, record(400, 'NEW')), /could not be read correctly/);
+    assert.equal(writes(), before, 'nothing erased or written');
+    assert.deepEqual((await p.store.amps()).models, {}); assert.deepEqual([...p.store.damaged], ['amp-0'], 'the list says what is missing');
+    bad = 0; assert.equal(Object.keys((await p.store.amps()).models).length, 2); assert.equal(p.store.damaged.size, 0);
+  } else {
+    await p.store.ampPut(3, record(400, 'NEW'));
+    assert.deepEqual(Object.values((await p.store.amps()).models).map(m => m.label), ['KEEP A', 'KEEP B', 'NEW']);
+  }
+}
+{ // the pedal rewrites a group (a save on the pedal) after the page looked at the file list: found at its new place
+  const p = pedal(); await p.store.ampPut(1, record(400, 'ONE'));
+  const files = await p.store.scan(); await p.store.ampPut(2, record(400, 'TWO'));
+  assert.deepEqual(Object.values((await p.store.amps(undefined, files)).models).map(m => m.label), ['ONE', 'TWO']);
+}
+{ // the browser's copy: the second connection reads only the file list; a changed group and a spoiled copy are read again
+  const box = {}, storage = { getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } }, p = pedal();
+  const open = () => { const s = new Store(p.store.f, 2, groupCache(storage)); s.count = async () => { p.calls.length = 0; const m = (await s.amps()).models; return [Object.values(m).map(x => x.label).join(), p.calls.length]; }; return s; };
+  await p.store.ampPut(1, record(400, 'ONE'));
+  const [, first] = await open().count(); assert.ok(first > FILES.SECTORS);
+  assert.deepEqual(await open().count(), ['ONE', FILES.SECTORS]);
+  await p.store.ampPut(1, record(400, 'CHANGED')); assert.deepEqual(await open().count(), ['CHANGED', first]);
+  const all = JSON.parse(box['frost.groups']); all['amp-0'].data = all['amp-0'].data.replace(/A/, 'B'); box['frost.groups'] = JSON.stringify(all);
+  assert.deepEqual(await open().count(), ['CHANGED', first]);
+}
 console.log('AMP/CAB write recovery, rename payload/checksums, validation and copy preservation checks passed');

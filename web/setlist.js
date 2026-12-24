@@ -1,4 +1,4 @@
-import { crc32 } from './pedal.js?v=1.18.42';
+import { crc32 } from './pedal.js?v=1.18.43';
 export const SETLIST_BYTES = 3968;
 const enc = new TextEncoder(), dec = new TextDecoder();
 export const emptySetlist = () => ({ format: 'frost-setlist', version: 1, name: 'My setlist', songs: [], order: [] });
@@ -45,8 +45,8 @@ export function decodeSetlist(b) {
 const sameBytes = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
 export class SetlistStore {
   constructor(store) { this.store = store; this.seq = undefined; this.base = undefined; }
-  async read() {
-    const files = await this.store.scan(), h = this.store.newest(files, 0x424c4746, 'glb-0');
+  async read(files) {
+    files = files || await this.store.scan(); const h = this.store.newest(files, 0x424c4746, 'glb-0');
     const group = await this.store.readGroup('glb', 0, files);
     if (h && !group) throw new Error('Global settings group is damaged; save was disabled.');
     this.seq = h?.seq ?? null;
