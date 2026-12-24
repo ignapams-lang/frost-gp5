@@ -138,6 +138,11 @@ class FrostBtc(unittest.TestCase):
             self.set(call=1);self.run_ms(500);before=self.c.sim_mem(0x108);self.c.sim_cipher(key)
             got=b''.join(struct.pack('<H',self.c.sim_mem(0x12C+i)) for i in range(0,16,2));self.assertEqual(got,key[::-1] if rev else key)
             self.assertEqual(self.c.sim_mem(0x108),before|0x1800)
+            p=(ct.c_uint8*72)()
+            for page in (3,4):self.c.sim_report(p,page);self.assertEqual(bytes(p[8:]),bytes(64))              # no key goes out
+            self.assertEqual(t(0xF5E,rev,0x128,0x40,0,0),1);self.assertEqual((self.c.sim_mem(0x108),self.c.sim_mem(0x12C),self.c.sim_mem(0x128)),(before,0,0x40))
+            got=b''.join(struct.pack('<H',self.c.sim_mem(0xF5E+i)) for i in range(0,16,2));self.assertEqual(got,key[::-1] if rev else key)
+            self.run_ms(100);self.assertEqual(self.report()['state'],LINK)
     def test_the_tool_reads_the_same_names(self):
         import bt_own;self.assertEqual(bt_own.NAMES,NAMES)
         self.start();self.run_ms(60);self.set(call=1);self.run_ms(3000)
