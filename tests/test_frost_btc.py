@@ -131,17 +131,19 @@ class FrostBtc(unittest.TestCase):
         self.assertGreater(r['resets'],0);self.assertEqual(r['why'],0xFFFFFFFF)
     def test_the_cipher_trial_writes_only_where_it_may(self):
         t=lambda key,rev,a,b,c,d:self.c.sim_try(struct.pack('<HBHHHH',key,rev,a,b,c,d))
-        for bad in ((0xFE,0,0,0,0,0),(0x158,0,0,0,0,0),(0x1000,0,0,0,0,0),(0x12D,0,0,0,0,0),(0,2,0,0,0,0),(0,0,0x166,1,0,0),(0,0,0,0,0x40,1)):self.assertEqual(t(*bad),0,bad)
+        order=lambda key,rev:b''.join((w[::-1] if rev&2 else w) for w in ([key[i:i+2] for i in range(0,16,2)][::-1 if rev&1 else 1]))
+        self.assertEqual(order(key:=bytes(range(16)),3),key[::-1])
+        for bad in ((0xFE,0,0,0,0,0),(0x158,0,0,0,0,0),(0x1000,0,0,0,0,0),(0x12D,0,0,0,0,0),(0,4,0,0,0,0),(0,0,0x166,1,0,0),(0,0,0,0,0x40,1)):self.assertEqual(t(*bad),0,bad)
         self.addCleanup(t,0,0,0,0,0,0);key=bytes(range(16))
-        for rev in (0,1):
+        for rev in range(4):
             self.start();self.run_ms(60);self.assertEqual(t(0x12C,rev,0x108,0x1800,0,0),1);self.c.sim_cipher(key);self.assertEqual(self.c.sim_mem(0x12C),0)     # no link yet
             self.set(call=1);self.run_ms(500);before=self.c.sim_mem(0x108);self.c.sim_cipher(key)
-            got=b''.join(struct.pack('<H',self.c.sim_mem(0x12C+i)) for i in range(0,16,2));self.assertEqual(got,key[::-1] if rev else key)
+            got=b''.join(struct.pack('<H',self.c.sim_mem(0x12C+i)) for i in range(0,16,2));self.assertEqual(got,order(key,rev))
             self.assertEqual(self.c.sim_mem(0x108),before|0x1800)
             p=(ct.c_uint8*72)()
             for page in (3,4):self.c.sim_report(p,page);self.assertEqual(bytes(p[8:]),bytes(64))              # no key goes out
             self.assertEqual(t(0xF5E,rev,0x128,0x40,0,0),1);self.assertEqual((self.c.sim_mem(0x108),self.c.sim_mem(0x12C),self.c.sim_mem(0x128)),(before,0,0x40))
-            got=b''.join(struct.pack('<H',self.c.sim_mem(0xF5E+i)) for i in range(0,16,2));self.assertEqual(got,key[::-1] if rev else key)
+            got=b''.join(struct.pack('<H',self.c.sim_mem(0xF5E+i)) for i in range(0,16,2));self.assertEqual(got,order(key,rev))
             self.run_ms(100);self.assertEqual(self.report()['state'],LINK)
     def test_the_tool_reads_the_same_names(self):
         import bt_own;self.assertEqual(bt_own.NAMES,NAMES)
@@ -150,6 +152,10 @@ class FrostBtc(unittest.TestCase):
         for page in (0,1,2):
             p=(ct.c_uint8*72)();self.c.sim_report(p,page);pages.append(bytes(p))
         r=bt_own.parse(pages);self.assertEqual((r['state'],r['links'],r['lt_addr']),(LINK,1,5));self.assertGreater(r['linked_s'],2.5)
+    def test_switched_off_in_the_middle_of_a_link_it_links_again(self):
+        self.start();self.set(call=1);self.run_ms(503.3);self.assertEqual(self.report()['state'],LINK)
+        self.c.sim_stop();self.run_ms(50);self.c.sim_again();self.set(call=1);self.run_ms(600)
+        r=self.report();self.assertEqual((r['state'],r['skipped'],r['errors']),(LINK,0,0))
     def test_stop(self):
         self.start();self.run_ms(60);self.c.sim_stop();self.run_ms(50);r=self.report()
         self.assertEqual((r['state'],self.c.sim_reg(0)&0x100,self.c.sim_reg(0x0C)),(OFF,0,0));self.assertEqual([self.c.sim_mem(4*i) for i in range(16)],[0]*16)

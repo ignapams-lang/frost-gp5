@@ -14,6 +14,7 @@ static uint32_t base, caller_clk;                              /* our clock at t
 static uint32_t pend;
 static int calling, silent, irqs_off, wedge, fault_at, corrupt, answer_only;
 static double irq_delay;
+static int stuck, resets;                                      /* switched off in the middle of a window: it skips the later ones until a reset */
 /* what the caller asks, one after the other's answer; the last one wants none */
 static const uint8_t asks[8][12] = { { 37 << 1, 8, 2, 0, 1, 0 }, { 39 << 1, 0xFF }, { 254, 3, 1, 2 }, { 51 << 1 }, { 1 << 1, 0 }, { 19 << 1 }, { 49 << 1 }, { 11 << 1 } };
 static uint8_t replies[20][20];
@@ -35,7 +36,7 @@ uint32_t btc_host_read(uint32_t a)
 void btc_host_write(uint32_t a, uint32_t v)
 {
     if (a == IRQ_CLEAR) { pend &= ~v; return; }
-    if (a == CTRL) v &= ~(3u << 30);
+    if (a == CTRL) { if (v >> 30) { stuck = 0; resets++; } v &= ~(3u << 30); }
     reg[a / 4] = v;
 }
 uint16_t btc_host_mem(uint32_t a) { return mem[a / 2]; }
@@ -146,10 +147,11 @@ API void sim_run(double ms, double loop)
         if (t >= ends) { ends = 1e18; busy = 0; if (!wedge) { pend |= 1u << 14; } }
         if (!busy && t == slot_next && (reg[CTRL / 4] & CTRL_ON)) {
             uint32_t e = 4u * (slot_at(t + 0.5) & 15u);
-            if (mem[e / 2] == 1u) { busy = 1; ends = window(e, t); if (ends < t) ends = t; }
+            if (mem[e / 2] == 1u && stuck) pend |= I_SKIPPED;
+            else if (mem[e / 2] == 1u) { busy = 1; ends = window(e, t); if (ends < t) ends = t; }
         }
         if (fault_at) { fault_at = 0; reg[WHY / 4] = 1u << 3; pend |= I_ERROR; ends = 1e18; busy = 0; }
-        if (!(reg[CTRL / 4] & CTRL_ON)) { busy = 0; ends = 1e18; }
+        if (!(reg[CTRL / 4] & CTRL_ON)) { if (busy) stuck = 1; busy = 0; ends = 1e18; }
         if ((pend & reg[IRQ_ON / 4]) && irq > 1e17) irq = t + irq_delay;
         if (t >= irq) { irq = 1e18; sim.irq_calls++; frost_btc_irq(); }
         if (t >= mainloop) { mainloop = t + loop; frost_btc_poll(); }
@@ -172,5 +174,6 @@ API unsigned sim_reg(unsigned a) { return reg[a / 4]; }
 API uint32_t sim_true_offset(void)                             /* the caller's slot minus ours, now */
 { uint32_t k; double g = grid(t, &k); return (k - slot_at(g + 1e-6)) & CLK; }
 API void sim_stop(void) { frost_btc_stop(); }
+API void sim_again(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_start(a); }
 API void h_sync(uint32_t clk, uint32_t at, uint32_t f, uint32_t *o, uint32_t *p) { frost_btc_sync(clk, at, f, o, p); }
 API unsigned h_widen(uint32_t gone, uint32_t *o, uint32_t *p) { return frost_btc_widen(gone, o, p); }

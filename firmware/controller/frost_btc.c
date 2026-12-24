@@ -333,15 +333,19 @@ static void prepare(void)
     bits(CTRL, CTRL_ON, CTRL_ON);
 }
 static void off(void) { SETREG(IRQ_ON, 0); unplace(); bits(CTRL, CTRL_ON, 0); SETREG(IRQ_CLEAR, 0xFFFFFFFFu); }
-static void recover(uint32_t why)                              /* after an error, or a window that never ended */
+static void reset_core(void)
 {
     unsigned i, n;
+    for (i = 31; i >= 30u; i--) { bits(CTRL, 1u << i, 1u << i); for (n = 0; n < 20000u && (REG(CTRL) & 1u << i); n++) { } }
+    for (i = 0; i < 6u; i++) SETREG(keep[i], s.saved[i]);
+}
+static void recover(uint32_t why)                              /* after an error, or a window that never ended */
+{
     frost_btc_count.why = why; frost_btc_count.where = s.state | (uint32_t)s.slot << 4; frost_btc_count.resets++;
     if (s.state == FROST_BTC_LINK) { frost_btc_count.link_ms = gp5_ms() - s.began_ms; frost_btc_link_down(); }
     off();
     if (++s.resets > RESETS) { s.state = FROST_BTC_GAVE_UP; return; }
-    for (i = 31; i >= 30u; i--) { bits(CTRL, 1u << i, 1u << i); for (n = 0; n < 20000u && (REG(CTRL) & 1u << i); n++) { } }
-    for (i = 0; i < 6u; i++) SETREG(keep[i], s.saved[i]);
+    reset_core();
     prepare();
     scan();
 }
@@ -353,6 +357,8 @@ int frost_btc_start(const uint8_t addr[6])
     for (i = 0; i < 6u; i++) { s.addr[i] = addr[i]; s.saved[i] = REG(keep[i]); }
     s.resets = 0; ciphered = 0; undo_n = 0;
     frost_btc_link_start(addr);
+    off();
+    reset_core();                                              /* switched off in the middle of a window, it skips every later one */
     prepare();
     scan();
     return 0;
@@ -393,7 +399,10 @@ static void try_now(void)
     for (i = CIPHER; i < 0x1000u; i += 2u) SETMEM(i, 0);
     if (s.state == FROST_BTC_LINK) {
         if (t->key_at) for (i = 0; i < 16u; i += 2u)
-            change(t->key_at + i, t->reversed ? key[15u - i] | key[14u - i] << 8 : key[i] | key[i + 1u] << 8);
+        {   /* bit 0: the last word first; bit 1: the high byte first */
+            unsigned k = t->reversed & 1u ? 14u - i : i;
+            change(t->key_at + i, t->reversed & 2u ? key[k + 1u] | key[k] << 8 : key[k] | key[k + 1u] << 8);
+        }
         for (i = 0; i < 2u; i++) if (t->at[i]) change(t->at[i], MEM(t->at[i]) | t->set[i]);
         frost_btc_afters = 0; memset(frost_btc_after, 0, sizeof frost_btc_after);
     }
@@ -407,7 +416,7 @@ int frost_btc_try_set(const uint8_t *p)
     for (i = 0; i < 2u; i++) { t.at[i] = (uint16_t)(p[3u + 4u * i] | p[4u + 4u * i] << 8); t.set[i] = (uint16_t)(p[5u + 4u * i] | p[6u + 4u * i] << 8); }
     /* only this link's own structure and the cipher's work area */
 #define OURS(a, n) (!(a) || (!((a) & 1u) && (((a) >= LINK && (a) + (n) <= LINK + L_BYTES) || ((a) >= CIPHER && (a) + (n) <= 0x1000u))))
-    if (!OURS(t.key_at, 16u) || !OURS(t.at[0], 2u) || !OURS(t.at[1], 2u) || t.reversed > 1u) return 0;
+    if (!OURS(t.key_at, 16u) || !OURS(t.at[0], 2u) || !OURS(t.at[1], 2u) || t.reversed > 3u) return 0;
 #undef OURS
     frost_btc_try = t;
     if (ciphered) try_now();
