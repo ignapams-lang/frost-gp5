@@ -55,6 +55,9 @@
 #ifndef FROST_L2CAP_MTU_MAX
 #define FROST_L2CAP_MTU_MAX 672u          /* largest receive MTU of any channel, and MTUsig */
 #endif
+#ifdef FROST_BT_OWN
+#define FROST_L2CAP_RX_RING 5120u         /* some 50 ms of music while the main loop is busy */
+#endif
 #ifndef FROST_L2CAP_RX_RING
 #define FROST_L2CAP_RX_RING 2048u         /* interrupt-to-main-loop fragment ring, bytes */
 #endif

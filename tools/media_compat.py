@@ -117,6 +117,54 @@ def apply(stage,source,bt_own=False):
                 '    if (frost_btc_on()) { frost_btc_irq(); return; }\n')
             s=replace(s,'    uint32_t now = gp5_ms(), on;\n    if (ble.state == BLE_OFF) return;',
                 '    uint32_t now = gp5_ms(), on;\n    frost_btc_poll();\n    if (ble.state == BLE_OFF) return;')
+        if name=='usb_audio.c' and bt_own:
+            # Music from the stack goes in where the computer's playback does (USB first), once an audio block.
+            s=replace(s,'/* ---- the link\'s handler, once a block, after the firmware\'s on_block ---- */','''extern unsigned frost_bts_pull(uint32_t *, unsigned);
+static volatile uint8_t bts_play;                /* the playback in use is Bluetooth's */
+int frost_bts_play(int on)                       /* main loop; 1: the playback is Bluetooth's */
+{
+    unsigned g = gp5_irq_global_state(), i;
+    if (on ? play_on : !bts_play) return bts_play;
+    if (on) for (i = 0; i < (RS_PHASES + 1u) * RS_TAPS; i++) rs_ram[i / RS_TAPS][i % RS_TAPS] = rs_table[i / RS_TAPS][i % RS_TAPS];
+    gp5_irq_global(0);
+    play_on = 0; p_head = p_tail = 0; p_pos = 0; p_primed = 0; p_nom = 0x100000000LL; p_adj = 0; p_sum = 0;
+    for (i = 0; i < RING; i++) pring[i] = 0;
+    bts_play = (uint8_t)on; play_on = (uint8_t)on;
+    if (g) gp5_irq_global(1);
+    return bts_play;
+}
+/* The phone's rate: play_block steps through its frames that much slower (p_nom) and so makes the pedal's rate itself. */
+void frost_bts_rate(uint32_t rate)               /* main loop */
+{
+    unsigned g = gp5_irq_global_state();
+    gp5_irq_global(0);
+    if (bts_play) p_nom = (int64_t)(((uint64_t)rate << 32) / RATE);
+    if (g) gp5_irq_global(1);
+}
+static void bts_feed(void)
+{
+    static uint32_t f[GP5_BLOCK + 4u];
+    unsigned i, n;
+    uint32_t h = p_head;
+    if (!bts_play) return;
+    n = frost_bts_pull(f, GP5_BLOCK + 4u);
+    if (!n) { return; }
+    if (h + n - (p_tail - HALF) > RING) { usb_audio_p_over++; return; }
+    for (i = 0; i < n; i++) pring[(h + i) & (RING - 1u)] = f[i];
+    p_tpkt = __nds32__mfsr(NDS32_SR_PFMC0);
+    p_head = h + n;
+}
+
+/* ---- the link\'s handler, once a block, after the firmware\'s on_block ---- */''')
+            s=replace(s,'    play_block(out + GP5_USB_PLAY_AT, t0);','    bts_feed();\n    play_block(out + GP5_USB_PLAY_AT, t0);')
+            s=replace(s,'        play_on = 0; p_head = p_tail = 0;','        play_on = 0; bts_play = 0; p_nom = 0x100000000LL; p_head = p_tail = 0;')
+            s=replace(s,'static int64_t p_sum;  ','static int64_t p_nom = 0x100000000LL;            /* playback frames an output frame (Q32): 1 but for Bluetooth */\n'
+                '/* Another rate reads two rows at every output, and from flash each one can be a cache miss: a copy in RAM */\n'
+                'static int16_t rs_ram[RS_PHASES + 1u][RS_TAPS] __attribute__((aligned(4), section(".lowram")));\nstatic volatile uint8_t bts_play;\nstatic int64_t p_sum;  ')
+            s=replace(s,'(const uint32_t *)rs_table[p], *b = (const uint32_t *)rs_table[p + 1u];','(const uint32_t *)tab[p], *b = (const uint32_t *)tab[p + 1u];')
+            s=replace(s,'        const uint64_t step4 = (uint64_t)((int64_t)0x100000000LL + p_adj) * CHUNK;','        const uint32_t chunk = p_nom == 0x100000000LL ? CHUNK : 1u;      /* another rate: every output has its own phase */\n        const int16_t (*const tab)[RS_TAPS] = bts_play ? (const int16_t (*)[RS_TAPS])rs_ram : rs_table;\n        const uint64_t step4 = (uint64_t)(p_nom + p_adj) * chunk;')
+            s=replace(s,'        for (i = 0; i < GP5_BLOCK; i += CHUNK) {','        for (i = 0; i < GP5_BLOCK; i += chunk) {')
+            s=replace(s,'            for (k = 0; k < CHUNK; k++, L++, R++) {','            for (k = 0; k < chunk; k++, L++, R++) {')
         p.write_text(s,encoding='utf-8',newline='\n')
     shutil.copy2(source/'platform/dsp/gp5_fmt.h',app/'gp5_fmt.h')
     # Add only the API declarations the imported drivers use. Frost's own
@@ -159,7 +207,9 @@ uint32_t gp5_ms(void);
     s=replace(s,'"$APP/main.c"', '"$APP/usb_audio.c" "$APP/gp5_log.c" "$APP/bt/radio.c" "$APP/bt/ble.c" "$APP/bt/gp5_bt.c" "$APP/main.c"')
     p.write_text(s,newline='\n')
     if bt_own:
-        for name in('media_io.c','frost_btc.c','frost_btc_link.c','frost_lmp.c','frost_ssp.c','frost_l2cap.c','frost_sdp.c','frost_avdtp.c','frost_a2dp.c'):
+        shutil.copy2(ROOT/'firmware/controller/sbc.h',stage/'firmwares/frost/nds32/sbc.h')
+        p=app/'start/app.ld';s=p.read_text();s+='\nASSERT(ADDR(.lowram) + SIZEOF(.lowram) <= 0x20003000, "low memory runs into the stack")\n';p.write_text(s,newline='\n')
+        for name in('media_io.c','frost_btc.c','frost_btc_link.c','frost_lmp.c','frost_ssp.c','frost_l2cap.c','frost_sdp.c','frost_avdtp.c','frost_a2dp.c','frost_btc_music.c'):
             p=stage/'firmwares/frost/nds32'/name;p.write_text('#define FROST_BT_OWN 1\n'+p.read_text(),newline='\n')
     p=stage/'platform/dsp/responder.c';p.write_text('#define FROST_USB_AUDIO 1\n'+p.read_text(),newline='\n')
     p=stage/'firmwares/frost/nds32/firmware.c';p.write_text('#define FROST_USB_AUDIO 1\n'+p.read_text(),newline='\n')

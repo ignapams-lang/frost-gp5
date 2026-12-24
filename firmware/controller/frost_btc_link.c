@@ -19,7 +19,12 @@ static uint32_t cycles(void) { return __nds32__mfsr(NDS32_SR_PFMC0); }
 #define KEYS 2u
 #define PAIRING_MS 120000u
 static frost_lmp lm;
+#ifdef FROST_BTC_HOST
 static frost_l2cap l2;
+#else
+#define l2 (*(frost_l2cap *)0x2004E000u)                       /* past what the radio uses of its exchange memory */
+typedef char l2_fits[sizeof(frost_l2cap) <= 0x2000u ? 1 : -1];
+#endif
 static frost_sdp sdp;
 static frost_avdtp av;
 static struct { uint8_t used, addr[6], key[16]; } keys[KEYS];
@@ -81,8 +86,8 @@ static void set_encryption(void *ctx, const frost_lmp_crypt *c)
 static void note(unsigned ev, uint32_t v) { frost_btc_events.log[frost_btc_events.n++ & 31u] = (uint16_t)(ev | (v > 255u ? 255u : v) << 8); }
 static int l2_send(void *ctx, int start, const uint8_t *p, uint16_t n) { (void)ctx; return frost_btc_send_data(start, p, n); }
 static void l2_event(void *ctx, int ev, uint32_t v) { (void)ctx; note(0x40u | (unsigned)ev, v); }
-static void av_event(void *ctx, int ev, uint32_t v) { (void)ctx; note(0x60u | (unsigned)ev, ev == FROST_AVDTP_EV_REJECTED ? v >> 8 : v); }
-static void av_frame(void *ctx, const frost_a2dp_frame *f) { (void)ctx; (void)f; }      /* not decoded yet: counted */
+static void av_event(void *ctx, int ev, uint32_t v) { (void)ctx; note(0x60u | (unsigned)ev, ev == FROST_AVDTP_EV_REJECTED ? v >> 8 : v); if (ev == FROST_AVDTP_EV_STATE) frost_btc_music_reset(); }
+static void av_frame(void *ctx, const frost_a2dp_frame *f) { (void)ctx; if (!(f->flags & FROST_A2DP_FRAGMENT)) frost_btc_music_frame(f->data, f->len); }
 static void event(void *ctx, int ev, uint32_t v)
 {
     (void)ctx;
@@ -130,12 +135,15 @@ void frost_btc_link_sent(const uint8_t *p) { frost_lmp_acked(&lm, p, 2); }
 
 void frost_btc_link_poll(void)                                 /* main loop */
 {
+    unsigned i;
     if (pairing && (int32_t)(gp5_ms() - pair_until) >= 0) pairing = 0;
     frost_lmp_allow_pairing(&lm, pairing);
     frost_btc_events.pairing = pairing;
     frost_btc_events.keys = (uint8_t)(keys[0].used + keys[1].used);
     frost_lmp_poll(&lm, gp5_ms());
-    frost_l2cap_poll(&l2, gp5_ms()); frost_avdtp_poll(&av, gp5_ms());
+    for (i = 0; i < 12u; i++) { frost_l2cap_poll(&l2, gp5_ms()); if (frost_l2cap_idle(&l2)) break; }     /* a piece a call */
+    frost_avdtp_poll(&av, gp5_ms());
+    frost_btc_music_poll();
     frost_btc_data.media = av.rx.packets; frost_btc_data.frames = av.rx.frames; frost_btc_data.lost_media = av.rx.lost;
     frost_btc_data.bad_frames = av.rx.bad_frames + av.rx.crc_errors + av.rx.bad_packets; frost_btc_data.state = av.state; frost_btc_data.rate = av.sbc.rate_hz;
 }

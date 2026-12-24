@@ -239,6 +239,17 @@ def stage(platform,destination,controller='generic',bank=None,audio_input='synth
         if btext.count(n5)!=1:raise ValueError('Pinned dsp-data objcopy mismatch')
         builder.write_text(btext.replace(n5,'"--only-section=.lcode", "--only-section=.ovl_*", "--only-section=.frost_global_eq", "--only-section=.frost_cab_setup", "--only-section=.frost_gap_code", str(elf), str(xbin)'))
     (destination/'platform/dsp/audio.h').write_text(audio)
+    if bt_own:
+        # A preset change waits here for the DSP again and again: meanwhile the music goes on being decoded.
+        assert dsp_link.count('do dsp_link_poll();')==2
+        dsp_link=dsp_link.replace('do dsp_link_poll();','do { frost_bts_wait(); dsp_link_poll(); }')
+        dsp_link=dsp_link.replace('void dsp_link_poll(void)\n{','extern void frost_bts_wait(void);\nvoid dsp_link_poll(void)\n{',1)
+        assert 'extern void frost_bts_wait' in dsp_link
+        # ... and longer frames go out in bursts with 3 ms of silence between them (paced_uart.inc)
+        pace='while((uint32_t)(gp5_ms()-since)<3u){}'
+        paced=(ROOT/'firmware/controller/paced_uart.inc').read_text(encoding='utf-8')
+        assert paced.count(pace)==1 and dsp_link.count('#include "paced_uart.inc"')==1
+        dsp_link=dsp_link.replace('#include "paced_uart.inc"',paced.replace(pace,'frost_bts_wait();'+pace))
     (destination/'platform/nds32/dsp_link.c').write_text(dsp_link)
     builder=destination/'platform/dsp/build.py';text=builder.read_text();needle='        binf = d / "hello.bin"'
     if text.count(needle)!=1:raise ValueError('DSP ELF retention patch mismatch')

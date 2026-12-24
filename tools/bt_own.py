@@ -27,8 +27,8 @@ auth-failed encryption-on encryption-off supervision max-slots-tx max-slots-rx p
 
 EVENTS+=['?']*(0x40-len(EVENTS))+'- l2cap-up l2cap-down channel-open channel-closed channel-refused rx-overflow bad-pdu l2cap-timeout'.split()
 EVENTS+=['?']*(0x60-len(EVENTS))+'- signaling-up signaling-down stream-state sbc-configured media-up media-down rejected'.split()
-DATA='put sent got twice full media frames bad_frames lost_media rate state mtu'.split()
-def data(b):return dict(zip(DATA,struct.unpack('<12I',bytes(b[8:56]))))        # report page 9
+DATA='put sent got twice full media frames bad_frames lost_media rate state played unread dropped dry'.split()
+def data(b):return dict(zip(DATA,struct.unpack('<15I',bytes(b[8:68]))))        # report page 9
 
 def events(a,b):
     """The link manager's last events, from report pages 5 and 6."""

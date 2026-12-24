@@ -12,8 +12,12 @@ struct frost_btc_count {
     uint32_t put, sent, dropped, repeats, ops[4];                 /* messages queued, taken by the PC, links we ended, messages that came twice; the last 16 */
 };
 extern struct frost_btc_count frost_btc_count;
-struct frost_btc_data { uint32_t put, sent, got, twice, full, media, frames, bad_frames, lost_media, rate, state, mtu; };   /* L2CAP's packets, then the stream */
+struct frost_btc_data { uint32_t put, sent, got, twice, full, media, frames, bad_frames, lost_media, rate, state, played, unread, dropped, dry; };   /* L2CAP's packets, then the stream */
 extern struct frost_btc_data frost_btc_data;
+/* frost_btc_music.c */
+void frost_btc_music_reset(void);
+void frost_btc_music_frame(const uint8_t *sbc, unsigned bytes);
+void frost_btc_music_poll(void);
 int frost_btc_start(const uint8_t addr[6]);                    /* main loop; addr[0] the least significant byte; BLE off */
 void frost_btc_stop(void);
 int frost_btc_on(void);

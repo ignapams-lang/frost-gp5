@@ -2,6 +2,13 @@
 #define FROST_BTC_HOST 1
 #include "firmware/controller/frost_btc.c"
 #include "firmware/controller/frost_btc_link.c"
+#define GP5_SAMPLE_RATE 48000u
+#define NDS32_SR_PFMC0 0
+static uint32_t __nds32__mfsr(int r) { (void)r; return cycles(); }
+static int playing;
+int frost_bts_play(int on) { return playing = on; }
+void frost_bts_rate(uint32_t r) { (void)r; }
+#include "firmware/controller/frost_btc_music.c"
 #ifdef _WIN32
 #define API __declspec(dllexport)
 #else
