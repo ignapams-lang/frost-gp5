@@ -371,6 +371,9 @@ function lost() {
   if (wasBusy) notice(`The pedal stopped answering during "${wasBusy}". The transfer did not finish: reconnect and try again.`);
   backToDemo();
 }
+// Leaving or reloading the page lets the Bluetooth link go at once: some systems keep it for half a minute, and the pedal,
+// still taken, does not show up for the next connection.
+addEventListener('pagehide', () => { if (state.link === 'ble') state.pedal?.close(); });
 /** No start page: with no pedal connected (never, lost, or the connection failed) the editor runs the demo. */
 function backToDemo() { if (state.mode === 'off' && !state.op && !isBusy()) demo(false, true); }
 async function demo(open = true, quiet = false) {
