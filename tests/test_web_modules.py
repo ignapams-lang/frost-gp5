@@ -28,6 +28,11 @@ class WebModuleTests(unittest.TestCase):
         subprocess.run(['node',str(ROOT/'tests/js/metronome.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_audio_output(self):
+        """one audio output for the website's players, and the guide to backing tracks by cable"""
+        subprocess.run(['node',str(ROOT/'tests/js/audio_output.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_bluetooth_help(self):
         subprocess.run(['node',str(ROOT/'tests/js/bluetooth_help.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
 

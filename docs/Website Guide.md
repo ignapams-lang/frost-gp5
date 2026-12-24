@@ -627,6 +627,25 @@ pick which ones it shows. They are written for Frost and played by the
 looper's synthesized kit, so adding one makes the loop in the browser and
 nothing is downloaded. You can also add your own loops.
 
+### Backing tracks by cable
+
+With Frost the GP-5 is a class-compliant USB sound card (GP-5 Open FW: stereo,
+16-bit, one rate, 48 kHz from Frost 0.4.0 and 44.1 kHz before), so a phone or a
+computer plugged into it plays through the pedal, mixed into its outputs after
+the effects. **Backing tracks by cable** (beside the output of the Drums page
+and the DI riff player, and in the Looper's **Audio** part) opens a short guide:
+Android with a USB-C data cable, iPhone and iPad with USB-C or Apple's Lightning
+to USB 3 Camera Adapter, and this computer.
+
+The Looper, the Drums page and the DI riff player share one output: choose
+GP-5 Open FW in any of them (or in the guide) and all three play through the
+pedal; the choice is kept in this browser. Choosing needs Chrome or Edge on a
+computer (`AudioContext.setSinkId`). Until the browser has been allowed an audio
+input once, it hides the device names: **Find the GP-5** asks once and picks
+it. Firefox and Safari cannot choose: the players say so, and the guide shows
+where to make the GP-5 the computer's output instead. Keep DIRECT MONITORING on
+to hear the guitar with the track.
+
 ## Firmware
 
 Use this page to select a local `.bin`, review its identity/sections and

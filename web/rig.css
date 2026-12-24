@@ -1180,3 +1180,27 @@ button.ghlink { padding: 0; font: inherit; background: none; cursor: pointer; }
 .community .cvtable .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .community .cvbarcell { width: 30%; }
 .community .cvbar { display: block; height: 8px; border-radius: 4px; background: var(--blue, #398DFF); }
+
+/* ---- the website's one output choice (audio_output.js) and the guide to backing tracks by cable (usb_backing.js) ---- */
+.outpick { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.outpick > select { flex: 1 1 auto; min-width: 0; }
+.outpick > .outfind { flex: none; white-space: nowrap; }
+.outpick > .outfind[hidden] { display: none; }
+.outnote { display: block; font-weight: 500; line-height: 1.35; white-space: normal; }
+.usbhelpbtn { flex: none; white-space: nowrap; }
+.outrow > :first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.outhelp { flex: none; min-height: 0; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; cursor: pointer; opacity: .85; }
+.outhelp:hover { opacity: 1; }
+.outhelp:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.usbhelp h3 { margin: 14px 0 6px !important; font-size: 15px !important; line-height: 1.25 !important; }
+.usbhelp h4 { margin: 8px 0 6px !important; font-size: 13px !important; opacity: .8; }
+.usbhelp .usbhelp-part:first-of-type h3 { margin-top: 6px !important; }
+.usbhelp .usbhelp-list { display: grid !important; gap: 6px !important; margin: 0 0 12px !important; padding-left: 18px !important; }
+.usbhelp .usbhelp-note { opacity: .8; font-size: 13px; }
+.usbhelp .usbhelp-out { display: grid !important; gap: 4px !important; margin: 0 0 8px !important; font-weight: 700; }
+.usbhelp .usbhelp-out select { min-height: 40px; padding: 0 10px; border: 1px solid currentColor; border-radius: 10px; background: transparent; color: inherit; font: inherit; font-weight: 500; }
+.usbhelp .usbhelp-out select option { color: #0E0E0E; }
+.usbhelp .usbhelp-out .outfind { min-height: 40px !important; }
+.usbhelp .usbhelp-list li { min-height: 0 !important; padding-left: 0 !important; counter-increment: none !important; }
+.usbhelp .usbhelp-list li::before { content: none !important; }
+.usbhelp h2:focus { outline: none !important; }

@@ -5,10 +5,12 @@
 // play the looper); holding D in Loop mode enters drum mode, where A, B and C play drums. Loops keep running in Effects
 // mode, so you can change presets and come back to overdub. Sections (A, B, C), a drum machine, track effects, WAV
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
-import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.18.43';
-import { DRUM_PATTERNS } from './drum_patterns.js?v=1.18.43';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.18.43';
-import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.18.43';
+import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.18.44';
+import { DRUM_PATTERNS } from './drum_patterns.js?v=1.18.44';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.18.44';
+import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.18.44';
+import { audioOutput } from './audio_output.js?v=1.18.44';
+import { backingHelpButton } from './usb_backing.js?v=1.18.44';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
@@ -130,7 +132,7 @@ export class LooperView {
           <p class="ctlnote" data-role="drumNote"></p>
         </fieldset>
         <fieldset class="ctlpanel lpaudio" data-panel="audio"><legend>Audio</legend>
-          <div class="lptemporow"><button class="btn primary small" type="button" data-role="audio" title="Plug the GP-5 in by USB, then start the audio.">Start</button></div>
+          <div class="lptemporow"><button class="btn primary small" type="button" data-role="audio" title="Plug the GP-5 in by USB, then start the audio.">Start</button><span data-role="audiohelp"></span></div>
           <label><span class="ctllabel">GP-5 input (guitar)</span><select data-role="in"></select></label>
           <label><span class="ctllabel">GP-5 output (loops)</span><select data-role="out"></select></label>
           <label><span class="ctllabel">Timing correction</span><span class="lpoffset"><input type="range" min="-40" max="40" step="1" data-role="offset"><output data-role="offsetv"></output></span></label>
@@ -246,7 +248,18 @@ export class LooperView {
     };
     const off = this.q('offset'); off.value = this.offset;
     off.oninput = () => { this.offset = Number(off.value); localStorage.setItem(OFFSET_KEY, String(this.offset)); this.sendLatency(); this.render(); };
-    this.q('in').onchange = this.q('out').onchange = () => { if (this.ctx) this.startAudio(); };
+    this.q('in').onchange = () => { if (this.ctx) this.startAudio(); };
+    // The output is the website's one choice (audio_output.js): picked here, it is the Drums page's and the DI riff
+    // player's too, and a device picked there is this list's. The system's output ('') leaves this list on its own pick
+    // (the GP-5 when it is plugged in): the looper plays its loops into the pedal.
+    this.choice = this.hooks?.choice || audioOutput;
+    this.q('out').onchange = () => { this.choice.set(this.q('out').value); if (this.ctx) this.startAudio(); };
+    this.choice.subscribe(id => {
+      const out = this.q('out');
+      if (!id || id === out.value || ![...out.options].some(o => o.value === id)) return;
+      out.value = id; if (this.ctx) this.startAudio();
+    });
+    this.q('audiohelp').replaceWith(backingHelpButton({ toast: (t, k) => this.hooks.toast?.(t, k) }));
     const tempoField = (role, read) => { const f = this.q(role); f.onchange = () => { this.tempo[role] = read(f); this.saveTempo(); }; };
     tempoField('bpm', f => clampTempoBpm(f.value));
     tempoField('countBars', f => Number(f.value));
@@ -306,6 +319,8 @@ export class LooperView {
   async devices() {
     const all = await listAudioDevices();
     fillDeviceSelect(this.q('in'), all, 'audioinput'); fillDeviceSelect(this.q('out'), all, 'audiooutput');
+    const out = this.q('out'), id = this.choice?.id;
+    if (id && [...out.options].some(o => o.value === id)) out.value = id;   // the website's chosen output, while it is plugged in
   }
   async startAudio() {
     try {
@@ -320,7 +335,7 @@ export class LooperView {
       let ctx;
       try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate, sinkId: outId || '' }); }
       catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
-      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.18.43', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.18.44', import.meta.url));
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = ({ data }) => this.receive(data);
       ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);
@@ -503,7 +518,7 @@ export class LooperView {
       const cut = t.querySelector('[data-cut]'); if (document.activeElement !== cut) cut.value = k.cut;
       t.querySelectorAll('[data-cmd], [data-cut]').forEach(b => { b.disabled = !this.ctx; });
     });
-    this.root.querySelectorAll('.lpall [data-cmd], .lpdrums button, .lpdrums select, .lpaudio button:not([data-role="audio"])').forEach(b => { b.disabled = !this.ctx; });
+    this.root.querySelectorAll('.lpall [data-cmd], .lpdrums button, .lpdrums select, .lpaudio button:not([data-role="audio"], .usbhelpbtn)').forEach(b => { b.disabled = !this.ctx; });
     this.renderGrid();
   }
 }

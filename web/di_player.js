@@ -1,6 +1,8 @@
 // DI riff player (Looper page): drop a dry guitar recording (.wav or any file the browser can decode), mark the part to
 // repeat, and loop it into an output (the GP-5's USB output where the browser can choose one). The GP-5 mixes USB
 // playback after the effects chain, so the loop is heard unprocessed. Plays only what was dropped; nothing is recorded or uploaded.
+import { audioOutput, mountOutputPicker } from './audio_output.js?v=1.18.44';
+import { backingHelpButton } from './usb_backing.js?v=1.18.44';
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 /** Shortest loop the player keeps (s): shorter regions are widened from the start. */
 export const MIN_LOOP = 0.05;
@@ -25,7 +27,10 @@ export class DiPlayer {
   get duration() { return this.buffer?.duration ?? 0; }
   get playing() { return !!this.src; }
   context() {
-    if (!this.ctx) { this.ctx = new this.AC({ latencyHint: 'interactive' }); this.gain = this.ctx.createGain(); this.gain.gain.value = this.gainValue; this.gain.connect(this.ctx.destination); }
+    if (!this.ctx) {
+      this.ctx = new this.AC({ latencyHint: 'interactive' }); this.gain = this.ctx.createGain(); this.gain.gain.value = this.gainValue; this.gain.connect(this.ctx.destination);
+      if (this.sinkId && typeof this.ctx.setSinkId === 'function') this.ctx.setSinkId(this.sinkId).catch(() => {});   // the output chosen before the first file
+    }
     return this.ctx;
   }
   async load(bytes) {
@@ -62,9 +67,10 @@ export class DiPlayer {
   stop() { this.pause(); this.offset = this.region.start; }
 }
 
-/** The player's panel. hooks: { toast(text, kind) }. */
+/** The player's panel. hooks: { toast(text, kind), choice (the shared output, audio_output.js) }. */
 export function mountDiPlayer(root, hooks = {}, player = new DiPlayer()) {
   root.replaceChildren();
+  const choice = hooks.choice || audioOutput;
   const head = el('div', 'panelhead flat'); head.append(el('div')); head.firstChild.append(el('h2', null, 'DI riff player'), el('div', 'micro', 'Loop a dry recording from this computer to play along with.'));
   const drop = el('label', 'drop small'); const input = el('input'); input.type = 'file'; input.accept = 'audio/*,.wav'; input.hidden = true;
   const name = el('b', null, 'Drop a dry guitar or bass recording (.wav)'); drop.append(input, el('span', 'symbol', '♪'), name, el('small', null, 'Mono or stereo, any sample rate · or click to choose'));
@@ -75,8 +81,8 @@ export function mountDiPlayer(root, hooks = {}, player = new DiPlayer()) {
   const playBtn = el('button', 'btn primary small', 'Play'); playBtn.type = 'button';
   const stopBtn = el('button', 'btn ghost small', 'Stop'); stopBtn.type = 'button';
   const vol = el('input'); vol.type = 'range'; vol.min = '0'; vol.max = '1'; vol.step = '0.05'; vol.value = String(player.gainValue);
-  const out = el('select'); out.append(new Option('Default output', ''));
-  const outRow = row('Output', out); outRow.hidden = true;
+  const outRow = row('Output'); outRow.classList.add('outrow');
+  outRow.firstChild.append(' ', backingHelpButton({ toast: hooks.toast }, { link: true }));   // the guide, beside the label: the strip has no room for more
   const pos = el('output', 'micro', '');
   const acts = el('div', 'actions'); acts.append(playBtn, stopBtn, pos);
   const ctrls = el('div', 'blendgrid');
@@ -103,14 +109,9 @@ export function mountDiPlayer(root, hooks = {}, player = new DiPlayer()) {
   playBtn.onclick = () => { if (player.playing) player.pause(); else player.play(); show(); cancelAnimationFrame(raf); tick(); };
   stopBtn.onclick = () => { player.stop(); show(); tick(); };
   vol.oninput = () => player.setGain(vol.value);
-  out.onchange = async () => { try { if (!await player.setSink(out.value)) hooks.toast?.('This browser cannot choose the output: the default output is used.', 'bad'); } catch (e) { hooks.toast?.(`Could not use that output: ${e.message || e}`, 'bad'); } };
-  // Outputs can be chosen where the browser supports AudioContext.setSinkId (Chrome, Edge).
-  (async () => {
-    try {
-      if (typeof globalThis.AudioContext?.prototype?.setSinkId !== 'function' || !navigator.mediaDevices?.enumerateDevices) return;
-      const outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
-      out.append(...outs.map((d, i) => new Option(d.label || `Output ${i + 1}`, d.deviceId))); outRow.hidden = !outs.length;
-    } catch { outRow.hidden = true; }
-  })();
+  // One output for the website's players (audio_output.js): chosen here, on the Drums page, in the Looper or in the guide.
+  player.sinkId = choice.id;
+  choice.subscribe(async id => { if (!player.ctx) { player.sinkId = id; return; } try { await player.setSink(id); } catch (e) { hooks.toast?.(`Could not use that output: ${e.message || e}`, 'bad'); } });
+  mountOutputPicker(outRow, { choice, toast: hooks.toast, mediaDevices: hooks.mediaDevices ?? globalThis.navigator?.mediaDevices, canChoose: hooks.canChoose });
   return player;
 }

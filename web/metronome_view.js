@@ -1,7 +1,7 @@
 // Metronome page: a standalone click, outside the Looper (web/metronome.js holds the timing and the scheduling;
 // the looper is untouched). The controls keep the looper tempo panel's shape and words (BPM, beats, click
-// volume, TAP); the sound goes to the browser's default output, or to a chosen one when the browser can set
-// it (AudioContext.setSinkId), so the clicks can play through the GP-5's USB output. It keeps playing while
+// volume, TAP); the sound goes to the system's output, or to the website's chosen one (audio_output.js, where the
+// browser has AudioContext.setSinkId), so the clicks can play through the GP-5's USB output. It keeps playing while
 // another page is shown (only the beat dots wait for this page to be seen again).
 //
 // Drum loops live here too: drop WAV/MP3 files (or pick them), hear one in time with the clicks from beat 1.
@@ -11,15 +11,16 @@
 // with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
 // file name ("80 BPM") when it has one, otherwise it is estimated from its length (whole 4/4 bars, closest
 // to 100 BPM) and can be corrected by hand. The tempo itself is the app-wide one (web/tempo.js).
-import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.18.43';
-import { tempo as globalTempo } from './tempo.js?v=1.18.43';
-import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.18.43';
+import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.18.44';
+import { tempo as globalTempo } from './tempo.js?v=1.18.44';
+import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.18.44';
+import { audioOutput, mountOutputPicker } from './audio_output.js?v=1.18.44';
+import { backingHelpButton } from './usb_backing.js?v=1.18.44';
 const libId = entry => `pattern:${entry.name}`;
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SETTINGS_KEY = 'frost.metronome';
 const SIG_KEY = 'frost.drumSig';     // the time signature shown in the built-in pattern list
-const GP5 = /GP-5|Open FW|OpenGP5/i;
 // Drum loops in IndexedDB: the looper's own database and store (looper_view.js), our keys beside its session.
 const DB = 'frost', STORE = 'looper', LOOP_INDEX_KEY = 'mtloops:index';
 const loopKey = id => `mtloop:${id}`;
@@ -37,7 +38,8 @@ export class MetronomeView {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { saved = {}; }
     this.settings = normalizeSettings({ ...saved, bpm: this.tempoStore.bpm });
-    this.sinkId = typeof saved.sinkId === 'string' ? saved.sinkId : '';
+    this.choice = hooks.choice || audioOutput;   // the website's one output choice (audio_output.js); it took over this page's own
+    this.sinkId = this.choice.id;
     this.scheduler = new MetronomeScheduler({ settings: this.settings, sinkId: this.sinkId });
     this.loopMode = saved.loopMode === LOOP_MODE_FOLLOW_BPM ? LOOP_MODE_FOLLOW_BPM : LOOP_MODE_FOLLOW_LOOP;
     this.loopVolume = saved.loopVolume === undefined ? 0.8 : clampVolume(saved.loopVolume);
@@ -49,18 +51,16 @@ export class MetronomeView {
     this._settingTempo = false;
     this.raf = null;
     this.build(); this.renderDots(); this.showSettings(); this.renderStart(); this.renderLoops(); this.renderLibrary();
-    this.refreshDevices();
+    this.picker = mountOutputPicker(this.q('outrow'), { choice: this.choice, toast: (t, k) => this.hooks.toast?.(t, k) });
+    this.choice.subscribe(id => this.useOutput(id));
+    // The guide to playing a track through the GP-5 (usb_backing.js), beside the output's label: it takes no height.
+    this.q('outrow').firstElementChild.append(' ', backingHelpButton({ toast: (t, k) => this.hooks.toast?.(t, k) }, { link: true }));
     this.loadLoops();
     // One global tempo: a change made on the Editor or the Looper lands here (and ours goes out in apply/tap).
     this.tempoStore.subscribe(bpm => this._onGlobalTempo(bpm));
     this.tempoStore.subscribeSend(on => { const c = this.q('sendpedal'); if (c) c.checked = on; });
-    try { navigator.mediaDevices?.addEventListener?.('devicechange', () => this.refreshDevices()); } catch { /* unsupported */ }
   }
   q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
-  /** Whether the browser lets the page choose the output device (Chrome's AudioContext.setSinkId). */
-  get sinkSupported() {
-    return supportsSinkId(globalThis.AudioContext?.prototype) || supportsSinkId(globalThis.webkitAudioContext?.prototype);
-  }
   build() {
     this.root.innerHTML = `
       <div class="mtstage panel pad">
@@ -84,7 +84,7 @@ export class MetronomeView {
           <label class="lpcheck mtcheck"><input type="checkbox" data-role="accent"> Accent beat 1</label>
         </div>
         <label class="mtvol"><span class="ctllabel">Click volume</span><input type="range" min="0" max="1" step="0.05" data-role="volume"><output data-role="volv"></output></label>
-        <label data-role="outrow" hidden><span class="ctllabel">Click output</span><select data-role="out"></select></label>
+        <label class="outrow" data-role="outrow"><span class="ctllabel">Output (clicks and drums)</span></label>
         <label class="lpcheck mtcheck"><input type="checkbox" data-role="sendpedal"> Send tempo to pedal</label>
         <p class="ctlnote">On: a tempo change is tapped to the pedal (two taps), setting every delay and modulation rate to the tap note. Clicks keep playing on other pages; hear them through the GP-5 by choosing its USB output above.</p>
         <div class="mtloopcontrols">
@@ -119,12 +119,6 @@ export class MetronomeView {
       if (bpm2 !== null) { this.settings = this.scheduler.settings; this.save(); this.showSettings(); this._pushTempo(); }
     };
     this.q('start').onclick = () => this.toggle();
-    this.q('out').onchange = async e => {
-      this.sinkId = e.target.value; this.save();
-      try {
-        if (!await this.scheduler.setSinkId(this.sinkId)) this.hooks.toast?.('This browser cannot change the output while the metronome plays. Stop it, choose again, then Start.', 'bad');
-      } catch (err) { this.hooks.toast?.(`Could not use that output: ${err.message || err}`, 'bad'); }
-    };
     // ---- how the picked pattern follows the tempo (the library below; a click on a row plays it) ----
     this.q('modefollowloop').onchange = e => { if (e.target.checked) this.setLoopMode(LOOP_MODE_FOLLOW_LOOP); };
     this.q('modefollowbpm').onchange = e => { if (e.target.checked) this.setLoopMode(LOOP_MODE_FOLLOW_BPM); };
@@ -134,7 +128,7 @@ export class MetronomeView {
   save() {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        ...this.settings, sinkId: this.sinkId, selectedLoopId: this.selectedLoopId,
+        ...this.settings, selectedLoopId: this.selectedLoopId,
         loopMode: this.loopMode, loopVolume: this.loopVolume, clickOn: this.clickOn,
       }));
     } catch { /* private mode */ }
@@ -155,23 +149,14 @@ export class MetronomeView {
     this.save(); this.showSettings();
     if (partial.bpm !== undefined) this._pushTempo();
   }
-  sinkLabel() { const s = this.q('out'); return s?.selectedOptions?.[0]?.textContent || ''; }
-  /** Fill the output list (only where setSinkId exists): the browser default plus every audio output. */
-  async refreshDevices() {
-    const row = this.q('outrow'), sel = this.q('out');
-    if (!row || !sel) return;
-    if (!this.sinkSupported || !navigator.mediaDevices?.enumerateDevices) { row.hidden = true; return; }
-    row.hidden = false;
+  /** The shared output changed (here, on the Looper, in the DI riff player or in the guide): the clicks and drums follow. */
+  async useOutput(id) {
+    this.sinkId = id;
     try {
-      const all = await navigator.mediaDevices.enumerateDevices();
-      const outs = all.filter(d => d.kind === 'audiooutput');
-      sel.replaceChildren(new Option('Default output', ''), ...outs.map((d, i) => new Option(d.label || `Output ${i + 1}`, d.deviceId)));
-      sel.value = outs.some(d => d.deviceId === this.sinkId) ? this.sinkId : '';
-      this.sinkId = sel.value;
-      this.scheduler.sinkId = this.sinkId;   // a vanished device falls back to the default here too
-      if (GP5.test(this.sinkLabel())) row.title = "The GP-5's USB output: the clicks play through the pedal";
-    } catch { row.hidden = true; }
+      if (!await this.scheduler.setSinkId(id) && this.scheduler.running) this.hooks.toast?.('This browser cannot change the output while the metronome plays. Stop it, then Start again.', 'bad');
+    } catch (err) { this.hooks.toast?.(`Could not use that output: ${err.message || err}`, 'bad'); }
   }
+  refreshDevices() { return this.picker?.refresh(); }
   // ---- the beat dots: one per beat, beat 1 ringed; the scheduler's due beat lights the next one
   renderDots() {
     const box = this.q('dots'), beats = this.settings.beats;

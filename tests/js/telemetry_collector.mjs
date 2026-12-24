@@ -9,7 +9,7 @@ vm.runInContext(code + '\n;globalThis.reportRow_ = reportRow_; globalThis.summar
 const { reportRow_, summary_, HEAD } = ctx;
 
 const id = n => `0000000${n}-0000-4000-8000-000000000000`;
-const report = (n, fw, fx) => ({ v: 1, id: id(n), site: '1.18.43', firmware: fw, storage: 4, slots: 60, presets: 5, fx });
+const report = (n, fw, fx) => ({ v: 1, id: id(n), site: '1.18.44', firmware: fw, storage: 4, slots: 60, presets: 5, fx });
 const row = (n, fw, fx, last) => { const r = reportRow_(report(n, fw, fx)); r[1] = r[2] = last; return r; };
 
 const r1 = reportRow_(report(1, '0.3.0', [[3, 'CABINET IR', 4, 4], [17, 'DIGITAL DELAY', 2, 0]]));
