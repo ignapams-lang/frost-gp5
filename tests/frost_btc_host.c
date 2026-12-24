@@ -1,6 +1,7 @@
 /* A simulated Bluetooth Classic core and one caller, for firmware/controller/frost_btc.c. Time in us of the pedal's clock. */
 #define FROST_BTC_HOST 1
 #include "firmware/controller/frost_btc.c"
+#include "firmware/controller/frost_btc_answer.c"
 #ifdef _WIN32
 #define API __declspec(dllexport)
 #else
@@ -13,6 +14,10 @@ static uint32_t base, caller_clk;                              /* our clock at t
 static uint32_t pend;
 static int calling, silent, irqs_off, wedge, fault_at, corrupt, answer_only;
 static double irq_delay;
+/* what the caller asks, one after the other's answer; the last one wants none */
+static const uint8_t asks[8][12] = { { 37 << 1, 8, 2, 0, 1, 0 }, { 39 << 1, 0xFF }, { 254, 3, 1, 2 }, { 51 << 1 }, { 1 << 1, 0 }, { 19 << 1 }, { 49 << 1 }, { 11 << 1 } };
+static uint8_t replies[20][20];
+static int asked, answered, waiting;
 static uint8_t caller_addr[6] = { 0x56, 0x34, 0x12, 0x9A, 0xBC, 0xDE };
 static struct { int early, bad_parity, window_us, every, irq_calls, heard, fresh, wrong_clock, first_after; } sim;
 uint32_t gp5_ms(void) { return (uint32_t)(t / 1000.0); }
@@ -81,7 +86,7 @@ static double window(uint32_t e, double start)                 /* one entry; ret
         g = grid(start + 1250.0, &k); if (k & 1u) { g = grid(g + 1.0, &k); }
         frost_btc_fhs(fhs, caller_addr, 0x5A020Cu, 5, k >> 1, 0, 1);
         if (sim.bad_parity) fhs[0] ^= 1u;
-        stamp(g); deliver(2, fhs, 18, g); calling = 0; sim.fresh = 1;
+        stamp(g); deliver(2, fhs, 18, g); calling = 0; asked = answered = waiting = 0; sim.fresh = 1;
         return g + 625.0;
     }
     for (i = 0; i < tries; i++) {
@@ -90,11 +95,23 @@ static double window(uint32_t e, double start)                 /* one entry; ret
         g = grid(open, &k);
         if (g <= open + len && !(k & 1u) && !silent && (sim.fresh || (k >> 1) % (unsigned)sim.every == 0u))   /* POLL in every turn until answered */ {
             if (sim.first_after) { sim.first_after--; continue; }   /* its first POLLs weren't heard */
-            uint8_t lmp[2] = { 0x4E, 0 };                      /* LMP_features_req, sent by the caller */
             if (((slot_at(start + 1.0) + 2u * i + (uint32_t)(mem[(LINK + L_OFF0) / 2] | mem[(LINK + L_OFF1) / 2] << 16) - k) & CLK) != 0u) { sim.wrong_clock++; continue; }
             stamp(g); sim.heard++; sim.fresh = 0;
-            deliver(sim.heard % 7 == 6 ? 3u : 1u, lmp, 2, g);
-            return g + (sim.heard % 7 == 6 ? 366.0 : 126.0);    /* DM1, POLL */
+            {   /* our packet in the next slot carries what the send descriptor holds; the caller acknowledges it */
+                unsigned d = mem[(LINK + L_TX) / 2], n, j;
+                if (d && !(mem[d / 2] & 0x8000u) && sim.heard > 1) {
+                    n = mem[(d + 4) / 2] >> 3 & 1023u;
+                    if (answered < 20 && n < 20u && (mem[(d + 2) / 2] & 0x7Fu) == (5u | 3u << 3) && (mem[(d + 4) / 2] & 7u) == 7u) {
+                        replies[answered][0] = (uint8_t)n;
+                        for (j = 0; j < n; j++) replies[answered][1u + j] = (uint8_t)(mem[(mem[(d + 8) / 2] + j) / 2] >> (j & 1u) * 8u);
+                        answered++;
+                    }
+                    waiting = 0; mem[(LINK + L_TX) / 2] = mem[d / 2]; mem[d / 2] |= 0x8000u;
+                }
+            }
+            if (!waiting && asked < 8 && sim.heard % 7 == 6) { deliver(3u, asks[asked++], 12, g); waiting = 1; return g + 366.0; }   /* DM1 */
+            deliver(1u, asks[0], 0, g);
+            return g + 126.0;                                  /* POLL */
         }
     }
     return start + 1250.0 * (tries - 1u) + mem[(LINK + L_FINE) / 2] + len;
@@ -139,6 +156,7 @@ API void sim_run(double ms, double loop)
 }
 API unsigned sim_report(uint8_t *p, unsigned page) { return frost_btc_report(p, 72, page); }
 API int sim_early(void) { return sim.early; }
+API int sim_replies(uint8_t *p) { memcpy(p, replies, sizeof replies); return answered; }
 API void sim_first(int turns) { sim.first_after = turns; }
 API int sim_wrong_clock(void) { return sim.wrong_clock; }
 API int sim_heard(void) { return sim.heard; }

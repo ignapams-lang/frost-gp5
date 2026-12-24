@@ -159,7 +159,7 @@ uint32_t gp5_ms(void);
     s=replace(s,'"$APP/main.c"', '"$APP/usb_audio.c" "$APP/gp5_log.c" "$APP/bt/radio.c" "$APP/bt/ble.c" "$APP/bt/gp5_bt.c" "$APP/main.c"')
     p.write_text(s,newline='\n')
     if bt_own:
-        for name in('media_io.c','frost_btc.c'):
+        for name in('media_io.c','frost_btc.c','frost_btc_answer.c'):
             p=stage/'firmwares/frost/nds32'/name;p.write_text('#define FROST_BT_OWN 1\n'+p.read_text(),newline='\n')
     p=stage/'platform/dsp/responder.c';p.write_text('#define FROST_USB_AUDIO 1\n'+p.read_text(),newline='\n')
     p=stage/'firmwares/frost/nds32/firmware.c';p.write_text('#define FROST_USB_AUDIO 1\n'+p.read_text(),newline='\n')

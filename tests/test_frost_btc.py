@@ -9,7 +9,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 NAMES='''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
-poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs'''.split()
+poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs
+put sent unasked full ops0 ops1 ops2 ops3'''.split()
 OFF,SCAN,FIRST,LINK,GAVE_UP=range(5)
 CLK=0x7FFFFFF
 
@@ -26,7 +27,7 @@ class FrostBtc(unittest.TestCase):
     def run_ms(self,ms,loop=200.0):self.c.sim_run(ms,loop)
     def report(self):
         words=[]
-        for page in (0,1):
+        for page in (0,1,2):
             p=(ct.c_uint8*72)();self.assertEqual(self.c.sim_report(p,page),72)
             b=bytes(p);self.assertEqual(b[:4],bytes((0x7E,0x5B,0x0E,page)));words+=struct.unpack('<16I',b[8:])
         r=dict(zip(NAMES,words));r['state']=b[4];return r
@@ -57,8 +58,18 @@ class FrostBtc(unittest.TestCase):
         self.start(**k);self.run_ms(60);self.set(call=1);self.run_ms(10500);r=self.report()
         self.assertEqual((r['state'],r['links'],r['lost'],r['errors'],r['resets']),(LINK,1,0,0,0),(k,r))
         self.assertLess(r['gap_most'],3200 if k.get('delay',0)>1000 and k.get('every',1)>1 else 800,k)   # 500 ms, but for a seldom caller and very late interrupts
-        self.assertGreater(r['poll'],0);self.assertGreater(r['lmp'],0);self.assertEqual(r['last_lmp'],0x27)
+        self.assertGreater(r['poll'],0);self.assertGreater(r['lmp'],0)
         self.assertEqual((self.c.sim_early(),self.c.sim_wrong_clock()),(0,0));return r
+    def test_the_first_messages_are_answered_in_order(self):
+        for every in (1,20):
+            self.start(every=every);self.run_ms(60);self.set(call=1);self.run_ms(3000);r=self.report()
+            log=(ct.c_uint8*400)();n=self.c.sim_replies(log)
+            replies=[bytes(log[20*i+1:20*i+1+log[20*i]]) for i in range(n)]
+            self.assertEqual([x[0]&1 for x in replies],[0]*n)                       # the caller began every one
+            self.assertEqual([(x[0]>>1,len(x)) for x in replies],[(38,6),(40,9),(127,12),(3,2),(2,17),(4,3),(49,1)])
+            self.assertEqual(replies[3][1],51);self.assertEqual(replies[4][1:],b'\0\x0bFrost Audio\0\0\0')
+            self.assertEqual(replies[5][1],19)
+            self.assertEqual((r['put'],r['sent'],r['full'],r['unasked']),(7,7,0,1));self.assertEqual(r['lmp'],8)
     def test_ten_seconds_at_every_phase(self):
         for phase in (0.0,1.0,67.0,68.0,69.0,300.0,556.0,557.0,612.0,624.0):
             for theirs in (777778,777779):self.check_ten_seconds(phase=phase,theirs=theirs)
@@ -119,7 +130,7 @@ class FrostBtc(unittest.TestCase):
         import bt_own;self.assertEqual(bt_own.NAMES,NAMES)
         self.start();self.run_ms(60);self.set(call=1);self.run_ms(3000)
         pages=[]
-        for page in (0,1):
+        for page in (0,1,2):
             p=(ct.c_uint8*72)();self.c.sim_report(p,page);pages.append(bytes(p))
         r=bt_own.parse(pages);self.assertEqual((r['state'],r['links'],r['lt_addr']),(LINK,1,5));self.assertGreater(r['linked_s'],2.5)
     def test_stop(self):

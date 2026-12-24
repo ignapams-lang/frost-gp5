@@ -9,6 +9,7 @@ struct frost_btc_count {
     uint32_t offset, fine_lt, link_ms, link_ms_most, windows, synced, missed, late;
     uint32_t poll, null, lmp, other, bad, last_status, last_lmp, gap_most;
     uint32_t errors, why, where, resets, skipped, irqs, half, half_fhs;
+    uint32_t put, sent, unasked, full, ops[4];                 /* messages queued, taken by the PC, left unanswered, not queued; the last 16 */
 };
 extern struct frost_btc_count frost_btc_count;
 int frost_btc_start(const uint8_t addr[6]);                    /* main loop; addr[0] the least significant byte; BLE off */
@@ -16,8 +17,11 @@ void frost_btc_stop(void);
 int frost_btc_on(void);
 void frost_btc_irq(void);                                      /* interrupt line 18 */
 void frost_btc_poll(void);                                     /* main loop */
+int frost_btc_send(const uint8_t *message, unsigned bytes);    /* main loop; an LMP message, up to 17 bytes; 0: no room */
 unsigned frost_btc_report(uint8_t *out, unsigned max, unsigned page);
 void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uint32_t *place);
 unsigned frost_btc_widen(uint32_t gone, uint32_t *off, uint32_t *place);
+/* The first answers (frost_btc_answer.c): the reply to an LMP message in `out`, its length, or 0 for none. */
+unsigned frost_btc_answer(const uint8_t *in, uint8_t *out);
 int frost_btc_read_fhs(const uint8_t p[18], uint8_t addr[6], uint8_t *lt, uint32_t *clk);
 #endif

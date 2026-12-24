@@ -35,12 +35,13 @@ unsigned fw_media_host(const uint8_t *q,unsigned n,uint8_t *p,unsigned max)
         return 64;
     }
 #ifdef FROST_BT_OWN
-    /* 7E 5B 0E k: Frost's own classic link (frost_btc.c; a --bt-own test image only). k 0, 1: the counters;
+    /* 7E 5B 0E k: Frost's own classic link (frost_btc.c; a --bt-own test image only). k 0 to 4: the counters and
+     * the link's memory;
      * 0x10: start (Bluetooth MIDI goes off until the pedal is switched off); 0x11: stop. */
-    if(n==4 && q[0]==0x7e && q[1]==0x5b && q[2]==0x0e && (q[3]<2 || q[3]==0x10 || q[3]==0x11)){
+    if(n==4 && q[0]==0x7e && q[1]==0x5b && q[2]==0x0e && (q[3]<5 || q[3]==0x10 || q[3]==0x11)){
         extern void frost_btc_request(int);extern unsigned frost_btc_report(uint8_t *,unsigned,unsigned);
         if(q[3]>=0x10)frost_btc_request(q[3]==0x10);
-        return frost_btc_report(p,max,q[3]&15u?q[3]==1u:0u);
+        return frost_btc_report(p,max,q[3]<0x10?q[3]:0u);
     }
 #endif
     /* 7E 21 [direct 0/1]; upstream 7E 19 is Frost's live-slot query already. */
