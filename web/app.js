@@ -196,6 +196,7 @@ const live = new LiveView($('chain-strip'), $('inspector'), {
   models: () => state.models,
   cabs: () => state.cabs,
   filesUnknown: () => state.store?.fileAccess === false,
+  pace: () => state.link === 'ble' && state.loading ? 5000 : 1000,   // over Bluetooth each look at the chain takes the lists' turn
   addFile: (kind, slot) => openImport(kind, slot),
   state: t => { $('live-state').textContent = t; },
   edited: () => { if (state.partial) clearPartial(); if (!state.dirty) { state.dirty = true; renderDirty(); } },
@@ -359,7 +360,7 @@ function disconnect() {
     delete importTargets[kind]; delete uploadedTargets[kind]; $(libraryPrefix(kind) + '-result').hidden = true;
   }
   state.compare = null; live.locked = false;
-  Object.assign(state, { pedal: null, files: null, store: null, mode: 'off', reconnecting: false, reading: false, detectedFrost: false, models: {}, cabs: {}, presets: {}, dirty: false });
+  Object.assign(state, { pedal: null, files: null, store: null, mode: 'off', reconnecting: false, reading: false, loading: false, detectedFrost: false, models: {}, cabs: {}, presets: {}, dirty: false });
   nativeLibrary.reset(); showLibrary();
   setlists.attach(null, {}); setLivePanel(); renderLists(); updateButtons();
 }
@@ -408,7 +409,7 @@ initFirmware({
 async function refreshAll() {
   if (!state.store) { renderLists(); return; }
   const store = state.store;
-  state.stale = false;
+  state.stale = false; state.loading = true;
   try {
     // one look at the pedal's file list for everything (each took 10 s over Bluetooth); a group the pedal moves
     // meanwhile is found again by readGroup
@@ -426,7 +427,7 @@ async function refreshAll() {
     if (store.damaged?.size) notice(`Some of the pedal's files could not be read correctly (${[...store.damaged].join(', ')}). They are missing from the lists, and nothing will be written over them. Reconnect to read them again.`);
     shareUsage();
   } catch (e) { if (state.store !== store) return; state.stale = true; notice('Could not read the pedal: ' + (e.message || e)); }
-  state.reading = false; renderLists(); showStatus();
+  state.reading = state.loading = false; renderLists(); showStatus();
 }
 /** The opt-in, anonymous, at most weekly usage report (telemetry.js), after a pedal's presets are read; off while
  * TELEMETRY_URL is empty, never in the demo. */
@@ -1747,16 +1748,16 @@ function swapPresets(i, j) {
 }
 function renderPresets() {
   libSeen();
-  const s = state.store, used = Object.keys(state.presets).length, idx = s ? libShown() : [], tb = $('preset-list'), q = ($('preset-search').value || '').trim();
+  const s = state.store, reading = state.mode === 'frost' && state.reading, used = Object.keys(state.presets).length, idx = s && !reading ? libShown() : [], tb = $('preset-list'), q = ($('preset-search').value || '').trim();
   if (!s) lib.sel = null;
   for (const i of [...lib.checked]) if (!state.presets[i]) lib.checked.delete(i);
   if (s && (lib.sel == null || lib.sel >= PRESETS)) lib.sel = state.current != null && state.presets[state.current] ? state.current : Object.keys(state.presets).map(Number).sort((a, b) => a - b)[0] ?? null;
   tb.textContent = '';
   if (!idx.length) {
-    const tr = hx('tr', 'libempty'), td = hx('td', '', !s ? offlineText() : q ? `No preset matches "${q}".` : !used ? 'No presets yet. Save one from the Editor or on the pedal: PRESETS → SAVE.' : 'Nothing to show.');
+    const tr = hx('tr', 'libempty'), td = hx('td', '', reading ? 'Reading the pedal…' : !s ? offlineText() : q ? `No preset matches "${q}".` : !used ? 'No presets yet. Save one from the Editor or on the pedal: PRESETS → SAVE.' : 'Nothing to show.');
     td.colSpan = 5; tr.append(td); tb.append(tr);
   } else for (const i of idx) tb.append(libRow(i));
-  $('presets-summary').textContent = s ? `${used} used, ${PRESETS - used} empty` : 'Not connected';
+  $('presets-summary').textContent = reading ? 'Reading the pedal…' : s ? `${used} used, ${PRESETS - used} empty` : 'Not connected';
   for (const b of document.querySelectorAll('.libseg button')) b.setAttribute('aria-pressed', b.dataset.f === lib.filter);
   $('preset-search').disabled = !s;
   libHead(); libPaintSel(); libDetail();

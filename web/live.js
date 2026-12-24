@@ -611,7 +611,7 @@ export class LiveView extends EventTarget {
         if (this.lost) { this.lost = false; this.ui.lost(); return; }
       }
       this.poll();
-    }, 1000);
+    }, this.ui.pace?.() ?? 1000);
   }
   /** One poll round; every step re-checks that the page has not paused (or detached) meanwhile. */
   async pollOnce() {
