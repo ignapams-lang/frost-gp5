@@ -20,7 +20,7 @@ def candidates():
 
 def build_program(name, source):
     """Builds tests/<source> as build/<name>; returns (path, sanitized)."""
-    out = ROOT/'build'/(name+('.exe' if os.name == 'nt' else ''))
+    out = ROOT/'build'/(name+'_'+Path(sys.argv[0]).stem+('.exe' if os.name == 'nt' else ''))     # each test file its own: they run side by side
     out.parent.mkdir(parents=True, exist_ok=True)
     errors = []
     for sanitize in (True, False):
