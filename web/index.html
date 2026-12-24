@@ -10,17 +10,17 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.18.42">
-<link rel="stylesheet" href="rig.css?v=1.18.42">
-<link rel="stylesheet" href="color-shell.css?v=1.18.42">
-<link rel="stylesheet" href="color-kit.css?v=1.18.42">
-<link rel="stylesheet" href="color.css?v=1.18.42">
-<link rel="stylesheet" href="color-ui.css?v=1.18.42">
-<link rel="stylesheet" href="color-dark.css?v=1.18.42">
-<link rel="stylesheet" href="color-poster.css?v=1.18.42">
-<link rel="stylesheet" href="studio.css?v=1.18.42">
-<link rel="stylesheet" href="usage.css?v=1.18.42">
-<link rel="stylesheet" href="mobile.css?v=1.18.42">
+<link rel="stylesheet" href="style.css?v=1.18.43">
+<link rel="stylesheet" href="rig.css?v=1.18.43">
+<link rel="stylesheet" href="color-shell.css?v=1.18.43">
+<link rel="stylesheet" href="color-kit.css?v=1.18.43">
+<link rel="stylesheet" href="color.css?v=1.18.43">
+<link rel="stylesheet" href="color-ui.css?v=1.18.43">
+<link rel="stylesheet" href="color-dark.css?v=1.18.43">
+<link rel="stylesheet" href="color-poster.css?v=1.18.43">
+<link rel="stylesheet" href="studio.css?v=1.18.43">
+<link rel="stylesheet" href="usage.css?v=1.18.43">
+<link rel="stylesheet" href="mobile.css?v=1.18.43">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -111,7 +111,7 @@
               <button id="undo-edit" class="btn small ghost iconbtn" type="button" aria-label="Undo" title="Undo (Ctrl+Z)" disabled><span class="glyph">↶</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4L3 8l4 4"/><path d="M3 8h8a5 5 0 010 10H8"/></svg></button>
               <button id="redo-edit" class="btn small ghost iconbtn" type="button" aria-label="Redo" title="Redo (Ctrl+Shift+Z)" disabled><span class="glyph">↷</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 4l4 4-4 4"/><path d="M17 8H9a5 5 0 000 10h3"/></svg></button>
               <button id="tuner-toggle" class="btn small ghost iconbtn" type="button" aria-pressed="false" aria-label="Tuner" title="Tuner: put the tuner pedal on the board, or take it off"><span class="glyph">♯</span><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 2.5v6a3.5 3.5 0 0 0 7 0v-6"/><path d="M10 12v5.5"/></svg></button>
-              <button id="all-bass" class="btn small ghost" type="button" aria-label="Bass mode" aria-pressed="false" title="Put the GTR/BASS switch of every effect in this chain on BASS (BLEND: PICKUP BASS); press again for GTR. Each effect keeps its own switch and the preset saves it" disabled>GUITAR</button>
+              <button id="all-bass" class="btn small ghost" type="button" aria-label="Bass mode" aria-pressed="false" title="Put the GTR/BASS switch of every effect in this chain on BASS (BLEND: PICKUP BASS); press again for GTR. Each effect keeps its own switch and the preset saves it" disabled><span class="instr instr-gtr"><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="matrix(0.4512 0.4512 -0.4512 0.4512 10.069 0.907)" stroke-width="2.507"><path d="M8.11 14.71A3.3 3.3 0 1 1 11.89 14.71A4.6 4.6 0 1 1 8.11 14.71Z"/><path d="M10 8.7V-0.6"/><path d="M9.4 -0.6h1.2v-2.6h-1.2z"/></g></svg><span>Guitar</span></span><span class="instr instr-bass"><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="matrix(0.3502 0.3502 -0.3502 0.3502 9.268 3.792)" stroke-width="3.231"><path d="M8.6 11.96C7.48 10.28 6.64 8.6 5.38 8.46C3.98 8.32 3.84 10.56 4.4 12.52C4.82 14.2 3.56 15.6 3.84 19.24C4.26 23.16 7.2 24.84 10 24.84C13.22 24.84 16.02 22.88 16.02 19.24C16.02 16.44 15.04 15.46 15.46 13.64C15.88 11.96 15.04 10.56 13.92 10.7C12.8 10.84 12.24 11.96 11.4 11.96"/><path d="M10 18.6V-6"/><path d="M9.4 -6h1.2v-3.2h-1.2z"/></g></svg><span>Bass</span></span></button>
               <button id="compare-saved" class="btn small ghost" type="button" aria-pressed="false" title="Hear the saved version, then come back to your edits" disabled><svg class="ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11M11 3l3 3-3 3"/><path d="M17 14H6M9 11l-3 3 3 3"/></svg>Compare</button>
             </div>
             <div class="savebar" id="savebox">
@@ -420,6 +420,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.18.42"></script>
+<script type="module" src="app.js?v=1.18.43"></script>
 </body>
 </html>

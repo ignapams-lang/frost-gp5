@@ -2,7 +2,7 @@
 // Bluetooth; once connected, a green light and Reconnect) and the menu (skin, language, Firmware, bug report, GitHub, Ko-fi).
 // The connection's state in words and About & credits sit in the footer. The buttons press the page's own controls, which the
 // other skins show in their top bar: one behaviour, two places, as in phone_menu.js. studio.css shows it only where it belongs.
-import { dropMenu } from './drop_menu.js?v=1.18.42';
+import { dropMenu } from './drop_menu.js?v=1.18.43';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const item = (text, role = 'menuitem', tag = 'button') => { const b = el(tag, 'fbitem', text); if (tag === 'button') b.type = 'button'; b.tabIndex = -1; b.setAttribute('role', role); return b; };

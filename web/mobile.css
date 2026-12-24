@@ -333,6 +333,7 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   :root { --t-small: 12px; --t-text: 14px; --t-title: 18px; --t-bold: 700; --t-plain: 500; }
   :where(body :not(svg, svg *, .glyph, .navglyph, .pnicon, .mpicon, .mpicon *, .mpcaret, .symbol, .ico, .gear-art *, .ctlbody *, [data-gear] .block *)) { font-family: Inter, system-ui, sans-serif !important; font-size: var(--t-text) !important; font-weight: var(--t-plain) !important; letter-spacing: 0 !important; }
   body :is(b, strong, th, button, .btn, h1, h2, h3, h4, legend, .paneltitle, .libdname, .eyebrow):not([data-gear] .block *, .ctlbody *, .gear-art *) { font-weight: var(--t-bold) !important; }
+  body #all-bass .instr > span { font-weight: var(--t-bold) !important; }   /* the Guitar / Bass words sit in spans inside the button */
   body :is(small, th, .hint, .why, .muted, .micro, .eyebrow, .ctlnote, .ctlhelp, .ctlstate, .lpstatus, .mtloopmeta, .legal, .inputlabel, .presetnavcaption, #status-text, .status, .status b, .libdsub, .fx-info *, .fx-load, .fxp-group, .lpfs span, .lpfs b, .credits span):not([data-gear] .block *, .ctlbody *) { font-size: var(--t-small) !important; }
   body :is(h1, h2, .paneltitle, .libdname, .mpname, .stname, .inspectorhead h2, .inspectorhead h3) { font-size: var(--t-title) !important; line-height: 1.2 !important; }
   /* iOS zooms the page into a field under 16px; only there the fields are bigger */
