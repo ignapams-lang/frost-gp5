@@ -1,9 +1,11 @@
 #ifndef FROST_IR_H
 #define FROST_IR_H
 #include <stdint.h>
-#define FROST_IR_MAX 512u
+#ifndef FROST_IR_MAX
+#define FROST_IR_MAX 8u          /* the controller plays the cabinet; host tests of these kernels set 512 */
+#endif
 #ifndef FROST_IR_LOCAL_TAPS
-#define FROST_IR_LOCAL_TAPS 128u   /* stage 4: DSP fallback length with the IR link */
+#define FROST_IR_LOCAL_TAPS 8u   /* stage 4: DSP fallback length with the IR link */
 #endif
 /* 31a: uniform-partitioned overlap-save FFT convolution. 64-sample partitions,
  * 128-point real FFTs, zero added latency (the partition equals the 64-sample
@@ -100,8 +102,8 @@ float frost_ir_dot1(const float *c,const float *h,unsigned taps);
  * low-pass) on FROST_IR_FFT_BLOCK raw FIR outputs. low < 20 Hz or high
  * outside 1000..19999 Hz switches that filter off (state cleared). Returns
  * in when both are off (in untouched), else out (may equal in). The state
- * is FROST_IR_CUT_STATE floats; any content is safe (a marker word marks
- * it initialized). */
+ * is FROST_IR_CUT_STATE floats separate from the audio buffers; a marker
+ * word tracks initialization. */
 #define FROST_IR_CUT_STATE 5u
 const float *frost_ir_cut_block(float *state,float low,float high,const float *in,float *out);
 #endif

@@ -54,9 +54,9 @@ class Layout:
             else:
                 # Each build has its own row capacity (80 until 2026-12-16, then 108), so this source's define can be
                 # wrong for an older ELF. After boot, `first` (just after the rows) holds the module count: use the
-                # capacity whose `first` does. Read before any route load.
+                # capacity whose `first` does (its low 16 bits: 32 bits before 2026-12-21). Read before any route load.
                 modules = next((c for c in dict.fromkeys((define("FROST_MODULE_CAPACITY", count), 108, 80, count)) if c >= count
-                                and struct.unpack("<I", self.mem(align(self.modules + 8 * c, 4), 4))[0] == count), None)
+                                and struct.unpack("<H", self.mem(align(self.modules + 8 * c, 4), 2))[0] == count), None)
                 if modules is None:
                     raise ValueError("cannot tell the module capacity of this build")
             self.mask_bytes = 4 * define("FROST_OVL_MASK_WORDS", 2)

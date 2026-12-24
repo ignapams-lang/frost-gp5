@@ -14,7 +14,7 @@
 typedef char frost_whammy_history_fits[(sizeof(FrostPsHistory)==sizeof(FrostModulation))?1:-1];
 #define WH_DOWN_MIN 64.0f     /* lowering: DROP's band */
 #define WH_UP_MIN 32.0f       /* raising: OCTAVE's up voice */
-#define WH_HOLD 1100u         /* no splice for 25 ms after a pick attack */
+#define WH_HOLD 1197u         /* no splice for 25 ms after a pick attack */
 #define WH_GLIDE (1.0f/(0.010f*FROST_FS))
 #define WH_XFADE 0.5f         /* semitones: dry .. shifted crossfade near the heel */
 
@@ -66,7 +66,7 @@ FROST_HOT FROST_NOINLINE FROST_COLD FROST_OVL(whammy) void frost_whammy_block(vo
              if(raising)s->head.best=0;   /* a new note: the raising search starts again from the minimum jump */
              else if(s->head.d>WH_DOWN_MIN+32.0f)frost_ps_jump(&s->head,WH_DOWN_MIN,48u);
          }
-         if(wet>0.0f){c->ratio=ratio;v=whammy_ps_splice(&s->head,h,c,raising || !h->hold);}
+         if(wet>0.0f){c->ratio=ratio;if(raising && target<=2.5f)c->every=frost_ps_up_every(ratio);v=whammy_ps_splice(&s->head,h,c,raising || !h->hold);}
          else frost_ps_splicer_reset(&s->head,WH_DOWN_MIN);   /* at the heel: dry, the head waits at its shortest delay */
         }
         v=in+wet*(v-in);

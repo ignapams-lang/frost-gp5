@@ -23,15 +23,20 @@ static inline void frost_rx_expire(FrostLinkRx *s,uint32_t now)
         s->have=s->progress=s->crc=0;
     }
 }
-static inline void frost_rx_push(FrostLinkRx *s,uint8_t *buf,uint8_t byte,uint32_t now)
+/* Within a FIFO drain, expire once before appending bytes with the same time. */
+static inline void frost_rx_append(FrostLinkRx *s,uint8_t *buf,uint8_t byte,uint32_t now)
 {
-    frost_rx_expire(s,now);
     if(s->have==FROST_RX_CAPACITY){
         frost_rx_add(&s->discarded,s->have);frost_rx_add(&s->overflows,1);
         s->have=s->progress=s->crc=s->ready=0;
     }
     buf[s->have++]=byte;s->last_cycle=now;
     if(s->have>s->high_water)s->high_water=s->have;
+}
+static inline void frost_rx_push(FrostLinkRx *s,uint8_t *buf,uint8_t byte,uint32_t now)
+{
+    frost_rx_expire(s,now);
+    frost_rx_append(s,buf,byte,now);
 }
 /* At most16 candidate headers,64 CRC bytes and one <=511-byte compaction per
  * call. Incremental CRC never dispatches partial data. One ready frame maximum.

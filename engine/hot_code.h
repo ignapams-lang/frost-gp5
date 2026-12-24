@@ -153,6 +153,8 @@
 #define FROST_XCODE_TAIL __attribute__((section(".frost_xcode_tail")))
 /* Collect a later helper after the established tail input sections. */
 #define FROST_XCODE_TAIL_APPEND __attribute__((section(".frost_xcode_tail.append")))
+/* Cold code appended after existing flash tables to preserve their addresses. */
+#define FROST_XCODE_AFTER_RODATA __attribute__((section(".frost_xcode_after_rodata")))
 /* Zeroed state linked after every existing .large object (LARGE is zeroed at
  * start-up): new state moves no existing RAM address. */
 #define FROST_RAM_TAIL __attribute__((section(".frost_ram_tail")))
@@ -168,8 +170,20 @@
 #define FROST_XRODATA
 #define FROST_XCODE_TAIL FROST_LARGE_ONLY
 #define FROST_XCODE_TAIL_APPEND FROST_LARGE_ONLY
+#define FROST_XCODE_AFTER_RODATA FROST_LARGE_ONLY
 #define FROST_RAM_TAIL
 #define FROST_RAM_TAIL_APPEND
+#endif
+/* FROST_GAP_OR(placement) (2026-12-21, release profile only, FROST_LARGE_GAP_CODE): the 0x7F4D quick-recall path
+ * runs from the free LARGE room between the pinned chain and frost_ovl_block (.frost_gap_code, copied there at reset).
+ * Each cold flash line it touched cost about 2k cycles on the pedal. Other builds: the given placement. */
+#if defined(FROST_LARGE_GAP_CODE) && defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
+#define FROST_GAP_CODE_ON 1
+#define FROST_GAP_OR(placement) __attribute__((section(".frost_gap_code"),noinline))
+#define FROST_GAP_DATA_OR(placement) __attribute__((section(".frost_gap_code.data")))   /* read-only tables beside that code */
+#else
+#define FROST_GAP_OR(placement) placement
+#define FROST_GAP_DATA_OR(placement) placement
 #endif
 #if defined(__arm__) && defined(GP5_FIRMWARE)
 /* Far calls without a linker veneer: a veneer would move later LARGE code. */

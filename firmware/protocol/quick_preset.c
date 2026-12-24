@@ -109,7 +109,9 @@ FROST_COLD static unsigned quick_preset_apply(FrostPresetTransfer *t,FrostSlotPr
 /* The standard profile needs room in its base flash region. Full recall
  * decoding runs under the negotiated silent envelope; short poll/prepare
  * frames retain the separate RAM dispatcher. Keep media placement unchanged. */
-#ifndef FROST_USB_AUDIO
+#if defined(FROST_GAP_CODE_ON)
+FROST_GAP_OR()   /* 2026-12-21: from LARGE (engine/hot_code.h), with the helpers the full request calls */
+#elif !defined(FROST_USB_AUDIO)
 FROST_XCODE
 #endif
 FROST_COLD void frost_quick_preset_command(FrostPresetTransfer *t,FrostSlotProtocol *s,FrostChain *chain,

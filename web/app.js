@@ -1,42 +1,44 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.18.43';
-import { BlePedal } from './ble.js?v=1.18.43';
-import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.18.43';
-import { convertIr, readWav, irWav } from './ir.js?v=1.18.43';
-import { LiveView, loadCatalog, formatValue } from './live.js?v=1.18.43';
-import { chainColor } from './color.js?v=1.18.43';
-import { niceName, gearKind } from './gear.js?v=1.18.43';
-import { initFirmware, isBusy } from './firmware.js?v=1.18.43';
-import { SetlistView } from './setlist_view.js?v=1.18.43';
-import { SetlistStore } from './setlist.js?v=1.18.43';
-import { simulatedPedal } from './sim.js?v=1.18.43';
-import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.18.43';
-import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.18.43';
-import { storedValuesToHuman } from './stored_units.js?v=1.18.43';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.18.43';
-import { startI18n, keepName, translate } from './i18n.js?v=1.18.43';
-import { startSkins } from './skin.js?v=1.18.43';
-import { startPoster } from './poster.js?v=1.18.43';
-import { needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.18.43';
-import { startPhoneMenu } from './phone_menu.js?v=1.18.43';
-import { startFrostBar } from './frost_bar.js?v=1.18.43';
-import { startSections } from './phone_sections.js?v=1.18.43';
-import { ControllerView } from './controller_view.js?v=1.18.43';
-import { LooperView } from './looper_view.js?v=1.18.43';
-import { TunerPedal } from './tuner_view.js?v=1.18.43';
-import { MetronomeView } from './metronome_view.js?v=1.18.43';
-import { CommunityView } from './community_view.js?v=1.18.43';
-import { LevelMeters } from './level_meter.js?v=1.18.43';
-import { afterConnect as reportUsage } from './telemetry.js?v=1.18.43';
-import { tempo, attachPedalTapSender } from './tempo.js?v=1.18.43';
-import { detectFrost } from './onboarding.js?v=1.18.43';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.18.43';
-import { openBugReport } from './bug_report.js?v=1.18.43';
-import { openInputPanel } from './input_panel.js?v=1.18.43';
-import { firmwareVersion } from './telemetry.js?v=1.18.43';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.19.1';
+import { BlePedal } from './ble.js?v=1.19.1';
+import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName } from './store.js?v=1.19.1';
+import { convertIr, readWav, irWav } from './ir.js?v=1.19.1';
+import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.19.1';
+import { chainColor } from './color.js?v=1.19.1';
+import { niceName, gearKind } from './gear.js?v=1.19.1';
+import { initFirmware, isBusy } from './firmware.js?v=1.19.1';
+import { SetlistView } from './setlist_view.js?v=1.19.1';
+import { SetlistStore } from './setlist.js?v=1.19.1';
+import { simulatedPedal } from './sim.js?v=1.19.1';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.19.1';
+import { isOld, playedBlock, wholeCatalog } from './gain_filters.js?v=1.19.1';
+import { storedValuesToHuman } from './stored_units.js?v=1.19.1';
+import { NativeLibrary } from './native/library.js?v=1.19.1';
+import { CAPTURES } from './native/files.js?v=1.19.1';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.19.1';
+import { startI18n, keepName, translate } from './i18n.js?v=1.19.1';
+import { startSkins } from './skin.js?v=1.19.1';
+import { startPoster } from './poster.js?v=1.19.1';
+import { needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.19.1';
+import { startPhoneMenu } from './phone_menu.js?v=1.19.1';
+import { startFrostBar } from './frost_bar.js?v=1.19.1';
+import { startSections } from './phone_sections.js?v=1.19.1';
+import { ControllerView } from './controller_view.js?v=1.19.1';
+import { LooperView } from './looper_view.js?v=1.19.1';
+import { TunerPedal } from './tuner_view.js?v=1.19.1';
+import { MetronomeView } from './metronome_view.js?v=1.19.1';
+import { CommunityView } from './community_view.js?v=1.19.1';
+import { LevelMeters } from './level_meter.js?v=1.19.1';
+import { afterConnect as reportUsage } from './telemetry.js?v=1.19.1';
+import { tempo, attachPedalTapSender } from './tempo.js?v=1.19.1';
+import { detectFrost } from './onboarding.js?v=1.19.1';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.19.1';
+import { openBugReport } from './bug_report.js?v=1.19.1';
+import { openInputPanel } from './input_panel.js?v=1.19.1';
+import { firmwareVersion } from './telemetry.js?v=1.19.1';
 
-export const VERSION = '1.18.43';
+export const VERSION = '1.19.1';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -147,6 +149,7 @@ const TITLES = { live: 'EDITOR', models: 'NAMS & IRS', presets: 'PRESETS', setli
 let community = null;   // the Effect usage page (community_view.js), made below
 let tunerPedal = null;   // the tuner pedal of the Editor's board (made below, before the board)
 let libraryKind = 'amps';
+const MODELS_HINT = $('models-hint').textContent, nativeStore = () => !!state.store?.native;
 function show(view, focus = false) {
   const route = libraryRoute(view); view = route.view;
   if (!TITLES[view]) view = 'live';
@@ -162,13 +165,22 @@ function show(view, focus = false) {
   if (view !== 'live') tunerPedal?.stop();   // the tuner listens only while the Editor is shown (the Looper keeps playing elsewhere)
   for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'view-' + view;
   for (const a of document.querySelectorAll('[data-view]')) { const on = a.dataset.view === view; a.classList.toggle('active', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  showLibrary();
+  $('breadcrumb').textContent = 'STUDIO / ' + TITLES[view];
+  if (focus) $('content').focus({ preventScroll: true });
+}
+/** The library's panes: Amp models and Cabinet IRs, on the 48 kHz firmware its NAM captures in place of the first. */
+function showLibrary() {
+  const native = nativeStore();
   for (const kind of ['amps', 'cabs']) {
-    $('models-' + kind).hidden = libraryKind !== kind;
+    $('models-' + kind).hidden = libraryKind !== kind || (native && kind === 'amps');
     $('models-tab-' + kind).setAttribute('aria-pressed', libraryKind === kind);
   }
-  $('breadcrumb').textContent = 'STUDIO / ' + TITLES[view];
-  if (view === 'usage') community?.open();   // everyone's counts, read the first time the page opens
-  if (focus) $('content').focus({ preventScroll: true });
+  $('view-models').classList.toggle('native', native);   // the Flat skins show both lists at once (color-poster.css)
+  $('models-native').hidden = !native || libraryKind !== 'amps';
+  $('models-tab-amps').textContent = native ? 'NAM captures' : 'Amp models';
+  $('models-tab-amps').setAttribute('aria-controls', native ? 'models-native' : 'models-amps');
+  $('models-hint').textContent = native ? 'Drop .nam captures and cabinet .wav files anywhere on this page to add them. They are converted in this browser and stay on your computer.' : MODELS_HINT;
 }
 const go = view => { if (location.hash !== '#' + view) location.hash = view; else show(view); };
 addEventListener('hashchange', () => { show(location.hash.slice(1), true); scrollTo({ top: 0 }); });
@@ -183,10 +195,11 @@ const live = new LiveView($('chain-strip'), $('inspector'), {
   tuner: tunerPedal,
   models: () => state.models,
   cabs: () => state.cabs,
+  filesUnknown: () => state.store?.fileAccess === false,
   addFile: (kind, slot) => openImport(kind, slot),
   state: t => { $('live-state').textContent = t; },
   edited: () => { if (state.partial) clearPartial(); if (!state.dirty) { state.dirty = true; renderDirty(); } },
-  refused: t => toast(t, 'bad'),
+  refused: (t, kind = 'bad') => toast(t, kind),
   limit: kind => limitPopup(kind),
   changed: () => { if (!state.op) refreshCurrent(); },   // the chain changed (maybe a preset switched on the pedal)
   confirm: (title, text) => ask(title, text, 'Remove', { danger: true }),
@@ -210,7 +223,7 @@ function renderDirty() {
 function renderEditTools() {
   const op = state.op || isBusy(), idle = live.attached && !op, cmp = !!state.compare, cur = state.current;
   const fresh = state.fresh ? freeSlot() : undefined;   // 00 New preset: Save goes to the first free slot, never over the preset that was playing
-  const saved = state.fresh ? fresh !== undefined : cur != null && cur < PRESETS && !!state.presets[cur], store = !!state.store;
+  const saved = state.fresh ? fresh !== undefined : cur != null && cur < PRESETS && (!!state.presets[cur] || stepsEmpty()), store = !!state.store;
   $('undo-edit').disabled = !idle || cmp || !live.canUndo;
   $('redo-edit').disabled = !idle || cmp || !live.canRedo;
   const bass = live.attached ? live.bassSwitches().length : 0, allBass = !!bass && live.allBass;
@@ -218,7 +231,7 @@ function renderEditTools() {
   $('all-bass').textContent = allBass ? 'Bass' : 'Guitar';   // the mode the chain is in; a press changes it
   $('all-bass').setAttribute('aria-pressed', allBass);
   $('compare-saved').setAttribute('aria-pressed', cmp);
-  $('compare-saved').disabled = !idle || !store || !!state.fresh || !(cmp || (state.dirty && saved));
+  $('compare-saved').disabled = !idle || !store || !!state.fresh || !(cmp || (state.dirty && saved && !!state.presets[cur]));
   $('save-preset').disabled = !idle || !store || cmp || !saved || !!state.partial;
   $('save-preset').textContent = saved ? `Save to slot ${pad2((state.fresh ? fresh : cur) + 1)}` : 'Save to slot';
   $('save-as-go').disabled = !idle || !store || cmp;
@@ -248,7 +261,7 @@ const looper = new LooperView($('looper'), {
   feet: () => controller?.feet() || null,
 });
 const metronome = new MetronomeView($('metronome'), { toast: (text, kind) => toast(text, kind) });
-import('./di_player.js?v=1.18.43').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
+import('./di_player.js?v=1.19.1').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
 // The one global tempo, tapped to the pedal when the "Send to pedal" option is on: on the pedal's own
 // already-open MIDI output (the same one the editor and controller use, never a second connection), and
 // only while a real pedal is connected -- in the demo (or with nothing connected) getOutput() is null and
@@ -298,6 +311,16 @@ async function connect(link) {
   try {
     const pedal = await (ble ? BlePedal : MidiPedal).connect(), files = new PedalFiles(p => pedal.ask(p));
     const who = await files.who();
+    if (who?.firmware === 'frost-native') {
+      pedal.close(); state.mode = 'off'; status('error', 'Native NAM firmware');
+      notice('This pedal runs the experimental native NAM firmware. Its captures and cabinets have their own page: open native.html on this site.', { title: 'This pedal has its own page' });
+      return;
+    }
+    if (who?.firmware === 'frost' && who.storage === 5) {   // test builds, whose captures and cabs were stored differently
+      pedal.close(); state.mode = 'off'; status('error', 'Older 48 kHz test build');
+      notice('This pedal runs an older test build of the 48 kHz firmware. Install the current one from the Firmware page. Captures and presets stay on the pedal.', { firmware: true, title: 'Update Frost to use the editor' });
+      return;
+    }
     if (!who || who.firmware !== 'frost') {
       pedal.close(); state.mode = 'off';
       status('error', who ? 'Frost not installed' : 'Frost not detected');
@@ -317,11 +340,11 @@ async function connect(link) {
     showStatus(); renderPresetNav(); toast('Connected to the GP-5.', 'ok');
     // Bluetooth is slow: the chain comes first, so the pedals are on screen before the storage is read
     let on = false;
-    if (ble) for (let i = 0; i < 2 && !on && state.pedal === pedal; i++) on = await live.attach(p => pedal.ask(p));
+    if (ble) for (let i = 0; i < 2 && !on && state.pedal === pedal; i++) on = await live.attach(p => pedal.ask(p), { native: state.store?.native });
     if (state.pedal !== pedal) return;
     if (on) { setLivePanel(); renderPresetNav(); await live.pause(true); }
     try { if (state.store) await state.store.migrate(); } finally { if (on && !state.op) live.pause(false); }
-    if (!ble) on = await live.attach(p => pedal.ask(p));
+    if (!ble) on = await live.attach(p => pedal.ask(p), { native: state.store?.native });
     if (!on) notice(ble ? 'The pedal did not send its chain over Bluetooth. Move closer to it and connect again.' : 'This Frost version has no live editing yet (needs 31y18 or later). Install the latest Frost from the Firmware page.');
     else if (!ble) meters.start(p => pedal.ask(p), () => state.pedal === pedal && !state.op && !isBusy() && !live.paused && !state.reconnecting && document.visibilityState === 'visible');
     setLivePanel();
@@ -337,6 +360,7 @@ function disconnect() {
   }
   state.compare = null; live.locked = false;
   Object.assign(state, { pedal: null, files: null, store: null, mode: 'off', reconnecting: false, reading: false, detectedFrost: false, models: {}, cabs: {}, presets: {}, dirty: false });
+  nativeLibrary.reset(); showLibrary();
   setlists.attach(null, {}); setLivePanel(); renderLists(); updateButtons();
 }
 function lost() {
@@ -351,7 +375,7 @@ function backToDemo() { if (state.mode === 'off' && !state.op && !isBusy()) demo
 async function demo(open = true, quiet = false) {
   if (state.op || isBusy()) return;
   disconnect(); if (!quiet) notice('');
-  const catalog = await loadCatalog(); wholeCatalog(catalog);
+  await useCatalog(false); const catalog = await loadCatalog(); wholeCatalog(catalog);
   const store = new DemoStore(catalog), sim = simulatedPedal(catalog, store);
   state.mode = 'demo'; state.store = store;   // presets in memory only (demo_store.js): the preset header, list and Save work, nothing reaches a pedal
   await live.attach(q => sim.ask(q));
@@ -414,7 +438,7 @@ function shareUsage() {
 /** The setlist editor reads the pedal's storage: never in the demo (it only learns the preset names). */
 const attachSetlists = files => setlists.attach(state.mode === 'demo' ? null : state.store, state.presets, files);
 const hardware = () => state.mode === 'frost' && !!state.store;
-function renderLists() { renderAmps(); renderCabs(); renderPresets(); fillSlots(); fillPresetSlots(); renderPresetNav(); }
+function renderLists() { renderAmps(); if (nativeStore()) nativeLibrary.show(state.models); showLibrary(); renderCabs(); renderPresets(); fillSlots(); fillPresetSlots(); renderPresetNav(); }
 // beta.12: preset work reads back only the presets (the AMP and cabinet groups are
 // most of the storage and took seconds to read after every move).
 async function refreshPresets() {
@@ -472,6 +496,15 @@ function list(ul, rows, empty) {
 }
 
 // ---------- AMP models ----------
+const nativeLibrary = new NativeLibrary($('models-native'), {
+  store: () => nativeStore() ? state.store : null, busy: () => !!state.op || isBusy(), exclusive: (what, fn) => exclusive(what, fn), ask, toast, list,
+  target: () => captureImportTarget('amps'),
+  use: async (target, number) => {
+    if (state.op || isBusy()) { toast('Wait for the current operation to finish.', 'bad'); return; }
+    try { await useLibraryFile(live, target, 'amps', number); go('live'); }
+    catch (e) { toast(e.message || 'Could not select that file. Try again in the Editor.', 'bad'); }
+  },
+});
 const libraryPrefix = kind => kind === 'amps' ? 'amp' : 'cab';
 const importTargets = {}, uploadedTargets = {};
 for (const kind of ['amps', 'cabs']) {
@@ -485,9 +518,11 @@ for (const kind of ['amps', 'cabs']) {
 }
 for (const button of document.querySelectorAll('[data-editor]')) button.onclick = () => go('live');
 function captureImportTarget(kind, slot = live.selected) {
-  return live.attached && live.chainState?.types[slot] === (kind === 'amps' ? 33 : 3) ? { session: live.live, slot } : null;
+  const types = live.chainState?.types; if (!live.attached || !types) return null;
+  return types[slot] === (kind === 'amps' ? 33 : 3) ? { session: live.live, slot } : null;
 }
 function openImport(kind, slot) {
+  if (nativeStore() && kind !== 'cabs') { go('models/amps'); nativeLibrary.open(captureImportTarget(kind, slot)); return; }
   importTargets[kind] = captureImportTarget(kind, slot);
   go('models/' + kind);
   const prefix = libraryPrefix(kind);
@@ -512,6 +547,19 @@ async function useUploaded(kind) {
 }
 async function takeLibraryFiles(files) {
   $('view-models').classList.remove('over');
+  if (nativeStore()) {   // captures go to their own list; cabinets on as with regular Frost
+    if (files.some(f => /\.fcm$/i.test(f.name))) toast('Frost models (.fcm) are for the regular firmware. Load the original .nam capture instead.', 'bad');
+    const captures = files.filter(f => /\.nam$/i.test(f.name)), rest = files.filter(f => !/\.(nam|fcm)$/i.test(f.name));
+    if (captures.length) {
+      if ($('view-models').hidden || libraryKind !== 'amps') go('models/amps');
+      await nativeLibrary.take(captures);
+      const cabinets = rest.filter(f => /\.wav$/i.test(f.name));
+      if (cabinets.length) await writeCabBatch(cabinets);
+      if (rest.length > cabinets.length) toast(`${rest.length - cabinets.length} other file${rest.length - cabinets.length > 1 ? 's' : ''} skipped.`, 'bad');
+      return;
+    }
+    files = rest; if (!files.length) return;
+  }
   const nams = files.filter(f => /\.nam$/i.test(f.name));
   const fcms = files.filter(f => /\.fcm$/i.test(f.name));
   const wavs = files.filter(f => /\.wav$/i.test(f.name));
@@ -651,7 +699,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
  *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
 function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
   const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.18.43', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./convert_worker.js?v=1.19.1', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
   const cabIr = state.bakeCab ? Float32Array.from(state.bakeCab.h) : null;
   return new Promise((resolve, reject) => {
@@ -892,7 +940,7 @@ $('amp-queue-clear').onclick = async () => {
   renderQueue();
 };
 // Leaving the page loses running conversions and converted models not yet written or downloaded.
-addEventListener('beforeunload', e => { if (state.dirty || state.worker || queue.some(q => q.status === 'waiting' || (q.status === 'done' && !q.saved))) e.preventDefault(); });
+addEventListener('beforeunload', e => { if (state.dirty || state.worker || queue.some(q => q.status === 'waiting' || (q.status === 'done' && !q.saved)) || nativeLibrary.waiting) e.preventDefault(); });
 // Training audio: the user's own copy of NAM's official input.wav (not redistributable, so not bundled).
 function renderTrain() {
   const t = state.train, s = $('train-state');
@@ -970,7 +1018,7 @@ function processCab() {
 async function cabLevel(cab) {
   const out = $('cab-level'); out.hidden = true;
   if (!$('cab-autolevel').checked || !cab) return;
-  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.18.43');
+  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.19.1');
   if (state.cab !== cab) return;
   const s = suggestVol(irLoudness(cab.h)), db = `${s.offsetDb >= 0 ? '+' : ''}${s.offsetDb.toFixed(1)}`;
   out.textContent = s.clamped ? `Auto-level: this cabinet plays ${db} dB from the common level, more than the CAB block VOL can make up. Set VOL to ${s.vol} to come closest.`
@@ -1001,7 +1049,7 @@ $('cab-write').onclick = async () => {
 // then handed to the cabinet import above as a 32-bit float WAV, so it is converted and written like any other file.
 const blendIr = { a: null, b: null };
 let blendTimer = 0, blendName = '';
-const blendModule = () => import('./ir_blend.js?v=1.18.43');
+const blendModule = () => import('./ir_blend.js?v=1.19.1');
 const blendNum = (id, lo, hi) => { const v = Number($(id).value); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0; };
 function blendOptions() {
   return { mix: blendNum('blend-mix', 0, 100), invertB: $('blend-invert').checked, delayMs: blendNum('blend-delay', -20, 20),
@@ -1048,7 +1096,7 @@ $('blend-align').onclick = async () => {
 // Pick a capture or an IR on tone3000.com and load it here (web/tone3000.js). Without a registered TONE3000 app the
 // button opens tone3000.com in a new tab: download the file there and drop it on this page.
 async function tone3000Pick(kind) {
-  const T = await import('./tone3000.js?v=1.18.43'), note = $(`${libraryPrefix(kind)}-tone3000-note`);
+  const T = await import('./tone3000.js?v=1.19.1'), note = $(`${libraryPrefix(kind)}-tone3000-note`);
   if (!T.CLIENT_ID) {
     window.open(T.SITE, '_blank', 'noopener');
     note.textContent = kind === 'cabs' ? 'TONE3000 opened in a new tab. Download an IR (.wav) there, then drop it here.'
@@ -1092,7 +1140,7 @@ const leveledRecords = new WeakMap();
 async function outRecord(r) {
   if (!$('amp-autolevel').checked) return r;
   if (!leveledRecords.has(r)) {
-    const { levelMatchFcm } = await import('./level_match.js?v=1.18.43');
+    const { levelMatchFcm } = await import('./level_match.js?v=1.19.1');
     try { leveledRecords.set(r, levelMatchFcm(r)); } catch { leveledRecords.set(r, { record: r, applied: false }); }
   }
   return leveledRecords.get(r).record;
@@ -1119,7 +1167,7 @@ async function loadPreset(i) {
     state.dirty = false; state.fresh = false; renderDirty();
     const c = await live.live.chain(); if (c) await live.renderOwned(c);
   }, refreshCurrent);
-  if (ok) toast(`Preset ${pad2(i + 1)} loaded.`, 'ok');
+  if (ok) toast(state.presets[i] ? `Preset ${pad2(i + 1)} loaded.` : `Slot ${pad2(i + 1)} is empty: build a sound here and save it.`, 'ok');
   return ok;
 }
 /** The preset the pedal is really on right now (null when it does not answer). */
@@ -1157,7 +1205,7 @@ async function readChain() {
   const slots = [];
   for (let s = 0; s < c.types.length; s++) {
     const d = await live.live.slot(s); if (!d) throw new Error('A block could not be read from the pedal.');
-    const cab = d.type === 3 ? await live.live.cab(s) : null;
+    const cab = hasCab(d.type) ? await live.live.cab(s) : null;
     slots.push({ type: d.type, enabled: d.enabled, values: [...d.values], cab: cab ? cab.number : null });
   }
   return { order: [...c.order], slots, ctl: await live.live.ctl() };
@@ -1221,8 +1269,11 @@ async function endCompare(restore) {
   return ok;
 }
 $('compare-saved').onclick = toggleCompare;
-/** Previous/next stored preset from the current one, wrapping like the pedal's PRESET home screen. */
+/** The 48 kHz firmware (and the demo) steps through every place and loads an empty one as an empty chain; regular Frost refuses those. */
+const stepsEmpty = () => nativeStore() || state.mode === 'demo';
+/** Previous/next place from the current one, wrapping like the pedal's footswitch; stored presets only where the pedal refuses empty ones. */
 function presetStep(dir) {
+  if (stepsEmpty()) return state.current != null && state.current < PRESETS ? (state.current + dir + PRESETS) % PRESETS : dir > 0 ? 0 : PRESETS - 1;
   const used = Object.keys(state.presets).map(Number).sort((a, b) => a - b);
   if (!used.length) return null;
   const from = state.current != null && state.current < PRESETS ? state.current : dir > 0 ? -1 : PRESETS;
@@ -1242,13 +1293,13 @@ function renderPresetNav() {
   keepName($('preset-nav-name'), !!(known && p?.name));
   if (state.fresh) {   // 00 New preset, until it is saved or another preset is loaded
     $('preset-nav-num').hidden = false; $('preset-nav-num').textContent = '00'; $('preset-nav-name').textContent = 'NEW PRESET';
-    $('preset-prev').disabled = $('preset-next').disabled = !Object.keys(state.presets).length || !!state.op; $('preset-nav-open').disabled = !!state.op;
+    $('preset-prev').disabled = $('preset-next').disabled = !(stepsEmpty() || Object.keys(state.presets).length) || !!state.op; $('preset-nav-open').disabled = !!state.op;
     if (!pick.el.hidden) { if (state.op) pickOpen(false); else pickRender(); }
     renderDirty(); studioTitle(); return;
   }
   $('preset-nav-num').hidden = !known; $('preset-nav-num').textContent = known ? pad2(cur + 1) : '';
   $('preset-nav-name').textContent = known ? (p ? p.name || '(no name)' : 'empty') : 'No preset';
-  const none = !Object.keys(state.presets).length || !!state.op;
+  const none = !(stepsEmpty() || Object.keys(state.presets).length) || !!state.op;
   $('preset-prev').disabled = $('preset-next').disabled = none;
   $('preset-nav-open').disabled = !!state.op;
   if (!pick.el.hidden) { if (state.op) pickOpen(false); else pickRender(); }
@@ -1381,7 +1432,11 @@ function libHuman(d, stored) {
   d.values = d.values.map((v, k) => {
     if (d.types[k] === 255) return v;
     if (isOld(lib.catalog)) return d.types[k] === 0 ? v.slice(0, 1).map(x => Math.round(Math.max(0, Math.min(4, x)) * 25)) : storedValuesToHuman(d.types[k], v);
-    const b = playedBlock(d.types[k], v); d.types[k] = b.type; return storedValuesToHuman(b.type, b.values);
+    const b = playedBlock(d.types[k], v); d.types[k] = b.type;
+    const h = storedValuesToHuman(b.type, b.values); if (!isNative()) return h;
+    // the 48 kHz firmware plays a regular preset's NAM block without a capture, switched off, and has shorter delays
+    if (b.type === 33 && !d.native) { d.enabled[k] = 0; h[0] = 0; }
+    return h.map((x, i) => Math.min(x, lib.catalog.effects[b.type]?.params[i]?.max ?? x));
   });
   return d;
 }
@@ -1743,8 +1798,8 @@ $('save-preset').onclick = async () => {
     return;
   }
   const i = state.current;
-  if ($('save-preset').disabled || state.partial || i == null || !state.presets[i]) return;
-  const name = (state.presets[i].name || `PRESET ${pad2(i + 1)}`).slice(0, 16);
+  if ($('save-preset').disabled || state.partial || i == null || !(state.presets[i] || stepsEmpty())) return;
+  const name = (state.presets[i]?.name || `PRESET ${pad2(i + 1)}`).slice(0, 16);
   // a stored name the pedal protocol cannot carry back (non-ASCII) would silently become "?": ask first
   savePresetTo(i, name, /[^ -~]/.test(name), true);
 };
@@ -1785,17 +1840,18 @@ document.addEventListener('keydown', e => {
  * choices offered. `stored` is state.models (MODEL n at n) or state.cabs (CAB n
  * at n-1). */
 // MODEL 1..63; CAB 1..63, or 1..42 on nine-slot pedals.
-const numbers = a => [...Array(a.kind === 'CAB' && state.store ? state.store.irSlots : 63).keys()].map(k => k + 1);
+const numbers = a => [...Array(a.kind === 'CAPTURE' ? CAPTURES : a.kind === 'CAB' && state.store ? state.store.irSlots : 63).keys()].map(k => k + 1);
 const sameFile = (a, s) => !!s && s.crc === a.crc && s.label === a.name;
 function importTarget(a) {
   const at = n => a.stored[a.at(n)];
   const list = numbers(a);
   return list.find(n => sameFile(a, at(n))) ?? (!at(a.number) && list.includes(a.number) ? a.number : list.find(n => !at(n)) ?? list[list.length - 1]);
 }
+const fileTag = (kind, n) => `${kind} ${pad2(n)}`;
 function importOptions(a) {
   return numbers(a).map(n => {
     const s = a.stored[a.at(n)], what = !s ? 'empty' : sameFile(a, s) ? `${s.label} (already here)` : `${s.label || '(no name)'} (replace)`;
-    return [n, `${a.kind} ${pad2(n)} · ${what}`];
+    return [n, `${fileTag(a.kind, n)} · ${what}`];
   });
 }
 $('import-file').onchange = async e => {
@@ -1803,14 +1859,18 @@ $('import-file').onchange = async e => {
   let file;
   try { file = parsePresetFile(await f.text()); } catch (err) { toast(`${f.name}: ${err.message}`, 'bad'); return; }
   const i = Number($('import-slot').value), old = state.presets[i], name = file.name;
+  if (file.native && !nativeStore()) { toast(`${f.name}: this preset was saved by the 48 kHz firmware with native NAM. Regular Frost cannot play it.`, 'bad'); return; }
+  if (nativeStore()) { file.models = []; file.used.models = []; }   // FCM models: a NAM block of regular Frost has no capture here
   const items = [...file.models.map(a => ({ ...a, kind: 'MODEL', stored: state.models, at: n => n, crc: recordCrc(a.record) })),
-                 ...file.cabs.map(a => ({ ...a, kind: 'CAB', stored: state.cabs, at: n => n - 1, crc: recordCrc(a.record) }))];
+                 ...file.cabs.map(a => ({ ...a, kind: 'CAB', stored: state.cabs, at: n => n - 1, crc: recordCrc(a.record) })),
+                 ...file.captures.map(a => ({ ...a, kind: 'CAPTURE', stored: state.models, at: n => n }))];
   const missing = [...file.used.models.filter(n => !file.models.some(a => a.number === n)).map(n => `MODEL ${pad2(n)}`),
-                   ...file.used.cabs.filter(n => !file.cabs.some(a => a.number === n)).map(n => `CAB ${pad2(n)}`)];
+                   ...file.used.cabs.filter(n => !file.cabs.some(a => a.number === n)).map(n => `CAB ${pad2(n)}`),
+                   ...file.used.captures.filter(n => !file.captures.some(a => a.number === n)).map(n => `CAPTURE ${pad2(n)}`)];
   let text = old ? `This replaces "${old.name}" on the pedal.` : 'The preset is written to the pedal.';
   if (items.length) text += `\nChoose where to store the ${items.length > 1 ? 'files' : 'file'} that came with it. Replacing a used number changes every preset that uses it.`;
   if (missing.length) text += `\nNot included in the file: ${missing.join(', ')}. The preset plays whatever this pedal has at ${missing.length > 1 ? 'those numbers' : 'that number'}.`;
-  const selects = items.map(a => ({ label: `${a.kind === 'MODEL' ? 'AMP model' : 'Cabinet'} "${a.name}" (was ${a.kind} ${pad2(a.number)})`, options: importOptions(a), value: importTarget(a) }));
+  const selects = items.map(a => ({ label: `${({ MODEL: 'AMP model', CAPTURE: 'NAM capture' })[a.kind] || 'Cabinet'} "${a.name}" (was ${fileTag(a.kind, a.number)})`, options: importOptions(a), value: importTarget(a) }));
   let picked;
   for (;;) {
     const replacing = items.some((a, k) => { const s = a.stored[a.at(selects[k].value)]; return s && !sameFile(a, s); });
@@ -1820,12 +1880,12 @@ $('import-file').onchange = async e => {
     picked.forEach((v, k) => { selects[k].value = v; });
     const clash = items.find((a, k) => items.some((b, m) => m !== k && b.kind === a.kind && picked[m] === picked[k]));
     if (!clash) break;
-    toast(`Two files cannot share ${clash.kind} ${pad2(picked[items.indexOf(clash)])}. Choose different numbers.`, 'bad');
+    toast(`Two files cannot share ${fileTag(clash.kind, picked[items.indexOf(clash)])}. Choose different numbers.`, 'bad');
   }
-  const models = {}, cabs = {};
-  items.forEach((a, k) => { (a.kind === 'MODEL' ? models : cabs)[a.number] = { to: picked[k], write: !sameFile(a, a.stored[a.at(picked[k])]) }; });
-  const placed = items.map((a, k) => `${a.kind} ${pad2(picked[k])}`);
-  if (await exclusive('Importing a preset', () => state.store.presetImport(i, file, models, cabs), items.length ? refreshAll : refreshPresets))
+  const models = {}, cabs = {}, captures = {}, by = { MODEL: models, CAB: cabs, CAPTURE: captures };
+  items.forEach((a, k) => { by[a.kind][a.number] = { to: picked[k], write: !sameFile(a, a.stored[a.at(picked[k])]) }; });
+  const placed = items.map((a, k) => fileTag(a.kind, picked[k]));
+  if (await exclusive('Importing a preset', () => state.store.presetImport(i, file, models, cabs, undefined, captures), items.length ? refreshAll : refreshPresets))
     toast(`"${name}" is now preset ${pad2(i + 1)}${placed.length ? ' (' + placed.join(', ') + ')' : ''}.`, 'ok');
 };
 function save(bytes, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
@@ -1836,7 +1896,7 @@ $('backup').onclick = () => exclusive('Backing up', async () => {
 });
 $('restore-file').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f || !state.store) return;
-  if (!(await ask(`Restore "${f.name}"?`, 'This replaces all presets, AMP models, cabinets and any included settings/setlist on the pedal with the ones in the backup.', 'Restore', { danger: true }))) return;
+  if (!(await ask(`Restore "${f.name}"?`, `This replaces all presets, ${nativeStore() ? 'NAM captures (when the backup is from this firmware)' : 'AMP models'}, cabinets and any included settings/setlist on the pedal with the ones in the backup.`, 'Restore', { danger: true }))) return;
   await exclusive('Restoring a backup', async () => {
     try { await state.store.restore(await f.text(), t => { $('backup-state').textContent = t; }); $('backup-state').textContent = 'Restored.'; toast('Backup restored.', 'ok'); }
     catch (err) { $('backup-state').textContent = 'Restore failed: ' + (err.message || err); throw err; }
@@ -1897,6 +1957,7 @@ function updateButtons() {
   $('setlist-editor').inert = !!op;
   for (const b of document.querySelectorAll('.library .btn')) b.disabled = !!op || b.dataset.off === '1';
   queueButtons(hw, op, offline);   // after the line above: a queued Write also needs the pedal
+  nativeLibrary.render();
   renderPresetNav();
 }
 renderLists(); setLivePanel(); updateButtons();

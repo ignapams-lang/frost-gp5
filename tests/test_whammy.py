@@ -27,6 +27,14 @@ class WhammyTests(Probe,unittest.TestCase):
                 if g<40:g*=2   # 2 octaves down from A: look at its octave
                 self.assertLess(abs(peak(y,g*.94,g*1.06)-g),max(2.,g*.01),(k,f))
                 self.assertGreater(tone(y,g),2*tone(y,f),(k,f))   # the shifted note, not the guitar's own
+    def test_picked_low_notes_reach_the_octave(self):
+        """2026-12-22: a pick attack forces the first splice, and the short grains after it never reached a low note's
+        period: E2 and F2 stayed at their own pitch with a warble. Steady tones do not show it."""
+        for f in (82.41,87.31,98.0):
+            x=[.3*math.exp(-1.2*i/FS)*sum(math.sin(2*math.pi*f*h*i/FS+h)/h**1.2 for h in range(1,7))
+               +(.1*math.exp(-i/10.)*(1 if i%3 else -1) if i<50 else 0.) for i in range(FS)]
+            y=self.render(x,{EXP:0.})[14400:14400+24000]
+            self.assertGreater(tone(y,2*f),4*tone(y,f),f)   # the octave's fundamental against what is left of the note's own
     def test_half_way_is_half_the_interval(self):
         y=self.shifted(196.,{INTERVAL:OCT_UP,PEDAL:50.,EXP:0.});g=196.*2**.5
         self.assertLess(abs(peak(y,g*.94,g*1.06)-g),3.)

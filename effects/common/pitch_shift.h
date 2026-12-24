@@ -50,6 +50,11 @@ FROST_PS_INLINE float frost_ps_rsqrt_pos(float x)   /* x well above 0 */
     y=y*(1.5f-0.5f*x*y*y);y=y*(1.5f-0.5f*x*y*y);return y;
 }
 FROST_PS_INLINE float frost_ps_rsqrt(float x){return x>1e-30f?frost_ps_rsqrt_pos(x):0.0f;}
+/* Raising coarse-search cadence (samples per slot) for a ratio up to 2.5. A raising grain lasts about
+ * J / (ratio - 1) samples, so a smaller interval has longer grains and needs fewer slots a sample: 2 up
+ * to the octave, 4 for sixths, 8 for a fifth and below. Host check 2026-12-21 (one splicer, plucked
+ * E1..E5): within about 1 dB of a slot every 2 samples; the octave at 4 lost E3..B3, so it stays at 2. */
+FROST_PS_INLINE unsigned frost_ps_up_every(float ratio){return ratio<1.5f?8u:ratio<1.75f?4u:2u;}
 FROST_PS_INLINE int16_t frost_ps_q(float v)
 #if defined(__arm__) && defined(GP5_FIRMWARE)
 /* The same value: round away from zero, then clamp as an integer (the M4's conversion saturates). */
@@ -78,7 +83,9 @@ FROST_PS_INLINE void frost_ps_input_reset(FrostPsInput *s,FrostPsHistory *h)
 enum { FROST_PS_IDLE, FROST_PS_COARSE, FROST_PS_FINE };
 typedef struct {
     float d,d_old,score,left,right,last;   /* score: best correlation while searching; last: the splice's during its fade */
-    uint16_t fade,fade_len,state,cand,best,lo,hi,right_pending;
+    uint16_t fade,fade_len,cand,best,lo,hi;
+    uint8_t state,right_pending;
+    uint16_t resume;   /* raising: the candidate a forced scan stopped at (the next scan goes on from there); 0 none */
 } FrostPsSplicer;
 typedef struct {
     float ratio;          /* read speed: < 1 lowers, > 1 raises the pitch */
@@ -91,7 +98,7 @@ typedef struct {
     unsigned fade_min,fade_max;
 } FrostPsConfig;
 FROST_PS_INLINE void frost_ps_splicer_reset(FrostPsSplicer *s,float d)
-{s->d=d;s->d_old=d;s->score=1.0f;s->left=s->right=s->last=0.0f;s->fade=s->fade_len=0;s->state=FROST_PS_IDLE;s->cand=s->best=s->lo=s->hi=0;s->right_pending=0;}
+{s->d=d;s->d_old=d;s->score=1.0f;s->left=s->right=s->last=0.0f;s->fade=s->fade_len=0;s->state=FROST_PS_IDLE;s->cand=s->best=s->lo=s->hi=0;s->right_pending=0;s->resume=0;}
 #ifndef FROST_PS_CW
 #define FROST_PS_CW 40u   /* coarse: decimated points (even) */
 #endif

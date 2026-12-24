@@ -18,15 +18,25 @@ void frost_ovl_load(const void *chain);
 int frost_ovl_fits(const unsigned *types);
 static inline void frost_route_committed(const void *chain){frost_ovl_load(chain);frost_load_settle(&frost_load);}
 #define FROST_ROUTE_COMMIT_HOOK(s) frost_route_committed(s)
-/* Incremental route commit (B3): the silent commit block plans the overlay pool
- * and leaves its copy to the following silent commit blocks, at most
- * FROST_OVL_COPY_BLOCK bytes each (engine/chain.c frost_chain_silent_step).
- * Boot and every other commit copy at once. */
-#define FROST_OVL_COPY_BLOCK 2048u
+/* Incremental route commit (B3): the silent commit block commits the route and
+ * leaves the overlay work to the following silent commit blocks, one part each:
+ * the plan up to the block map, then the block map and copy start, then the
+ * copy, at most FROST_OVL_COPY_BLOCK bytes a block (engine/chain.c
+ * frost_chain_silent_step, frost_route_commit_step below). From dsp-data flash
+ * the planner and a 2 KB copy each took most of an audio period on the pedal
+ * (2026-12-21 boot probe). Boot and every other commit do it all at once. */
+#define FROST_OVL_COPY_BLOCK 1024u
 unsigned frost_ovl_copy_step(unsigned budget);
+unsigned frost_route_commit_step(unsigned budget);
 extern unsigned frost_ovl_defer;
-#define FROST_ROUTE_COMMIT_DEFER(on) (frost_ovl_defer=(on))
-#define FROST_ROUTE_COMMIT_STEP(budget) frost_ovl_copy_step(budget)
+/* frost_ovl_defer: 0 plan and copy now; 1 plan now, copy in steps; 2 leave the
+ * plan to the steps (the silent commit block); 3 plan now, leave the block map
+ * and copy start to the next step. */
+#define FROST_OVL_DEFER_COPY 1u
+#define FROST_OVL_DEFER_PLAN 2u
+#define FROST_OVL_DEFER_MAP 3u
+#define FROST_ROUTE_COMMIT_DEFER(on) (frost_ovl_defer=(on)?FROST_OVL_DEFER_PLAN:0u)
+#define FROST_ROUTE_COMMIT_STEP(budget) frost_ovl_copy_step(budget)   /* hands a pending plan or map to frost_route_commit_step */
 #define FROST_ROUTE_ADMIT(types) frost_ovl_fits(types)   /* 32h: refuse chains the pool cannot hold */
 /* Route writes admit through the LARGE helper directly (route_large.c); the
  * pinned flash entry stays for the preset path and the flash originals. */
@@ -34,12 +44,7 @@ __attribute__((pure)) int frost_ovl_fits_cached(const unsigned *types);
 #define FROST_ROUTE_ADMIT_LARGE(types) frost_ovl_fits_cached(types)
 #endif
 #ifdef FROST_IR_LINK
-#define FROST_IRL_REQUIRE_REMOTE 1       /* playable chains budget for controller IR */
 #define FROST_IRL_CLOCK() REG(0xE0001004u)   /* DWT cycle counter */
-/* IR-link exchange spacing below this counts as "near" in the link status (ir_link.h);
- * the block period is 278,494. FROST_IRL_MIN_GAP (skip sooner exchanges) is opt-in. */
-#define FROST_IRL_NEAR_GAP 240000u
-#define FROST_IRL_LAST_TOTAL() (frost_timing.records[FROST_TIMING_LAST].total)
 #define FROST_EDIT_BLOCKS 1                     /* 31y9: block paths while knobs move */
 #define FROST_LOAD_ADMIT 1                      /* 32i: refuse chains over the DSP budget (engine/load_budget.h) */
 #define FROST_LINE_LATE_RELEASE 1378u          /* 31y14: overload mute releases after 2 s on time */
@@ -54,21 +59,26 @@ __attribute__((pure)) int frost_ovl_fits_cached(const unsigned *types);
 #include "timing_watch.h"
 #include "firmware/protocol/control.h"
 #include "firmware/protocol/flash_hash_wire.h"
-#include "firmware/protocol/fcm_wire.h"
 #include "firmware/protocol/global_wire.h"
 #include "firmware/protocol/expression_wire.h"
 #include "firmware/protocol/tuner_wire.h"
 #include "effects/common/frost_dsp.h"
+unsigned frost_tuner_route(float *wet);
 #include "global_eq.h"
-#ifndef FROST_CONTROLLER_DELAY
 #include "effects/tuner/tuner.c"
 /* Stage 2c tuner: active = output muted, chain skipped, delay line borrowed. */
 static FrostTuner frost_tuner;
 /* External linkage (boot-adjacent layout rule); flash code, runs only while tuning. */
+void frost_tuner_work(const float *dry,float *wet);
 void frost_tuner_run(const float *dry,float *wet);
 FROST_NOINLINE void frost_tuner_run(const float *dry,float *wet)
-{unsigned k;frost_tuner_block(&frost_tuner,dry,GP5_BLOCK);for(k=0;k<GP5_BLOCK;++k)wet[k]=0.0f;}
+{
+    FROST_FAR(frost_tuner_work)(dry,wet);
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    /* Keeps this function at its 44 bytes: later DSP flash code must not move. */
+    __asm__ volatile(".rept 15\n\tnop\n\t.endr");
 #endif
+}
 #ifdef FROST_FLASH_PROBE
 #include "flash_probe.h"
 #endif
@@ -78,9 +88,7 @@ FROST_NOINLINE void frost_tuner_run(const float *dry,float *wet)
 #include "firmware/protocol/quick_preset.c"
 #include "firmware/protocol/preset_read.c"
 #include "firmware/protocol/policy.c"
-#if defined(FROST_CONTROLLER_DELAY) && defined(GP5_LARGE)
-static FrostChain frost_chain __attribute__((section(".frost_large_chain")));
-#elif defined(GP5_LARGE)
+#if defined(GP5_LARGE)
 /* 31b: chain state (slots, IR pool, buffers; 13.9 KB) lives in LARGE, the
  * data side of the RAM-resident audio path; VARS keeps code and control. */
 static FrostChain frost_chain FROST_LARGE_WORKSPACE;
@@ -88,10 +96,13 @@ static FrostChain frost_chain FROST_LARGE_WORKSPACE;
 static FrostChain frost_chain;
 #endif
 #include "ir_files.h"
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+void frost_quick_clear_coefficients(float *out);
+#endif
 /* Built-in cabinets are prepared in the pending snapshot, before the route
  * fade. They are never replaced by a second post-recall IR transaction. */
 #if defined(__arm__)
-__attribute__((section(".frost_quick_cold"),noinline))
+FROST_GAP_OR(__attribute__((section(".frost_quick_cold"),noinline)))
 #endif
 FROST_COLD int frost_quick_builtin(FrostPreset *p)
 {
@@ -99,6 +110,7 @@ FROST_COLD int frost_quick_builtin(FrostPreset *p)
 #ifndef FROST_IR_LINK
     if(taps>128u)taps=128u;
 #endif
+    if(taps>FROST_IR_MAX)taps=FROST_IR_MAX;     /* the controller runs the cab */
     for(i=0;i<FROST_SLOTS;++i)if(p->types[i]==FROST_IR){
         if(b>=FROST_PRESET_IRS)return 0;p->ir_taps[b]=taps;
         for(j=0;j<FROST_IR_MAX;++j){
@@ -112,34 +124,31 @@ FROST_COLD int frost_quick_builtin(FrostPreset *p)
     }
     /* Pending storage may contain a previous larger preset. Always initialize
      * unused assets; never inherit coefficients from an earlier request. */
-    for(;b<FROST_PRESET_IRS;++b){p->ir_taps[b]=0;for(j=0;j<FROST_IR_MAX;++j)p->ir_coefficients[b][j]=0.0f;}
+    for(;b<FROST_PRESET_IRS;++b){
+        p->ir_taps[b]=0;
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+        frost_quick_clear_coefficients(p->ir_coefficients[b]);
+#else
+        for(j=0;j<FROST_IR_MAX;++j)p->ir_coefficients[b][j]=0.0f;
+#endif
+    }
+#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(FROST_USB_AUDIO) && defined(FROST_TEST_IR_Q15) && defined(FROST_IR_LINK)
+    /* Keep the resident coefficient tables and initialized RAM image in place. */
+    __asm__ volatile("b 1f\n\tnop\n1:");
+#endif
     return 1;
 }
 #ifdef FROST_IR_LINK
 /* The receive buffer aliases coefficient storage until expansion completes. */
-#define FROST_IRL_ASSETS_BUSY (frost_ir_rx.state==FROST_IR_RECEIVING || frost_ir_rx.state==FROST_IR_VALIDATING || frost_ir_rx.state==FROST_IR_EXPANDING)
-#include "ir_link.h"
+#include "nam_link.h"
 #if FROST_IRL_QUIET_COMMAND == FROST_QUICK_COMMAND
 #error IR status/quiet must not share the quick-preset opcode
 #endif
 #endif
-#ifdef FROST_CONTROLLER_DELAY
-#define FROST_TUNER_ACTIVE frost_remote_delay.tuner_active
-#define FROST_TUNER_FREQ frost_remote_delay.tuner_freq
-#define FROST_TUNER_CLARITY frost_remote_delay.tuner_clarity
-#define FROST_TUNER_SEQ frost_remote_delay.tuner_seq
-void frost_tuner_run(const float *dry,float *wet);
-FROST_XCODE_TAIL_APPEND FROST_NOINLINE void frost_tuner_run(const float *dry,float *wet)
-{
-    unsigned k;frost_irl_tuner_block(dry);
-    for(k=0;k<GP5_BLOCK;++k)wet[k]=0.0f;
-}
-#else
 #define FROST_TUNER_ACTIVE frost_tuner.active
 #define FROST_TUNER_FREQ frost_tuner.freq
 #define FROST_TUNER_CLARITY frost_tuner.clarity
 #define FROST_TUNER_SEQ frost_tuner.seq
-#endif
 static FrostOutputMeter frost_output_meter;
 static FrostInputMeter frost_input_meter;
 /* 2026-12-19, the website's level meters: the peak since boot that version 1 of the input and output reads
@@ -151,9 +160,7 @@ static FrostMeterHeld frost_meter_held;
 #endif
 static FrostLinkRx frost_link_rx;
 #ifdef GP5_LARGE
-#ifndef FROST_CONTROLLER_DELAY
 static FrostDelay frost_delay_workspace FROST_LARGE_WORKSPACE;
-#endif
 #ifdef FROST_LARGE_CODE
 /* 31d: modulation buffers move to VARS so LARGE holds the library code. */
 static FrostModulation frost_modulation_pool[FROST_MOD_WORKSPACES];
@@ -174,9 +181,7 @@ static FrostIRFFT frost_ir_fft_workspace GP5_LARGE;
 #endif
 #else
 static FrostIRFFT frost_ir_fft_workspace;
-#ifndef FROST_CONTROLLER_DELAY
 static FrostDelay frost_delay_workspace; /* native fixture, not target layout */
-#endif
 static FrostModulation frost_modulation_pool[FROST_MOD_WORKSPACES];
 static FrostReverbWorkspace frost_reverb_workspace;
 #endif
@@ -242,7 +247,7 @@ static inline __attribute__((always_inline)) uint8_t *frost_ovl_at(unsigned offs
     M(dd3,FROST_DD3,frost_dd3_sample) \
     M(dm2,FROST_DM2,frost_dm2_sample) \
     M(pog,FROST_POG,frost_octave_sample) \
-    M(fcm,FROST_FCM,frost_fcm_sample) \
+    M(nam,FROST_NAM,frost_nam_sample) \
     M(drop,FROST_DROP,frost_drop_sample) \
     M(ns1x,FROST_NS1X,frost_ns1x_sample) \
     M(multiband,FROST_MULTIBAND,frost_multiband_sample) \
@@ -299,7 +304,10 @@ typedef struct {uint16_t start8;   /* address / 8 */
     uint16_t size;                 /* bytes, rounded up to 8 (the room it takes in a pool) */
     uint16_t entry;                /* the sample entry from the module's start, Thumb bit included */
     uint8_t type,unused;} FrostOvlRow;
-typedef struct {uint8_t index[FROST_EFFECT_CAPACITY];FrostOvlRow modules[FROST_MODULE_CAPACITY];unsigned first;   /* index first: the admission loop reads it with the shortest load */
+typedef struct {uint8_t index[FROST_EFFECT_CAPACITY];FrostOvlRow modules[FROST_MODULE_CAPACITY];   /* index first: the admission loop reads it with the shortest load */
+    uint16_t first;                         /* the first module the copy writes (at most FROST_OVL_MODULE_COUNT) */
+    uint8_t block_map_type,block_map_bit;   /* a single TREM or DIGI change: its type and 1 + its module's bit in word 0 (0: none).
+                                              * 2026-12-21: the two bytes of what was an unsigned `first`, since the meters took the last unused words */
     FrostOvlSet placed,copy_mask;           /* modules intact in the pool; modules the current copy writes */
     uint32_t loaded_inv_high[FROST_OVL_MASK_WORDS-2u];   /* frost_ovl_loaded_inv goes on here: VARS does not grow */
     uint16_t at[FROST_MODULE_CAPACITY];     /* pool offset of each placed module */
@@ -339,8 +347,6 @@ uint64_t frost_ovl_loaded_inv; /* inverted set of the loaded modules: 0..63; the
  * chain with one of them copies only its code. Only the amp heads share a module. */
 /* 2026-12-17: the clean amps (45-48) share DELUXE's module ampheads, the lead amps (49-51) JCM800's
  * module ampleads (row 86, amp_heads.c). */
-static inline unsigned frost_ovl_type(unsigned t)
-{return t>=FROST_DELUXE && t<=FROST_JC120?FROST_DELUXE:t>=FROST_JCM800 && t<=FROST_5150?FROST_JCM800:t;}
 FROST_LARGE_ONLY float frost_ovl_call(void *state,float x,const float *p,unsigned type)
 {FrostOvlKernel k=frost_ovl_kernel[type];return k?k(state,x,p):x;}
 /* Admission reads RAM only: the module of each type and its size are cached at boot.
@@ -379,7 +385,7 @@ FROST_LARGE_ONLY FROST_NOINLINE int frost_ovl_fits_cached(const unsigned *types)
     return frost_ovl_fits_split(types);
 #endif
 }
-FROST_COLD int frost_ovl_fits(const unsigned *types)
+FROST_GAP_OR() FROST_COLD int frost_ovl_fits(const unsigned *types)
 {
 #if defined(__arm__) && defined(GP5_FIRMWARE)
     int (*fits)(const unsigned *);
@@ -421,8 +427,13 @@ FROST_XCODE void frost_ovl_map_blocks(void)
  * the pool offsets and every kernel pointer; only the bytes are copied here).
  * Zeroed at start-up, after every existing LARGE object, so nothing moves. */
 typedef struct {uint32_t active,module,offset;uint8_t *pos;} FrostOvlCopy;
+/* active: 0 idle, 1 copying; while a silent commit defers it, 2 the plan and
+ * 3 the block map and copy start are still to run (frost_route_commit_step). */
+#define FROST_OVL_COPYING 1u
+#define FROST_OVL_PLAN_PENDING 2u
+#define FROST_OVL_MAP_PENDING 3u
 static FrostOvlCopy frost_ovl_copy FROST_RAM_TAIL;
-unsigned frost_ovl_defer FROST_RAM_TAIL;   /* 1: frost_ovl_load leaves the copy to the steps */
+unsigned frost_ovl_defer FROST_RAM_TAIL;   /* FROST_OVL_DEFER_*: what frost_ovl_load leaves to the steps */
 /* Copies at most `budget` bytes (rounded down to words) of the planned modules,
  * in the loader's order and with its offsets and overflow rule. Returns 1 while
  * bytes remain; budget 0 only reports. Word copies: the old single memcpy read
@@ -432,8 +443,10 @@ FROST_XCODE_TAIL FROST_COLD __attribute__((noinline)) unsigned frost_ovl_copy_st
     FrostOvlCopy *c=&frost_ovl_copy;
     const unsigned modules=sizeof frost_ovl_modules/sizeof frost_ovl_modules[0];
 #if defined(__arm__) && defined(GP5_FIRMWARE)
-    __asm__ volatile("b 1f\n\t.rept 2\n\tnop\n\t.endr\n1:");
+    __asm__ volatile("nop");
 #endif
+    /* A plan or block map still to run (silent route commit): its own step. */
+    if(c->active>=FROST_OVL_PLAN_PENDING)return FROST_FAR(frost_route_commit_step)(budget);
     /* copy_start and partial copies leave the cursor on a nonempty fitting
      * module, or at the end. Reporting needs no descriptor access. */
     if(!budget){
@@ -449,7 +462,24 @@ FROST_XCODE_TAIL FROST_COLD __attribute__((noinline)) unsigned frost_ovl_copy_st
          unsigned words=(n-c->offset)/4u;
          if(words>budget/4u)words=budget/4u;
          if(words){const uint8_t *stop=src+4u*words;
-             do{uint32_t w;__builtin_memcpy(&w,src,4u);__builtin_memcpy(dst,&w,4u);src+=4u;dst+=4u;}while(src!=stop);}
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+             /* Pool offsets and flash starts are word-aligned. Copy four words
+              * at a time without changing the per-block byte allowance. */
+             if(words>=4u){
+                 const uint8_t *group_end=src+4u*(words&~3u);
+                 __asm__ volatile(
+                     "1: ldmia %[src]!, {r4-r7}\n\t"
+                     "stmia %[dst]!, {r4-r7}\n\t"
+                     "cmp %[src], %[end]\n\t"
+                     "bne 1b"
+                     : [src] "+&r"(src),[dst] "+&r"(dst)
+                     : [end] "r"(group_end)
+                     : "r4","r5","r6","r7","cc","memory");
+             }
+#endif
+             for(;src!=stop;src+=4u,dst+=4u){
+                 uint32_t w;__builtin_memcpy(&w,src,4u);__builtin_memcpy(dst,&w,4u);
+             }}
          c->offset+=4u*words;budget-=4u*words;
          if(n-c->offset<4u && budget>=4u)while(c->offset<n){c->pos[c->offset]=o->start[c->offset];++c->offset;}}
         if(c->offset<n)return 1;
@@ -466,8 +496,9 @@ FROST_XCODE_TAIL __attribute__((noinline)) void frost_ovl_copy_start(void)
 #if defined(__arm__) && defined(GP5_FIRMWARE)
     void (*start)(void);
     __asm__("movw %0, #:lower16:frost_ovl_plan_copy_start\n\tmovt %0, #:upper16:frost_ovl_plan_copy_start" : "=r"(start));
-    /* Retain the 0x38-byte entry and skip its padding. */
-    __asm__ volatile("b 1f\n\t.rept 22\n\tnop\n\t.endr\n1:");
+    /* Skip the padding: it keeps the later flash addresses (the 2026-12-21
+     * commit-step hand-off in frost_ovl_copy_step took 20 bytes of it). */
+    __asm__ volatile("b 1f\n\t.rept 12\n\tnop\n\t.endr\n1:");
     start();
 #else
     frost_ovl_plan_copy_start();
@@ -622,11 +653,7 @@ FROST_COLD static void fw_init(void)
     frost_bypass_mix=0.0f;frost_global_eq_init();
     frost_expr_volume.target=frost_expr_volume.last=frost_expr_volume.ramp=1.0f;frost_expr_volume.step=0.0f;frost_expr_volume.blocks=FROST_EXPR_RAMP_MAX;
     frost_in_gain=frost_in_gain_target=1.0f;frost_global_gain_ddb=0;frost_global_mode=0;frost_stereo_output=0;
-#ifdef FROST_CONTROLLER_DELAY
-    FROST_TUNER_ACTIVE=0;
-#else
     frost_tuner_stop(&frost_tuner);
-#endif
     frost_ir_file_init();
     frost_ir_bypass=0;frost_ir_bypass_pending=2u;
 #ifdef FROST_IR_LINK
@@ -655,9 +682,7 @@ FROST_COLD static void fw_init(void)
 #endif
     (void)frost_ir_bind_fft(&frost_chain.ir_pool[0],&frost_ir_fft_workspace); /* = frost_chain_bind_ir_fft(...,1) before start */
 #endif
-#ifndef FROST_CONTROLLER_DELAY
     (void)frost_chain_bind_delay(&frost_chain,&frost_delay_workspace);
-#endif
     (void)frost_chain_bind_modulation(&frost_chain,frost_modulation_pool);
     (void)frost_chain_bind_reverb(&frost_chain,&frost_reverb_workspace);
     for(i=0;i<FROST_SETTING_COUNT;++i)
@@ -739,11 +764,7 @@ FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_pr
     else
 #endif
     if(FROST_TUNER_ACTIVE){
-#ifdef FROST_CONTROLLER_DELAY
-        FROST_FAR(frost_tuner_run)(dry,wet);
-#else
         frost_tuner_run(dry,wet);
-#endif
     }
     else if(frost_chain.faults){for(i=0;i<GP5_BLOCK;++i)wet[i]=0.0f;}
     else {
@@ -871,11 +892,9 @@ void frost_tuner_ring_back(void);
 FROST_XCODE_TAIL_APPEND FROST_NOINLINE void frost_tuner_ring_back(void)
 {
     unsigned i;float r=frost_expr_volume.ramp;
-#ifndef FROST_CONTROLLER_DELAY
     uint32_t *w=(uint32_t *)(void *)frost_delay_workspace.line.pcm;
     for(i=0;i<(unsigned)(sizeof(frost_delay_workspace.line)/4u);++i)w[i]=0u;
     frost_delay_reset(&frost_delay_workspace);
-#endif
     for(i=0;i<FROST_SLOTS;++i)frost_instance_reset_history(&frost_chain.slots[i]);   /* delay blocks first need theirs: the ring is new */
     frost_in_gain=frost_in_gain_target*r*r;   /* = fw_process's target without the tuner */
 #ifdef FROST_LINE_TEST
@@ -1127,14 +1146,6 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
             uint32_t op=gp5_get32(p+8);
             if(op==FROST_IRL_LOADER_QUIET)frost_irl_quiet();else frost_irl_flash_control(op);
         }
-#ifdef FROST_IRL_CAPTURE
-        if(p && n==12 && gp5_get32(p+8)==FROST_IRL_CAPTURE_READ){   /* capture instead of status, then re-arm it */
-            r[0]=1;r[1]=st->cap_n;r[2]=st->frames_bad;for(i=0;i<15;++i)r[3+i]=st->cap[i];FROST_IRL->cap_n=0;
-            reply[0]=0x4e;reply[1]=0x7f;reply[2]=76;reply[3]=0;
-            for(i=0;i<18;++i)for(b=0;b<4;++b)reply[4+4*i+b]=(uint8_t)(r[i]>>(8*b));
-            gp5_reply(reply,sizeof(reply));return 1;
-        }
-#endif
         r[0]=1;r[1]=st->quiet;r[2]=frost_ir_remote;r[3]=st->frames_ok;r[4]=st->frames_bad;r[5]=st->busy;r[6]=st->switches;
         r[7]=st->ctl_cycles;r[8]=st->block;r[9]=st->ready;r[10]=st->version[0]|(st->version[1]<<8);
         r[11]=st->sync_seen;r[12]=st->magic_ok;r[13]=st->last_lag;r[14]=st->last_tag;
@@ -1158,23 +1169,10 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
             else if(v[2]>FROST_TUNER_STOP)status=FROST_SLOT_BAD_OPERATION;
             else {
                 status=FROST_SLOT_APPLIED;
-#ifdef FROST_CONTROLLER_DELAY
-                if(v[2]==FROST_TUNER_START && !FROST_TUNER_ACTIVE){
-                    FROST_FAR(frost_controller_delay_reset)();
-                    FROST_TUNER_FREQ=FROST_TUNER_CLARITY=0.0f;
-                    ++FROST_TUNER_SEQ;
-                    FROST_TUNER_ACTIVE=1;
-                }
-#else
                 if(v[2]==FROST_TUNER_START && !FROST_TUNER_ACTIVE &&
                    !frost_tuner_start(&frost_tuner,(void *)frost_delay_workspace.line.pcm,(unsigned)sizeof(frost_delay_workspace.line)))status=FROST_SLOT_BAD_VALUE;
-#endif
                 if(v[2]==FROST_TUNER_STOP && FROST_TUNER_ACTIVE){
-#ifdef FROST_CONTROLLER_DELAY
-                    FROST_TUNER_ACTIVE=0;
-#else
                     frost_tuner_stop(&frost_tuner);
-#endif
                     FROST_FAR(frost_tuner_ring_back)();                  /* the borrowed ring is not audio: clear it, reset its blocks */
                     if(frost_chain.transition==FROST_ROUTE_IDLE){frost_chain.fade_position=0;frost_chain.transition=FROST_ROUTE_IN;}  /* fade back in */
                 }
@@ -1191,11 +1189,6 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
         uint8_t reply[FROST_IR_REPLY_BYTES];frost_ir_file_command(p,n,reply);
         gp5_reply(reply,sizeof(reply));return 1;
     }
-    if(cmd==FROST_FCM_COMMAND){
-        /* AMP model record from the controller (firmware/protocol/fcm_wire.h). */
-        uint8_t reply[FROST_FCM_REPLY_BYTES];frost_fcm_command(p,n,reply);
-        gp5_reply(reply,sizeof(reply));return 1;
-    }
     /* No command can clear the hard mute. */
     return 0;
 }
@@ -1205,3 +1198,68 @@ static int fw_command(uint32_t cmd,const uint8_t *p,uint32_t n)
 #ifdef FROST_OVERLAYS
 #include "overlay_plan.h"
 #endif
+
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+/* The target's memset writes one byte at a time. Clear aligned coefficient
+ * banks in 32-byte groups during quick recall. */
+FROST_GAP_OR(FROST_XCODE_AFTER_RODATA) FROST_COLD FROST_NOINLINE void frost_quick_clear_coefficients(float *out)
+{
+    _Static_assert(FROST_IR_MAX % 8u == 0u,"quick recall coefficient bank size");
+    unsigned groups=FROST_IR_MAX/8u,zero=0;
+    __asm__ volatile("vmov s0, %2\n\t"
+                     "vmov s1, %2\n\t"
+                     "vmov s2, %2\n\t"
+                     "vmov s3, %2\n\t"
+                     "1: vstmia %0!, {s0-s3}\n\t"
+                     "vstmia %0!, {s0-s3}\n\t"
+                     "subs %1, #1\n\t"
+                     "bne 1b"
+                     : "+&r"(out),"+&r"(groups) : "r"(zero) : "s0","s1","s2","s3","cc","memory");
+}
+#ifdef FROST_GAP_CODE_ON
+/* frost_quick_clear_coefficients runs from LARGE (FROST_GAP_OR): its 34 bytes stay as flash padding, so
+ * frost_route_commit_step after it keeps its address. Never called. */
+__attribute__((section(".frost_xcode_after_rodata"),used,noinline,naked)) void frost_quick_clear_flash_gap(void)
+{__asm__ volatile(".space 34");}
+#endif
+#endif
+
+#ifdef FROST_OVERLAYS
+/* The plan and block-map steps of a silent route commit, which
+ * frost_ovl_copy_step hands over while one is pending: one part a block;
+ * budget 0 only reports. Then the copy steps follow. Appended last in dsp-data
+ * flash and called through FROST_FAR, so no existing address or call moves. */
+FROST_XCODE_AFTER_RODATA FROST_NOINLINE FROST_COLD unsigned frost_route_commit_step(unsigned budget)
+{
+    FrostOvlCopy *c=&frost_ovl_copy;
+    if(!budget)return 1u;
+    if(c->active==FROST_OVL_PLAN_PENDING){
+        /* An unchanged module set returns before the map: nothing to copy. */
+        c->active=0;frost_ovl_defer=FROST_OVL_DEFER_MAP;FROST_FAR(frost_ovl_plan_load)(&frost_chain);frost_ovl_defer=0;
+        return c->active!=0;
+    }
+    c->active=0;frost_ovl_defer=FROST_OVL_DEFER_COPY;
+    FROST_FAR(frost_ovl_map_route_blocks)();FROST_FAR(frost_ovl_copy_start)();frost_ovl_defer=0;
+    __asm__ volatile("dsb\nisb" ::: "memory");
+    return FROST_FAR(frost_ovl_copy_step)(0u);
+}
+#endif
+/* Tuner on: the chain stands still, so a route change (an effect changed or moved from the website) would never finish
+ * its fade, and every later edit would be refused as busy until the tuner closed. The output is muted: skip the fades
+ * and run only the silent commit blocks, as in a normal route change. 1 = this block did route work. Last in
+ * dsp-data flash, so no existing address moves. */
+FROST_XCODE_AFTER_RODATA FROST_NOINLINE unsigned frost_tuner_route(float *wet)
+{
+    unsigned phase=frost_chain.transition;
+    if(phase==FROST_ROUTE_IDLE || frost_chain.faults)return 0;
+    if(phase==FROST_ROUTE_OUT){frost_chain.fade_position=0;frost_chain.transition=frost_chain.recall_token?FROST_ROUTE_QUIET:FROST_ROUTE_COMMIT;}
+    else if(phase==FROST_ROUTE_QUIET || phase==FROST_ROUTE_COMMIT)(void)frost_chain_silent_step(&frost_chain,wet,GP5_BLOCK,0);
+    else {frost_chain.fade_position=0;frost_chain.transition=FROST_ROUTE_IDLE;frost_chain.recall_token=0;}   /* WARM, IN */
+    return 1;
+}
+/* A block of route work skips the pitch detection, so the two never add up in one block. */
+FROST_XCODE_AFTER_RODATA FROST_NOINLINE void frost_tuner_work(const float *dry,float *wet)
+{
+    unsigned k;for(k=0;k<GP5_BLOCK;++k)wet[k]=0.0f;
+    if(!frost_tuner_route(wet))frost_tuner_block(&frost_tuner,dry,GP5_BLOCK);
+}

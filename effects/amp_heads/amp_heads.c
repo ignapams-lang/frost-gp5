@@ -95,7 +95,7 @@ FROST_NOINLINE FROST_OVL(ampleads) FROST_AMP_CLIP_OPT static float frost_head_me
     r=(8.0f/3.0f)/(q0+q1+6.0f);z=(q1-q0)*r*(3.0f/8.0f);z*=z;
     m=(c0+c1)*(1.0f/18.0f+(1.0f+FROST_HEAD_A1(z))*r);
     d=t1-t0;
-    if((c0==t0 && c1==t1) || frost_absf(d)<1e-3f)return m;   /* inside, or a tiny span */
+    if((c0==t0 && c1==t1) || __builtin_fabsf(d)<1e-3f)return m;   /* inside, or a tiny span */
     l=c1-c0;
     return (l*m+((t1>3.0f?t1:3.0f)-(t0>3.0f?t0:3.0f))-((t1< -3.0f?t1:-3.0f)-(t0< -3.0f?t0:-3.0f)))/d;
 }
@@ -104,7 +104,8 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_head_adaa2(float *u,float *v,float *
 {
     float t0=*last+b,t1=*u+b,t2=*v+b,mu,mv;
     *last=*v;
-    if(frost_absf(t0)<=3.0f && frost_absf(t1)<=3.0f && frost_absf(t2)<=3.0f){
+    /* The M4 can take each magnitude directly before testing the knees. */
+    if(__builtin_fabsf(t0)<=3.0f && __builtin_fabsf(t1)<=3.0f && __builtin_fabsf(t2)<=3.0f){
         float q0=t0*t0,q1=t1*t1,q2=t2*t2,su=q0+q1+6.0f,sv=q1+q2+6.0f,r=(8.0f/3.0f)/(su*sv),ru=sv*r,rv=su*r;
         float zu=(q1-q0)*ru*(3.0f/8.0f),zv=(q2-q1)*rv*(3.0f/8.0f);
         zu*=zu;zv*=zv;
@@ -237,10 +238,14 @@ FROST_NOINLINE FROST_OVL(ampheads) float frost_amphead_sample(FrostAmpHead *s,fl
 /* Layout gap (2026-12-08): lead ADAA made this module 1,800 bytes larger; the
  * gap after its end (.ovl_gap.ampheads: not part of the module, not copied into
  * the pool) makes the shift of every later dsp-data module 2,048 bytes, a
- * multiple of 512, so their alignment is the same as before (see fcm_effect.c).
+ * multiple of 512, so their alignment is the same as before.
  * 2026-12-17: the lead voices moved to ampleads (module 4,436 -> 1,596 bytes); the gap
  * grows by the 2,840 bytes, so every later module keeps its address (ampleads is last). */
 __attribute__((section(".ovl_gap.ampheads"),used,noinline,naked)) void frost_amphead_layout_gap(void){ __asm__ volatile(".space 3088"); }   /* never called */
+/* The ADAA magnitude checks save 180 bytes. Keep the following XFLASH code
+ * at its previous addresses without copying the padding into LARGE. */
+__attribute__((section(".ovl_gap.ampleads"),used,noinline,naked))
+void frost_amplead_layout_gap(void){__asm__ volatile(".space 180");}
 #endif
 #include "../../engine/overlay_far_off.h"
 

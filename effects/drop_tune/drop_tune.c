@@ -46,4 +46,10 @@ FROST_HOT FROST_NOINLINE FROST_COLD FROST_OVL(drop) void frost_drop_block(void *
 }
 FROST_HOT FROST_NOINLINE FROST_OVL(drop) float frost_drop_sample(FrostDropTune *s,float x,const float *p)
 {float y;frost_drop_block(s,&x,&y,1u,p,0);return y;}
+#if defined(FROST_OVERLAYS) && defined(__arm__) && defined(GP5_FIRMWARE)
+/* Keep the following XFLASH addresses after shrinking this module by 36
+ * bytes. The loader copies only .ovl.drop. */
+__attribute__((section(".ovl_gap.drop"),used,noinline,naked))
+void frost_drop_layout_gap(void){__asm__ volatile(".space 36");}
+#endif
 #include "../../engine/overlay_far_off.h"

@@ -2,7 +2,7 @@
 // and the room left follows the pedal's own admission rules (firmware/protocol/slots.c).
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { addCost, chainCost, costList, costText, loadedCost, percent, refusal, ringAdmits, ringRule, roomFor, RING, tailCap } from '../../web/dsp_cost.js';
+import { addCost, chainCost, costList, costText, loadedCost, percent, refusal, ringAdmits, ringRule, roomFor, CLEARCOAT_48K, RING, tailCap } from '../../web/dsp_cost.js';
 const cat = JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url)));
 const { block, base, limit } = cat.dsp, E = 255;
 assert.ok(base > 0 && base < limit && limit < block);
@@ -16,9 +16,15 @@ for (const [id, e] of Object.entries(cat.effects)) {
 const by = s => Object.entries(cat.effects).find(([, e]) => e.short === s);
 // STD before HQ whatever the switch's order; a costlier HQ.
 assert.match(costText(cat, by('REVERB')[1]), /^STD ≈31% · HQ ≈42%$/);   // pedal-measured 2026-12-17, STD 2026-12-22
-assert.match(costText(cat, by('NAM')[1]), /^STD ≈15% · HQ ≈28%$/);
-assert.match(costText(cat, by('SPACE')[1]), /^≈15–25% DSP$/);
-assert.match(costList(cat, by('SPACE')[1]), /^ROOM ≈15% DSP, HALL/);
+assert.match(costText(cat, by('NAM')[1]), /^STD ≈16% · HQ ≈29%$/);   // pedal-measured 2026-12-21
+assert.match(costText(cat, by('SPACE')[1]), /^≈11–17% DSP$/);
+assert.match(costList(cat, by('SPACE')[1]), /^ROOM ≈11% DSP, HALL/);
+// 2026-12-22: WHAMMY by INTERVAL and HARMNY by VOICE; the default is what adding the block costs.
+for (const [s, name] of [['WHAMMY', 'INTERVAL'], ['HARMNY', 'VOICE']]) {
+  const e = by(s)[1], p = e.params[e.loadBy.param];
+  assert.equal(p.name, name);
+  assert.equal(e.loadBy.costs[p.initial - p.min], e.load, s);
+}
 // The chain: the empty board's cost, then each block at its present quality.
 const none = Array(9).fill(E), [rt, rev] = by('REVERB'), types = [Number(rt), ...none.slice(1)];
 assert.equal(chainCost(cat, none), base);
@@ -108,7 +114,8 @@ assert.equal(refusal(sized(100, undefined, 60, 60), [0, E], {}, 1, 1)?.kind, 'me
   assert.equal(refusal(ring, [0, 1, E], {}, 2, 2)?.kind, 'memory', 'beside the owner: 40 + 50 + 20');
   assert.equal(refusal({ ...ring, codePool: 110 }, [0, 1, E], {}, 2, 2), null, 'exactly 110'); }
 assert.equal(refusal(cat, chain('OCTAVE', 'SPACE'), {}, 2, id('CALI'))?.kind, 'dsp');
-assert.equal(costText(cat, by('SHIMMER')[1]), '≈15% DSP', 'the same cost at both qualities is said once');
+{ const e = by('SHIMMER')[1], [c] = e.loadBy.costs;
+  assert.equal(costText(cat, { ...e, loadBy: { ...e.loadBy, costs: [c, c] } }), `≈${percent(cat, c)}% DSP`, 'the same cost at both qualities is said once'); }
 // A catalog without costs (an older effects.json) shows nothing.
 assert.equal(roomFor({ effects: {} }, none, {}, 0), null); assert.equal(costText({ effects: {} }, rev), '');
 console.log(`${Object.keys(cat.effects).length} effects carry a DSP cost; limit ${percent(cat, limit)}%`);
@@ -143,7 +150,7 @@ console.log(`${Object.keys(cat.effects).length} effects carry a DSP cost; limit 
   let seen = 0;
   for (const m of body.matchAll(/case (FROST_\w+):return FROST_RING_ROOM\((\w+),(\w+),(\d)u\)/g)) {
     const t = id(word[m[1]]), q0 = words(m[2]), q1 = words(m[3]), k = Number(m[4]); seen++;
-    if (k === 7) { assert.equal(q0, q1); assert.equal(RING.start[t], q0, m[1]); } else assert.deepEqual(RING.byQuality[t], [k, q0, q1], m[1]);
+    if (k === 7) { assert.equal(q0, q1); assert.equal(RING.start[t], q0, m[1]); } else assert.deepEqual(t === 75 ? CLEARCOAT_48K : RING.byQuality[t], [k, q0, q1], m[1]);   // regular Frost's CLEARCOAT keeps its own words
   }
   assert.equal(seen, 8); assert.equal(seen, Object.keys(RING.start).length + Object.keys(RING.byQuality).length);
   assert.match(h, /frost_ring_tail_time_p\(unsigned tail\)\{return tail==FROST_DD3\?2u:0u;\}/);

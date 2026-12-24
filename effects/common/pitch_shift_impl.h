@@ -74,27 +74,54 @@ FROST_PS_FN float FROST_PSF(_ps_ncc)(const int16_t *r,unsigned m,unsigned ia,uns
     if(!ea || !eb)return 0.0f;   /* sums of squares: 1 or more from here on */
     return frost_ps_l2f(num)*frost_ps_rsqrt_pos(frost_ps_u2f((uint64_t)ea)*frost_ps_u2f((uint64_t)eb));
 }
+#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__ARM_FEATURE_DSP) && FROST_PS_FINE_S>1u
+/* The fine window (stride FROST_PS_FINE_S): _ps_ncc's sums, with two points a side packed into one word so
+ * one SMLALD takes both. A separate function keeps _ps_ncc's contiguous loop as it is. */
+FROST_PS_FN float FROST_PSF(_ps_ncc_fine)(const int16_t *r,unsigned m,unsigned ia,unsigned ib,unsigned n)
+{
+    const unsigned l=FROST_PS_FINE_S>>1,s=FROST_PS_FINE_S;
+    int64_t num=0,ea=0,eb=0;
+    while(n){
+        unsigned run,k;const int16_t *pa,*pb;
+        ia&=m;ib&=m;run=((ia<ib?ia:ib)>>l)+1u;if(run>n)run=n;
+        ia-=run<<l;ib-=run<<l;pa=r+(int)(ia+s);pb=r+(int)(ib+s);n-=run;k=run;
+        for(;k>=2u;k-=2u){
+            const int32_t wa=(int32_t)((uint32_t)(uint16_t)pa[0]|(uint32_t)(uint16_t)pa[s]<<16),
+                wb=(int32_t)((uint32_t)(uint16_t)pb[0]|(uint32_t)(uint16_t)pb[s]<<16);
+            num=(int64_t)__smlald(wa,wb,num);ea=(int64_t)__smlald(wa,wa,ea);eb=(int64_t)__smlald(wb,wb,eb);
+            pa+=2u*s;pb+=2u*s;
+        }
+        if(k){int32_t a=*pa,b=*pb;num+=(int64_t)(a*b);ea+=(int64_t)(a*a);eb+=(int64_t)(b*b);}
+    }
+    if(!ea || !eb)return 0.0f;
+    return frost_ps_l2f(num)*frost_ps_rsqrt_pos(frost_ps_u2f((uint64_t)ea)*frost_ps_u2f((uint64_t)eb));
+}
+#define FROST_PS_NCC_FINE(r,m,ia,ib,n) FROST_PSF(_ps_ncc_fine)(r,m,ia,ib,n)
+#else
+#define FROST_PS_NCC_FINE(r,m,ia,ib,n) FROST_PSF(_ps_ncc)(r,m,ia,ib,n,FROST_PS_FINE_S>>1)
+#endif
 /* Writes x (optionally anti-aliased: 2nd-order Butterworth ~10 kHz) and the
  * analysis copy (two one-poles ~1.6 kHz, then the mean of 8). Returns 1 on a
  * pick attack (energy above ~1.6 kHz: 2 ms average > 8 x the 45 ms average,
- * above -57 dBFS), at most once per hold samples. */
-FROST_PS_FN unsigned FROST_PSF(_ps_input)(FrostPsInput *s,FrostPsHistory *h,float x,unsigned antialias,unsigned hold)
+ * above -57 dBFS), at most once per hold samples. Inlining into the block loop
+ * keeps the filter and onset detector off the per-sample call path. */
+FROST_PS_INLINE unsigned FROST_PSF(_ps_input)(FrostPsInput *s,FrostPsHistory *h,float x,unsigned antialias,unsigned hold)
 {
     float v=x,a;unsigned onset=0;
     if(antialias){
-        /* Direct form II transposed, fc = 10 kHz, Q = 0.7071, fs = 44.1 kHz. */
-        const float b0=0.31261277f,b1=0.62522554f,a1=-0.03440978f,a2=0.28486087f;
+        /* Direct form II transposed, fc = 10 kHz, Q = 0.7071, fs = 48 kHz. */
+        const float b0=0.2201947f,b1=0.4403894f,a1=-0.30756636f,a2=0.18834516f;
         float y=b0*x+s->aa[0];s->aa[0]=b1*x-a1*y+s->aa[1];s->aa[1]=b0*x-a2*y;v=y;
     }
     h->pcm[h->pos]=frost_ps_q(v);
-    s->lp[0]+=0.204f*(v-s->lp[0]);s->lp[1]+=0.204f*(s->lp[0]-s->lp[1]);h->acc+=s->lp[1];
+    s->lp[0]+=0.189106385f*(v-s->lp[0]);s->lp[1]+=0.189106385f*(s->lp[0]-s->lp[1]);h->acc+=s->lp[1];
     if((h->pos&(FROST_PS_DEC-1u))==FROST_PS_DEC-1u){h->dec[h->pos/FROST_PS_DEC]=frost_ps_q(h->acc*(1.0f/(float)FROST_PS_DEC));h->acc=0.0f;}
     h->pos=(h->pos+1u)&FROST_PS_MASK;
     /* Pick attacks are broadband: track the energy above ~1.6 kHz (the input
      * minus the analysis low-pass), 2 ms against 45 ms. Sustained low notes
      * and their waveform ripple do not trigger it. */
     a=v-s->lp[1];a*=a;
-    s->fast+=0.0113f*(a-s->fast);s->slow+=0.0005f*(a-s->slow);
+    s->fast+=0.0103866605f*(a-s->fast);s->slow+=0.000459384333f*(a-s->slow);
     if(h->hold)--h->hold;
     else if(s->fast>8.0f*s->slow+2e-6f){onset=1u;h->hold=hold;}
     return onset;
@@ -108,7 +135,7 @@ FROST_PS_FN FROST_PS_SMALL float FROST_PSF(_ps_score)(const FrostPsHistory *h,fl
 {
     unsigned near=up?(unsigned)d:(unsigned)d-J,lim=fine==1u?128u:160u,ahead=near>lim+16u?lim:near>16u?near-16u:0u;
     unsigned a=(unsigned)d-ahead,b=up?a+J:a-J,w=FROST_PS_COARSE_W;
-    if(fine==1u){unsigned newest=h->pos-1u;return FROST_PSF(_ps_ncc)(h->pcm,FROST_PS_MASK,newest-a,newest-b,FROST_PS_FINE_W,FROST_PS_FINE_S>>1);}
+    if(fine==1u){unsigned newest=h->pos-1u;return FROST_PS_NCC_FINE(h->pcm,FROST_PS_MASK,newest-a,newest-b,FROST_PS_FINE_W);}
     if(fine==2u){unsigned old=up?b:a,room=old<FROST_PS_N-24u?(FROST_PS_N-24u-old)/8u:0u;w=room<96u?room&~1u:96u;if(w<FROST_PS_COARSE_W)w=FROST_PS_COARSE_W;}
     {unsigned newest=h->pos/FROST_PS_DEC-1u;return FROST_PSF(_ps_ncc)(h->dec,FROST_PS_DMASK,newest-a/8u,newest-b/8u,w,0u);}
 }
@@ -121,12 +148,19 @@ FROST_PS_INLINE void FROST_PSF(_ps_to_fine)(FrostPsSplicer *s,const FrostPsConfi
 /* A new coarse scan starts at the minimum jump, or (raising, tracking) at
  * half the previous jump: each raising grain is only one jump long, too short
  * to rescan a low note's period from the minimum, while starting at half lets
- * a jump of several periods come back down to one. best = 0 (reset, pick
- * attack) restarts from the minimum. */
+ * a jump of several periods come back down to one. After a forced raising
+ * splice (no clear match) the scan goes on from where the last one stopped
+ * instead: a short forced jump makes a short grain, and restarting at the
+ * minimum each time kept low notes (E2 an octave up, 2026-12-21) on jumps of
+ * jmin that never reach their period. best = 0 (reset, pick attack) restarts
+ * from the minimum. */
 FROST_PS_INLINE void FROST_PSF(_ps_to_coarse)(FrostPsSplicer *s,const FrostPsConfig *c,unsigned track)
 {
     unsigned start=c->jmin/8u;
     if(track && s->best/16u>start+4u)start=s->best/16u-4u;
+    /* (only while the resumed jump still fits above the head: past dmax nothing would be scanned) */
+    if(track && s->best && s->resume>start && 8.0f*(float)s->resume+s->d<=c->dmax)start=s->resume;
+    s->resume=0;
     s->state=FROST_PS_COARSE;s->cand=(uint16_t)start;s->best=s->cand;s->score=-2.0f;s->hi=0;
 }
 /* The search, one step while a splice is being prepared; size-optimized: it
@@ -157,7 +191,11 @@ FROST_PS_FN FROST_PS_SMALL void FROST_PSF(_ps_search)(FrostPsSplicer *s,const Fr
         }
         }
         /* forced: the head reached its band limit before a clear match */
-        if(s->state==FROST_PS_COARSE && (up?s->d<=c->dmin+(float)(c->fade_max+24u):s->d>=c->dmax))FROST_PSF(_ps_to_fine)(s,c);
+        if(s->state==FROST_PS_COARSE && (up?s->d<=c->dmin+(float)(c->fade_max+24u):s->d>=c->dmax)){
+            const unsigned next=s->cand;
+            FROST_PSF(_ps_to_fine)(s,c);
+            if(up && next<=c->jmax/8u)s->resume=(uint16_t)next;
+        }
         return;
     }
     /* fine: one candidate */
@@ -229,6 +267,7 @@ FROST_PS_FN FROST_PS_SMALL float FROST_PSF(_ps_splice)(FrostPsSplicer *s,const F
     FROST_PSF(_ps_search)(s,h,c,up);
     return y;
 }
+#undef FROST_PS_NCC_FINE
 #undef FROST_PSF
 #undef FROST_PS_SMALL
 #undef FROST_PS_FINE_W

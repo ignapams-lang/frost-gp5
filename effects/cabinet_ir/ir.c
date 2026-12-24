@@ -311,7 +311,11 @@ FROST_COLD FROST_NOINLINE void frost_ir_fft_prepare(FrostIR *s,FrostIRFFT *f)
     frost_ir_fft_twiddles(f);
     if(parts>FROST_IR_FFT_PARTS)parts=0; /* too long: the direct form serves it */
     for(p=0;p<parts;++p){
+#if FROST_IR_MAX<FROST_IR_FFT_BLOCK && !defined(__arm__) /* 48 kHz NAM build's host tests; its pedal binds no FFT */
+        for(k=0;k<FROST_IR_FFT_SIZE;++k)f->frame[k]=k<FROST_IR_MAX?s->coefficients[k]:0.0f;
+#else
         for(k=0;k<FROST_IR_FFT_SIZE;++k)f->frame[k]=k<FROST_IR_FFT_BLOCK?s->coefficients[p*FROST_IR_FFT_BLOCK+k]:0.0f;
+#endif
         frost_ir_fft_forward(f->twiddle,f->frame,f->scratch,f->spectrum[p]);
         for(k=0;k<FROST_IR_FFT_SIZE;++k)f->spectrum[p][k]*=0x1p-7f;
     }
@@ -414,24 +418,38 @@ FROST_IR_FFT_CODE FROST_CORE void frost_ir_fft_block(FrostIR *s,const float *inp
  * Called once per 64-sample block; runs from LARGE so its cost does not
  * depend on the dsp-data flash layout. */
 #define FROST_IR_CUT_MARK 0x49524354u   /* "IRCT" */
-static inline float frost_ir_cut_g(float hz)
+static inline __attribute__((always_inline)) float frost_ir_cut_g(float hz)
 {float x=hz*(0.5f/FROST_FS);return frost_sin01(x)/frost_sin01(x+0.25f);}   /* tan(pi f/fs) */
-FROST_LARGE_ONLY FROST_NOINLINE FROST_NOFMA const float *frost_ir_cut_block(float *state,float low,float high,const float *in,float *out)
+FROST_LARGE_ONLY FROST_NOINLINE FROST_NOFMA FROST_COLD const float *frost_ir_cut_block(float *state,float low,float high,const float *in,float *out)
 {
     union { float f; uint32_t u; } mark;unsigned n,lo=low>=20.0f,hi=high>=1000.0f && high<20000.0f;
-    float gl=0.0f,al=0.0f,gh=0.0f,ah=0.0f;const float k=1.41421356f;
+    float gl=0.0f,al=0.0f,gh=0.0f,ah=0.0f,l1=0.0f,l2=0.0f,h1=0.0f,h2=0.0f;const float k=1.41421356f;
+    if(!lo && !hi){
+        mark.u=FROST_IR_CUT_MARK;state[0]=mark.f;
+        state[1]=state[2]=state[3]=state[4]=0.0f;
+#if defined(FROST_LARGE_CODE) && defined(FROST_CONTROL_SCHEDULER) && defined(__arm__) && defined(GP5_FIRMWARE) && !defined(FROST_HOT_RAM)
+        /* Keep the cutoff kernel's established LARGE footprint. */
+        __asm__ volatile("b 1f\n\t.space 98\n1:");
+#endif
+        return in;
+    }
     mark.f=state[0];
-    if(mark.u!=FROST_IR_CUT_MARK){mark.u=FROST_IR_CUT_MARK;state[0]=mark.f;state[1]=state[2]=state[3]=state[4]=0.0f;}
-    if(!lo)state[1]=state[2]=0.0f;
-    if(!hi)state[3]=state[4]=0.0f;
-    if(!lo && !hi)return in;
-    if(lo){gl=frost_ir_cut_g(low);al=1.0f/(1.0f+gl*(gl+k));}
-    if(hi){gh=frost_ir_cut_g(high);ah=1.0f/(1.0f+gh*(gh+k));}
+    const unsigned initialized=mark.u==FROST_IR_CUT_MARK;
+    if(!initialized){mark.u=FROST_IR_CUT_MARK;state[0]=mark.f;}
+    if(lo){
+        gl=frost_ir_cut_g(low);al=1.0f/(1.0f+gl*(gl+k));
+        if(initialized){l1=state[1];l2=state[2];}
+    }
+    if(hi){
+        gh=frost_ir_cut_g(high);ah=1.0f/(1.0f+gh*(gh+k));
+        if(initialized){h1=state[3];h2=state[4];}
+    }
     for(n=0;n<FROST_IR_FFT_BLOCK;++n){
         float x=in[n],v1,v2;
-        if(lo){v1=(state[1]+gl*(x-state[2]))*al;v2=state[2]+gl*v1;state[1]=2.0f*v1-state[1];state[2]=2.0f*v2-state[2];x=x-k*v1-v2;}
-        if(hi){v1=(state[3]+gh*(x-state[4]))*ah;v2=state[4]+gh*v1;state[3]=2.0f*v1-state[3];state[4]=2.0f*v2-state[4];x=v2;}
+        if(lo){v1=(l1+gl*(x-l2))*al;v2=l2+gl*v1;l1=2.0f*v1-l1;l2=2.0f*v2-l2;x=x-k*v1-v2;}
+        if(hi){v1=(h1+gh*(x-h2))*ah;v2=h2+gh*v1;h1=2.0f*v1-h1;h2=2.0f*v2-h2;x=v2;}
         out[n]=x;
     }
+    state[1]=l1;state[2]=l2;state[3]=h1;state[4]=h2;
     return out;
 }

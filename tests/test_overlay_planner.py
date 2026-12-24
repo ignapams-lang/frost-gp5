@@ -73,7 +73,7 @@ class OverlayPlannerTest(unittest.TestCase):
                             for i in range(9)) == defaults]
         self.assertEqual(len(strides), 1)
         stride = strides[0]
-        names = ["frost_ovl_kernel", "frost_ovl_block", "frost_fcm_block_kernel",
+        names = ["frost_ovl_kernel", "frost_ovl_block", "frost_nam_block_kernel",
                  "frost_amphead_block_kernel", "frost_sl100_block_kernel", "frost_ts_block_kernel",
                  "frost_dd3_block_kernel", "frost_ovl_loaded_bytes", "frost_ovl_overflows",
                  "frost_ovl_loaded_inv"]
@@ -270,7 +270,8 @@ class OverlayKeepTest(unittest.TestCase):
         choices = list(range(effects)) + [255] * 12
         route = [255] * 9
         sizes = [(end - start + 7) & ~7 for _k, start, end, _e in rows]
-        loads = kept = 0
+        loads = kept = split_maps = 0
+        split_steps = "frost_route_commit_step" in sym
         for step in range(1500):
             r = rng.random()
             if r < 0.6:      # one slot changes type (a live route edit)
@@ -284,12 +285,32 @@ class OverlayKeepTest(unittest.TestCase):
             overflows = struct.unpack("<I", read("frost_ovl_overflows"))[0]
             for i, kind in enumerate(route):
                 t.uc.mem_write(chain + stride * i, struct.pack("<I", kind))
-            t.uc.mem_write(sym["frost_ovl_defer"]["address"], struct.pack("<I", 1))
+            # every other load as the silent route commit does it (2026-12-21): the plan, then the block map
+            # and copy start, each in a later step of its own, then the copy
+            split = split_steps and step % 2 == 1
+            t.uc.mem_write(sym["frost_ovl_defer"]["address"], struct.pack("<I", 2 if split else 1))
             copied.clear()
             layout.clear_copy_mask()   # copy_mask: an unchanged set returns early
-            call("frost_ovl_load", chain)
-            while call("frost_ovl_copy_step", rng.choice((4, 7, 512, 2048))):
-                pass
+            if split:
+                planned = state()
+                call("frost_ovl_load", chain)
+                self.assertEqual((state(), copied), (planned, []), step)   # nothing planned or copied yet
+                self.assertEqual(call("frost_ovl_copy_step", 0), 1, step)
+                t.uc.mem_write(sym["frost_ovl_defer"]["address"], struct.pack("<I", 0))
+                more = call("frost_ovl_copy_step", rng.choice((4, 7, 512, 2048)))   # the plan
+                self.assertEqual(copied, [], step)
+                if more:   # the block map and copy start
+                    self.assertEqual(call("frost_ovl_copy_step", 0), 1, step)
+                    more = call("frost_ovl_copy_step", rng.choice((4, 7, 512, 2048)))
+                    self.assertEqual(copied, [], step)
+                    split_maps += 1
+                self.assertEqual(struct.unpack("<I", read("frost_ovl_defer"))[0], 0, step)
+                while more and call("frost_ovl_copy_step", rng.choice((4, 7, 512, 2048))):
+                    pass
+            else:
+                call("frost_ovl_load", chain)
+                while call("frost_ovl_copy_step", rng.choice((4, 7, 512, 2048))):
+                    pass
             call("frost_ovl_copy_step", 0)
             placed, mask, at = state()
             got = [m for m in range(count) if placed >> m & 1]
@@ -355,6 +376,8 @@ class OverlayKeepTest(unittest.TestCase):
         self.assertEqual(loads, 1500)
         self.assertGreater(second, 50)   # the second pool was used
         self.assertGreater(kept, 1000)   # most route changes copy only new modules
+        if split_steps:
+            self.assertGreater(split_maps, 500)   # the split commit planned most of its loads
 
 
 if __name__ == "__main__":

@@ -283,8 +283,8 @@ class OverlayAdmissionTest(unittest.TestCase):
             print("\nroutes with BASS the baseline took and the bass family refuses: %d of %d" % (len(bass_refused), len(routes)))
         # Every type and mode boundary, then random nine-slot mode mixtures.
         cases = [([kind] * 9, [mode] * 9)
-                 for kind in range(len(sizes)) for mode in (0, 1, 2, 3, 4, 5, 255)]
-        cases += [(rng.choices(choices, k=9), rng.choices([0, 1, 2, 3, 4, 5, 255], k=9))
+                 for kind in range(len(sizes)) for mode in (0, 1, 2, 3, 4, 5, 6, 7, 255)]
+        cases += [(rng.choices(choices, k=9), rng.choices([0, 1, 2, 3, 4, 5, 6, 7, 255], k=9))
                   for _ in range(1000)]
         costs = {}   # each build's own table: a re-measured effect costs differently in the baseline
         for emulator in [target] + ([baseline] if baseline else []):
@@ -301,10 +301,19 @@ class OverlayAdmissionTest(unittest.TestCase):
                 s = emulator.symbols.get("frost_load_" + name)
                 if s:
                     by_mode[emulator][kind] = struct.unpack("<%dI" % (s["size"] // 4), bytes(emulator.uc.mem_read(s["address"], s["size"])))
+            for kind, name in {112: "whammy_interval", 115: "harmny_voice"}.items():   # 2026-12-22: 16-bit, in hundreds
+                s = emulator.symbols.get("frost_load_" + name)
+                if s:
+                    by_mode[emulator][kind] = [100 * v for v in struct.unpack("<%dH" % (s["size"] // 2), bytes(emulator.uc.mem_read(s["address"], s["size"])))]
+        base = {}   # each build's empty chain (FROST_LOAD_BASE_CYCLES: 19,000 cycles until 2026-12-21, then 47,900)
+        for emulator in costs:
+            emulator.uc.mem_write(scratch, struct.pack("<9I", *[255] * 9))
+            base[emulator] = emulator.call("frost_load_estimate_modes", scratch, 0)["r0"] // unit[emulator]
+        self.assertEqual(base[target], (int(re.search(r"#define FROST_LOAD_BASE_CYCLES (\d+)u", (Path(__file__).resolve().parents[1] / "engine/load_budget.h").read_text(encoding="utf-8")).group(1)) + 99) // 100)
         for route, modes in cases:
             for emulator in [target] + ([baseline] if baseline else []):
                 known = len(sizes) if emulator is target else baseline_types   # types the build knows
-                expected = 190 + sum(hundreds(by_mode[emulator][t][m] if m < len(by_mode[emulator].get(t, ())) else costs[emulator][t])
+                expected = base[emulator] + sum(hundreds(by_mode[emulator][t][m] if m < len(by_mode[emulator].get(t, ())) else costs[emulator][t])
                                        for t, m in zip(route, modes) if t < known)
                 emulator.uc.mem_write(scratch, struct.pack("<18I", *(route + modes)))
                 result = emulator.call("frost_load_estimate_modes", scratch, scratch + 36)
@@ -312,7 +321,7 @@ class OverlayAdmissionTest(unittest.TestCase):
                 self.assertEqual(result["r0"], expected * unit[emulator], (route, modes))
         for route in [[kind] * 9 for kind in range(len(sizes))] + routes[:100]:
             for emulator in [target] + ([baseline] if baseline else []):
-                expected = 190 + sum(hundreds(costs[emulator][t]) for t in route if t < (len(sizes) if emulator is target else baseline_types))
+                expected = base[emulator] + sum(hundreds(costs[emulator][t]) for t in route if t < (len(sizes) if emulator is target else baseline_types))
                 emulator.uc.mem_write(scratch, struct.pack("<9I", *route))
                 result = emulator.call("frost_load_estimate_modes", scratch, 0)
                 self.assertTrue(result["returned"], result)

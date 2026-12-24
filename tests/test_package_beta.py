@@ -17,7 +17,7 @@ class PackageTests(unittest.TestCase):
             put('docs/'+name,'![Logo](../assets/branding/logo.svg)')
         put('assets/branding/logo.svg','<svg/>');put('assets/docs/example.svg','<svg/>')
         put('LICENSE','MIT');put('THIRD_PARTY_NOTICES.md','Notices')
-        put('web/app.js',"export const VERSION = '1.9.0';")
+        put('web/app.js',"export const VERSION = '1.19.1';")
         put('web/firmware/manifest.json','[{"file":""}]')
         put('web/index.html','<meta charset="utf-8">')
         put('tools/prepare_gp5.py','tool')

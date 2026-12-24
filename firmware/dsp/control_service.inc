@@ -8,7 +8,7 @@
         frost_rx_expire(&frost_link_rx,now);
         uint32_t n=(REG(UART0+0x0Cu)>>4)&31u;
         while(n--){
-            frost_rx_push(&frost_link_rx,buf,(uint8_t)REG(UART0),now);
+            frost_rx_append(&frost_link_rx,buf,(uint8_t)REG(UART0),now);
             frost_tx_count(&frost_link_tx.rx_bytes_seen);
         }
         /* Incomplete plausible frames wait for bytes, without stealing report
@@ -64,6 +64,10 @@
                     frost_wire_put32(r+20,(usage&127u)|(frost_link_tx.last_action<<7)|(flags<<10)|((frost_service.epoch&16383u)<<18));
                     send_frame(r,sizeof r);ST[12]++;
                     frost_link_tx.report_pending=0;frost_link_tx.prefer_report=0;
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+                    /* Preserve the following DSP flash addresses after shrinking the RX drain. */
+                    __asm__ volatile("b 1f\n\t.space 126\n1:");
+#endif
                     frost_svc=frost_service_note(&frost_service,FROST_SERVICE_REPORT,frost_svc,REG(0xE0001004u));
                 }else{
                     frost_link_tx.prefer_report=1;
