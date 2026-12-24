@@ -83,8 +83,10 @@ int frost_ecc_run(frost_ecc_job *j, uint32_t limit_mul32);
 void frost_ecc_take(frost_ecc_job *j, uint8_t x[24], uint8_t y[24]);
 void frost_ecc_clear(frost_ecc_job *j);
 
-/* SAFER+ based functions for legacy authentication and the encryption key
- * (Vol 2 Part H 6). E1 gives SRES and ACO; E3 gives Kc. */
+/* SAFER+ based functions for authentication and the encryption key (Vol 2 Part H 6).
+ * E1 gives SRES and ACO; E3 gives Kc. Unlike the functions above, these take octet
+ * arrays indexed as Part H indexes them (octet 0 first, the least significant octet of
+ * a number, which is also the first octet LMP sends). */
 void frost_e1(const uint8_t key[16], const uint8_t rand[16], const uint8_t bd_addr[6],
               uint8_t sres[4], uint8_t aco[12]);
 void frost_e3(const uint8_t key[16], const uint8_t rand[16], const uint8_t cof[12], uint8_t kc[16]);
