@@ -1,12 +1,16 @@
 /* Host driver for the pedal's own Bluetooth audio layers (firmware/controller/frost_l2cap.c,
- * frost_sdp.c), run by tests/test_frost_l2cap.py and tests/test_frost_sdp.py.
+ * frost_sdp.c, frost_avdtp.c, frost_a2dp.c), run by tests/test_frost_l2cap.py,
+ * test_frost_sdp.py and test_frost_avdtp.py.
  * A simulated phone talks to the pedal over ACL fragments: it opens L2CAP channels, asks SDP
  * for the Audio Sink record, and misbehaves on purpose (cut, repeated, overlong, out-of-order
  * and random packets, "not now" from the radio, silence until timers run out).
  * Usage: frost_audio_host SCENARIO [SEED]; prints "ok ..." or "FAIL ...". */
 #define FROST_LMP_HOST 1
+#define FROST_L2CAP_SERVICES 4          /* SDP, AVDTP and two test services */
 #include "firmware/controller/frost_l2cap.c"
 #include "firmware/controller/frost_sdp.c"
+#include "firmware/controller/frost_a2dp.c"
+#include "firmware/controller/frost_avdtp.c"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -30,6 +34,23 @@ static unsigned gb16(const uint8_t *p) { return (unsigned)(p[0] << 8 | p[1]); }
 /* ---------------------------------------------------------------- the pedal */
 static frost_l2cap L;
 static frost_sdp S;
+static frost_avdtp A;
+static int av_events[256][2], av_event_count;
+typedef struct { uint16_t seq, len, lost; uint32_t ts; uint8_t index, count, flags; uint8_t first; } frame_seen;
+static frame_seen frames[512];
+static unsigned frame_count;
+static void av_event(void *ctx, int ev, uint32_t v)
+{ (void)ctx; if (av_event_count < 256) { av_events[av_event_count][0] = ev; av_events[av_event_count][1] = (int)v; av_event_count++; } }
+static void av_frame(void *ctx, const frost_a2dp_frame *f)
+{
+    (void)ctx;
+    if (frame_count < 512) {
+        frame_seen *x = &frames[frame_count++];
+        x->seq = f->seq; x->len = f->len; x->lost = f->lost; x->ts = f->timestamp;
+        x->index = f->index; x->count = f->count; x->flags = f->flags; x->first = f->len ? f->data[0] : 0;
+    }
+}
+static int av_saw(int ev, int v) { int i; for (i = 0; i < av_event_count; i++) if (av_events[i][0] == ev && (v < 0 || av_events[i][1] == v)) return 1; return 0; }
 static uint32_t now_ms;
 static unsigned not_now_percent, frag_size = 17;
 static int events[256][2], event_count;
@@ -94,13 +115,19 @@ static void pedal_init(void)
     ops.send = cb_send; ops.event = cb_event; ops.ctx = 0;
     frost_l2cap_init(&L, &cfg, &ops);
     CHECK(frost_sdp_init(&S, &L, 0));
+    {
+        frost_avdtp_ops aops;
+        aops.event = av_event; aops.frame = av_frame; aops.ctx = 0;
+        CHECK(frost_avdtp_init(&A, &L, 0, &aops));
+    }
+    av_event_count = 0; frame_count = 0;
     memset(&t, 0, sizeof t);
     t.psm = 0x1001; t.mtu = 600; t.accept = t_accept; t.open = t_open_cb; t.data = t_data; t.closed = t_closed_cb;
     CHECK(frost_l2cap_register(&L, &t));
     t.psm = 0x1003; t.mtu = 0; t.need_encryption = 1;
     CHECK(frost_l2cap_register(&L, &t));
     t.psm = 0x1005;
-    CHECK(!frost_l2cap_register(&L, &t));                  /* only three services */
+    CHECK(!frost_l2cap_register(&L, &t));                  /* no room for a fifth service */
     inbox_count = 0; event_count = 0; phone_rx_have = 0; phone_rx_on = 0;
     t_open = t_closed = t_accept_no = t_data_count = 0;
 }
@@ -108,7 +135,7 @@ static void pedal_init(void)
 static void run(unsigned polls)
 {
     unsigned i;
-    for (i = 0; i < polls; i++) { now_ms++; frost_l2cap_poll(&L, now_ms); }
+    for (i = 0; i < polls; i++) { now_ms++; frost_l2cap_poll(&L, now_ms); frost_avdtp_poll(&A, now_ms); }
 }
 /* Polls until nothing moves for a while. */
 static void settle(void)
@@ -118,8 +145,15 @@ static void settle(void)
         unsigned before = inbox_count;
         now_ms++;
         frost_l2cap_poll(&L, now_ms);
+        frost_avdtp_poll(&A, now_ms);
         quiet = (frost_l2cap_idle(&L) && before == inbox_count) ? quiet + 1 : 0;
-        CHECK(++guard < 200000);
+        if (++guard >= 200000) {
+            unsigned i;
+            printf("stuck: pdu_state=%u want=%u sig_off=%u rx %u/%u tx %u/%u free=%u inbox=%u notnow=%u\n", L.pdu_state, L.pdu_want, L.sig_off,
+                   L.rx_head, L.rx_tail, L.tx_head, L.tx_tail, frost_l2cap_tx_free(&L), inbox_count, not_now_percent);
+            for (i = 0; i < FROST_L2CAP_CHANNELS; i++) printf("ch%u state=%u flags=%u req=%u\n", i, L.ch[i].state, L.ch[i].flags, L.ch[i].req_code);
+        }
+        CHECK(guard < 200000);
     }
 }
 static void advance(uint32_t ms) { uint32_t end = now_ms + ms; while ((int32_t)(now_ms - end) < 0) run(1); }
@@ -129,7 +163,8 @@ static unsigned max_frag = 27, fuzz_frags;
 static void acl(int start, const uint8_t *p, unsigned n)
 {
     fuzz_frags++;
-    while (!frost_l2cap_acl_rx(&L, start, p, (uint16_t)n)) run(1);
+    while (frost_l2cap_rx_free(&L) < n) run(1);     /* the radio holds the packet back meanwhile */
+    CHECK(frost_l2cap_acl_rx(&L, start, p, (uint16_t)n));
 }
 static void phone_pdu(unsigned cid, const uint8_t *data, unsigned len)
 {
@@ -265,7 +300,7 @@ static void sc_basics(void)
     CHECK(t_closed == 2);
     link_down();
     CHECK(saw(FROST_L2CAP_EV_LINK_DOWN));
-    printf("ok state_bytes=%u l2cap_bytes=%u sdp_bytes=%u\n", (unsigned)(sizeof L + sizeof S), (unsigned)sizeof L, (unsigned)sizeof S);
+    printf("ok state_bytes=%u l2cap_bytes=%u sdp_bytes=%u avdtp_bytes=%u\n", (unsigned)(sizeof L + sizeof S + sizeof A), (unsigned)sizeof L, (unsigned)sizeof S, (unsigned)sizeof A);
 }
 
 static void sc_refusals(void)
@@ -837,6 +872,461 @@ static void sc_sdp_fuzz(unsigned seed)
     printf("ok\n");
 }
 
+
+/* ================================================================ AVDTP and A2DP */
+static unsigned av_dcid, media_dcid;
+static unsigned av_label;
+#define AV_SCID 0x0060u
+#define MEDIA_SCID 0x0061u
+/* SBC 48 kHz, joint stereo, 16 blocks, 8 subbands, loudness, bitpool 2..53 */
+static const uint8_t SBC48JS[4] = {0x11, 0x15, 2, 53};
+
+static void av_raw(const uint8_t *b, unsigned n) { phone_pdu(av_dcid, b, n); settle(); }
+static int av_got(void) { return take(AV_SCID, 0); }
+/* One single-packet command; returns 1 when an answer came (in got). */
+static int av_cmd(unsigned sig, const uint8_t *d, unsigned n)
+{
+    uint8_t b[300];
+    av_label = (av_label + 1) & 15u;
+    b[0] = (uint8_t)(av_label << 4); b[1] = (uint8_t)sig;
+    if (n) memcpy(b + 2, d, n);
+    av_raw(b, n + 2);
+    return av_got();
+}
+static void expect_accept(unsigned sig)
+{
+    CHECK(got.len >= 2);
+    if (got.b[0] != (av_label << 4 | 2u) || got.b[1] != sig) { printf("FAIL %s: sig %u answered %02x %02x\n", scenario, sig, got.b[0], got.b[1]); exit(1); }
+}
+#define AV_ACCEPT(sig, d, n) do { CHECK(av_cmd(sig, d, n)); expect_accept(sig); } while (0)
+static void expect_av_reject_at(unsigned sig, unsigned err, int line)
+{
+    if (got.len < 3 || got.b[0] != (av_label << 4 | 3u) || got.b[1] != sig || got.b[got.len - 1] != err) {
+        printf("FAIL %s:%d: sig %u wanted reject %02x, got %u octets %02x %02x .. %02x\n", scenario, line, sig, err, got.len,
+               got.b[0], got.len > 1 ? got.b[1] : 0, got.b[got.len - 1]);
+        exit(1);
+    }
+}
+#define AV_REJECT(sig, d, n, err) do { CHECK(av_cmd(sig, d, n)); expect_av_reject_at(sig, err, __LINE__); } while (0)
+
+static void av_signaling(void) { av_dcid = open_channel(0x0019, AV_SCID, 0, 100); CHECK(av_saw(FROST_AVDTP_EV_SIGNALING_UP, -1)); }
+static void set_config(const uint8_t info[4])
+{
+    uint8_t d[12] = {1 << 2, 2 << 2, 1, 0, 7, 6, 0, 0};
+    memcpy(d + 8, info, 4);
+    AV_ACCEPT(3, d, 12);
+}
+static void av_to_open(void)
+{
+    uint8_t seid = 1 << 2;
+    av_signaling();
+    AV_ACCEPT(1, 0, 0);
+    AV_ACCEPT(0x0C, &seid, 1);
+    set_config(SBC48JS);
+    AV_ACCEPT(6, &seid, 1);
+    CHECK(A.state == FROST_AVDTP_OPEN);
+    media_dcid = open_channel(0x0019, MEDIA_SCID, 0, 110);
+    CHECK(av_saw(FROST_AVDTP_EV_MEDIA_UP, -1));
+}
+static void av_to_streaming(void) { uint8_t seid = 1 << 2; av_to_open(); AV_ACCEPT(7, &seid, 1); CHECK(A.state == FROST_AVDTP_STREAMING); }
+
+/* An SBC frame built by the test for the 48 kHz joint stereo setting (or any header). */
+static uint8_t test_crc(const uint8_t *p, unsigned first_bits, const uint8_t *q, unsigned more_bits)
+{
+    uint8_t c = 0x0F;
+    unsigned i;
+    for (i = 0; i < first_bits + more_bits; i++) {
+        unsigned b = i < first_bits ? (p[i / 8] >> (7 - i % 8)) & 1u : (q[(i - first_bits) / 8] >> (7 - (i - first_bits) % 8)) & 1u;
+        unsigned top = (c >> 7) & 1u;
+        c = (uint8_t)(c << 1);
+        if (top ^ b) c ^= 0x1D;
+    }
+    return c;
+}
+static unsigned make_frame(uint8_t *f, unsigned h1, unsigned bitpool, int bad_crc)
+{
+    unsigned blocks = 4u * (((h1 >> 4) & 3u) + 1u), mode = (h1 >> 2) & 3u, sb = h1 & 1u ? 8u : 4u, ch = mode ? 2u : 1u, len, i;
+    unsigned join = mode == 3 ? 1u : 0u;
+    if (mode < 2) len = 4 + 4 * sb * ch / 8 + (blocks * ch * bitpool + 7) / 8;
+    else len = 4 + 4 * sb * ch / 8 + (join * sb + blocks * bitpool + 7) / 8;
+    f[0] = 0x9C; f[1] = (uint8_t)h1; f[2] = (uint8_t)bitpool;
+    for (i = 4; i < len; i++) f[i] = (uint8_t)rnd();
+    f[3] = (uint8_t)(test_crc(f + 1, 16, f + 4, join * sb + 4 * sb * ch) ^ (bad_crc ? 0x40 : 0));
+    return len;
+}
+/* A media packet: RTP header (with csrc CSRCs and pad octets of padding) and n frames. */
+static unsigned media_packet(uint8_t *b, unsigned seq, uint32_t ts, unsigned n, unsigned bitpool, unsigned csrc, unsigned pad)
+{
+    unsigned pos = 12 + 4 * csrc, i;
+    b[0] = (uint8_t)(0x80 | (pad ? 0x20 : 0) | csrc); b[1] = 96;
+    b[2] = (uint8_t)(seq >> 8); b[3] = (uint8_t)seq;
+    b[4] = (uint8_t)(ts >> 24); b[5] = (uint8_t)(ts >> 16); b[6] = (uint8_t)(ts >> 8); b[7] = (uint8_t)ts;
+    b[8] = 0x12; b[9] = 0x34; b[10] = 0x56; b[11] = 0x78;
+    for (i = 12; i < pos; i++) b[i] = (uint8_t)i;
+    b[pos++] = (uint8_t)n;
+    for (i = 0; i < n; i++) pos += make_frame(b + pos, 0xFD, bitpool, 0);
+    for (i = 0; i < pad; i++) b[pos++] = (uint8_t)(i + 1 == pad ? pad : 0);
+    return pos;
+}
+
+static void sc_a2dp_sbc(void)
+{
+    /* A2DP Table 4.7: frame lengths and bit rates of the recommended settings */
+    static const struct { uint8_t info0, h1_freq_mode, bitpool; unsigned len, kbps; } t[8] = {
+        {0x28, 0x80 | 0x00, 19, 46, 127}, {0x18, 0xC0 | 0x00, 18, 44, 132}, {0x21, 0x80 | 0x0C, 35, 83, 229},
+        {0x11, 0xC0 | 0x0C, 33, 79, 237}, {0x28, 0x80 | 0x00, 31, 70, 193}, {0x18, 0xC0 | 0x00, 29, 66, 198},
+        {0x21, 0x80 | 0x0C, 53, 119, 328}, {0x11, 0xC0 | 0x0C, 51, 115, 345}};
+    uint8_t info[4], f[600], caps[4];
+    unsigned i;
+    frost_a2dp_sbc sbc;
+    frost_a2dp_sbc_caps(caps, 0);
+    CHECK(caps[0] == 0x3F && caps[1] == 0xFF && caps[2] == 2 && caps[3] == 53);
+    for (i = 0; i < 8; i++) {
+        int crc_ok = 0;
+        unsigned len, rate;
+        info[0] = t[i].info0; info[1] = 0x15; info[2] = 2; info[3] = 53;
+        CHECK(frost_a2dp_sbc_check(info, 0, &sbc) == 0);
+        CHECK(sbc.blocks == 16 && sbc.subbands == 8 && sbc.alloc == 0);
+        len = make_frame(f, t[i].h1_freq_mode | 0x31u, t[i].bitpool, 0);
+        CHECK(frost_a2dp_sbc_frame_length(&sbc, f, (uint16_t)len, &crc_ok) == t[i].len && crc_ok);
+        rate = (unsigned)((8u * t[i].len * sbc.rate_hz / 16u / 8u + 500u) / 1000u);
+        CHECK(rate == t[i].kbps);
+        f[3] ^= 1; CHECK(frost_a2dp_sbc_frame_length(&sbc, f, (uint16_t)len, &crc_ok) == t[i].len && !crc_ok);
+        CHECK(frost_a2dp_sbc_frame_length(&sbc, f, (uint16_t)(len - 1), &crc_ok) == 0);   /* cut */
+        f[0] = 0x9D; CHECK(frost_a2dp_sbc_frame_length(&sbc, f, (uint16_t)len, &crc_ok) == 0);
+    }
+    /* configuration checks, field by field (A2DP Table 5.5) */
+    {
+        static const struct { uint8_t i0, i1, mn, mx, err; } c[] = {
+            {0x11, 0x15, 2, 53, 0}, {0x21, 0x15, 2, 53, 0}, {0x31, 0x15, 2, 53, 0xC3}, {0x01, 0x15, 2, 53, 0xC3},
+            {0x81, 0x15, 2, 53, 0xC4}, {0x41, 0x15, 2, 53, 0xC4}, {0x13, 0x15, 2, 53, 0xC5}, {0x10, 0x15, 2, 53, 0xC5},
+            {0x11, 0x35, 2, 53, 0xDD}, {0x11, 0x05, 2, 53, 0xDD}, {0x11, 0x1D, 2, 53, 0xC7}, {0x11, 0x11, 2, 53, 0xC7},
+            {0x11, 0x17, 2, 53, 0xC9}, {0x11, 0x14, 2, 53, 0xC9}, {0x11, 0x15, 1, 53, 0xCB}, {0x11, 0x15, 251, 251, 0xCB},
+            {0x11, 0x15, 2, 1, 0xCD}, {0x11, 0x15, 20, 10, 0xCD}, {0x11, 0x15, 54, 60, 0xCC}, {0x11, 0x15, 2, 54, 0xCE},
+            {0x18, 0x8A, 53, 53, 0}, {0x14, 0x15, 2, 53, 0}, {0x12, 0x26, 2, 2, 0}};
+        for (i = 0; i < sizeof c / sizeof c[0]; i++) {
+            info[0] = c[i].i0; info[1] = c[i].i1; info[2] = c[i].mn; info[3] = c[i].mx;
+            if (frost_a2dp_sbc_check(info, 0, 0) != c[i].err) { printf("FAIL %s: case %u gave %02x\n", scenario, i, frost_a2dp_sbc_check(info, 0, 0)); exit(1); }
+        }
+        info[0] = 0x11; info[1] = 0x15; info[2] = 2; info[3] = 80;
+        CHECK(frost_a2dp_sbc_check(info, 80, 0) == 0);                      /* a larger max when configured */
+    }
+    printf("ok\n");
+}
+
+static void sc_avdtp_flow(void)
+{
+    uint8_t seid = 1 << 2, b[1100];
+    unsigned i, n;
+    pedal_init(); link_up();
+    av_signaling();
+    AV_ACCEPT(1, 0, 0);                                                      /* discover: SEID 1, free, audio sink */
+    CHECK(got.len == 4 && got.b[2] == 0x04 && got.b[3] == 0x08);
+    AV_ACCEPT(2, &seid, 1);
+    {
+        static const uint8_t caps[] = {1, 0, 7, 6, 0, 0, 0x3F, 0xFF, 2, 53};
+        CHECK(got.len == 2 + sizeof caps && !memcmp(got.b + 2, caps, sizeof caps));
+        AV_ACCEPT(0x0C, &seid, 1);
+        CHECK(got.len == 2 + sizeof caps && !memcmp(got.b + 2, caps, sizeof caps));
+    }
+    set_config(SBC48JS);
+    CHECK(A.state == FROST_AVDTP_CONFIGURED && A.int_seid == 2 && av_saw(FROST_AVDTP_EV_CONFIGURED, -1));
+    CHECK(A.sbc.rate_hz == 48000 && A.sbc.mode == 3 && A.sbc.blocks == 16 && A.sbc.subbands == 8);
+    AV_ACCEPT(1, 0, 0); CHECK(got.b[2] == 0x06);                             /* now in use */
+    AV_ACCEPT(4, &seid, 1);
+    { static const uint8_t cfg[] = {1, 0, 7, 6, 0, 0, 0x11, 0x15, 2, 53}; CHECK(got.len == 12 && !memcmp(got.b + 2, cfg, 10)); }
+    AV_ACCEPT(6, &seid, 1);
+    media_dcid = open_channel(0x0019, MEDIA_SCID, 0, 110);
+    CHECK(av_saw(FROST_AVDTP_EV_MEDIA_UP, -1));
+    /* media before START is dropped */
+    n = media_packet(b, 1, 0, 2, 51, 0, 0); phone_pdu(media_dcid, b, n); settle();
+    CHECK(frame_count == 0 && A.dropped_media == 1);
+    AV_ACCEPT(7, &seid, 1); CHECK(A.state == FROST_AVDTP_STREAMING);
+    /* five packets of five frames: every frame arrives with its packet's numbers */
+    for (i = 0; i < 5; i++) { n = media_packet(b, 100 + i, 640u * i, 5, 51, 0, 0); CHECK(n <= 672); phone_pdu(media_dcid, b, n); }
+    settle();
+    if (frame_count != 25) { printf("FAIL frames=%u packets=%u bad=%u badf=%u late=%u lost=%u drop=%u\n", frame_count, A.rx.packets, A.rx.bad_packets, A.rx.bad_frames, A.rx.late, A.rx.lost, A.dropped_media); exit(1); }
+    for (i = 0; i < 25; i++) {
+        CHECK(frames[i].len == 115 && frames[i].seq == 100 + i / 5 && frames[i].ts == 640u * (i / 5));
+        CHECK(frames[i].index == i % 5 && frames[i].count == 5 && frames[i].flags == FROST_A2DP_FRAME_CRC_OK && frames[i].lost == 0);
+    }
+    /* a gap of three packets, then a repeated and an older one, then CSRCs and padding */
+    n = media_packet(b, 108, 0, 1, 40, 0, 0); phone_pdu(media_dcid, b, n);
+    n = media_packet(b, 108, 0, 1, 40, 0, 0); phone_pdu(media_dcid, b, n);
+    n = media_packet(b, 102, 0, 1, 40, 0, 0); phone_pdu(media_dcid, b, n);
+    n = media_packet(b, 109, 0, 2, 40, 3, 5); phone_pdu(media_dcid, b, n);
+    settle();
+    CHECK(frame_count == 28 && frames[25].lost == 3 && frames[25].seq == 108 && frames[26].seq == 109 && frames[27].seq == 109);
+    CHECK(A.rx.lost == 3 && A.rx.late == 2);
+    /* sequence numbers wrap at 65535 */
+    n = media_packet(b, 30000, 0, 1, 40, 0, 0); phone_pdu(media_dcid, b, n);
+    n = media_packet(b, 60000, 0, 1, 40, 0, 0); phone_pdu(media_dcid, b, n);
+    n = media_packet(b, 65535, 0, 1, 40, 0, 0); phone_pdu(media_dcid, b, n);
+    n = media_packet(b, 0, 0, 1, 40, 0, 0); phone_pdu(media_dcid, b, n);
+    n = media_packet(b, 65535, 0, 1, 40, 0, 0); phone_pdu(media_dcid, b, n);     /* behind again: late */
+    settle();
+    CHECK(frame_count == 32 && frames[28].lost == 30000u - 110u && frames[29].lost == 29999u);
+    CHECK(frames[30].lost == 5534u && frames[31].lost == 0 && frames[31].seq == 0 && A.rx.late == 3);
+    /* broken packets: header extension, wrong padding, bad frame, wrong count, short, bitpool out of range, CRC error */
+    {
+        unsigned bad0 = A.rx.bad_packets, before = frame_count;
+        n = media_packet(b, 1, 0, 1, 40, 0, 0); b[0] |= 0x10; phone_pdu(media_dcid, b, n);
+        n = media_packet(b, 2, 0, 1, 40, 0, 0); b[0] |= 0x20; b[n - 1] = 200; phone_pdu(media_dcid, b, n);
+        n = media_packet(b, 3, 0, 2, 40, 0, 0); b[13 + 93] = 0x00; phone_pdu(media_dcid, b, n);   /* second frame's sync */
+        n = media_packet(b, 4, 0, 2, 40, 0, 0); b[12] = 3; phone_pdu(media_dcid, b, n);         /* says 3, has 2 */
+        n = media_packet(b, 5, 0, 1, 40, 0, 0); phone_pdu(media_dcid, b, 11);
+        n = media_packet(b, 6, 0, 1, 54, 0, 0); phone_pdu(media_dcid, b, n);                    /* over the configured 53 */
+        n = media_packet(b, 7, 0, 1, 40, 0, 0); b[16] ^= 0x01; phone_pdu(media_dcid, b, n);      /* CRC */
+        n = media_packet(b, 8, 0, 1, 40, 0, 0); b[13] = 0x9C; b[12] = 0; phone_pdu(media_dcid, b, n);   /* no frames */
+        settle();
+        CHECK(frame_count == before + 1 + 2 + 1);
+        CHECK(frames[before].seq == 3 && frames[before + 1].seq == 4 && frames[before + 3].seq == 7);
+        CHECK(!(frames[before + 3].flags & FROST_A2DP_FRAME_CRC_OK) && A.rx.crc_errors == 1);
+        CHECK(A.rx.bad_packets - bad0 == 7);
+    }
+    /* a fragmented frame: passed on with its flags */
+    {
+        unsigned before = frame_count;
+        n = media_packet(b, 20, 0, 0, 40, 0, 0);
+        b[12] = 0x80 | 0x40 | 2; memset(b + 13, 0x9C, 50); phone_pdu(media_dcid, b, 63);
+        b[2] = 0; b[3] = 21; b[12] = 0x80 | 0x20 | 1; phone_pdu(media_dcid, b, 40);
+        settle();
+        CHECK(frame_count == before + 2 && frames[before].flags == (FROST_A2DP_FRAGMENT | FROST_A2DP_FRAGMENT_START) && frames[before].len == 50);
+        CHECK(frames[before + 1].flags == (FROST_A2DP_FRAGMENT | FROST_A2DP_FRAGMENT_LAST) && frames[before + 1].count == 1);
+    }
+    /* suspend, reconfigure, start again */
+    AV_ACCEPT(9, &seid, 1); CHECK(A.state == FROST_AVDTP_OPEN);
+    n = media_packet(b, 30, 0, 1, 40, 0, 0); phone_pdu(media_dcid, b, n); settle();
+    CHECK(A.dropped_media == 2);
+    {
+        uint8_t d[9] = {1 << 2, 7, 6, 0, 0, 0x21, 0x15, 2, 35};          /* 44.1 kHz, bitpool up to 35 */
+        AV_ACCEPT(5, d, 9);
+        CHECK(A.sbc.rate_hz == 44100 && A.sbc.max_bitpool == 35);
+    }
+    AV_ACCEPT(7, &seid, 1);
+    /* close: the phone releases the media channel */
+    AV_ACCEPT(8, &seid, 1); CHECK(A.state == FROST_AVDTP_CLOSING);
+    close_from_phone(media_dcid, MEDIA_SCID, 120);
+    CHECK(A.state == FROST_AVDTP_IDLE && av_saw(FROST_AVDTP_EV_MEDIA_DOWN, -1));
+    /* and the whole way again on the same signaling channel */
+    set_config(SBC48JS); AV_ACCEPT(6, &seid, 1);
+    media_dcid = open_channel(0x0019, MEDIA_SCID, 0, 130);
+    AV_ACCEPT(7, &seid, 1);
+    n = media_packet(b, 500, 0, 3, 51, 0, 0); phone_pdu(media_dcid, b, n); settle();
+    CHECK(frames[frame_count - 1].seq == 500 && frames[frame_count - 1].index == 2);
+    /* abort while streaming */
+    AV_ACCEPT(0x0A, &seid, 1); CHECK(A.state == FROST_AVDTP_ABORTING);
+    close_from_phone(media_dcid, MEDIA_SCID, 140); CHECK(A.state == FROST_AVDTP_IDLE);
+    AV_ACCEPT(0x0A, &seid, 1); CHECK(A.state == FROST_AVDTP_IDLE);              /* abort in IDLE: accepted */
+    printf("ok avdtp_bytes=%u frames=%u\n", (unsigned)sizeof A, frame_count);
+}
+
+static void sc_avdtp_errors(void)
+{
+    uint8_t seid = 1 << 2, bad = 2 << 2, d[40];
+    pedal_init(); link_up();
+    av_signaling();
+    AV_REJECT(1, &seid, 1, 0x11);                                            /* discover with payload */
+    AV_REJECT(2, 0, 0, 0x11); AV_REJECT(2, &bad, 1, 0x12);
+    AV_REJECT(0x0C, &bad, 1, 0x12);
+    AV_REJECT(4, &seid, 1, 0x31);                                            /* get configuration in IDLE */
+    AV_REJECT(6, &seid, 1, 0x31);                                            /* open in IDLE */
+    AV_REJECT(7, &seid, 1, 0x31); CHECK(got.b[2] == seid);
+    AV_REJECT(9, &seid, 1, 0x31);
+    AV_REJECT(8, &seid, 1, 0x31);
+    AV_REJECT(5, &seid, 1, 0x14);                                            /* reconfigure: SEP not in use */
+    AV_REJECT(0x0B, &seid, 1, 0x31);                                         /* security control in IDLE */
+    { uint8_t dr[3] = {1 << 2, 0, 10}; AV_REJECT(0x0D, dr, 3, 0x19); }
+    CHECK(av_cmd(0x0E, &seid, 1) && got.b[0] == (av_label << 4 | 1u) && got.b[1] == 0x0E && got.len == 2);   /* general reject */
+    CHECK(av_cmd(0x3F, 0, 0) && got.b[0] == (av_label << 4 | 1u));
+    CHECK(!av_cmd(0, 0, 0));                                                 /* reserved identifier: silence */
+    CHECK(!av_cmd(0x0A, &bad, 1));                                           /* abort of an unknown SEID: silence */
+    { uint8_t r[3] = {0x12, 0x01, 0}; av_raw(r, 3); r[0] = 0x13; av_raw(r, 3); r[0] = 0x11; av_raw(r, 3); CHECK(!av_got()); }
+    /* set configuration refusals: [category, error] */
+#define SETCFG(...) do { static const uint8_t v[] = {__VA_ARGS__}; memcpy(d, v, sizeof v); n = sizeof v; } while (0)
+    {
+        unsigned n = 0;
+        SETCFG(1 << 2); AV_REJECT(3, d, n, 0x11);
+        SETCFG(2 << 2, 2 << 2, 1, 0); AV_REJECT(3, d, n, 0x12);
+        SETCFG(1 << 2, 0, 1, 0); AV_REJECT(3, d, n, 0x18);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 7, 6, 0, 0, 0x11, 0x15, 2, 53, 9, 0); AV_REJECT(3, d, n, 0x17); CHECK(got.b[2] == 9);
+        SETCFG(1 << 2, 2 << 2, 1, 1, 0, 7, 6, 0, 0, 0x11, 0x15, 2, 53); AV_REJECT(3, d, n, 0x23); CHECK(got.b[2] == 1);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 2, 0, 7, 6, 0, 0, 0x11, 0x15, 2, 53); AV_REJECT(3, d, n, 0x29); CHECK(got.b[2] == 2);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 3, 3, 2, 1, 1); AV_REJECT(3, d, n, 0x22);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 3, 2, 1, 1); AV_REJECT(3, d, n, 0x25);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 3, 3, 1, 0x19, 1); AV_REJECT(3, d, n, 0x25);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 3, 3, 1, 4, 4); AV_REJECT(3, d, n, 0x29); CHECK(got.b[2] == 3);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 4, 1, 2); AV_REJECT(3, d, n, 0x27);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 4, 2, 2, 0); AV_REJECT(3, d, n, 0xE0); CHECK(got.b[2] == 4);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 5, 2, 0, 0); AV_REJECT(3, d, n, 0x26);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 5, 1, 0x80); AV_REJECT(3, d, n, 0x29);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 6, 1, 0); AV_REJECT(3, d, n, 0x28);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 8, 0); AV_REJECT(3, d, n, 0x29); CHECK(got.b[2] == 8);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 1, 0); AV_REJECT(3, d, n, 0x18); CHECK(got.b[2] == 1);   /* twice */
+        SETCFG(1 << 2, 2 << 2, 1, 0); AV_REJECT(3, d, n, 0x29); CHECK(got.b[2] == 7);         /* no codec */
+        SETCFG(1 << 2, 2 << 2, 7, 6, 0, 0, 0x11, 0x15, 2, 53); AV_REJECT(3, d, n, 0x29); CHECK(got.b[2] == 1);   /* no transport */
+        SETCFG(1 << 2, 2 << 2, 1, 0, 7, 6, 0x10, 0, 0x11, 0x15, 2, 53); AV_REJECT(3, d, n, 0x29);   /* video */
+        SETCFG(1 << 2, 2 << 2, 1, 0, 7, 2, 0, 2); AV_REJECT(3, d, n, 0xC2);                       /* AAC */
+        SETCFG(1 << 2, 2 << 2, 1, 0, 7, 2, 0, 0x33); AV_REJECT(3, d, n, 0xC1);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 7, 5, 0, 0, 0x11, 0x15, 2); AV_REJECT(3, d, n, 0xE2);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 7, 1, 0); AV_REJECT(3, d, n, 0x18);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 7, 6, 0, 0, 0x81, 0x15, 2, 53); AV_REJECT(3, d, n, 0xC4); CHECK(got.b[2] == 7);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 7, 6, 0, 0, 0x11, 0x15, 2, 54); AV_REJECT(3, d, n, 0xCE);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 7, 9, 0, 0, 0x11, 0x15, 2, 53); AV_REJECT(3, d, n, 0x11);   /* LOSC past the end */
+        CHECK(A.state == FROST_AVDTP_IDLE);
+        set_config(SBC48JS);
+        SETCFG(1 << 2, 2 << 2, 1, 0, 7, 6, 0, 0, 0x11, 0x15, 2, 53); AV_REJECT(3, d, n, 0x13);   /* in use */
+        AV_REJECT(7, &seid, 1, 0x31);                                        /* start in CONFIGURED */
+        AV_REJECT(5, &seid, 1, 0x31);                                        /* reconfigure outside OPEN */
+        AV_REJECT(0x0B, &seid, 1, 0x19);                                     /* no content protection */
+        AV_ACCEPT(6, &seid, 1);
+        AV_REJECT(7, &seid, 1, 0x31);                                        /* start before the media channel */
+        { uint8_t two[2] = {2 << 2, 1 << 2}; AV_REJECT(7, two, 2, 0x12); CHECK(got.b[2] == (2 << 2)); }
+        SETCFG(1 << 2, 1, 0); AV_REJECT(5, d, n, 0x1A); CHECK(got.b[2] == 1);   /* reconfigure a transport capability */
+        SETCFG(1 << 2, 7, 6, 0, 0, 0x11, 0x15, 2, 99); AV_REJECT(5, d, n, 0xCE);
+        AV_REJECT(6, &seid, 1, 0x31);                                        /* open twice */
+        AV_REJECT(1, d, 3, 0x11);
+    }
+    /* the media channel is refused outside OPEN, and a third AVDTP channel always */
+    pedal_init(); link_up(); av_signaling();
+    { uint8_t c[4]; p16(c, 0x19); p16(c + 2, MEDIA_SCID); sig(0x02, 60, c, 4); expect_sig(0x03); CHECK(g16(got.b + 8) == 4); }
+    printf("ok\n");
+}
+
+static void sc_avdtp_fragments(void)
+{
+    uint8_t seid = 1 << 2, b[64];
+    static const uint8_t body[] = {1 << 2, 2 << 2, 1, 0, 7, 6, 0, 0, 0x11, 0x15, 2, 53};   /* 12 octets */
+    pedal_init(); link_up(); av_signaling();
+    /* start (4 of the 12), continue (4), end (4): NOSP 3 */
+    b[0] = 0x50 | 1u << 2; b[1] = 3; b[2] = 3; memcpy(b + 3, body, 4); av_raw(b, 7);
+    b[0] = 0x50 | 2u << 2; memcpy(b + 1, body + 4, 6); av_raw(b, 7);
+    CHECK(!av_got());
+    b[0] = 0x50 | 3u << 2; memcpy(b + 1, body + 10, 2); av_raw(b, 3);
+    CHECK(av_got() && got.b[0] == 0x52 && got.b[1] == 3 && A.state == FROST_AVDTP_CONFIGURED);
+    /* broken sequences are discarded without an answer */
+    b[0] = 0x60 | 2u << 2; av_raw(b, 5); CHECK(!av_got());                 /* continue with nothing started */
+    b[0] = 0x70 | 3u << 2; av_raw(b, 5); CHECK(!av_got());                 /* end with nothing started */
+    b[0] = 0x80 | 1u << 2; b[1] = 3; b[2] = 4; b[3] = seid; av_raw(b, 6);
+    b[0] = 0x90 | 2u << 2; av_raw(b, 6); b[0] = 0x80 | 3u << 2; av_raw(b, 3); CHECK(!av_got());   /* other label in between */
+    b[0] = 0x80 | 1u << 2; b[1] = 3; b[2] = 4; av_raw(b, 6);
+    b[0] = 0x80 | 2u << 2; av_raw(b, 5); CHECK(!av_got());                 /* continue shorter than the start */
+    b[0] = 0x80 | 3u << 2; av_raw(b, 3); CHECK(!av_got());
+    b[0] = 0x80 | 1u << 2; b[1] = 2; b[2] = 4; av_raw(b, 6);
+    b[0] = 0x80 | 3u << 2; av_raw(b, 7); CHECK(!av_got());                 /* end longer than the start */
+    b[0] = 0x80 | 1u << 2; b[1] = 3; b[2] = 4; av_raw(b, 6);
+    b[0] = 0x80 | 3u << 2; av_raw(b, 3); CHECK(!av_got());                 /* end too early: NOSP not reached */
+    b[0] = 0x80 | 1u << 2; b[1] = 2; b[2] = 4; b[3] = seid; av_raw(b, 6);
+    b[0] = 0x90; b[1] = 1; av_raw(b, 2); CHECK(av_got() && got.b[0] == 0x92);   /* a single packet ends it */
+    b[0] = 0x80 | 3u << 2; av_raw(b, 3); CHECK(!av_got());
+    /* NOSP 1: the start packet alone */
+    b[0] = 0xA0 | 1u << 2; b[1] = 1; b[2] = 4; b[3] = seid; av_raw(b, 4);
+    CHECK(av_got() && got.b[0] == 0xA2 && got.b[1] == 4);
+    /* too long to keep: BAD_LENGTH when complete */
+    {
+        static uint8_t big[70];
+        unsigned k;
+        memset(big, 0, sizeof big);
+        big[0] = 0xB0 | 1u << 2; big[1] = 3; big[2] = 3; av_raw(big, 40);
+        big[0] = 0xB0 | 2u << 2; av_raw(big, 40);
+        big[0] = 0xB0 | 3u << 2; av_raw(big, 10);
+        CHECK(av_got() && got.b[0] == 0xB3 && got.b[1] == 3 && got.b[3] == 0x11);
+        for (k = 0; k < 2; k++) CHECK(!av_got());
+    }
+    printf("ok\n");
+}
+
+static void sc_avdtp_drops(void)
+{
+    uint8_t seid = 1 << 2, b[700];
+    unsigned stage, n;
+    /* the phone ends the signaling channel at every stage: back to IDLE, media closed */
+    for (stage = 0; stage < 4; stage++) {
+        pedal_init(); link_up(); av_signaling();
+        if (stage >= 1) set_config(SBC48JS);
+        if (stage >= 2) { AV_ACCEPT(6, &seid, 1); media_dcid = open_channel(0x0019, MEDIA_SCID, 0, 110); }
+        if (stage >= 3) AV_ACCEPT(7, &seid, 1);
+        close_from_phone(av_dcid, AV_SCID, 150);
+        CHECK(A.state == FROST_AVDTP_IDLE && av_saw(FROST_AVDTP_EV_SIGNALING_DOWN, -1));
+        if (stage >= 2) {                                                      /* the pedal drops the media channel */
+            expect_sig(0x06); CHECK(g16(got.b + 4) == MEDIA_SCID);
+            { uint8_t d[4]; p16(d, MEDIA_SCID); p16(d + 2, media_dcid); sig(0x07, got.b[1], d, 4); settle(); }
+            CHECK(A.media_ch == 0xFF);
+        }
+        inbox_count = 0;
+        av_to_streaming();                                                     /* everything works again */
+    }
+    /* the link drops at every stage */
+    for (stage = 0; stage < 4; stage++) {
+        pedal_init(); link_up(); av_signaling();
+        if (stage >= 1) set_config(SBC48JS);
+        if (stage >= 2) { AV_ACCEPT(6, &seid, 1); media_dcid = open_channel(0x0019, MEDIA_SCID, 0, 110); }
+        if (stage >= 3) { AV_ACCEPT(7, &seid, 1); n = media_packet(b, 1, 0, 2, 51, 0, 0); phone_pdu(media_dcid, b, n / 2); }
+        link_down();
+        CHECK(A.state == FROST_AVDTP_IDLE && A.sig_ch == 0xFF && A.media_ch == 0xFF);
+        inbox_count = 0;
+        link_up();
+        av_to_streaming();
+    }
+    /* the phone loses the media channel while streaming */
+    pedal_init(); link_up(); av_to_streaming();
+    close_from_phone(media_dcid, MEDIA_SCID, 160);
+    CHECK(A.state == FROST_AVDTP_IDLE);
+    /* after CLOSE the phone keeps the media channel: the pedal releases it after 3 s */
+    pedal_init(); link_up(); av_to_streaming();
+    AV_ACCEPT(8, &seid, 1);
+    advance(FROST_AVDTP_RELEASE_MS - 500); CHECK(A.state == FROST_AVDTP_CLOSING); CHECK(quiet_signaling());
+    advance(600);
+    expect_sig(0x06); CHECK(g16(got.b + 4) == MEDIA_SCID);
+    { uint8_t d[4]; p16(d, MEDIA_SCID); p16(d + 2, media_dcid); sig(0x07, got.b[1], d, 4); settle(); }
+    CHECK(A.state == FROST_AVDTP_IDLE);
+    /* same after ABORT, with no answer to the disconnection either */
+    pedal_init(); link_up(); av_to_streaming();
+    AV_ACCEPT(0x0A, &seid, 1);
+    advance(FROST_AVDTP_RELEASE_MS + 100); expect_sig(0x06);
+    advance(FROST_L2CAP_RTX_MS + 100);
+    CHECK(A.state == FROST_AVDTP_IDLE && A.media_ch == 0xFF);
+    /* a third AVDTP channel while streaming is refused */
+    pedal_init(); link_up(); av_to_streaming();
+    { uint8_t c[4]; p16(c, 0x19); p16(c + 2, 0x62); sig(0x02, 61, c, 4); expect_sig(0x03); CHECK(g16(got.b + 8) == 4); }
+    printf("ok\n");
+}
+
+/* Random signaling and media: nothing may break memory or leave the stream stuck. */
+static void sc_avdtp_fuzz(unsigned seed)
+{
+    unsigned round, k;
+    uint8_t b[700];
+    rng_state = 0xA0761D6478BD642Full ^ (uint64_t)seed * 0x9E3779B97F4A7C15ull;
+    for (round = 0; round < 30; round++) {
+        pedal_init(); link_up();
+        if (round % 3) av_to_streaming(); else av_signaling();
+        for (k = 0; k < 400; k++) {
+            unsigned n = rnd_in(0, rnd() % 4 ? 20 : 300), i, kind = rnd() % 10;
+            for (i = 0; i < n; i++) b[i] = (uint8_t)rnd();
+            if (kind < 5) {
+                if (n >= 2 && rnd() % 2) { b[0] &= 0xF0; b[1] = (uint8_t)(rnd() % 0x10); }
+                if (n >= 3 && rnd() % 2) b[2] = (uint8_t)(rnd() % 3 << 2);
+                phone_pdu(av_dcid, b, n);
+            } else if (kind < 8 && A.media_ch != 0xFF) {
+                if (rnd() % 2) n = media_packet(b, rnd() % 65536, rnd(), rnd_in(0, 5), rnd_in(2, 60), rnd() % 3, rnd() % 4);
+                phone_pdu(media_dcid, b, n);
+            } else if (kind == 8) run(rnd_in(1, 50));
+            else if (rnd() % 30 == 0) advance(rnd_in(1, 5000));
+            settle();
+            inbox_count = 0;
+            if (A.sig_ch == 0xFF) break;
+        }
+        settle();
+        CHECK(A.state <= FROST_AVDTP_ABORTING);
+        inbox_count = 0;
+        link_down(); link_up();
+        av_to_streaming();
+        CHECK(A.state == FROST_AVDTP_STREAMING);
+    }
+    printf("ok\n");
+}
+
 int main(int argc, char **argv)
 {
     unsigned seed = argc > 2 ? (unsigned)strtoul(argv[2], 0, 10) : 1;
@@ -859,6 +1349,12 @@ int main(int argc, char **argv)
     else if (!strcmp(scenario, "sdp_attributes")) sc_sdp_attributes();
     else if (!strcmp(scenario, "sdp_search_attributes")) sc_sdp_search_attributes();
     else if (!strcmp(scenario, "sdp_fuzz")) sc_sdp_fuzz(seed);
+    else if (!strcmp(scenario, "a2dp_sbc")) sc_a2dp_sbc();
+    else if (!strcmp(scenario, "avdtp_flow")) sc_avdtp_flow();
+    else if (!strcmp(scenario, "avdtp_errors")) sc_avdtp_errors();
+    else if (!strcmp(scenario, "avdtp_fragments")) sc_avdtp_fragments();
+    else if (!strcmp(scenario, "avdtp_drops")) sc_avdtp_drops();
+    else if (!strcmp(scenario, "avdtp_fuzz")) sc_avdtp_fuzz(seed);
     else { printf("FAIL unknown scenario %s\n", scenario); return 1; }
     return 0;
 }
