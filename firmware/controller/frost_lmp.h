@@ -35,9 +35,10 @@
  *
  * Rules
  *  - No registers, no heap, no floating point, no recursion. All state is in
- *    frost_lmp (about 1 KB, see FROST_LMP_STATE_BYTES in the tests).
+ *    frost_lmp (about 1.2 KB on a 32-bit build).
  *  - frost_lmp_rx(), frost_lmp_acked(), frost_lmp_link_up() and frost_lmp_link_down()
- *    may be called from an interrupt: they only copy into a single-producer queue.
+ *    may be called from an interrupt: they only copy into a single-producer queue. Call
+ *    them from one interrupt (or with interrupts masked), never from two at once.
  *    Everything else happens in frost_lmp_poll(), called from the main loop, which does
  *    at most one queued input, a few output retries and one bounded slice of
  *    elliptic-curve work per call (cfg.ecc_limit 32-bit multiplications, see
@@ -161,7 +162,7 @@ typedef struct {
     /* encryption */
     uint8_t enc, enc_tid, key_size, pending_size;
     /* Secure Simple Pairing */
-    uint8_t ssp, ssp_tid, ssp_tid_payload, ssp_step, ssp_bond, encap_count, ecc_task;
+    uint8_t ssp, ssp_tid, ssp_tid_payload, ssp_bond, encap_count, ecc_task;
     uint8_t io_peer[3], io_own[3];
     uint8_t na[16], nb[16];
     uint8_t priv[24], pk_own[48], pk_peer[48], dhkey[24];

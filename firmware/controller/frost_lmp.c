@@ -87,6 +87,14 @@ enum { ECC_NONE = 0, ECC_KEYGEN, ECC_DH };
 static const char default_name[] = "Frost Audio";
 static const uint8_t key_id_btlk[4] = {0x62, 0x74, 0x6c, 0x6b};
 
+/* The interrupt side fills a slot, then moves head; a compiler barrier keeps that order
+ * (one core, no cache coherency to manage). */
+#if defined(__GNUC__) || defined(__clang__)
+#define FROST_BARRIER() __asm__ __volatile__("" ::: "memory")
+#else
+#define FROST_BARRIER() ((void)0)
+#endif
+
 static void put16(uint8_t *p, uint16_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
 static uint16_t get16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
 static uint32_t get32(const uint8_t *p) { return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
@@ -185,7 +193,7 @@ static void wipe_pairing(frost_lmp *l)
     frost_ssp_wipe(l->held, sizeof l->held);
     l->held_len = 0;
     l->ssp = SSP_IDLE;
-    l->ssp_step = l->encap_count = l->ecc_task = 0;
+    l->encap_count = l->ecc_task = 0;
 }
 
 static void link_reset(frost_lmp *l)
@@ -603,7 +611,10 @@ static void on_start_encryption(frost_lmp *l, uint8_t tid, const uint8_t *rand)
     c.key_size = l->key_size;
     frost_e3(l->key, rand, l->aco, c.key);                             /* K_enc = E3(K, EN_RAND, ACO) */
     memcpy(c.central_addr, l->peer, 6);
-    c.central_clock = l->central_clock + (uint32_t)((uint64_t)(l->now - l->up_ms) * 16u / 5u);   /* 3.2 ticks per ms */
+    {   /* 3.2 CLK ticks per ms, without a 64-bit division */
+        uint32_t ms = l->now - l->up_ms;
+        c.central_clock = l->central_clock + ms / 5u * 16u + ms % 5u * 16u / 5u;
+    }
     if (l->ops.set_encryption) l->ops.set_encryption(l->ops.ctx, &c);  /* before the answer, which goes encrypted */
     frost_ssp_wipe(&c, sizeof c);
     accept(l, tid, OP_START_ENC_REQ, 0);
@@ -852,6 +863,7 @@ static int rxq_put(frost_lmp *l, uint8_t kind, const uint8_t *data, uint8_t len)
     q->slot[at].kind = kind;
     q->slot[at].len = len;
     if (len) memcpy(q->slot[at].data, data, len);
+    FROST_BARRIER();
     q->head = (uint8_t)(head + 1);
     return 1;
 }
@@ -908,11 +920,13 @@ static void take_input(frost_lmp *l)
     uint8_t data[FROST_LMP_MAX_PDU], kind, len;
     unsigned at;
     if (q->head == q->tail) return;
+    FROST_BARRIER();
     at = q->tail & (FROST_LMP_RX_SLOTS - 1u);
     kind = q->slot[at].kind;
     len = q->slot[at].len;
     memcpy(data, q->slot[at].data, len);
     frost_ssp_wipe(q->slot[at].data, FROST_LMP_MAX_PDU);
+    FROST_BARRIER();
     q->tail = (uint8_t)(q->tail + 1);
     switch (kind) {
     case K_UP:
