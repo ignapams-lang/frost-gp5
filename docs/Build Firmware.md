@@ -429,6 +429,16 @@ DSP media code
 uses the existing extended code region; firmware memory limits are unchanged.
 Bluetooth starts before USB attachment and
 uses the existing MIDI handler with separate USB/BLE SysEx parser storage.
+In the 48 kHz builds (`lighten_bluetooth` in `tools/build_native_nam.py`) the
+radio interrupts only move packets: L2CAP, ATT and BLE-MIDI are parsed in the
+main loop, and the main loop guards its shared queues by masking only the two
+Bluetooth interrupt lines. `gp5_bt_coexist(1)` asks a connected central for
+30..45 ms and advertises every 417.5 ms while a classic Bluetooth audio stack
+streams; `gp5_bt_coexist(0)` restores 7.5..15 ms and 100 ms. `python
+tools/bt_diag.py load` (7E 5A 7F) reports the longest radio interrupt and the
+main-loop queue; `load-reset` (7E 5A 7E) restarts both peaks for one test.
+`firmware/controller/ble_midi_port.h` carries the same BLE-MIDI framing for a
+Bluetooth stack other than OpenGP5's driver.
 
 Short device checks have exercised USB recording/playback with a BLE MIDI
 connection and IR processing, and received MIDI messages over BLE. USB audio/BLE
