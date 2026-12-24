@@ -62,7 +62,9 @@
 #define FROST_L2CAP_TX_RING 1024u         /* outgoing PDU ring, bytes */
 #endif
 #define FROST_L2CAP_CHANNELS 4
+#ifndef FROST_L2CAP_SERVICES
 #define FROST_L2CAP_SERVICES 3
+#endif
 #define FROST_L2CAP_FRAGMENT_MAX 1021u    /* largest ACL payload (3-DH5); the radio says what it uses */
 #define FROST_L2CAP_TX_RESERVE 200u
 #define FROST_L2CAP_TX_BURST 4
@@ -152,6 +154,9 @@ int frost_l2cap_register(frost_l2cap *l, const frost_l2cap_service *s);
 int frost_l2cap_link_up(frost_l2cap *l);
 int frost_l2cap_link_down(frost_l2cap *l);
 int frost_l2cap_acl_rx(frost_l2cap *l, int start, const uint8_t *p, uint16_t len);
+/* Largest fragment frost_l2cap_acl_rx() can take right now (interrupt-safe). A radio that can
+ * hold a packet back (baseband flow control) asks before taking one from the air. */
+uint16_t frost_l2cap_rx_free(const frost_l2cap *l);
 
 /* Main loop */
 void frost_l2cap_poll(frost_l2cap *l, uint32_t now_ms);

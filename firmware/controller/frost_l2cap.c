@@ -106,6 +106,12 @@ int frost_l2cap_acl_rx(frost_l2cap *l, int start, const uint8_t *p, uint16_t len
 {
     return rx_put(l, start ? K_START : K_CONT, p, len);
 }
+uint16_t frost_l2cap_rx_free(const frost_l2cap *l)
+{
+    uint16_t n = ring_largest(l->rx_head, l->rx_tail, FROST_L2CAP_RX_RING);
+    n = n > 10u ? (uint16_t)(n - 10u) : 0;          /* record header and the room kept for link up/down */
+    return n > FROST_L2CAP_FRAGMENT_MAX ? (uint16_t)FROST_L2CAP_FRAGMENT_MAX : n;
+}
 
 /* ------------------------------------------------------------ sending */
 /* Reserve room for one PDU of up to max payload octets; fill the payload at the returned
@@ -114,6 +120,7 @@ static uint8_t *tx_alloc(frost_l2cap *l, uint16_t max, uint16_t *at)
 {
     uint32_t need = 2u + 4u + max;
     if (need >= FROST_L2CAP_TX_RING) return 0;
+    if (l->tx_head == l->tx_tail) l->tx_head = l->tx_tail = 0;   /* empty: the whole ring is free */
     if (!ring_reserve(l->tx_head, l->tx_tail, FROST_L2CAP_TX_RING, (uint16_t)need, at)) return 0;
     if (*at != l->tx_head && (uint16_t)(FROST_L2CAP_TX_RING - l->tx_head) >= 2) put16(l->tx_ring + l->tx_head, WRAP_MARK);
     return l->tx_ring + *at + 6;
@@ -140,7 +147,7 @@ static int tx_put(frost_l2cap *l, uint16_t cid, const uint8_t *h, uint16_t hl, c
 
 uint16_t frost_l2cap_tx_free(const frost_l2cap *l)
 {
-    uint16_t n = ring_largest(l->tx_head, l->tx_tail, FROST_L2CAP_TX_RING);
+    uint16_t n = l->tx_head == l->tx_tail ? (uint16_t)(FROST_L2CAP_TX_RING - 1u) : ring_largest(l->tx_head, l->tx_tail, FROST_L2CAP_TX_RING);
     return n > 6 ? (uint16_t)(n - 6) : 0;
 }
 
