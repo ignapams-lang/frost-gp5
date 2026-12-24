@@ -54,7 +54,7 @@ enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7 };
 #define CLK 0x07FFFFFFu
 #define AHEAD 1                                                /* slots from now(), which rounds up: a window is placed 312 us or more
                                                                 * before it starts; the core reads it 230 us before (PREFETCH) */
-#define SCAN_AHEAD 12u
+#define SCAN_AHEAD 2u
 #define SCAN_SLOTS 18u
 #define FIRST_SLOTS 32u                                        /* the caller's first POLL comes within these (Core spec) */
 #define STUCK 64u                                              /* a window that hasn't ended this much after its time */
@@ -66,7 +66,7 @@ enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7 };
 struct frost_btc_count frost_btc_count;
 static struct {
     volatile uint8_t state;
-    uint8_t addr[6], lt, rx, tx, armed, resets, half;
+    uint8_t addr[6], lt, rx, tx, armed, resets;
     uint8_t pend;                                              /* bit n: TXD(n) holds a message the PC hasn't taken */
     volatile uint8_t in, out;                                  /* messages received (interrupt) and answered (main loop) */
     uint8_t got[4][18];
@@ -168,7 +168,7 @@ static void scan(void)
     SETMEM(LINK + L_WINDOW, 0x8000u | SCAN_SLOTS);
     SETMEM(LINK + L_TRIES, 0x0104u);
     SETMEM(LINK + L_PRIO, 0x2808u);
-    s.state = FROST_BTC_SCAN; s.half = 0;
+    s.state = FROST_BTC_SCAN;
     for (i = 0; i < 4u && !place(now() + SCAN_AHEAD, SCAN_SLOTS); i++) { }
 }
 /* The next window where the caller talks: an even slot of its clock, at least `after` and not too near. */
@@ -245,7 +245,6 @@ static void called(const uint8_t *fhs)                         /* to the caller'
 {
     uint8_t a[6];
     uint32_t clk, at = ((uint32_t)MEM(LINK + L_AT0) | (uint32_t)MEM(LINK + L_AT1) << 16) & CLK;
-    if (s.half) frost_btc_count.half_fhs++;
     if (!frost_btc_read_fhs(fhs, a, &s.lt, &clk)) { frost_btc_count.fhs_bad++; scan(); return; }
     frost_btc_count.fhs++;
     frost_btc_sync(clk, at, MEM(LINK + L_AT_FINE), &s.off, &s.fine);
@@ -280,7 +279,9 @@ static void ended(void)
     uint32_t types;
     unsigned mode = MEM(LINK + L_MODE) & 31u;
     if (!s.armed) return;
-    if (s.state == FROST_BTC_SCAN && mode == M_ANSWER && !(MEM(RXD(s.rx)) & 0x8000u)) { frost_btc_count.half++; s.half = 1; return; }   /* still answering: poll waits */
+    if (s.state == FROST_BTC_SCAN && mode == M_ANSWER && !(MEM(RXD(s.rx)) & 0x8000u)) {
+        /* It answered, and the window ended without the FHS. On the pedal the FHS never came later (0 of 17): listen again. */
+        frost_btc_count.half++; frost_btc_count.calls++; frost_btc_count.unfinished++; scan(); return; }
     unplace();
     types = received(fhs);
     if (s.state == FROST_BTC_SCAN) {
