@@ -38,13 +38,15 @@ class FrostBtc(unittest.TestCase):
         for clk,at,f,off,place in ((100,40,68,60,0),(100,40,67,61,624),(100,40,0,61,557),(100,40,624,60,556),(100,40,692,60,624),
                                    (100,40,693,59,0),(3,CLK,68,4,0),(0,1,68,CLK,0),(0,1,0,0,557)):
             self.c.h_sync(clk,at,f,ct.byref(o),ct.byref(p));self.assertEqual((o.value,p.value),(off,place),(clk,at,f))
-    def test_the_window_grows_and_starts_earlier(self):
-        for gone,place,off,w,wo,wp in ((0,300,5,26,5,300),(39,300,5,26,5,300),(40,300,5,28,5,299),(3200,300,5,186,5,220),
-                                      (3200,10,5,186,6,555),(3200,10,CLK,186,0,555),(80000,0,5,4026,9,500)):
-            o,p=ct.c_uint32(off),ct.c_uint32(place)
-            self.assertEqual((self.c.h_widen(gone,ct.byref(o),ct.byref(p)),o.value,p.value),(w,wo,wp),gone)
-        o,p=ct.c_uint32(0),ct.c_uint32(0)
-        self.assertEqual(self.c.h_widen(90000,ct.byref(o),ct.byref(p)),0x8000|8)
+    def test_the_window_opens_a_little_before_and_searches_after_a_silence(self):
+        def widen(gone,place,off=5):
+            o,p=ct.c_uint32(off),ct.c_uint32(place);self.assertEqual(self.c.h_widen(gone,ct.byref(o),ct.byref(p)),60);return o.value,p.value
+        self.assertEqual([widen(0,300),widen(159,300),widen(0,4),widen(0,4,CLK)],[(5,291),(5,291),(6,620),(0,620)])
+        for gone,far in ((160,8),(800,16),(3200,80)):
+            seen={}
+            for g in range(gone,gone+40*200 if gone==3200 else gone+100,2):
+                if g//40//8==gone//40//8 or gone<3200:seen.setdefault(widen(g,300)[1]-291,0);seen[widen(g,300)[1]-291]+=1
+            self.assertEqual({x%8 for x in seen},{0});self.assertLessEqual(max(map(abs,seen)),far+8);self.assertIn(8,seen);self.assertIn(-8,seen);self.assertIn(0,seen)
     def test_waits_without_a_caller(self):
         self.start();self.run_ms(3000);r=self.report()
         self.assertEqual((r['state'],r['calls'],r['errors'],r['resets'],r['late']),(SCAN,0,0,0,0))
@@ -97,7 +99,7 @@ class FrostBtc(unittest.TestCase):
         for delay in (5.0,400.0,1300.0,3000.0):self.check_ten_seconds(delay=delay)
     def test_hears_every_turn_with_a_normal_interrupt(self):
         for phase in range(0,625,48):
-            r=self.check_ten_seconds(phase=float(phase));self.assertGreater(r['synced'],7700 if phase<490 else 3900,phase)          # of 8000 turns; later in our slot, our answer reaches into the slot of the next window
+            r=self.check_ten_seconds(phase=float(phase));self.assertGreater(r['synced'],7700 if 9<phase<490 else 3900,phase)          # of 8000 turns; when it opens later in our slot, our answer reaches into the slot of the next window
     def test_a_busy_main_loop_is_no_matter(self):
         self.start();self.run_ms(60);self.set(call=1);self.run_ms(5000,64000.0);r=self.report()
         self.assertEqual((r['state'],r['resets']),(LINK,0))
@@ -184,9 +186,9 @@ class FrostBtc(unittest.TestCase):
                 self.start(ours,every=3,delay=delay);self.c.sim_big();self.set(call=1);self.run_ms(900)
                 import bt_own;p=(ct.c_uint8*72)();self.c.sim_report(p,9);a=bt_own.data(p)['got'];self.run_ms(3000);self.c.sim_report(p,9);d=bt_own.data(p)
                 self.assertGreater(d['got']-a,3000/3.75*.97);self.assertEqual(self.report()['errors'],0)          # one every six slots
-    def test_a_wider_or_moved_window_keeps_the_link(self):
-        self.addCleanup(self.c.sim_tune,0,13);self.addCleanup(self.c.sim_tune,1,64)
-        for half,early in ((13,64),(40,64),(100,64),(40,84),(40,44)):
+    def test_a_longer_or_moved_window_keeps_the_link(self):
+        self.addCleanup(self.c.sim_tune,0,60);self.addCleanup(self.c.sim_tune,1,9)
+        for half,early in ((60,9),(30,9),(200,9),(60,5),(60,13)):
             self.assertGreaterEqual(self.c.sim_tune(0,half),0);self.assertGreaterEqual(self.c.sim_tune(1,early),0)
             for phase in (0.0,5.0,300.0,620.0):
                 self.start(phase=phase);self.set(call=1);self.run_ms(2000);r=self.report()

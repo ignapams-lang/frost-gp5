@@ -61,8 +61,9 @@ enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7 };
 #define FIRST_SLOTS 32u                                        /* the caller's first POLL comes within these (Core spec) */
 #define STUCK 64u                                              /* a window that hasn't ended this much after its time */
 #define LOST 3200u                                             /* 2 s without a packet: over */
-#define SPAN_BASE 13u                                          /* us, half of the shortest window */
-#define SPAN_SLOTS 40u                                         /* 1 us more for each: 40 ppm */
+#define SPAN 60u                                               /* us, a window */
+#define OPENS 9u                                               /* us before the packet is due */
+#define SPAN_SLOTS 40u                                         /* 1 us of doubt more for each: 40 ppm */
 #define RESETS 5u
 
 struct frost_btc_count frost_btc_count;
@@ -108,25 +109,29 @@ void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uin
     else if (f >= 625) { f -= 625; *off = (*off - 1u) & CLK; }
     *place = (uint32_t)f;
 }
-/* The window's shape, tried live over USB: half its shortest length, and how much earlier it opens, in us; then the radio's
- * times in the core (what BLE's driver wrote stays until one is given). */
-static uint8_t span = SPAN_BASE; static int8_t early;
+/* The window's length and how much before the packet it opens, in us; both can be tried live over USB. Measured on the pedal,
+ * 2026-12-25: opened 5 to 13 us before, every packet is heard; 0 to 3 loses some; from 14 on it hears less and less, from 16
+ * nothing. How long it stays open is no matter. */
+static uint8_t span = SPAN, opens = OPENS;
 int frost_btc_tune(unsigned what, uint32_t v, uint32_t *was)
 {
-    if (what == 0u) { *was = span; if (v) { if (v < SPAN_BASE || v > 200u) return 0; span = (uint8_t)v; } return 1; }
-    if (what == 1u) { *was = (uint32_t)(early + 64); if (v) { if (v > 128u || v < 4u) return 0; early = (int8_t)((int)v - 64); } return 1; }     /* 64: none */
+    if (what == 0u) { *was = span; if (v) { if (v < 20u || v > 250u) return 0; span = (uint8_t)v; } return 1; }
+    if (what == 1u) { *was = opens; if (v) { if (v > 100u) return 0; opens = (uint8_t)v; } return 1; }
     if (what == 2u) { *was = REG(TIMES); if (v) SETREG(TIMES, v); return 1; }
     return 0;
 }
-/* The window `gone` slots after the last packet: wider, and earlier by what it grew. Returns its length's field. */
+/* The window `gone` slots after the last packet. The two clocks may have moved apart by then: since opening too early is as bad
+ * as too late, the later windows try places around the expected one, in no order, further away the longer the silence. Returns
+ * the length's field. */
 unsigned frost_btc_widen(uint32_t gone, uint32_t *off, uint32_t *place)
 {
-    uint32_t half = span + gone / SPAN_SLOTS;
-    int32_t f = (int32_t)*place - (int32_t)(half - SPAN_BASE) - early;
+    uint32_t grow = gone / SPAN_SLOTS, m = (grow + 4u) / 8u;
+    int32_t f = (int32_t)*place - opens;
+    if (m) f += 8 * ((int32_t)(((gone >> 1) * 2654435761u >> 16) % (2u * m + 1u)) - (int32_t)m);
     while (f < 0) { f += 625; *off = (*off + 1u) & CLK; }
     while (f >= 625) { f -= 625; *off = (*off - 1u) & CLK; }
     *place = (uint32_t)f;
-    return half * 2u < 4096u ? half * 2u : 0x8000u | (half * 2u + 624u) / 625u;
+    return span;
 }
 static uint32_t field(const uint8_t *p, unsigned at, unsigned n)
 {
