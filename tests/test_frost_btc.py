@@ -71,7 +71,7 @@ class FrostBtc(unittest.TestCase):
             replies=[bytes(log[20*i+1:20*i+1+log[20*i]]) for i in range(n)]
             self.assertEqual([(x[0]>>1,x[0]&1,len(x)) for x in replies],
                              [(38,0,6),(40,0,9),(127,0,12),(3,0,2),(49,1,1),(2,0,17),(4,0,3),(4,0,3)])
-            self.assertEqual(replies[1][1:],bytes((0x14,0,0,0,8,0,0x18,0x80)))      # one slot, adaptive hopping
+            self.assertEqual(replies[1][1:],bytes((0x14,0,0,0,0x18,0,0x18,0x80)))   # one slot, adaptive hopping, tells how it hears the channels
             self.assertEqual(replies[3][1],51);self.assertEqual(replies[5][1:],b'\0\x0bFrost Audio\0\0\0')
             self.assertEqual((replies[6][1:],replies[7][1:]),(bytes((19,0x1A)),bytes((11,6))))    # no role switch; no key
             self.assertEqual((r['put'],r['sent'],r['lmp'],r['repeats']),(8,8,8,8*repeat))
@@ -225,6 +225,16 @@ class FrostBtc(unittest.TestCase):
         self.assertEqual([c for c in range(80) if got[2*c]],[0,26,52,78]);self.assertEqual(sum(got[1::2]),0)
         self.assertGreaterEqual(sum(got[0::2]),(r1['poll']+r1['null']-r0['poll']-r0['null'])//2)      # half of the simulated ones say a channel that is none
         self.assertEqual(power[0],-60)
+    def test_tells_which_channels_it_hears_badly(self):
+        m=(ct.c_uint8*10)()
+        def places(ms):
+            self.c.sim_classify(m,ct.c_uint32(ms));return [m[i//4]>>(i%4*2)&3 for i in range(40)]
+        self.start();self.assertEqual(places(0),[0]*40)
+        self.set(call=1);self.run_ms(500);p=places(1000)
+        self.assertEqual({i:v for i,v in enumerate(p) if v},{0:1,13:1,26:1,39:1})     # the simulated channels 0, 26, 52 and 78
+        self.set(call=1,corrupt=1);self.run_ms(500);p=places(2000)
+        self.assertEqual({i:v for i,v in enumerate(p) if v},{0:3,13:3,26:3,39:3})
+        self.assertEqual(places(61999)[13],3);self.assertEqual(places(62000)[13],0)   # after a minute it gets another try
     def test_every_page_can_be_asked_over_usb(self):
         """The filter of the USB questions (media_io.c) lets through every page there is, and no other number below the commands."""
         import re

@@ -115,6 +115,9 @@ typedef struct {
     /* AFH: apply mode (0 off, 1 on) and the 79-channel map (bit n of byte n/8 = channel
      * n used) at Central clock instant (CLK, even). */
     void (*set_afh)(void *ctx, uint32_t instant, uint8_t mode, const uint8_t map[10]);
+    /* Optional: how the pedal hears the channels, 2 bits for each two (0 unknown, 1 good, 3 bad; Part C 5.1), for a
+     * Central that asks to be told. Asked again every so often; NULL: the feature isn't declared. */
+    void (*classify)(void *ctx, uint8_t map[10]);
     /* Link key store. find returns 1 and fills key when there is one. */
     int (*key_find)(void *ctx, const uint8_t addr[6], uint8_t key[16]);
     void (*key_store)(void *ctx, const uint8_t addr[6], const uint8_t key[16]);
@@ -161,6 +164,7 @@ typedef struct {
     uint8_t tx_len[FROST_LMP_TX_SLOTS];
     uint8_t tx[FROST_LMP_TX_SLOTS][FROST_LMP_MAX_PDU];
     uint8_t up, flags, peer_features[8];
+    uint8_t class_on, class_sent[10]; uint32_t class_ms, class_every;   /* the reports of the channels the Central asked for */
     /* keys and authentication */
     uint8_t key[16], aco[12], au_rand[16], sres[4];
     uint8_t key_state, own_auth, own_auth_tries;

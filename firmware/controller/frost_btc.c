@@ -358,10 +358,41 @@ static void heard_data(unsigned h, unsigned head)                    /* a piece 
 /* How the link hears each of the 79 channels: packets good and bad, and the power of the last good and bad ones in dBm (the word
  * at +8 of a descriptor: the channel, and the power as a signed byte). A diagnosis: 7E 5B 0E 10 to 15. */
 static struct { uint16_t n[79][2]; int8_t power[79][2]; } heard_on;
+/* The same for the caller, which can leave channels out (AFH): two channels are one place, as LMP tells it. A place is bad when
+ * a third of its last 16 packets or more came broken. The caller then talks there no more, so after a minute it is
+ * unknown again and gets another try. Never more than half of the places: the caller needs 20 channels. */
+#define PLACES 40u
+#define PLACE_ENOUGH 16u
+#define PLACE_REST_MS 60000u
+static struct { uint8_t n[PLACES][2], is[PLACES]; uint32_t since[PLACES]; } chan;
+uint8_t frost_btc_classified[2];                               /* how often the caller was given an answer; bad places in the last */
+void frost_btc_classify(uint8_t map[10], uint32_t ms)          /* main loop */
+{
+    unsigned i, bad = 0, g = gp5_irq_global_state();
+    for (i = 0; i < PLACES; i++) bad += chan.is[i] == 3u;
+    for (i = 0; i < 10u; i++) map[i] = 0;
+    for (i = 0; i < PLACES; i++) {
+        unsigned good, broken, was = chan.is[i];
+        gp5_irq_global(0);
+        good = chan.n[i][0]; broken = chan.n[i][1];
+        if (good + broken >= PLACE_ENOUGH) {
+            chan.n[i][0] = chan.n[i][1] = 0;
+            if (g) gp5_irq_global(1);
+            if (3u * broken < good + broken) chan.is[i] = 1u;
+            else if (was == 3u || bad < PLACES / 2u) { chan.is[i] = 3u; chan.since[i] = ms; }
+        } else {
+            if (g) gp5_irq_global(1);
+            if (was == 3u && ms - chan.since[i] >= PLACE_REST_MS) chan.is[i] = 0;
+        }
+        bad += (chan.is[i] == 3u) - (was == 3u);
+        map[i / 4u] |= (uint8_t)(chan.is[i] << (i % 4u * 2u));
+    }
+    frost_btc_classified[0]++; frost_btc_classified[1] = (uint8_t)bad;
+}
 static void count_channel(unsigned w, int bad)
 {
     unsigned c = w >> 8;
-    if (c < 79u) { heard_on.n[c][bad]++; heard_on.power[c][bad] = (int8_t)(w & 255u); }
+    if (c < 79u) { heard_on.n[c][bad]++; heard_on.power[c][bad] = (int8_t)(w & 255u); if (chan.n[c / 2u][bad] < 255u) chan.n[c / 2u][bad]++; }
 }
 /* The packets received; each descriptor goes back at once. Returns a bit for each type; an FHS is copied to `fhs`. */
 static uint32_t received(uint8_t *fhs)                         /* in a link: of the last window, its place already used */
@@ -521,6 +552,7 @@ static void recover(uint32_t why)                              /* after an error
 int frost_btc_start(const uint8_t addr[6])
 {
     unsigned i;
+    memset(&chan, 0, sizeof chan); frost_btc_classified[0] = frost_btc_classified[1] = 0;
     memset(&frost_btc_count, 0, sizeof frost_btc_count); memset(&frost_btc_data, 0, sizeof frost_btc_data);
     for (i = 0; i < 6u; i++) { s.addr[i] = addr[i]; s.saved[i] = REG(keep[i]); }
     s.resets = 0; ciphered = 0; undo_n = 0;
@@ -686,6 +718,7 @@ unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
         return 72;
     }
     if (page >= 10u && page < 15u) {                           /* good and bad packets of 16 channels */
+        p[6] = frost_btc_classified[0]; p[7] = frost_btc_classified[1];
         for (i = 0; i < 64u; i++) { unsigned c = (page - 10u) * 16u + i / 4u; p[8u + i] = c < 79u ? (uint8_t)(heard_on.n[c][i >> 1 & 1u] >> (i & 1u) * 8u) : 0; }
         return 72;
     }

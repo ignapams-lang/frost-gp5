@@ -223,6 +223,7 @@ API int sim_tune(unsigned what, uint32_t v) { uint32_t was = 0; return frost_btc
 API void sim_search(int n) { searching = n; }
 API int sim_found(uint8_t *p) { memcpy(p, found, sizeof found); return (int)found_n; }
 API int sim_too_early(void) { return too_early; }
+API void sim_classify(uint8_t *map, uint32_t ms) { frost_btc_classify(map, ms); }
 API int sim_over(void) { return over; }
 API int sim_deaf(void) { return deaf; }
 API void sim_big(void) { big = 1; }

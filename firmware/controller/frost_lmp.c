@@ -64,7 +64,7 @@ static const pdu_info pdu_table[] = {
     {OP_ESCAPE,EX_ACCEPTED,4,0},{OP_ESCAPE,EX_NOT_ACCEPTED,5,0},{OP_ESCAPE,EX_FEATURES_REQ,12,R},
     {OP_ESCAPE,EX_FEATURES_RES,12,0},{OP_ESCAPE,EX_CLK_ADJ,15,U},{OP_ESCAPE,EX_CLK_ADJ_ACK,3,P},
     {OP_ESCAPE,EX_CLK_ADJ_REQ,6,P},{OP_ESCAPE,EX_PACKET_TYPE_TABLE_REQ,3,R|U},{OP_ESCAPE,EX_ESCO_LINK_REQ,16,R|U},
-    {OP_ESCAPE,EX_REMOVE_ESCO_LINK_REQ,4,R|U},{OP_ESCAPE,EX_CHANNEL_CLASSIFICATION_REQ,7,R|U},
+    {OP_ESCAPE,EX_REMOVE_ESCO_LINK_REQ,4,R|U},{OP_ESCAPE,EX_CHANNEL_CLASSIFICATION_REQ,7,R},
     {OP_ESCAPE,EX_CHANNEL_CLASSIFICATION,12,P},{OP_ESCAPE,EX_SNIFF_SUBRATING_REQ,9,R|U},
     {OP_ESCAPE,EX_SNIFF_SUBRATING_RES,9,0},{OP_ESCAPE,EX_PAUSE_ENC_REQ,2,R|U},{OP_ESCAPE,EX_RESUME_ENC_REQ,2,P},
     {OP_ESCAPE,EX_IO_CAP_REQ,5,R},{OP_ESCAPE,EX_IO_CAP_RES,5,0},{OP_ESCAPE,EX_NUMERIC_COMPARISON_FAILED,2,0},
@@ -150,6 +150,7 @@ static void features_page(const frost_lmp *l, unsigned page, uint8_t f[8])
         if (l->cfg.max_slots >= 5) f[0] |= 0x02;      /* 5-slot packets */
         f[0] |= 0x04 | 0x10;                          /* encryption, timing accuracy */
         if (l->ops.set_afh) f[4] |= 0x08;             /* AFH capable Peripheral (bit 35) */
+        if (l->ops.set_afh && l->ops.classify) f[4] |= 0x10;   /* AFH classification Peripheral (bit 36) */
         f[6] |= 0x08 | 0x10;                          /* SSP controller (51), encapsulated PDU (52) */
         f[7] |= 0x80;                                 /* extended features (63) */
     } else if (page == 1) {
@@ -641,6 +642,19 @@ static uint8_t on_set_afh(frost_lmp *l, const uint8_t *p)
     return 0;
 }
 
+/* The Central wants to be told how the pedal hears the channels: on or off, and the least and most slots between reports. */
+static uint8_t on_classification_req(frost_lmp *l, const uint8_t *p)
+{
+    uint32_t least = get16(p + 1), most = get16(p + 3);
+    if (!l->ops.classify) return FROST_ERR_UNSUPPORTED_FEATURE;
+    if (p[0] > 1 || (p[0] && (least < 0x0640u || most > 0xBB80u || least > most))) return FROST_ERR_INVALID_PARAMETERS;
+    l->class_on = p[0];
+    l->class_every = least * 5u / 8u + 1u;             /* 625 us slots */
+    l->class_ms = l->now;
+    memset(l->class_sent, 0, sizeof l->class_sent);    /* all unknown until the first report */
+    return ACK;
+}
+
 static void on_accepted(frost_lmp *l, uint8_t op)
 {
     if (op == OP_ENCAP_HEADER && l->ssp == SSP_OWN_HEADER_ACK) {
@@ -773,6 +787,7 @@ static uint8_t dispatch(frost_lmp *l, uint8_t tid, uint8_t op, uint8_t ext, cons
             features_page(l, p[0], q + 2);
             send_pdu(l, PDU_EXT(tid, EX_FEATURES_RES), q, 10);
             break;
+        case EX_CHANNEL_CLASSIFICATION_REQ: return on_classification_req(l, p);
         case EX_IO_CAP_REQ: return on_io_cap_req(l, tid, p);
         case EX_NUMERIC_COMPARISON_FAILED: case EX_PASSKEY_FAILED: case EX_OOB_FAILED:
             ssp_fail(l, FROST_ERR_AUTH_FAILURE, 0);    /* the Central's user said no: no disconnect */
@@ -973,6 +988,15 @@ void frost_lmp_poll(frost_lmp *l, uint32_t now_ms)
             if ((l->flags & (F_SETUP_SENT | F_SETUP_RCVD | F_CONNECTED)) == (F_SETUP_SENT | F_SETUP_RCVD)) {
                 l->flags |= F_CONNECTED;
                 notify(l, FROST_LMP_EV_CONNECTED, 0);
+            }
+            if (l->class_on && (uint32_t)(now_ms - l->class_ms) >= l->class_every && tx_free(l) >= 3) {   /* only news is sent */
+                uint8_t map[10];
+                l->class_ms = now_ms;
+                l->ops.classify(l->ops.ctx, map);
+                if (memcmp(map, l->class_sent, sizeof map)) {
+                    memcpy(l->class_sent, map, sizeof map);
+                    send_pdu(l, PDU_EXT(1, EX_CHANNEL_CLASSIFICATION), map, sizeof map);
+                }
             }
             /* check the Central once it has been quiet for a moment (fewer collisions) */
             if (l->own_auth == OWN_WANT && l->ssp == SSP_IDLE && (l->enc == ENC_OFF || l->enc == ENC_ON)

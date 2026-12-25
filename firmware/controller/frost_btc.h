@@ -27,6 +27,7 @@ void frost_btc_poll(void);                                     /* main loop */
 int frost_btc_send(const uint8_t *message, unsigned bytes);    /* main loop; an LMP message, up to 17 bytes; 0: no room */
 int frost_btc_send_data(int start, const uint8_t *p, unsigned bytes);   /* the same, up to 17 bytes of L2CAP */
 int frost_btc_tune(unsigned what, uint32_t v, uint32_t *was);  /* the window's shape; v 0: only read. 1: taken */
+void frost_btc_classify(uint8_t map[10], uint32_t ms);           /* how we hear the channels, as LMP tells it: 2 bits for each two */
 void frost_btc_channels(uint32_t at, int fewer, const uint8_t map[10]);   /* from that slot of the caller's clock; fewer 0: all 79 */
 unsigned frost_btc_report(uint8_t *out, unsigned max, unsigned page);
 void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uint32_t *place);

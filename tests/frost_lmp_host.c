@@ -31,6 +31,8 @@ static int events[64][2], event_count;
 static frost_lmp_crypt last_crypt;
 static int crypt_calls;
 static uint32_t afh_instant; static uint8_t afh_mode, afh_map[10]; static int afh_calls;
+static uint8_t class_now[10]; static int class_given = 1;
+static void cb_classify(void *ctx, uint8_t map[10]) { (void)ctx; memcpy(map, class_now, 10); }
 static uint8_t pedal_store_addr[6], pedal_store_key[16]; static int pedal_has_key, deletes;
 static uint32_t worst_poll_mul32;
 
@@ -71,7 +73,8 @@ static void pedal_init(uint32_t ecc_limit, uint8_t min_key)
 {
     frost_lmp_config cfg;
     frost_lmp_ops ops;
-    memset(&cfg, 0, sizeof cfg);
+    memset(&cfg, 0, sizeof cfg); memset(&ops, 0, sizeof ops);
+    ops.classify = class_given ? cb_classify : 0;
     memcpy(cfg.local_addr, PEDAL_ADDR, 6);
     cfg.ecc_limit = ecc_limit;
     cfg.min_key_size = min_key;
@@ -312,7 +315,7 @@ static void s_link_basics(void)
     CHECK(p.len == 9);
     CHECK(p.b[1] == 0x17);                              /* 3/5-slot, encryption, timing accuracy; no role switch, hold, sniff */
     CHECK(p.b[2] == 0 && p.b[3] == 0 && p.b[4] == 0);   /* no SCO, no EDR */
-    CHECK(p.b[5] == 0x08 && p.b[6] == 0);               /* AFH capable Peripheral only */
+    CHECK(p.b[5] == (class_given ? 0x18 : 0x08) && p.b[6] == 0);   /* AFH capable Peripheral, which tells how it hears the channels */
     CHECK(p.b[7] == 0x18 && p.b[8] == 0x80);            /* SSP controller, encapsulated PDU, extended features */
     q[0] = 1; q[1] = 2; memset(q + 2, 0, 8); q[2] = 1;
     tx_ext(0, EX_FEATURES_REQ, q, 10);
@@ -367,6 +370,26 @@ static void s_link_basics(void)
         tx_op(0, OP_SET_AFH, afh, 15);
         expect_rejected(OP_SET_AFH, FROST_ERR_INVALID_PARAMETERS);
         CHECK(afh_calls == 1);
+    }
+    {
+        uint8_t ask[5] = {1, 0x40, 0x06, 0x80, 0xbb};   /* 1 s to 30 s */
+        pdu c;
+        class_now[2] = 0xc0;                            /* channels 22 and 23 are bad */
+        tx_ext(0, EX_CHANNEL_CLASSIFICATION_REQ, ask, 5);
+        if (!class_given) expect_rejected_ext(OP_ESCAPE, EX_CHANNEL_CLASSIFICATION_REQ, FROST_ERR_UNSUPPORTED_FEATURE);
+        else {
+            c = expect(OP_ESCAPE, EX_ACCEPTED); CHECK(c.len == 4 && c.b[2] == OP_ESCAPE && c.b[3] == EX_CHANNEL_CLASSIFICATION_REQ);
+            expect_silence(990);                        /* not before the least interval */
+            c = next_pdu(20); CHECK(c.len == 12 && c.b[0] == (OP_ESCAPE << 1 | 1) && c.b[1] == EX_CHANNEL_CLASSIFICATION && !memcmp(c.b + 2, class_now, 10));
+            expect_silence(3000);                       /* nothing new, nothing sent */
+            class_now[2] = 0;
+            c = next_pdu(1010); CHECK(c.b[1] == EX_CHANNEL_CLASSIFICATION && c.b[4] == 0);
+            ask[0] = 0; tx_ext(0, EX_CHANNEL_CLASSIFICATION_REQ, ask, 5); expect(OP_ESCAPE, EX_ACCEPTED);
+            class_now[2] = 0xc0; expect_silence(3000);  /* off */
+            ask[0] = 1; ask[2] = 0x05;                  /* too short an interval */
+            tx_ext(0, EX_CHANNEL_CLASSIFICATION_REQ, ask, 5);
+            expect_rejected_ext(OP_ESCAPE, EX_CHANNEL_CLASSIFICATION_REQ, FROST_ERR_INVALID_PARAMETERS);
+        }
     }
     printf("ok state_bytes=%u ssp_job_bytes=%u\n", (unsigned)sizeof(frost_lmp), (unsigned)sizeof(frost_ecc_job));
 }
@@ -866,10 +889,12 @@ static void s_fuzz_mid(void)
     printf("ok\n");
 }
 
+static void s_no_classification(void) { class_given = 0; s_link_basics(); }
+
 int main(int argc, char **argv)
 {
     static const struct { const char *name; void (*run)(void); } list[] = {
-        {"link_basics", s_link_basics}, {"refusals", s_refusals}, {"short_and_long", s_short_and_long},
+        {"link_basics", s_link_basics}, {"no_classification", s_no_classification}, {"refusals", s_refusals}, {"short_and_long", s_short_and_long},
         {"first_pairing", s_first_pairing}, {"ecc_limit", s_ecc_limit}, {"reconnect", s_reconnect},
         {"pedal_lost_key", s_pedal_lost_key}, {"phone_lost_key", s_phone_lost_key},
         {"drop_at_every_step", s_drop_at_every_step}, {"repeats", s_repeats}, {"not_now", s_not_now},
