@@ -110,6 +110,7 @@ class MemoryMap(unittest.TestCase):
         irq = text[text.index('void gp5_bt_irq(void)'):text.index('/* ----', text.index('void gp5_bt_irq(void)'))]
         self.assertIn('R32(BT + 0x10) & FROST_BT_SHARE_BLE_TIMER', irq)
         self.assertNotIn('R32(BT + 0x0C) = 0x200;', text)
+        self.assertEqual(text.count('void gp5_bt_irq(void) '), 1)                   # tools/build_native_nam.py looks for it
         self.assertIn('R32(BT + 0x0C) |= 0x200u;', text)
         for hook in ('do bt_irq_once(); while (', 'frost_bt_share_skip(', 'frost_ble_heard = 1;', 'frost_bt_share_claim(slot,', 'frost_bt_share_arm(ev.slot,', 'frost_bt_share_release();'): self.assertEqual(text.count(hook), 1, hook)
         inc = (C / 'media_bluetooth.inc').read_text(encoding='utf-8')
