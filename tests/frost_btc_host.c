@@ -77,6 +77,7 @@ static void deliver(unsigned type, const uint8_t *body, unsigned n, double when)
     mem[(d + 4) / 2] = (uint16_t)(type << 3 | (type == 2u ? 0x280u : 1u) | (type == 3u ? seqn << 9 : 0u));
     if ((type == 3u && n < 200u) || type == 15u) mem[(d + 6) / 2] = (uint16_t)(llid | 4u | n << 3);
     for (i = 0; i < n; i += 2u) mem[(mem[(d + ((type == 3u || type == 15u) && llid != 3u ? 10u : 12u)) / 2] + i) / 2] = (uint16_t)(body[i] | body[i + 1u] << 8);
+    mem[(d + 8u) / 2] = (uint16_t)((rx_at * 26u) << 8 | 0xC4u);  /* the channel; -60 dBm */
     mem[d / 2] |= 0x8000u; rx_at = (rx_at + 1u) % RXN;
     (void)when;
 }

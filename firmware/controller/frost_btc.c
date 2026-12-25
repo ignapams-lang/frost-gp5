@@ -355,6 +355,14 @@ static void heard_data(unsigned h, unsigned head)                    /* a piece 
     frost_btc_data.got++;
     if (!frost_btc_link_data((head & 3u) == 2u, p, n)) frost_btc_data.full++;
 }
+/* How the link hears each of the 79 channels: packets good and bad, and the power of the last good and bad ones in dBm (the word
+ * at +8 of a descriptor: the channel, and the power as a signed byte). A diagnosis: 7E 5B 0E 10 to 15. */
+static struct { uint16_t n[79][2]; int8_t power[79][2]; } heard_on;
+static void count_channel(unsigned w, int bad)
+{
+    unsigned c = w >> 8;
+    if (c < 79u) { heard_on.n[c][bad]++; heard_on.power[c][bad] = (int8_t)(w & 255u); }
+}
 /* The packets received; each descriptor goes back at once. Returns a bit for each type; an FHS is copied to `fhs`. */
 static uint32_t received(uint8_t *fhs)                         /* in a link: of the last window, its place already used */
 {
@@ -370,6 +378,7 @@ static uint32_t received(uint8_t *fhs)                         /* in a link: of 
             for (i = 0; i < 3u; i++) w[6u + i] = MEM(RXDATA(s.rx) + 2u * i);
             w[9] = MEM(RXCTL(s.rx));
         }
+        if (s.state == FROST_BTC_LINK && s.hit) count_channel(MEM(d + 8u), (st & 0x47u) != 0u);
         if (st & 0x47u) { if (s.state == FROST_BTC_LINK ? s.hit : MEM(LINK + L_AT_FINE) & 0x8000u) frost_btc_count.bad++; }   /* else a window nobody talked in */
         else {
             types |= 1u << type;
@@ -664,7 +673,7 @@ unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
 {
     uint32_t v[48];
     unsigned i;
-    if (max < 72u || page > 9u) return 0;
+    if (max < 72u || page > 15u) return 0;
     memset(v, 0, sizeof v); memcpy(v, &frost_btc_count, sizeof frost_btc_count);
     memset(p, 0, 72);
     p[0] = 0x7E; p[1] = 0x5B; p[2] = 0x0E; p[3] = (uint8_t)page; p[4] = s.state;
@@ -676,6 +685,11 @@ unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
         for (i = 0; i < 48u; i++) p[20u + i] = (uint8_t)(frost_btc_after[i / 4u] >> (i & 3u) * 8u);
         return 72;
     }
+    if (page >= 10u && page < 15u) {                           /* good and bad packets of 16 channels */
+        for (i = 0; i < 64u; i++) { unsigned c = (page - 10u) * 16u + i / 4u; p[8u + i] = c < 79u ? (uint8_t)(heard_on.n[c][i >> 1 & 1u] >> (i & 1u) * 8u) : 0; }
+        return 72;
+    }
+    if (page == 15u) { for (i = 0; i < 64u; i++) p[8u + i] = (uint8_t)heard_on.power[i / 2u * 79u / 32u][i & 1u]; return 72; }   /* the power, of 32 channels spread over all */
     if (page == 9u) { memcpy(v, &frost_btc_data, sizeof frost_btc_data); for (i = 0; i < 64u; i++) p[8u + i] = (uint8_t)(v[i / 4u] >> (i & 3u) * 8u); return 72; }
     if (page == 8u) { p[5] = seen_n; for (i = 0; i < 60u; i++) p[8u + i] = (uint8_t)(seen[i / 20u][i % 20u / 2u] >> (i & 1u) * 8u); return 72; }
     if (page == 7u) {                                          /* a bit for each word the core uses: the link's, the cipher's area. Not what is in them */

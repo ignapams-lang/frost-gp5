@@ -214,6 +214,17 @@ class FrostBtc(unittest.TestCase):
                 if big:self.c.sim_big()
                 self.set(call=1);self.run_ms(4000);r=self.report()
                 self.assertEqual((r['state'],r['errors'],self.c.sim_over()),(LINK,0,0),(delay,big))
+    def test_counts_what_it_hears_on_each_channel(self):
+        def pages():
+            b=b''
+            for page in range(10,16):
+                p=(ct.c_uint8*72)();self.assertEqual(self.c.sim_report(p,page),72);b+=bytes(p)[8:]
+            return struct.unpack('<160H',b[:320]),struct.unpack('<64b',b[320:])
+        self.start();self.set(call=1);self.run_ms(500);n0,_=pages();r0=self.report();self.run_ms(500);n1,power=pages();r1=self.report()
+        got=[(b-a)&0xFFFF for a,b in zip(n0,n1)]
+        self.assertEqual([c for c in range(80) if got[2*c]],[0,26,52,78]);self.assertEqual(sum(got[1::2]),0)
+        self.assertGreaterEqual(sum(got[0::2]),(r1['poll']+r1['null']-r0['poll']-r0['null'])//2)      # half of the simulated ones say a channel that is none
+        self.assertEqual(power[0],-60)
     def test_changes_channels_with_the_caller(self):
         """At the slot it says or a turn later, on and off, also with long packets, at every phase and over the clock's wrap."""
         for theirs in (0x1000,0x7FFFC00):
