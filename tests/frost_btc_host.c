@@ -203,6 +203,7 @@ API void sim_hop(int fewer, unsigned slots)                     /* told now; tho
     if (hop_at) hop_was = hop_to;
     grid(t, &k); hop_at = (k + slots) & CLK & ~1u; hop_to = fewer; frost_btc_channels(hop_at, fewer, map);
 }
+API int sim_tune(unsigned what, uint32_t v) { uint32_t was = 0; return frost_btc_tune(what, v, &was) ? (int)was : -1; }
 API int sim_deaf(void) { return deaf; }
 API void sim_big(void) { big = 1; }
 API void sim_repeat(int on) { repeat = on; }

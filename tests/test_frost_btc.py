@@ -184,6 +184,15 @@ class FrostBtc(unittest.TestCase):
                 self.start(ours,every=3,delay=delay);self.c.sim_big();self.set(call=1);self.run_ms(900)
                 import bt_own;p=(ct.c_uint8*72)();self.c.sim_report(p,9);a=bt_own.data(p)['got'];self.run_ms(3000);self.c.sim_report(p,9);d=bt_own.data(p)
                 self.assertGreater(d['got']-a,3000/3.75*.97);self.assertEqual(self.report()['errors'],0)          # one every six slots
+    def test_a_wider_or_moved_window_keeps_the_link(self):
+        self.addCleanup(self.c.sim_tune,0,13);self.addCleanup(self.c.sim_tune,1,64)
+        for half,early in ((13,64),(40,64),(100,64),(40,84),(40,44)):
+            self.assertGreaterEqual(self.c.sim_tune(0,half),0);self.assertGreaterEqual(self.c.sim_tune(1,early),0)
+            for phase in (0.0,5.0,300.0,620.0):
+                self.start(phase=phase);self.set(call=1);self.run_ms(2000);r=self.report()
+                self.assertEqual((r['state'],r['links'],r['lost'],r['errors']),(LINK,1,0,0),(half,early,phase))
+                self.assertGreater(self.c.sim_heard(),600)          # every other turn at worst, near the edge of our slot
+        self.assertEqual((self.c.sim_tune(0,5),self.c.sim_tune(1,200),self.c.sim_tune(9,0)),(-1,-1,-1))
     def test_changes_channels_with_the_caller(self):
         """At the slot it says or a turn later, on and off, also with long packets, at every phase and over the clock's wrap."""
         for theirs in (0x1000,0x7FFFC00):

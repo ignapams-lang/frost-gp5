@@ -32,7 +32,7 @@ extern void gp5_irq_global(int on);
 
 /* registers */
 enum { CTRL = 0x00, IRQ_ON = 0x0C, IRQ_NOW = 0x10, IRQ_CLEAR = 0x18, CLOCK = 0x1C, RADIO = 0x28, RX_FIRST = 0x2C, WAKE = 0x30,
-       DIAG = 0x50, WHY = 0x60, CIPHER_AT = 0x98, PREFETCH = 0xB0, ARBITER = 0x1E0 };
+       DIAG = 0x50, WHY = 0x60, TIMES = 0x80, CIPHER_AT = 0x98, PREFETCH = 0xB0, ARBITER = 0x1E0 };
 #define CTRL_ON (1u << 8)
 #define I_ERROR (1u << 11)
 #define I_ENDED (3u << 14)
@@ -108,12 +108,23 @@ void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uin
     else if (f >= 625) { f -= 625; *off = (*off - 1u) & CLK; }
     *place = (uint32_t)f;
 }
+/* The window's shape, tried live over USB: half its shortest length, and how much earlier it opens, in us; then the radio's
+ * times in the core (what BLE's driver wrote stays until one is given). */
+static uint8_t span = SPAN_BASE; static int8_t early;
+int frost_btc_tune(unsigned what, uint32_t v, uint32_t *was)
+{
+    if (what == 0u) { *was = span; if (v) { if (v < SPAN_BASE || v > 200u) return 0; span = (uint8_t)v; } return 1; }
+    if (what == 1u) { *was = (uint32_t)(early + 64); if (v) { if (v > 128u || v < 4u) return 0; early = (int8_t)((int)v - 64); } return 1; }     /* 64: none */
+    if (what == 2u) { *was = REG(TIMES); if (v) SETREG(TIMES, v); return 1; }
+    return 0;
+}
 /* The window `gone` slots after the last packet: wider, and earlier by what it grew. Returns its length's field. */
 unsigned frost_btc_widen(uint32_t gone, uint32_t *off, uint32_t *place)
 {
-    uint32_t half = SPAN_BASE + gone / SPAN_SLOTS;
-    int32_t f = (int32_t)*place - (int32_t)(half - SPAN_BASE);
+    uint32_t half = span + gone / SPAN_SLOTS;
+    int32_t f = (int32_t)*place - (int32_t)(half - SPAN_BASE) - early;
     while (f < 0) { f += 625; *off = (*off + 1u) & CLK; }
+    while (f >= 625) { f -= 625; *off = (*off - 1u) & CLK; }
     *place = (uint32_t)f;
     return half * 2u < 4096u ? half * 2u : 0x8000u | (half * 2u + 624u) / 625u;
 }
