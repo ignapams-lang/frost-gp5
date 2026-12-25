@@ -58,6 +58,10 @@ void btc_host_mem_set(uint32_t a, uint16_t v)
         double left = d * 625.0 - (t - 625.0 * (double)(uint64_t)(t / 625.0));
         if (left < 300.0) sim.early++;               /* the core reads it 230 us before its slot */
     }
+    if (a < 0x40u && !(a & 3u) && v != 1u && mem[a / 2] == 1u && s.state == FROST_BTC_LINK && s.steady) {     /* nor may one be taken away under its eyes */
+        uint32_t n = slot_at(t), d = ((a >> 2) - n) & 15u;
+        if (d * 625.0 - (t - 625.0 * (double)(uint64_t)(t / 625.0)) < 300.0) sim.early++;
+    }
     mem[a / 2] = v;
 }
 static unsigned llid = 3u;

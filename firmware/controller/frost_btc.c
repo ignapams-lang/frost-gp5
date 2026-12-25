@@ -211,13 +211,13 @@ static void keep_windows(void)
     w = frost_btc_widen((n + 1u - s.seen) & CLK, &off, &fine);
     if (s.steady && ((off - s.used_off) & CLK) == 1u && fine >= 615u) { off = s.used_off; fine = 0; }     /* not to and fro at the edge */
     if (!s.steady || off != s.used_off) {                      /* other slots of ours */
-        for (k = 0; k < 0x40u; k += 4u) SETMEM(k, 0);
+        for (k = 2; k < 16u; k++) SETMEM(4u * ((n + k) & 15u), 0);     /* not this slot's nor the next one's: the core may be reading them */
         s.used_off = off; s.steady = 1;
         s.slot = (n + 1u + ((n + 1u + off) & 1u)) & CLK;
     }
     if (MEM(LINK + L_FINE) != fine || MEM(LINK + L_OFF0) != (off & 0xFFFFu)) set_clock(off, fine);
     if (MEM(LINK + L_WINDOW) != w) SETMEM(LINK + L_WINDOW, w);
-    for (k = 1; k < 15u; k++) {
+    for (k = 2; k < 15u; k++) {
         uint32_t at = n + k, e = 4u * (at & 15u);
         if (!((at + off) & 1u) && MEM(e) != 1u) { SETMEM(e + 2u, LINK); SETMEM(e, 1u); }
     }
@@ -422,7 +422,7 @@ static void ended(void)
     unsigned mode = MEM(LINK + L_MODE) & 31u;
     if (!s.armed) return;
     if (s.state == FROST_BTC_SCAN && s.search) {               /* the core marks what it sent */
-        if (MEM(TXD(0)) & 0x8000u) frost_btc_count.searched++;
+        if ((MEM(TXD(0)) | MEM(TXD(1))) & 0x8000u) frost_btc_count.searched++;
         unplace(); received(0); scan(); return; }
     if (s.state == FROST_BTC_SCAN && mode == M_ANSWER && !(MEM(RXD(s.rx)) & 0x8000u)) {
         /* It answered, and the window ended without the FHS. On the pedal the FHS never came later (0 of 17): listen again. */

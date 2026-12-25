@@ -203,6 +203,10 @@ class FrostBtc(unittest.TestCase):
         v=int.from_bytes(b[2:20],'little');self.assertEqual((v>>34&0xFFFFFF,v>>58&1,v>>88&0xFFFFFF),(0x030201,1,0x240414))
         self.set(call=1);self.run_ms(900);self.assertEqual((self.report()['state'],self.report()['links']),(LINK,1))      # calls still get through
         self.start();self.c.sim_pair();self.run_ms(121000);n=self.report()['searched'];self.c.sim_search(3);self.run_ms(300);self.assertEqual(self.report()['searched'],n)
+    def test_the_grid_moves_over_our_slot_without_touching_the_next_turns(self):
+        for ppm,phase in ((40.0,600.0),(40.0,612.0),(-40.0,30.0),(-40.0,15.0),(-20.0,12.0)):
+            self.start(phase=phase,ppm=ppm);self.set(call=1);self.run_ms(3000);r=self.report()
+            self.assertEqual((r['state'],r['errors'],r['lost'],self.c.sim_early()),(LINK,0,0,0),(ppm,phase))
     def test_changes_channels_with_the_caller(self):
         """At the slot it says or a turn later, on and off, also with long packets, at every phase and over the clock's wrap."""
         for theirs in (0x1000,0x7FFFC00):
