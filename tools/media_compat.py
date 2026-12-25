@@ -131,14 +131,17 @@ def beside(s):
     # its alarm comes again next slot, until it is too late (gp5_bt_irq's late path skips the event).
     s=replace(s,'static void arm_now(void)                /* the exchange-table entry for ev.slot */\n{\n    uint32_t e = EM_EXTAB + 4u * (ev.slot & 15u);\n',
         'static void fine_timer(uint32_t slot);\n'
-        '/* Beside the own classic link: the slots an event planned now takes (frost_bt_share.h) */\n'
+        'static int frost_ble_music(void);       /* media_bluetooth.inc */\n'
+        '/* Beside the own classic link: the slots an event planned now takes (frost_bt_share.h): its receive window, then\n'
+        ' * what C_MAXEVT lets it run, fewer while music plays (frost_bt_share_event) */\n'
         'static unsigned frost_ble_slots(uint16_t cs)\n{\n'
         '    uint32_t w = EM16(cs + C_RXWIN);\n'
         '    if (cs == CS_ADV) return 8u;                                /* its C_MAXEVT */\n'
         '    w = w & 0x8000u ? (w & 0x7FFFu) * 625u : w;\n'
-        '    return (EM16(cs + C_FCNTOFF) + w + 624u) / 625u + FROST_BLE_EVENT_SLOTS;\n}\n\n'
+        '    return (EM16(cs + C_FCNTOFF) + w + 624u) / 625u + frost_bt_share_event_slots(frost_ble_music());\n}\n\n'
         'static void arm_now(void)                /* the exchange-table entry for ev.slot */\n{\n    uint32_t e = EM_EXTAB + 4u * (ev.slot & 15u);\n'
-        '    if (!frost_bt_share_arm(ev.slot, frost_ble_slots(ev.cs), slot_now())) { fine_timer(slot_now() + 1u); return; }   /* a classic window\'s */\n')
+        '    if (!frost_bt_share_arm(ev.slot, frost_ble_slots(ev.cs), slot_now())) { fine_timer(slot_now() + 1u); return; }   /* a classic window\'s */\n'
+        '    if (ev.cs == CS_CONN) EM16(CS_CONN + C_MAXEVT) = (uint16_t)frost_bt_share_event_slots(frost_ble_music());   /* the claim\'s end */\n')
     s=replace(s,'    ev.slot = slot; ev.cs = cs; ev.pending = 1; ev.armed = 0;\n',
         '    ev.slot = slot; ev.cs = cs; ev.pending = 1; ev.armed = 0;\n    frost_bt_share_claim(slot, frost_ble_slots(cs), slot_now());\n')
     s=replace(s,'static void clear_entry(void) { if (ev.armed) EM16(EM_EXTAB + 4u * (ev.slot & 15u)) = 0; ev.armed = 0; }',
@@ -166,6 +169,8 @@ def beside(s):
     s=replace(s,'void gp5_bt_irq(void)                   /* BT core: the fine timer, a few slots before an event */\n{\n',
         'static void bt_irq_once(void);\nvoid gp5_bt_irq(void)                   /* both cores\' line 18 */\n{\n    unsigned k = 0;\n    do bt_irq_once(); while ((R32(BT + 0x10) & R32(BT + 0x0C)) && ++k < 4u);\n}\n'
         'static void bt_irq_once(void)           /* BT core: the fine timer, a few slots before an event */\n{\n')
+    # Whether a connection event heard the central (frost_bt_share_heard: the link's reach before BLE's events).
+    s=replace(s,'    cn.got_rx = 0;\n    cn.evt++;\n','    if (ran) frost_bt_share_heard(cn.since_rx == 0u);\n    cn.got_rx = 0;\n    cn.evt++;\n')
     # A connection event ends after a few slots, so the link's next turn finds the radio free.
     s=replace(s,'    EM16(CS_CONN + C_MINEVT) = 0; EM16(CS_CONN + C_MAXEVT) = 0;',
         '    EM16(CS_CONN + C_MINEVT) = 0; EM16(CS_CONN + C_MAXEVT) = FROST_BLE_EVENT_SLOTS;')

@@ -29,10 +29,16 @@ static volatile uint32_t bts_head, bts_tail, bts_queued;       /* bts_queued: fr
 static volatile uint8_t bts_flow;                              /* the link's handler takes frames */
 static uint32_t q_in, q_out, q_used;                           /* words; main loop only */
 static uint32_t q_at, q_left;                                  /* the packet being decoded: bytes done, frames left */
-static volatile uint32_t bts_rate, bts_step, bts_aim;          /* frames a second; a block (Q16); in 80 ms */
+static volatile uint32_t bts_rate, bts_step, bts_aim;          /* frames a second; a block (Q16); in frost_bts_aim_cs */
+/* The music kept waiting before it plays, and again after the ring ran dry, in hundredths of a second: 8, 80 ms, by default.
+ * More bridges longer gaps in what comes over the air and adds as much delay; it doesn't help when the air carries less
+ * than the music needs. On the simulated air (tools/bt_air.py, 2026-12-25) 16 cut the pauses from bursts of broken packets
+ * to about half. 5 to 18 over USB (frost_btc_tune 9), from the next start of playback; up to 18 the packed queue
+ * (QBYTES, some 190 ms at bitpool 53) and the ring hold it with room for a burst. */
+uint8_t frost_bts_aim_cs = 8;
 static void set_rate(uint32_t rate)                            /* worked out here: the handler runs from RAM, far from the division */
 {
-    bts_step = (uint32_t)((uint64_t)rate * (64u * 65536u) / GP5_SAMPLE_RATE); bts_aim = rate * 8u / 100u;
+    bts_step = (uint32_t)((uint64_t)rate * (64u * 65536u) / GP5_SAMPLE_RATE); bts_aim = rate * frost_bts_aim_cs / 100u;
     bts_rate = rate; frost_bts_rate(rate);
 }
 static struct { uint32_t frames, errors, dropped, dry, cycles_max, cycles_min, cycles, ring_min; } au;
@@ -107,7 +113,7 @@ static void audio_service(void)                                /* main loop */
         if (c > au.cycles_max) au.cycles_max = c;
         if (c < au.cycles_min || !au.cycles_min) au.cycles_min = c;
     }
-    if (!bts_flow && bts_aim && bts_head != bts_tail && bts_head - bts_tail + bts_queued >= bts_aim) {   /* 80 ms: packets come in bursts */
+    if (!bts_flow && bts_aim && bts_head != bts_tail && bts_head - bts_tail + bts_queued >= bts_aim) {   /* packets come in bursts */
         if (frost_bts_play(1)) { set_rate(bts_rate); bts_flow = 1; au.ring_min = PRING; }
         else { bts_tail = bts_head; bts_queued = 0; q_in = q_out = q_used = q_at = q_left = 0; }
     }
@@ -115,7 +121,7 @@ static void audio_service(void)                                /* main loop */
 /* While the main loop waits for the DSP (dsp_link.c; a preset change holds it up to 64 ms, the ring lasts 46). */
 void frost_bts_wait(void) { if (bts_flow) audio_service(); }
 /* The link's handler, once a block: that block's time in the phone's frames, up to 0.4 % more or fewer as there is more
- * or less than 80 ms waiting. */
+ * or less than the aim waiting. */
 unsigned frost_bts_pull(uint32_t *out, unsigned max)
 {
     static uint32_t acc;

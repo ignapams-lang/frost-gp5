@@ -112,7 +112,8 @@ class MemoryMap(unittest.TestCase):
         self.assertNotIn('R32(BT + 0x0C) = 0x200;', text)
         self.assertEqual(text.count('void gp5_bt_irq(void) '), 1)                   # tools/build_native_nam.py looks for it
         self.assertIn('R32(BT + 0x0C) |= 0x200u;', text)
-        for hook in ('do bt_irq_once(); while (', 'frost_bt_share_skip(', 'frost_ble_heard = 1;', 'frost_bt_share_claim(slot,', 'frost_bt_share_arm(ev.slot,', 'frost_bt_share_release();'): self.assertEqual(text.count(hook), 1, hook)
+        for hook in ('do bt_irq_once(); while (', 'frost_bt_share_skip(', 'frost_ble_heard = 1;', 'frost_bt_share_claim(slot,', 'frost_bt_share_arm(ev.slot,', 'frost_bt_share_release();',
+                     'frost_bt_share_heard(cn.since_rx == 0u);', 'EM16(CS_CONN + C_MAXEVT) = (uint16_t)frost_bt_share_event_slots(frost_ble_music());'): self.assertEqual(text.count(hook), 1, hook)
         inc = (C / 'media_bluetooth.inc').read_text(encoding='utf-8')
         self.assertIn('#define FROST_BT_LINE_OFF() (R32(BT+0x0C)&=~FROST_BT_SHARE_BLE_TIMER)', inc)
 
@@ -263,6 +264,23 @@ class SharedRadio(unittest.TestCase):
             self.assertEqual((r['state'], r['errors'], b['collide_ble'], b['collide_classic'], b['stalls']), (SCAN, 0, 0, 0, 0), (r, b))
             self.assertGreater(r['windows'], 12, r); self.assertGreater(b['run'], .85 * 8000 / every, b)
             c.sim_set(1, 0, 0, 0, 0, 0, 0); c.share_run(2000, 200.0); r = self.link(); self.assertEqual((r['state'], r['links']), (LINK, 1), r)   # and it is called
+
+    def test_a_lost_link_is_called_again_beside_a_ble_connection(self):
+        """The central goes quiet (out of range, its Bluetooth off), the pedal gives the call up after 2 s and waits to be called
+        again, BLE's connection running all along; the central comes back and calls. The keys stay in RAM across it
+        (frost_btc_link.c), so the LMP's authentication with the stored key (tests/frost_lmp_host.c reconnect) follows."""
+        c = self.c
+        for every in (0, 24, 72):
+            for theirs, phase in ((777778, 300.0), (12345, 17.0)):
+                r, b, _ = self.run_case(every, ms=1000.0, theirs=theirs, phase=phase); self.assertEqual(r['state'], LINK, r)
+                c.sim_set(0, 1, 0, 0, 0, 0, 0); c.share_run(2600, 200.0); r, b = self.link(), self.ble()
+                self.assertEqual((r['state'], r['lost'], r['errors'], r['resets']), (SCAN, 1, 0, 0), (every, r))
+                c.share_run(3000, 200.0); r, b = self.link(), self.ble()                # waiting: BLE keeps its events
+                self.assertEqual((b['collide_ble'], b['collide_classic'], b['stalls']), (0, 0, 0), (every, b))
+                if every: self.assertGreater(b['run'], b['plans'] - 20, b)
+                c.sim_set(1, 0, 0, 0, 0, 0, 0); c.share_run(3000, 200.0); r, b = self.link(), self.ble()
+                self.assertEqual((r['state'], r['links'], r['errors'], r['resets']), (LINK, 2, 0, 0), (every, theirs, r))
+                self.assertEqual((b['collide_ble'], b['collide_classic'], b['stalls']), (0, 0, 0), (every, b))
 
     def test_ble_leaves_events_out_only_while_music_plays(self):
         c = self.c

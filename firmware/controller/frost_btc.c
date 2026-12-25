@@ -143,12 +143,20 @@ int frost_btc_tune(unsigned what, uint32_t v, uint32_t *was)
 #ifdef FROST_BLE_BESIDE
     if (what == 6u) { *was = frost_bt_share_interval; if (v) { if (v < 0x100u || v > 0x1C8u) return 0; frost_bt_share_interval = (uint8_t)v; } return 1; }   /* ms + 0x100 */
     if (what == 5u) { *was = frost_bt_share_reach; if (v) { if (v < 0x100u || v > 0x106u) return 0; frost_bt_share_reach = (uint8_t)v; } return 1; }   /* + 0x100 */
+    if (what == 7u) {                                          /* a connection event's slots after its window: without music, with music << 8, + 0x10000 */
+        *was = frost_bt_share_event[0] | (uint32_t)frost_bt_share_event[1] << 8;
+        if (v) { if ((v & 255u) < 1u || (v & 255u) > 8u || (v >> 8 & 255u) < 1u || (v >> 8 & 255u) > 8u || v >> 16 != 1u) return 0;
+                 frost_bt_share_event[0] = (uint8_t)v; frost_bt_share_event[1] = (uint8_t)(v >> 8); }
+        return 1;
+    }
+    if (what == 8u) { *was = (frost_bt_share_count.far & 255u) | frost_bt_share_count.unheard << 8; return 1; }   /* read only: times BLE went back to the full reach, its events that heard nothing << 8 */
     if (what == 4u) {                                          /* BLE's events left out while music plays: idle, with traffic << 8, + 0x10000 */
         *was = frost_bt_share_rest[0] | (uint32_t)frost_bt_share_rest[1] << 8;
         if (v) { if ((v & 255u) > 20u || (v >> 8 & 255u) > 20u || v >> 16 != 1u) return 0; frost_bt_share_rest[0] = (uint8_t)v; frost_bt_share_rest[1] = (uint8_t)(v >> 8); }
         return 1;
     }
 #endif
+    if (what == 9u) { extern uint8_t frost_bts_aim_cs; *was = frost_bts_aim_cs; if (v) { if (v < 5u || v > 18u) return 0; frost_bts_aim_cs = (uint8_t)v; } return 1; }   /* the music's wait, 10 ms each */
     if (what == 2u) { *was = REG(TIMES); if (v) SETREG(TIMES, v); return 1; }
     return 0;
 }

@@ -34,6 +34,9 @@
 #ifndef FROST_BLE_EVENT_SLOTS
 #define FROST_BLE_EVENT_SLOTS 4u                               /* a BLE connection event after its receive window (C_MAXEVT) */
 #endif
+#ifndef FROST_BLE_EVENT_MUSIC
+#define FROST_BLE_EVENT_MUSIC 1u                               /* ... while music plays: one exchange, data both ways */
+#endif
 
 struct frost_bt_share_count {
     uint32_t claims;                                           /* BLE events planned */
@@ -43,6 +46,7 @@ struct frost_bt_share_count {
     uint32_t withdrawn;                                        /* classic turns taken out of the table again */
     uint32_t moved;                                            /* classic long windows placed after a claim */
     uint32_t resets;                                           /* classic core resets that BLE was told of */
+    uint32_t heard, unheard, far;                              /* BLE's events that heard the central, that didn't; turns to the full reach */
 };
 extern struct frost_bt_share_count frost_bt_share_count;
 extern void (*frost_bt_share_rearm)(void);                     /* ble.c: arm its alarm again */
@@ -60,9 +64,22 @@ int frost_bt_share_arm(uint32_t slot, unsigned length, uint32_t now);    /* 1: w
 /* How many of its connection's next events BLE leaves out while music plays: every one takes air the music needs, and a
  * central just repeats what wasn't taken. rest[0] with nothing said lately, rest[1] with traffic in the last 40 events. */
 extern uint8_t frost_bt_share_rest[2];
-/* How many slots a turn of the link needs free before BLE's claim. 0: its longest packet and the answer. Fewer: the link also
- * listens just before BLE's event, and a long packet that comes then costs BLE that event instead. A trial, over USB. */
+/* How many slots a turn of the link needs free before BLE's claim. 0: its longest packet and the answer (frost_btc_slots + 1).
+ * 2 to 6: that many, a trial over USB. 1: by itself: 2, the shortest packet and our answer, while BLE's events hear the
+ * central. The central that plays the music is BLE's central too and starts nothing that would run into its own BLE event,
+ * so a long packet never comes there, and the turns just before the event are its last chance to send. Music from another
+ * device (a phone, with the web on a PC) knows nothing of BLE's events: its long packet there keeps the pedal's radio and
+ * BLE's event hears nothing. After 3 of BLE's events in a row that heard nothing (frost_bt_share_heard) the link keeps the
+ * full reach for the next 32 heard events, so BLE is never starved for long. Off by default: on the simulated air
+ * (tools/bt_air.py, 2026-12-25) it gave the music little next to frost_bt_share_event, and cost BLE with music from a phone. */
 extern uint8_t frost_bt_share_reach;
+void frost_bt_share_heard(int heard);                          /* BLE, at a connection event's end: the central was heard */
+/* The slots after its receive window a connection event may run (its C_MAXEVT and the claim's end): [0] without music,
+ * [1] while music plays. One is an exchange both ways with data; the rest of a longer event's data waits for the next one.
+ * Each slot of the claim that the event doesn't use is a turn the link misses: four cost the music most of what it lost
+ * beside BLE on the simulated air (tools/bt_air.py). Over USB. */
+extern uint8_t frost_bt_share_event[2];
+unsigned frost_bt_share_event_slots(int music);
 unsigned frost_bt_share_skip(int music, int traffic);
 /* The central talks at every interval, heard or not, and when it also sends the music that is its own radio's time: with one
  * of 15 ms a PC never got all of the music across (2026-12-25). So the pedal asks for a longer one while music plays, and

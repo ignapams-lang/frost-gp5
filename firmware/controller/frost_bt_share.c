@@ -32,14 +32,21 @@ static struct {
     uint32_t long_from, long_to; uint8_t long_on;              /* the classic link's last long window */
     uint32_t every;                                            /* slots between BLE's last two events */
     uint32_t withheld, refused;                                /* the last slots counted, not to count one twice */
-} sh = { 0, 0, 0, -1, 0, 0, 0, SLOTS, SLOTS, SLOTS };
+    uint8_t unheard, far;                                      /* BLE's events in a row that heard nothing; events left with the full reach */
+} sh = { 0, 0, 0, -1, 0, 0, 0, SLOTS, SLOTS, SLOTS, 0, 0 };
+uint8_t frost_bt_share_event[2] = { FROST_BLE_EVENT_SLOTS, FROST_BLE_EVENT_MUSIC };
 
 static int32_t apart(uint32_t a, uint32_t b) { return (int32_t)((a - b) << 5) >> 5; }
 static int meets(uint32_t a, uint32_t an, uint32_t b, uint32_t bn)   /* a .. a + an - 1 and b .. b + bn - 1 have a slot in common */
 {
     return apart(a + an, b) > 0 && apart(b + bn, a) > 0;
 }
-static uint32_t turn(void) { return frost_bt_share_reach ? frost_bt_share_reach : (frost_btc_slots ? frost_btc_slots : 1u) + 1u; }   /* the caller's packet and our answer */
+static uint32_t turn(void)                                     /* the caller's packet and our answer (frost_bt_share.h) */
+{
+    uint32_t full = (frost_btc_slots ? frost_btc_slots : 1u) + 1u;
+    if (frost_bt_share_reach == 1u) return sh.far ? full : 2u;  /* by itself */
+    return frost_bt_share_reach ? frost_bt_share_reach : full;
+}
 static uint32_t claimed(void) { return (sh.to - sh.from) & SLOTS; }
 
 /* The classic turns already written into slots from .. from + n - 1 come out of the table. 0 if one is too near for that,
@@ -129,4 +136,11 @@ unsigned frost_bt_share_ask(int linked, int music, unsigned interval, uint32_t m
     return music ? want : 15u;
 }
 void frost_bt_share_release(void) { sh.on = 0; sh.held = -1; }
+void frost_bt_share_heard(int heard)
+{
+    if (heard) { sh.unheard = 0; if (sh.far) sh.far--; frost_bt_share_count.heard++; return; }
+    frost_bt_share_count.unheard++;
+    if (++sh.unheard >= 3u) { sh.unheard = 0; if (!sh.far) frost_bt_share_count.far++; sh.far = 32; }
+}
+unsigned frost_bt_share_event_slots(int music) { return frost_bt_share_event[music != 0]; }
 #endif

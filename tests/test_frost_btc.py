@@ -194,7 +194,10 @@ class FrostBtc(unittest.TestCase):
                 self.start(phase=phase);self.set(call=1);self.run_ms(2000);r=self.report()
                 self.assertEqual((r['state'],r['links'],r['lost'],r['errors']),(LINK,1,0,0),(half,early,phase))
                 self.assertGreater(self.c.sim_heard(),600)          # every other turn at worst, near the edge of our slot
-        self.assertEqual((self.c.sim_tune(0,5),self.c.sim_tune(1,200),self.c.sim_tune(9,0)),(-1,-1,-1))
+        self.assertEqual((self.c.sim_tune(0,5),self.c.sim_tune(1,200),self.c.sim_tune(10,0)),(-1,-1,-1))
+    def test_the_music_s_wait_over_usb(self):
+        self.addCleanup(self.c.sim_tune,9,8)
+        self.assertEqual((self.c.sim_tune(9,0),self.c.sim_tune(9,4),self.c.sim_tune(9,19),self.c.sim_tune(9,16),self.c.sim_tune(9,0)),(8,-1,-1,8,16))
     def test_a_search_finds_it_only_while_pairing(self):
         self.start();self.c.sim_search(3);self.run_ms(500);self.assertEqual(self.report()['searched'],0)
         self.c.sim_pair();self.run_ms(500);r=self.report();self.assertEqual((r['searched'],r['errors'],r['state']),(3,0,SCAN))
