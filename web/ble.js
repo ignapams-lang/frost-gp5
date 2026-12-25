@@ -2,7 +2,7 @@
 // SysEx protocol over BLE-MIDI as over USB and answers on the port that asked, so
 // only the transport differs: this wraps a GATT characteristic as the two "ports"
 // MidiPedal (pedal.js) talks to. Firmware installation stays USB-only.
-import { MidiPedal } from './pedal.js?v=1.19.1';
+import { MidiPedal } from './pedal.js?v=1.19.2';
 
 export const BLE_MIDI_SERVICE = '03b80e5a-ede8-4b33-a751-6ce34ec4c700';
 export const BLE_MIDI_IO = '7772e5db-3868-4112-a1a9-f2669d106bf3';
@@ -130,6 +130,8 @@ export class BlePedal extends MidiPedal {
     this.device = device;
     this.readTimeout = 2000;
     this.read = 0;           // index into READS: the flash piece size in use on this connection
+    this.together = true;    // pieces of one read are asked at once (readTogether)
+    this.apart = 0;          // such reads that lost a reply
     this.misses = 0;         // pieces in a row whose reply went missing at that size
     this.reconnects = 0;     // links reopened by themselves
     this.back = null;        // while the link is down: settles when it is open again, or given up
@@ -204,6 +206,10 @@ export class BlePedal extends MidiPedal {
   async readFlash(payload) {
     if (this.flashSyncError) throw this.flashSyncError;
     const [, , a, b, c, d, n] = payload, start = (a | (b << 8) | (c << 16) | (d << 24)) >>> 0, out = [0x7e, 0x05, 1];
+    if (n > READS[0] && this.read === 0 && this.together) {
+      const r = await this.readTogether(start, n);
+      if (r) return r;
+    }
     for (let o = 0; o < n;) {
       const size = this.readSize, at = start + o, k = Math.min(size, n - o);
       const request = [0x7e, 0x05, at & 255, (at >>> 8) & 255, (at >>> 16) & 255, (at >>> 24) & 255, k];
@@ -224,6 +230,23 @@ export class BlePedal extends MidiPedal {
       o += k;
     }
     return Uint8Array.from(out);
+  }
+
+  /** Several pieces asked without waiting in between: each question alone costs two or three connection intervals.
+   *  The replies come in the order asked. If any is missing it cannot be told which, so all are forgotten (null) and
+   *  the pieces are asked one by one; after two such reads that is how it stays. */
+  async readTogether(start, n) {
+    const asks = [];
+    for (let o = 0; o < n; o += READS[0]) {
+      const at = start + o, k = Math.min(READS[0], n - o);
+      asks.push(super.ask([0x7e, 0x05, at & 255, (at >>> 8) & 255, (at >>> 16) & 255, (at >>> 24) & 255, k], this.readTimeout).then(r => r && r.length === 3 + k ? r : null));
+    }
+    const got = await Promise.all(asks);
+    if (got.every(Boolean)) { const no = got.find(r => r[2] !== 1); return no || Uint8Array.from([0x7e, 0x05, 1, ...got.flatMap(r => [...r.subarray(3)])]); }
+    if (++this.apart >= 2) this.together = false;
+    while (this.back) await this.back;
+    if (!this.gone) await this.settle();
+    return null;
   }
 
   /** The link keeps the pedal's replies in order: once the answer to a question asked now has come, every

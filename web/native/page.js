@@ -1,7 +1,7 @@
 // native.html: convert .nam and .wav files in the browser, and list, load, play and remove them on the pedal.
-import { MidiPedal, PedalFiles } from '../pedal.js?v=1.19.1';
-import { KINDS, NAME, NativePedal, cleanName } from './files.js?v=1.19.1';
-import { convertFile } from './convert.js?v=1.19.1';
+import { MidiPedal, PedalFiles } from '../pedal.js?v=1.19.2';
+import { KINDS, NAME, NativePedal, cleanName } from './files.js?v=1.19.2';
+import { convertFile } from './convert.js?v=1.19.2';
 
 const $ = id => document.getElementById(id);
 const WORDS = { nam: { one: 'capture', built: 'Built-in capture' }, cab: { one: 'cabinet', built: 'Built-in cabinet' } };

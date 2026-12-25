@@ -113,7 +113,8 @@ export class PedalFiles {
    *  the pedal re-sync AMP/IR data with its DSP between chunks; that traffic can
    *  hold the link longer than a short retry window. A refused erase/program
    *  never touches flash, so it is retried with growing pauses (~2.8 s total). */
-  constructor(ask, tries = 3, { writeTries = 8, writeDelay = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+  constructor(ask, tries = 3, { piece = 64, writeTries = 8, writeDelay = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+    this.piece = piece;   // bytes per read question: more than 64 only where the transport parts them (ble.js)
     this.ask = async p => {
       const writing = p[0] === 0x7e && (p[1] === 0x07 || p[1] === 0x08), limit = writing ? writeTries : tries;
       for (let i = 0; i < limit; i++) {
@@ -137,8 +138,8 @@ export class PedalFiles {
   }
   async read(addr, n) {
     const out = new Uint8Array(n);
-    for (let o = 0; o < n; o += 64) {
-      const k = Math.min(64, n - o), r = await this.ask([0x7e, 0x05, ...le32(addr + o), k]);
+    for (let o = 0; o < n; o += this.piece) {
+      const k = Math.min(this.piece, n - o), r = await this.ask([0x7e, 0x05, ...le32(addr + o), k]);
       if (!r || r.length !== 3 + k || r[2] !== 1) throw new Error(`flash read failed at 0x${(addr + o).toString(16)} (${r ? 'bad reply' : 'no reply'})`);
       out.set(r.subarray(3), o);
     }
