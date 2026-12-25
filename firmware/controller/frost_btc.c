@@ -219,7 +219,12 @@ static void keep_windows(void)
     if (MEM(LINK + L_WINDOW) != w) SETMEM(LINK + L_WINDOW, w);
     for (k = 2; k < 15u; k++) {
         uint32_t at = n + k, e = 4u * (at & 15u);
-        if (!((at + off) & 1u) && MEM(e) != 1u) { SETMEM(e + 2u, LINK); SETMEM(e, 1u); }
+        unsigned st = MEM(e);
+        if ((at + off) & 1u || st == 1u) continue;
+        /* The same place 16 slots before: with this interrupt late, the core can be in the middle of it, and writes over it end
+         * in an error (0x200, seen on the pedal after minutes of music). 0x11: it is done with it. */
+        if (k > 8u && st && st != 0x11u) continue;
+        SETMEM(e + 2u, LINK); SETMEM(e, 1u);
     }
     hop((n + off + ((n + off) & 1u)) & CLK);                   /* our clock reads the next slot from the middle of this one: n's window can still be to come */
     s.until = (n + STUCK) & CLK; s.armed = 1; frost_btc_count.windows++;

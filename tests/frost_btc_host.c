@@ -19,6 +19,7 @@ static uint16_t mem[0x4000 / 2];
 static double t, caller_t0, caller_rate;                       /* the caller's slot grid: slot k starts at t0 + k * 625 * rate */
 static uint32_t base, caller_clk;                              /* our clock at t = 0; the caller's at its slot 0 */
 static uint32_t pend;
+static int running = -1, over;                                 /* the entry the core is at; times one was written under it */
 static int calling, silent, irqs_off, wedge, fault_at, corrupt, answer_only;
 static double irq_delay;
 static unsigned rx_at;                                         /* which receive descriptor is next */
@@ -62,6 +63,7 @@ void btc_host_mem_set(uint32_t a, uint16_t v)
         uint32_t n = slot_at(t), d = ((a >> 2) - n) & 15u;
         if (d * 625.0 - (t - 625.0 * (double)(uint64_t)(t / 625.0)) < 300.0) sim.early++;
     }
+    if (running >= 0 && a == (uint32_t)running && v == 1u) { over++; reg[WHY / 4] = 1u << 9; pend |= I_ERROR; }     /* seen on the pedal: 0x200 */
     mem[a / 2] = v;
 }
 static unsigned llid = 3u;
@@ -166,7 +168,7 @@ API void sim_start(uint32_t our, uint32_t theirs, double phase, double ppm, int 
     static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 };
     memset(reg, 0, sizeof reg); memset(mem, 0, sizeof mem); memset(&sim, 0, sizeof sim); memset(&s, 0, sizeof s);
     t = 0; base = our; caller_clk = theirs; caller_t0 = phase; caller_rate = 1.0 + ppm * 1e-6; pend = 0; sim.every = every;
-    searching = 0; found_n = 0; too_early = 0; hop_at = 0; hop_to = hop_was = deaf = 0;
+    running = -1; over = 0; searching = 0; found_n = 0; too_early = 0; hop_at = 0; hop_to = hop_was = deaf = 0;
     pieces = piece = came_n = big = 0; llid = 3u; twice = 0;
     calling = silent = irqs_off = wedge = fault_at = corrupt = answer_only = 0; irq_delay = delay;
     frost_btc_start(a);
@@ -186,19 +188,19 @@ API void sim_run(double ms, double loop)
         if (irq < n) n = irq;
         if (mainloop < n) n = mainloop;
         t = n;
-        if (t >= ends) { ends = 1e18; busy = 0; if (!wedge) { pend |= 1u << 14; } }
-        if (busy && t == slot_next && mem[4u * (slot_at(t + 0.5) & 15u) / 2u] == 1u) { mem[4u * (slot_at(t + 0.5) & 15u) / 2u] = 3u; pend |= I_SKIPPED; }
+        if (t >= ends) { ends = 1e18; busy = 0; if (running >= 0) mem[running / 2] = 0x11u; running = -1; if (!wedge) { pend |= 1u << 14; } }
+        if (busy && t == slot_next && mem[4u * (slot_at(t + 0.5) & 15u) / 2u] == 1u) { mem[4u * (slot_at(t + 0.5) & 15u) / 2u] = 0x21u; pend |= I_SKIPPED; }
         if (!busy && t == slot_next && (reg[CTRL / 4] & CTRL_ON)) {
             uint32_t e = 4u * (slot_at(t + 0.5) & 15u);
             if (mem[e / 2] == 1u && stuck) pend |= I_SKIPPED;
-            else if (mem[e / 2] == 1u) { busy = 1; mem[e / 2] = 3u; ends = window(e, t); if (ends < t) ends = t; }
+            else if (mem[e / 2] == 1u) { busy = 1; mem[e / 2] = 3u; running = (int)e; ends = window(e, t); if (ends < t) ends = t; }
         }
-        if (fault_at) { fault_at = 0; reg[WHY / 4] = 1u << 3; pend |= I_ERROR; ends = 1e18; busy = 0; }
-        if (!(reg[CTRL / 4] & CTRL_ON)) { if (busy) stuck = 1; busy = 0; ends = 1e18; }
+        if (fault_at) { fault_at = 0; reg[WHY / 4] = 1u << 3; pend |= I_ERROR; ends = 1e18; busy = 0; running = -1; }
+        if (!(reg[CTRL / 4] & CTRL_ON)) { if (busy) stuck = 1; busy = 0; running = -1; ends = 1e18; }
         if ((pend & reg[IRQ_ON / 4]) && irq > 1e17) irq = t + irq_delay;
         if (t >= irq) { irq = 1e18; sim.irq_calls++; frost_btc_irq(); }
         if (t >= mainloop) { mainloop = t + loop; frost_btc_poll(); }
-        if (busy && ends > t + 1e8 && s.state == FROST_BTC_SCAN && mem[LINK / 2] == M_WAIT) { busy = 0; ends = 1e18; }
+        if (busy && ends > t + 1e8 && s.state == FROST_BTC_SCAN && mem[LINK / 2] == M_WAIT) { busy = 0; ends = 1e18; running = -1; }
     }
     kept_ends = ends; kept_irq = irq;
 }
@@ -220,6 +222,7 @@ API int sim_tune(unsigned what, uint32_t v) { uint32_t was = 0; return frost_btc
 API void sim_search(int n) { searching = n; }
 API int sim_found(uint8_t *p) { memcpy(p, found, sizeof found); return (int)found_n; }
 API int sim_too_early(void) { return too_early; }
+API int sim_over(void) { return over; }
 API int sim_deaf(void) { return deaf; }
 API void sim_big(void) { big = 1; }
 API void sim_repeat(int on) { repeat = on; }

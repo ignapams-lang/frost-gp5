@@ -207,6 +207,13 @@ class FrostBtc(unittest.TestCase):
         for ppm,phase in ((40.0,600.0),(40.0,612.0),(-40.0,30.0),(-40.0,15.0),(-20.0,12.0)):
             self.start(phase=phase,ppm=ppm);self.set(call=1);self.run_ms(3000);r=self.report()
             self.assertEqual((r['state'],r['errors'],r['lost'],self.c.sim_early()),(LINK,0,0,0),(ppm,phase))
+    def test_a_late_interrupt_never_writes_the_turn_in_use(self):
+        for delay in (60.0,1300.0,2600.0,3900.0,5200.0,7000.0):
+            for big in (0,1):
+                self.start(delay=delay)
+                if big:self.c.sim_big()
+                self.set(call=1);self.run_ms(4000);r=self.report()
+                self.assertEqual((r['state'],r['errors'],self.c.sim_over()),(LINK,0,0),(delay,big))
     def test_changes_channels_with_the_caller(self):
         """At the slot it says or a turn later, on and off, also with long packets, at every phase and over the clock's wrap."""
         for theirs in (0x1000,0x7FFFC00):
