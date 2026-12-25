@@ -44,7 +44,7 @@ unsigned fw_media_host(const uint8_t *q,unsigned n,uint8_t *p,unsigned max)
         p[0]=0x7e;p[1]=0x5b;p[2]=0x10;p[3]=(uint8_t)ble.state;
         for(i=0;i<7u;++i)frost_wire_put32(p+4+4*i,w[i]);
         if(max<72)return 32;
-        frost_wire_put32(p+32,frost_btc_quiet.times);frost_wire_put32(p+36,frost_btc_quiet.stuck);
+        frost_wire_put32(p+32,frost_btc_quiet.times);frost_wire_put32(p+36,frost_btc_quiet.stuck|frost_btc_quiet.missed<<8);   /* stuck: at most 5 */
         for(i=0;i<16u;++i){p[40+i]=frost_btc_quiet.table[i];p[56+i]=(uint8_t)frost_btc_quiet.age[i];}
         return 72;
     }

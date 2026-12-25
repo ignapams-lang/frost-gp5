@@ -162,6 +162,10 @@ def beside(s):
     s=replace(s,'        } else if (len) {\n            if ((ph & 3u) == 3u) ll_ctrl(buf, len);\n',
         '        } else if (len) {\n            frost_ble_heard = 1;\n            if ((ph & 3u) == 3u) ll_ctrl(buf, len);\n')
     s=replace(s,'static void conn_end(int reason);\n','static void conn_end(int reason);\n#include "frost_btc.h"\nstatic uint8_t frost_ble_heard;        /* the central sent something */\nstatic uint32_t frost_ble_sent;\n')
+    # Line 18 calls when it rises, and both sides' bits hold it up: it must be down when we leave.
+    s=replace(s,'void gp5_bt_irq(void)                   /* BT core: the fine timer, a few slots before an event */\n{\n',
+        'static void bt_irq_once(void);\nvoid gp5_bt_irq(void)\n{\n    unsigned k = 0;\n    do bt_irq_once(); while ((R32(BT + 0x10) & R32(BT + 0x0C)) && ++k < 4u);\n}\n'
+        'static void bt_irq_once(void)           /* BT core: the fine timer, a few slots before an event */\n{\n')
     # A connection event ends after a few slots, so the link's next turn finds the radio free.
     s=replace(s,'    EM16(CS_CONN + C_MINEVT) = 0; EM16(CS_CONN + C_MAXEVT) = 0;',
         '    EM16(CS_CONN + C_MINEVT) = 0; EM16(CS_CONN + C_MAXEVT) = FROST_BLE_EVENT_SLOTS;')

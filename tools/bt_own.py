@@ -45,7 +45,7 @@ def share(b):
     """7E 5B 10: BLE's state, then the window table's counters"""
     if len(b)<32 or bytes(b[:3])!=bytes((0x7E,0x5B,0x10)):raise ValueError('Not a report of BLE beside the link (--ble-beside)')
     r=dict(zip(SHARE,struct.unpack('<7I',bytes(b[4:32]))));r['ble']=BLE_STATES[b[3]] if b[3]<3 else b[3]
-    if len(b)>=72:r['quiet'],r['stuck']=struct.unpack('<2I',bytes(b[32:40]));r['table']=['%x@%d'%(t,a-256 if a>127 else a) for t,a in zip(b[40:56],b[56:72]) if t]
+    if len(b)>=72:r['quiet'],v=struct.unpack('<2I',bytes(b[32:40]));r['stuck'],r['ends_missed']=v&255,v>>8;r['table']=['%x@%d'%(t,a-256 if a>127 else a) for t,a in zip(b[40:56],b[56:72]) if t]
     return r
 
 def show(r):

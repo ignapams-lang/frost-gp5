@@ -30,7 +30,8 @@ int frost_btc_tune(unsigned what, uint32_t v, uint32_t *was);  /* the window's s
 void frost_btc_classify(uint8_t map[10], uint32_t ms);           /* how we hear the channels, as LMP tells it: 2 bits for each two */
 /* Beside BLE: how often no window of the link ended for long; how often that was the core's fault; the last time: turns
  * overdue, the table's 16 entries and how many slots ago each turn was due */
-struct frost_btc_quiet { uint32_t times, stuck; uint8_t overdue, table[16]; int8_t age[16]; };
+struct frost_btc_quiet { uint32_t times, stuck, missed;       /* missed: ends the interrupt didn't tell, found by the main loop */
+     uint8_t overdue, table[16]; int8_t age[16]; };
 extern struct frost_btc_quiet frost_btc_quiet;
 void frost_btc_refill(void);                                    /* beside BLE: place the link's turns again if none is left */
 void frost_btc_channels(uint32_t at, int fewer, const uint8_t map[10]);   /* from that slot of the caller's clock; fewer 0: all 79 */

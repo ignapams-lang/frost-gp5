@@ -5,6 +5,9 @@
  * starts what the table says at each slot; one side's entry that comes while the other is on air counts as a collision.
  * frost_bt_share.c is built beside this file (tests/test_frost_bt_share.py). */
 #define FROST_BLE_BESIDE 1
+#ifndef FROST_IRQ_AGAIN
+#define FROST_IRQ_AGAIN 0                                      /* gp5_bt_irq looks again before it leaves: off here, to see the main loop find what was missed */
+#endif
 #include "tests/frost_btc_host.c"
 #include "firmware/controller/frost_bt_share.h"
 
@@ -19,6 +22,8 @@ static struct {
     uint32_t offs, run_n, missed, late, collide_ble, collide_classic, stalls, gap, gap_most, plans;
 } b;
 static double s_ends = 1e18, s_irq = 1e18; static int s_busy;
+static int line18, race;                                       /* line 18 is up: only its rise calls; race: windows end while BLE's timer is being answered */
+static void window_over(void) { s_ends = 1e18; s_busy = 0; if (running >= 0) mem[running / 2] = 0x11u; running = -1; if (!wedge) pend |= 1u << 14; }
 
 static int ble_claims;                                         /* slots an event claims, if not the usual: a wide first window */
 static unsigned ble_slots(void) { return ble_claims ? (unsigned)ble_claims : b.adv ? 8u : 1u + FROST_BLE_EVENT_SLOTS; }   /* as frost_ble_slots(): a short window */
@@ -58,16 +63,18 @@ static void ble_around(int on)                                 /* frost_ble_arou
     b.on = on; b.busy = 0; b.ends = b.end_irq = 1e18;
     if (on) { b.offs++; b.deaf = 0; b.next = (slot_at(t) + 40u) & CLK; ble_plan(); }
 }
-static void bt_irq(void)                                       /* line 18, as beside() leaves gp5_bt_irq */
+static void bt_irq_once(void)                                  /* line 18, as beside() leaves gp5_bt_irq */
 {
     uint32_t st = 0, v;
     unsigned k = 0;
     if (frost_btc_on()) { frost_btc_irq(); if (!(btc_host_read(IRQ_NOW) & FROST_BT_SHARE_BLE_TIMER)) return; }
+    if (race && s_busy && s.state == FROST_BTC_LINK) window_over();
     while ((v = btc_host_read(IRQ_NOW) & FROST_BT_SHARE_BLE_TIMER) != 0u && ++k < 8u) { btc_host_write(IRQ_CLEAR, v); st |= v; }
     if (!(st & FROST_BT_SHARE_BLE_TIMER) || !b.pending) return;
     if (apart(b.slot, slot_at(t)) < 2) { b.pending = 0; b.late++; b.gap++; ble_next(); return; }   /* too late: skip it */
     ble_arm();
 }
+static void bt_irq(void) { unsigned k = 0; do bt_irq_once(); while (FROST_IRQ_AGAIN && (pend & reg[IRQ_ON / 4]) && ++k < 4u); }
 static void ble_irq(void)                                      /* line 19: the event's end */
 {
     if (b.armed) mem[4u * (b.slot & 15u) / 2] = 0;
@@ -77,7 +84,7 @@ static void ble_irq(void)                                      /* line 19: the e
 
 API void share_start(uint32_t our, uint32_t theirs, double phase, int slots, int every, int adv, int run, int hook, double delay)
 {
-    frost_bt_share_rearm = 0; frost_btc_slots = (uint8_t)slots; ble_claims = 0;
+    frost_bt_share_rearm = 0; frost_btc_slots = (uint8_t)slots; ble_claims = 0; line18 = 0;
     sim_start(our, theirs, phase, 0.0, 1, delay);
     memset(&b, 0, sizeof b); memset(&frost_bt_share_count, 0, sizeof frost_bt_share_count);
     frost_bt_share_release();
@@ -100,7 +107,7 @@ API void share_run(double ms, double loop)
         if (b.end_irq < n) n = b.end_irq;
         if (mainloop < n) n = mainloop;
         t = n;
-        if (t >= s_ends) { s_ends = 1e18; s_busy = 0; if (running >= 0) mem[running / 2] = 0x11u; running = -1; if (!wedge) pend |= 1u << 14; }
+        if (t >= s_ends) window_over();
         if (t >= b.ends) { b.ends = 1e18; b.busy = 0; b.end_irq = t + irq_delay; }
         if (t == slot_next) {
             uint32_t sl = slot_at(t + 0.5), e = 4u * (sl & 15u);
@@ -120,8 +127,9 @@ API void share_run(double ms, double loop)
         }
         if (fault_at) { fault_at = 0; reg[WHY / 4] = 1u << 3; pend |= I_ERROR; s_ends = 1e18; s_busy = 0; running = -1; }
         if (!(reg[CTRL / 4] & CTRL_ON)) { if (s_busy) stuck = 1; s_busy = 0; s_ends = 1e18; running = -1; }
-        if ((pend & reg[IRQ_ON / 4]) && s_irq > 1e17) s_irq = t + irq_delay;
+        if ((pend & reg[IRQ_ON / 4]) && !line18) { line18 = 1; s_irq = t + irq_delay; }
         if (t >= s_irq) { s_irq = 1e18; sim.irq_calls++; bt_irq(); }
+        if (!(pend & reg[IRQ_ON / 4])) line18 = 0;
         if (t >= b.end_irq) { b.end_irq = 1e18; ble_irq(); }
         if (t >= mainloop) { mainloop = t + loop; frost_btc_poll(); }
         if (s_busy && s_ends > t + 1e8 && s.state == FROST_BTC_SCAN && mem[LINK / 2] == M_WAIT) { s_busy = 0; s_ends = 1e18; running = -1; }
@@ -146,8 +154,9 @@ API void share_ble(int every, int claims)
     if (every) { b.next = (slot_at(t) + 16u) & CLK; ble_plan(); }
 }
 /* BLE claims all the slots ahead for that many ms */
+API void share_race(int on) { race = on; }
 API void share_hog(int ms) { while (ms--) { frost_bt_share_claim(slot_at(t) + 1u, 30u, slot_at(t)); share_run(1.0, 200.0); } frost_bt_share_release(); }
-API unsigned share_quiet(unsigned what) { return what ? frost_btc_quiet.stuck : frost_btc_quiet.times; }
+API unsigned share_quiet(unsigned what) { return what == 2u ? frost_btc_quiet.missed : what ? frost_btc_quiet.stuck : frost_btc_quiet.times; }
 API void share_restart(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); frost_btc_start(a); }
 API void share_first_start(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); s.ran = 0; s.scanned = 0; s.scan_at = s.scan_try = 0; reg[CTRL / 4] &= ~CTRL_ON; frost_btc_start(a); }
 API unsigned share_skip(int music, int traffic) { return frost_bt_share_skip(music, traffic); }

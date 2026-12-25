@@ -111,7 +111,7 @@ class MemoryMap(unittest.TestCase):
         self.assertIn('R32(BT + 0x10) & FROST_BT_SHARE_BLE_TIMER', irq)
         self.assertNotIn('R32(BT + 0x0C) = 0x200;', text)
         self.assertIn('R32(BT + 0x0C) |= 0x200u;', text)
-        for hook in ('frost_bt_share_skip(', 'frost_ble_heard = 1;', 'frost_bt_share_claim(slot,', 'frost_bt_share_arm(ev.slot,', 'frost_bt_share_release();'): self.assertEqual(text.count(hook), 1, hook)
+        for hook in ('do bt_irq_once(); while (', 'frost_bt_share_skip(', 'frost_ble_heard = 1;', 'frost_bt_share_claim(slot,', 'frost_bt_share_arm(ev.slot,', 'frost_bt_share_release();'): self.assertEqual(text.count(hook), 1, hook)
         inc = (C / 'media_bluetooth.inc').read_text(encoding='utf-8')
         self.assertIn('#define FROST_BT_LINE_OFF() (R32(BT+0x0C)&=~FROST_BT_SHARE_BLE_TIMER)', inc)
 
@@ -207,6 +207,16 @@ class SharedRadio(unittest.TestCase):
             self.assertEqual((r['state'], r['links'], r['lost'], r['errors'], r['resets']), (LINK, 1, 0, 0, 0), (slots, r))
             self.assertGreater(c.share_quiet(0), before[0]); self.assertEqual(c.share_quiet(1), before[1])
             c.share_hog(2500); r = self.link(); self.assertEqual((r['lost'], r['resets']), (1, 0), r)       # over 2 s without a packet: the call is over
+
+    def test_a_window_that_ends_while_the_ble_timer_is_answered(self):
+        """Line 18 is both cores' and calls when it rises: up for BLE's timer and then for a window's end, it never fell, and no later end
+        called again (seen on the pedal: turns done, none heard of, the link reset). The main loop finds it."""
+        c = self.c; self.addCleanup(c.share_race, 0)
+        r, b, clean = self.run_case(24); before = [c.share_quiet(k) for k in (0, 1, 2)]
+        c.share_race(1); r, b, heard = self.run_case(24)
+        self.assertEqual((r['state'], r['links'], r['lost'], r['errors'], r['resets']), (LINK, 1, 0, 0, 0), r)
+        self.assertGreater(c.share_quiet(2), before[2]); self.assertEqual(c.share_quiet(1), before[1])
+        self.assertGreater(heard, .85 * clean, (heard, clean))
 
     def test_turns_right_before_a_ble_event(self):
         """With a shorter reach the link listens more, and long packets cost BLE some events; neither side is lost."""

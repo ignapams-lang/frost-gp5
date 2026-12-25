@@ -788,6 +788,10 @@ void frost_btc_poll(void)
 #endif
     g = gp5_irq_global_state(); gp5_irq_global(0);
 #ifdef FROST_BLE_BESIDE
+    /* Line 18 is also BLE's alarm. It calls when it rises: a window that ends while the alarm is being answered finds it up, and
+     * it stays up. Nothing then calls again until someone clears it. */
+    if (s.state == FROST_BTC_LINK && s.steady && apart(now(), (s.until - STUCK) & CLK) > 2 && (REG(IRQ_NOW) & BTC_MINE & REG(IRQ_ON))) { frost_btc_quiet.missed++; frost_btc_irq(); }
+    if (s.redo) { if (g) gp5_irq_global(1); return; }
     frost_btc_refill();
 #endif
     if (!s.armed) { if (s.state == FROST_BTC_LINK) lost(); else scan(); }   /* four tries came too late */
