@@ -32,7 +32,7 @@ pedal.close();
 // ---- a fake pedal on a fake GATT device: flash reads, refused writes, a link that drops ----
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const FLASH = Uint8Array.from({ length: 4096 }, (_, i) => (i * 7 + 3) & 255);
-function fakeDevice({ maxRead = 64, refuseEvery = 0, opens = Infinity, lateFirst = 0, delay = 0, replyTimes } = {}) {
+function fakeDevice({ maxRead = 64, refuseEvery = 0, opens = Infinity, lateFirst = 0, delay = 0, replyTimes, lose = [] } = {}) {
   let started;
   const dev = new Target(); dev.name = 'Frost'; dev.reads = []; dev.connects = 0; dev.failOpens = 0;
   let io = null, writes = 0;
@@ -41,6 +41,7 @@ function fakeDevice({ maxRead = 64, refuseEvery = 0, opens = Infinity, lateFirst
     let reply = infoReply;
     if (q[1] === 0x05) {
       const at = q[2] | (q[3] << 8) | (q[4] << 16) | (q[5] << 24), n = q[6]; dev.reads.push(n);
+      if (lose.includes(dev.reads.length)) return;            // this reply (counted from 1) is lost
       if (n > maxRead) return;                                // too long for this link: the reply never comes
       reply = [0x7e, 0x05, 1, ...FLASH.subarray(at, at + n)];
     }
@@ -86,6 +87,20 @@ const flashRead = async (p, at, n) => { const r = await p.ask([0x7e, 0x05, at & 
   dev.reads.length = 0; await flashRead(p, 0x300, 40); assert.deepEqual(dev.reads, [16, 16, 8]);
   assert.equal(READS.at(-1), 16, 'the old fixed size stays the floor');
   p.close();
+}
+{ // three pieces asked at once, and the short last one
+  const dev = fakeDevice({ delay: 5 }), p = await BlePedal.attach(dev), f = new PedalFiles(q => p.ask(q), 3, { piece: 192 });
+  assert.deepEqual([...await f.read(10, 700)], [...FLASH.subarray(10, 710)]);
+  assert.deepEqual(dev.reads, [...new Array(10).fill(64), 60]); p.close();
+}
+for (const which of [1, 2, 3]) { // one of the three replies is lost, whichever: nothing lands at another address
+  const dev = fakeDevice({ lose: [which] }), p = await BlePedal.attach(dev), f = new PedalFiles(q => p.ask(q), 3, { piece: 192 }); p.readTimeout = 60;
+  assert.deepEqual([...await f.read(0, 384)], [...FLASH.subarray(0, 384)]);
+  assert.equal(dev.reads.length, 9); assert.equal(p.together, true); p.close();
+}
+{ // losing replies again and again: one by one from then on
+  const dev = fakeDevice({ lose: [2, 8] }), p = await BlePedal.attach(dev), f = new PedalFiles(q => p.ask(q), 3, { piece: 192 }); p.readTimeout = 60;
+  assert.deepEqual([...await f.read(0, 768)], [...FLASH.subarray(0, 768)]); assert.equal(p.together, false); assert.equal(dev.reads.length, 18); p.close();
 }
 { // the browser refuses one write in three (its GATT queue busy): the packet is sent again, nothing is lost
   const dev = fakeDevice({ refuseEvery: 3 }), p = await BlePedal.attach(dev);
