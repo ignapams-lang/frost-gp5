@@ -10,7 +10,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 NAMES='''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
 poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs
-put sent dropped repeats ops0 ops1 ops2 ops3 searched'''.split()
+put sent dropped repeats ops0 ops1 ops2 ops3 searched quiet64 quiet128 quiet256 quiet512 quiet_slots quiet_heard'''.split()
 OFF,SCAN,FIRST,LINK,GAVE_UP=range(5)
 CLK=0x7FFFFFF
 
@@ -147,6 +147,10 @@ class FrostBtc(unittest.TestCase):
             self.assertEqual(t(0xF5E,rev,0x128,0x40,0,0),1);self.assertEqual((self.c.sim_mem(0x108),self.c.sim_mem(0x12C),self.c.sim_mem(0x128)),(before,0,0x40))
             got=b''.join(struct.pack('<H',self.c.sim_mem(0xF5E+i)) for i in range(0,16,2));self.assertEqual(got,order(key,rev))
             self.run_ms(100);self.assertEqual(self.report()['state'],LINK)
+    def test_a_long_silence_of_the_caller_is_counted_and_that_we_listened(self):
+        self.start();self.run_ms(60);self.set(call=1);self.run_ms(1000);a=self.report();self.set(silent=1);self.run_ms(300);self.set();self.run_ms(500);r=self.report()
+        d={k:r[k]-a[k] for k in r if k.startswith('quiet')};self.assertEqual((d['quiet64'],d['quiet128'],d['quiet256'],d['quiet512'],r['lost']),(0,0,1,0,0))
+        self.assertAlmostEqual(d['quiet_slots'],480,delta=8);self.assertAlmostEqual(d['quiet_heard'],240,delta=8)
     def test_the_tool_reads_the_same_names(self):
         import bt_own;self.assertEqual(bt_own.NAMES,NAMES)
         self.start();self.run_ms(60);self.set(call=1);self.run_ms(3000)
@@ -194,7 +198,10 @@ class FrostBtc(unittest.TestCase):
                 self.start(phase=phase);self.set(call=1);self.run_ms(2000);r=self.report()
                 self.assertEqual((r['state'],r['links'],r['lost'],r['errors']),(LINK,1,0,0),(half,early,phase))
                 self.assertGreater(self.c.sim_heard(),600)          # every other turn at worst, near the edge of our slot
-        self.assertEqual((self.c.sim_tune(0,5),self.c.sim_tune(1,200),self.c.sim_tune(9,0)),(-1,-1,-1))
+        self.assertEqual((self.c.sim_tune(0,5),self.c.sim_tune(1,200),self.c.sim_tune(9,0),self.c.sim_tune(20,0)),(-1,-1,-1,-1))
+    def test_a_modem_trial_goes_back_with_the_next(self):
+        self.assertEqual(self.c.sim_tune(9,0x140),-1);self.assertGreaterEqual(self.c.sim_tune(9,0x103),0);self.assertEqual(self.c.sim_tune(10,77),0);self.assertEqual(self.c.sim_tune(10,78),77)
+        self.assertEqual((self.c.sim_tune(9,0x104),self.c.sim_tune(9,0x103)),(0,0))
     def test_a_search_finds_it_only_while_pairing(self):
         self.start();self.c.sim_search(3);self.run_ms(500);self.assertEqual(self.report()['searched'],0)
         self.c.sim_pair();self.run_ms(500);r=self.report();self.assertEqual((r['searched'],r['errors'],r['state']),(3,0,SCAN))

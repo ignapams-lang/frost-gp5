@@ -394,6 +394,8 @@ static void s_link_basics(void)
     printf("ok state_bytes=%u ssp_job_bytes=%u\n", (unsigned)sizeof(frost_lmp), (unsigned)sizeof(frost_ecc_job));
 }
 
+static uint8_t table_now;
+static void took_table(void *ctx, uint8_t table) { (void)ctx; table_now = table; }
 static void s_refusals(void)
 {
     pedal_init(0, 0);
@@ -413,6 +415,19 @@ static void s_refusals(void)
     }
     tx_ext(0, EX_PACKET_TYPE_TABLE_REQ, (const uint8_t[]){1}, 1);
     expect_rejected_ext(127, EX_PACKET_TYPE_TABLE_REQ, FROST_ERR_UNSUPPORTED_FEATURE);   /* no EDR */
+    {                                                                        /* EDR, when it is asked for */
+        pdu c;
+        L.cfg.edr = 1; L.ops.set_packet_table = took_table;
+        tx_ext(0, EX_PACKET_TYPE_TABLE_REQ, (const uint8_t[]){1}, 1);
+        c = expect(OP_ESCAPE, EX_ACCEPTED); CHECK(c.len == 4 && c.b[3] == EX_PACKET_TYPE_TABLE_REQ && table_now == 1);
+        tx_ext(0, EX_PACKET_TYPE_TABLE_REQ, (const uint8_t[]){2}, 1);
+        expect_rejected_ext(127, EX_PACKET_TYPE_TABLE_REQ, FROST_ERR_INVALID_PARAMETERS);
+        tx_ext(0, EX_PACKET_TYPE_TABLE_REQ, (const uint8_t[]){0}, 1);
+        expect(OP_ESCAPE, EX_ACCEPTED); CHECK(table_now == 0);
+        tx_op(0, OP_FEATURES_REQ, (const uint8_t[]){0, 0, 0, 0, 0, 0, 0, 0}, 8);
+        c = expect(OP_FEATURES_RES, 0); CHECK(c.b[4] & 2 && c.b[5] & 0x80 && c.b[6] & 1);
+        L.cfg.edr = 0;
+    }
     tx_ext(0, EX_PING_REQ, 0, 0);
     expect_rejected_ext(127, EX_PING_REQ, FROST_ERR_UNSUPPORTED_FEATURE);
     tx_op(0, 70, (const uint8_t[]){1, 2, 3}, 3);

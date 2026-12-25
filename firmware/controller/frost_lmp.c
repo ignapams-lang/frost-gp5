@@ -63,7 +63,7 @@ static const pdu_info pdu_table[] = {
     {OP_PAUSE_ENC_AES_REQ,0,17,R|U},
     {OP_ESCAPE,EX_ACCEPTED,4,0},{OP_ESCAPE,EX_NOT_ACCEPTED,5,0},{OP_ESCAPE,EX_FEATURES_REQ,12,R},
     {OP_ESCAPE,EX_FEATURES_RES,12,0},{OP_ESCAPE,EX_CLK_ADJ,15,U},{OP_ESCAPE,EX_CLK_ADJ_ACK,3,P},
-    {OP_ESCAPE,EX_CLK_ADJ_REQ,6,P},{OP_ESCAPE,EX_PACKET_TYPE_TABLE_REQ,3,R|U},{OP_ESCAPE,EX_ESCO_LINK_REQ,16,R|U},
+    {OP_ESCAPE,EX_CLK_ADJ_REQ,6,P},{OP_ESCAPE,EX_PACKET_TYPE_TABLE_REQ,3,R},{OP_ESCAPE,EX_ESCO_LINK_REQ,16,R|U},
     {OP_ESCAPE,EX_REMOVE_ESCO_LINK_REQ,4,R|U},{OP_ESCAPE,EX_CHANNEL_CLASSIFICATION_REQ,7,R},
     {OP_ESCAPE,EX_CHANNEL_CLASSIFICATION,12,P},{OP_ESCAPE,EX_SNIFF_SUBRATING_REQ,9,R|U},
     {OP_ESCAPE,EX_SNIFF_SUBRATING_RES,9,0},{OP_ESCAPE,EX_PAUSE_ENC_REQ,2,R|U},{OP_ESCAPE,EX_RESUME_ENC_REQ,2,P},
@@ -142,12 +142,18 @@ static LMP_ONE_COPY uint32_t tpoll_ms(const frost_lmp *l)
 }
 
 /* ---------------------------------------------------------------- features (Part C 3.3) */
+static int takes_edr(const frost_lmp *l) { return l->cfg.edr && l->ops.set_packet_table; }
 static void features_page(const frost_lmp *l, unsigned page, uint8_t f[8])
 {
     memset(f, 0, 8);
     if (page == 0) {
         if (l->cfg.max_slots >= 3) f[0] |= 0x01;      /* 3-slot packets */
         if (l->cfg.max_slots >= 5) f[0] |= 0x02;      /* 5-slot packets */
+        if (takes_edr(l)) {
+            f[3] |= 0x02;                             /* EDR ACL 2 Mb/s (bit 25) */
+            if (l->cfg.max_slots >= 3) f[4] |= 0x80;  /* 3-slot EDR packets (39) */
+            if (l->cfg.max_slots >= 5) f[5] |= 0x01;  /* 5-slot EDR packets (40) */
+        }
         f[0] |= 0x04 | 0x10;                          /* encryption, timing accuracy */
         if (l->ops.set_afh) f[4] |= 0x08;             /* AFH capable Peripheral (bit 35) */
         if (l->ops.set_afh && l->ops.classify) f[4] |= 0x10;   /* AFH classification Peripheral (bit 36) */
@@ -788,6 +794,12 @@ static uint8_t dispatch(frost_lmp *l, uint8_t tid, uint8_t op, uint8_t ext, cons
             send_pdu(l, PDU_EXT(tid, EX_FEATURES_RES), q, 10);
             break;
         case EX_CHANNEL_CLASSIFICATION_REQ: return on_classification_req(l, p);
+        case EX_PACKET_TYPE_TABLE_REQ:                 /* the Central has stopped its data until the answer */
+            if (!takes_edr(l)) return FROST_ERR_UNSUPPORTED_FEATURE;
+            if (p[0] > 1) return FROST_ERR_INVALID_PARAMETERS;
+            l->ops.set_packet_table(l->ops.ctx, p[0]);
+            notify(l, FROST_LMP_EV_PACKET_TABLE, p[0]);
+            return ACK;
         case EX_IO_CAP_REQ: return on_io_cap_req(l, tid, p);
         case EX_NUMERIC_COMPARISON_FAILED: case EX_PASSKEY_FAILED: case EX_OOB_FAILED:
             ssp_fail(l, FROST_ERR_AUTH_FAILURE, 0);    /* the Central's user said no: no disconnect */

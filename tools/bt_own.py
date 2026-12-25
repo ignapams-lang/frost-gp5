@@ -11,7 +11,7 @@ import time
 STATES=('off','waiting to be called','called: waiting for the first packet','linked','gave up after core errors')
 NAMES='''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
 poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs
-put sent dropped repeats ops0 ops1 ops2 ops3 searched'''.split()
+put sent dropped repeats ops0 ops1 ops2 ops3 searched quiet64 quiet128 quiet256 quiet512 quiet_slots quiet_heard'''.split()
 
 def parse(pages):
     words=[]
@@ -25,7 +25,7 @@ def parse(pages):
     return r
 
 EVENTS='''- link-up connected pairing-started paired pairing-failed auth-answered key-missing central-verified central-key-missing
-auth-failed encryption-on encryption-off supervision max-slots-tx max-slots-rx poll-interval detached drop-link link-down overflow'''.split()
+auth-failed encryption-on encryption-off supervision max-slots-tx max-slots-rx poll-interval detached drop-link link-down overflow packet-table'''.split()
 
 EVENTS+=['?']*(0x40-len(EVENTS))+'- l2cap-up l2cap-down channel-open channel-closed channel-refused rx-overflow bad-pdu l2cap-timeout'.split()
 EVENTS+=['?']*(0x60-len(EVENTS))+'- signaling-up signaling-down stream-state sbc-configured media-up media-down rejected'.split()

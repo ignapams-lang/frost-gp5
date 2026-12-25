@@ -31,7 +31,7 @@ static struct { uint8_t used, addr[6], key[16]; } keys[KEYS];
 static uint32_t pool[8], drawn, pair_until;
 static uint8_t pool_at, pairing;
 struct frost_btc_events frost_btc_events;
-uint8_t frost_btc_slots = 1;
+uint8_t frost_btc_slots = 1, frost_btc_edr;
 
 /* Randomness: the CPU's cycle count at every radio interrupt and where in the slot each packet came; the two clocks are
  * independent. Enough to try pairing; before a release it needs a measured source. */
@@ -101,6 +101,7 @@ static void event(void *ctx, int ev, uint32_t v)
 
 static void set_afh(void *ctx, uint32_t instant, uint8_t mode, const uint8_t map[10]) { (void)ctx; frost_btc_channels(instant, mode, map); }   /* it counts slots, like the clock */
 static void classify(void *ctx, uint8_t map[10]) { (void)ctx; frost_btc_classify(map, gp5_ms()); }
+static void set_packet_table(void *ctx, uint8_t table) { (void)ctx; frost_btc_packets(table); }
 
 void frost_btc_link_start(const uint8_t addr[6])               /* before the radio starts */
 {
@@ -109,6 +110,7 @@ void frost_btc_link_start(const uint8_t addr[6])               /* before the rad
     memset(&c, 0, sizeof c); memset(&o, 0, sizeof o);
     memcpy(c.local_addr, addr, 6);
     c.max_slots = frost_btc_slots;                             /* longer packets aren't measured yet */
+    c.edr = frost_btc_edr; o.set_packet_table = set_packet_table;
     c.drift_ppm = 50; c.ecc_limit = 4u * FROST_ECC_MUL32_PER_FIELD;
     o.send = send; o.set_encryption = set_encryption; o.key_find = key_find; o.key_store = key_store; o.key_delete = key_delete;
     o.random = random_bytes; o.event = event; o.set_afh = set_afh; o.classify = classify;

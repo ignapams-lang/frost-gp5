@@ -135,11 +135,52 @@ void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uin
  * nothing. How long it stays open is no matter. */
 static uint8_t span = SPAN, opens = OPENS;
 uint8_t frost_btc_bitpool = 53;
+/* 2 Mb/s packets: the word of the link's structure and its bits to set while the caller uses them. Found on the pedal,
+ * 2026-12-25: bit 11 of L_ID (without it every such packet is broken). Another can be tried over USB; 0: none. */
+static uint16_t edr_at = L_ID, edr_set = 0x800u;
+#ifdef FROST_BTC_HOST
+static uint32_t modem_host[64];
+#define MODEM(i) modem_host[i]
+#else
+#define MODEM(i) (*(volatile uint32_t *)((i) < 32u ? 0x4000B800u + 4u * (i) : 0x4000C000u + 4u * ((i) - 32u)))   /* OpenGP5's ble.c names both */
+#endif
+static uint32_t modem_was; static uint8_t modem_i = 255;       /* a trial: one register changed at a time, the one before goes back */
+static uint8_t edr_now;
+static void edr_bits(int on)                                   /* interrupts off */
+{
+    if (edr_at) SETMEM(LINK + edr_at, on ? MEM(LINK + edr_at) | edr_set : MEM(LINK + edr_at) & ~edr_set);
+}
+void frost_btc_packets(int edr)
+{
+    unsigned g = gp5_irq_global_state();
+    gp5_irq_global(0);
+    edr_now = edr != 0; edr_bits(edr_now);
+    if (g) gp5_irq_global(1);
+}
 int frost_btc_tune(unsigned what, uint32_t v, uint32_t *was)
 {
     if (what == 0u) { *was = span; if (v) { if (v < 20u || v > 250u) return 0; span = (uint8_t)v; } return 1; }
     if (what == 1u) { *was = opens; if (v) { if (v > 100u) return 0; opens = (uint8_t)v; } return 1; }
     if (what == 3u) { *was = frost_btc_bitpool; if (v) { if (v < 20u || v > 53u) return 0; frost_btc_bitpool = (uint8_t)v; } return 1; }   /* from the next start */
+    if (what == 7u) { *was = frost_btc_edr; if (v) { if (v < 0x100u || v > 0x101u) return 0; frost_btc_edr = (uint8_t)v; } return 1; }   /* + 0x100; from the next start */
+    if (what == 9u) {                                          /* which register, + 0x100; gives its value. The one tried before goes back */
+        if (v < 0x100u || v >= 0x140u) return 0;
+        if (modem_i < 64u) MODEM(modem_i) = modem_was;
+        modem_i = (uint8_t)(v & 63u); *was = modem_was = MODEM(modem_i); return 1;
+    }
+    if (what == 10u) { if (modem_i > 63u) return 0; *was = MODEM(modem_i); MODEM(modem_i) = v; return 1; }
+    if (what == 8u) {                                          /* place in the link's structure << 16 | bits; place 0xFF: none */
+        unsigned g = gp5_irq_global_state(), at = v >> 16;
+        *was = (uint32_t)edr_at << 16 | edr_set;
+        if (!v) return 1;
+        if (at != 0xFFu && (!at || at & 1u || at + 2u > L_BYTES)) return 0;
+        gp5_irq_global(0);
+        if (edr_now) edr_bits(0);
+        edr_at = at == 0xFFu ? 0 : (uint16_t)at; edr_set = (uint16_t)v;
+        if (edr_now) edr_bits(1);
+        if (g) gp5_irq_global(1);
+        return 1;
+    }
 #ifdef FROST_BLE_BESIDE
     if (what == 6u) { *was = frost_bt_share_interval; if (v) { if (v < 0x100u || v > 0x1C8u) return 0; frost_bt_share_interval = (uint8_t)v; } return 1; }   /* ms + 0x100 */
     if (what == 5u) { *was = frost_bt_share_reach; if (v) { if (v < 0x100u || v > 0x106u) return 0; frost_bt_share_reach = (uint8_t)v; } return 1; }   /* + 0x100 */
@@ -493,14 +534,21 @@ static uint32_t received(uint8_t *fhs)                         /* in a link: of 
     return types;
 }
 /* The caller's packet opened the window: its clock, from where in our slot it came. */
+static uint32_t unheard;                                        /* windows without a packet since the last one */
 static int in_step(void)
 {
     unsigned f = MEM(LINK + L_AT_FINE);
     uint32_t at = ((uint32_t)MEM(LINK + L_AT0) | (uint32_t)MEM(LINK + L_AT1) << 16) & CLK;
-    if (!(f & 0x8000u)) { frost_btc_count.missed++; return 0; }
+    if (!(f & 0x8000u)) { frost_btc_count.missed++; unheard++; return 0; }
     /* The first window has 16 tries, two slots apart: count from the one that heard it. */
     frost_btc_sync((s.slot + s.used_off + ((at - s.slot) & CLK & ~1u)) & CLK, at, f, &s.off, &s.fine);
     if (apart(at, s.seen) > (int32_t)frost_btc_count.gap_most && s.state == FROST_BTC_LINK) frost_btc_count.gap_most = (uint32_t)apart(at, s.seen);
+    if (s.state == FROST_BTC_LINK && apart(at, s.seen) >= 64) {
+        uint32_t n = (uint32_t)apart(at, s.seen);
+        frost_btc_count.quiet[n >= 512u ? 3 : n >= 256u ? 2 : n >= 128u ? 1 : 0]++;
+        frost_btc_count.quiet_slots += n; frost_btc_count.quiet_heard += unheard;
+    }
+    unheard = 0;
     s.seen = at; frost_btc_count.synced++;
     return 1;
 }
@@ -532,6 +580,7 @@ static void linked(void)
         SETMEM(TXD(i) + 6u, 0); SETMEM(TXD(i) + 8u, TXCTL(i)); }
     SETMEM(LINK + L_PAR2_MAX, (MEM(LINK + L_PAR2_MAX) & 3u) | 1021u << 6);
     SETMEM(LINK + L_OPTIONS, 1u << 6);                         /* NULL packets stay in the core */
+    edr_now = 0;
     SETMEM(LINK + L_TX, TXD(0)); s.tx = 0; s.pend = 0; s.data = 0; s.again = 0; s.afh = 0; ciphered = 0; undo_n = 0;
     frost_btc_link_up(s.peer, (s.seen + s.off) & CLK, s.seen);
     SETMEM(LINK + L_TRIES, 0x0101u);

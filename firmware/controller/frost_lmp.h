@@ -16,7 +16,7 @@
  *    refused with the error code the specification gives (Part C 2.5).
  *  - Declares only what exists: 3/5-slot basic rate packets, encryption, timing
  *    accuracy, AFH capable Peripheral, Secure Simple Pairing (controller and host),
- *    encapsulated PDUs and extended features. No EDR, no Secure Connections.
+ *    encapsulated PDUs and extended features. EDR (2 Mb/s) only when asked for (cfg.edr), no Secure Connections.
  *  - Secure Simple Pairing as the responder with IO capability NoInputNoOutput
  *    (Numeric Comparison without a display = Just Works), P-192 only. The received
  *    public key is checked on the curve; a new key pair is made for every pairing.
@@ -94,7 +94,8 @@ enum {
     FROST_LMP_EV_DETACHED,            /* [error code] the Central sent LMP_DETACH */
     FROST_LMP_EV_DROP_LINK,           /* [error code] the radio should end the link now */
     FROST_LMP_EV_LINK_DOWN,           /* link ended (after frost_lmp_link_down) */
-    FROST_LMP_EV_QUEUE_OVERFLOW       /* an input was lost because the queue was full */
+    FROST_LMP_EV_QUEUE_OVERFLOW,      /* an input was lost because the queue was full */
+    FROST_LMP_EV_PACKET_TABLE         /* [0: 1 Mb/s, 1: 2 Mb/s packets from now on] */
 };
 
 typedef struct {
@@ -118,6 +119,8 @@ typedef struct {
     /* Optional: how the pedal hears the channels, 2 bits for each two (0 unknown, 1 good, 3 bad; Part C 5.1), for a
      * Central that asks to be told. Asked again every so often; NULL: the feature isn't declared. */
     void (*classify)(void *ctx, uint8_t map[10]);
+    /* The Central's data comes in the other packet types from now on: 0 1 Mb/s, 1 EDR (Part C 4.1.11). NULL: no EDR. */
+    void (*set_packet_table)(void *ctx, uint8_t table);
     /* Link key store. find returns 1 and fills key when there is one. */
     int (*key_find)(void *ctx, const uint8_t addr[6], uint8_t key[16]);
     void (*key_store)(void *ctx, const uint8_t addr[6], const uint8_t key[16]);
@@ -135,6 +138,7 @@ typedef struct {
     uint16_t company, subversion;     /* 0 = 0xFFFF ("no valid number") */
     uint8_t drift_ppm, jitter_us;     /* 0 = worst case 250 ppm and 10 us */
     uint8_t max_slots;                /* 1, 3 or 5; 0 = 5. Also sets the 3/5-slot feature bits */
+    uint8_t edr;                      /* 1: take 2 Mb/s packets, if set_packet_table is there */
     uint8_t min_key_size;             /* 7..16; 0 = 7 */
     uint32_t ecc_limit;               /* 32-bit multiplications per poll; 0 = 36 */
 } frost_lmp_config;
