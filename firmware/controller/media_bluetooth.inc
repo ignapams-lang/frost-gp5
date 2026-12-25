@@ -40,6 +40,12 @@ void gp5_bt_set_enabled(int on)
 }
 
 #if defined(FROST_BLE_BESIDE) && defined(FROST_BT_OWN)
+static void frost_ble_around(int on)     /* a reset of the core: BLE off before, and on after if it was */
+{
+    static uint8_t was;
+    if(!on){was=(uint8_t)(ble.state!=BLE_OFF);gp5_bt_set_enabled(0);}
+    else if(was)gp5_bt_set_enabled(1);
+}
 /* The classic core was reset (at the link's start, after an error): its fine timer and line 18's enable for it may be gone.
  * An armed event needs neither (its end comes on line 19); a planned one gets its alarm again. */
 static void frost_ble_rearm(void)
@@ -59,6 +65,7 @@ void frost_btc_request(int on)           /* main loop, from the USB command */
     if(!on)return;
 #ifdef FROST_BLE_BESIDE
     frost_bt_share_rearm=frost_ble_rearm;  /* BLE stays as it is */
+    frost_bt_share_ble=frost_ble_around;
 #else
     gp5_bt_set_enabled(0);
     frost_btc_used=1;

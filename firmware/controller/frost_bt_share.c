@@ -21,12 +21,14 @@ extern uint8_t frost_btc_slots;                                /* frost_btc_link
 
 struct frost_bt_share_count frost_bt_share_count;
 void (*frost_bt_share_rearm)(void);
+void (*frost_bt_share_ble)(int on);
 static struct {
     uint32_t from, to; uint8_t on;                             /* BLE's claim: slots from .. to - 1 */
     int8_t held;                                               /* the entry BLE wrote, until its event's end; -1: none */
     uint32_t long_from, long_to; uint8_t long_on;              /* the classic link's last long window */
+    uint32_t every;                                            /* slots between BLE's last two events */
     uint32_t withheld, refused;                                /* the last slots counted, not to count one twice */
-} sh = { 0, 0, 0, -1, 0, 0, 0, SLOTS, SLOTS };
+} sh = { 0, 0, 0, -1, 0, 0, 0, SLOTS, SLOTS, SLOTS };
 
 static int32_t apart(uint32_t a, uint32_t b) { return (int32_t)((a - b) << 5) >> 5; }
 static int meets(uint32_t a, uint32_t an, uint32_t b, uint32_t bn)   /* a .. a + an - 1 and b .. b + bn - 1 have a slot in common */
@@ -82,8 +84,11 @@ void frost_bt_share_after_reset(void)
     if (frost_bt_share_rearm) frost_bt_share_rearm();
 }
 
+int frost_bt_share_often(uint32_t now) { return sh.every < 100u && apart(now, sh.from) < 200; }
+
 void frost_bt_share_claim(uint32_t slot, unsigned length, uint32_t now)
 {
+    if (apart(slot, sh.from) >= 6 || apart(slot, sh.from) < 0) sh.every = (slot - sh.from) & SLOTS;   /* the same event planned again tells nothing */
     sh.from = slot & SLOTS; sh.to = (slot + (length ? length : 1u)) & SLOTS; sh.on = 1;
     frost_bt_share_count.claims++;
     (void)take_back(sh.from, claimed(), now);

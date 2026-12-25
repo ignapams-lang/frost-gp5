@@ -15,8 +15,8 @@ static struct {
     int pending, armed, timer, timer_resets;                   /* the fine timer counts only if set after the core's last reset */
     uint32_t timer_at, planned_at;
     double ends, end_irq;
-    int busy;
-    uint32_t run_n, missed, late, collide_ble, collide_classic, stalls, gap, gap_most, plans;
+    int busy, deaf;                                            /* deaf: the core was reset in the middle of its event */
+    uint32_t offs, run_n, missed, late, collide_ble, collide_classic, stalls, gap, gap_most, plans;
 } b;
 static double s_ends = 1e18, s_irq = 1e18; static int s_busy;
 
@@ -50,6 +50,13 @@ static void ble_next(void)                                     /* after an event
     ble_plan();
 }
 static void ble_rearm(void) { uint32_t n = slot_at(t); if (b.on && b.pending) ble_timer(apart(b.slot, n) > 10 ? b.slot - 8u : n + 1u); }
+static void ble_around(int on)                                 /* frost_ble_around(): off before a reset, afresh after */
+{
+    if (mem[4u * (b.slot & 15u) / 2] == 2u) mem[4u * (b.slot & 15u) / 2] = 0;
+    b.pending = b.armed = b.timer = 0; frost_bt_share_release();
+    b.on = on; b.busy = 0; b.ends = b.end_irq = 1e18;
+    if (on) { b.offs++; b.deaf = 0; b.next = (slot_at(t) + 40u) & CLK; ble_plan(); }
+}
 static void bt_irq(void)                                       /* line 18, as beside() leaves gp5_bt_irq */
 {
     uint32_t st = 0, v;
@@ -75,14 +82,16 @@ API void share_start(uint32_t our, uint32_t theirs, double phase, int slots, int
     frost_bt_share_release();
     s_ends = s_irq = 1e18; s_busy = 0;
     b.every = every; b.adv = adv; b.run = run; b.hook = hook; b.ends = b.end_irq = 1e18;
-    frost_bt_share_rearm = hook ? ble_rearm : 0;
+    frost_bt_share_rearm = hook ? ble_rearm : 0; frost_bt_share_ble = hook && every ? ble_around : 0;
     if (every) { b.on = 1; b.next = (slot_at(t) + 40u) & CLK; ble_plan(); }
 }
 /* Runs that many ms, as sim_run, with BLE's events beside. */
 API void share_run(double ms, double loop)
 {
     double end = t + ms * 1000.0, mainloop = t + loop;
+    int seen_resets = resets;
     while (t < end) {
+        if (resets != seen_resets) { seen_resets = resets; if (b.busy) b.deaf = 1; }
         double slot_next = 625.0 * ((double)(uint64_t)(t / 625.0) + 1.0), n = slot_next;
         if (s_ends < n) n = s_ends;
         if (b.ends < n) n = b.ends;
@@ -98,7 +107,8 @@ API void share_run(double ms, double loop)
             if (b.on && b.pending && !b.armed && apart(sl, b.slot) > 64) { b.stalls++; b.pending = 0; b.gap++; b.next = sl; ble_next(); }   /* its alarm never came */
             if (mem[e / 2] == 2u) {
                 mem[e / 2] = 4u;
-                if (s_busy || b.busy) { b.collide_ble++; b.missed++; b.gap++; b.end_irq = t + irq_delay; }
+                if (b.deaf) { }                                 /* never runs, never ends */
+                else if (s_busy || b.busy) { b.collide_ble++; b.missed++; b.gap++; b.end_irq = t + irq_delay; }
                 else { b.busy = 1; b.run_n++; b.gap = 0; b.ends = t + 625.0 * b.run - 150.0; }
             } else if (mem[e / 2] == 1u && b.busy) { b.collide_classic++; mem[e / 2] = 0x21u; pend |= I_SKIPPED; }
             else if (s_busy && mem[e / 2] == 1u) { mem[e / 2] = 0x21u; pend |= I_SKIPPED; }
@@ -122,10 +132,12 @@ API unsigned share_report(uint32_t *out)
     const uint32_t v[] = { b.run_n, b.missed, b.late, b.collide_ble, b.collide_classic, b.stalls, b.gap_most, b.plans,
                            frost_bt_share_count.claims, frost_bt_share_count.armed, frost_bt_share_count.refused,
                            frost_bt_share_count.withheld, frost_bt_share_count.withdrawn, frost_bt_share_count.moved,
-                           frost_bt_share_count.resets };
+                           frost_bt_share_count.resets, b.offs };
     memcpy(out, v, sizeof v);
     return (unsigned)(sizeof v / sizeof v[0]);
 }
+API void share_restart(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); frost_btc_start(a); }
+API void share_first_start(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); s.ran = 0; reg[CTRL / 4] &= ~CTRL_ON; frost_btc_start(a); }
 API void share_fault(void) { fault_at = 1; }
 API void share_fill(unsigned at, unsigned bytes, unsigned v) { unsigned i; for (i = 0; i < bytes; i += 2u) mem[(at + i) / 2] = (uint16_t)v; }
 API unsigned share_changed(unsigned at, unsigned bytes, unsigned v) { unsigned i, c = 0; for (i = 0; i < bytes; i += 2u) c += mem[(at + i) / 2] != (uint16_t)v; return c; }

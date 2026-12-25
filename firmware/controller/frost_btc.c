@@ -34,6 +34,7 @@ extern void btc_host_mem_set(uint32_t at, uint16_t v);
 #define frost_bt_share_from(slot, length, now, wait) 1
 #define frost_bt_share_may(slot) 1
 #define frost_bt_share_ours(at) 1
+#define frost_bt_share_often(now) 0
 #define frost_bt_share_after_reset() ((void)0)
 #endif
 extern uint32_t gp5_ms(void);
@@ -69,6 +70,8 @@ enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7, M_SHOWN = 9 };     /* 9: waits for 
                                                                 * before it starts; the core reads it 230 us before (PREFETCH) */
 #define SCAN_AHEAD 2u
 #define SCAN_SLOTS 18u
+#define SCAN_REST 480u                                         /* between windows beside a BLE connection: they are longer than what is
+                                                                  free between two of its events. Callers allow 1.28 s */
 #define FIRST_SLOTS 32u                                        /* the caller's first POLL comes within these (Core spec) */
 #define STUCK 64u                                              /* a window that hasn't ended this much after its time */
 #define LOST 3200u                                             /* 2 s without a packet: over */
@@ -96,6 +99,8 @@ static struct {
     uint32_t seen, began, began_ms;                            /* our slot at the last packet, at the link's start */
     uint32_t used_off;                                         /* the difference the placed window was made with */
     uint32_t saved[6], skips;
+    uint32_t scan_at; uint8_t scanned;                         /* the last window that waited for a call or a search */
+    uint8_t redo, ran;                                         /* beside BLE: the main loop is to reset the core; it was on before */
     uint8_t shown, search;                                     /* a search finds us; this window waits for one */
     uint32_t afh_at; uint8_t afh, map[10];                     /* 1: the caller changes channels at that slot of its clock; the new ones */
 } s;
@@ -276,6 +281,9 @@ static void scan(void)
 {
     unsigned i;
     unplace();
+    s.state = FROST_BTC_SCAN;
+    if (s.scanned && frost_bt_share_often(now()) && apart(now(), s.scan_at) < (int32_t)SCAN_REST) return;   /* frost_btc_poll comes back */
+    s.scan_at = now(); s.scanned = 1;
     for (i = 0; i < L_BYTES; i += 2u) SETMEM(LINK + i, 0);
     s.search = (uint8_t)(s.shown && !s.search);                /* by turns with the calls */
     s.state = FROST_BTC_SCAN;
@@ -519,7 +527,9 @@ static void prepare(void)
     unsigned i;
     for (i = 0; i < 0x40u; i += 2u) if (frost_bt_share_ours(i)) SETMEM(i, 0);
     for (i = LINK; i < RXCTL(RXN); i += 2u) SETMEM(i, 0);
+#ifndef FROST_BLE_BESIDE
     bits(CTRL, CTRL_ON, 0);
+#endif
     SETREG(DIAG, 0);
     bits(RADIO, 0x3Fu << 24, 0x1Au << 24);
     SETREG(PREFETCH, 0x81D600E6u);
@@ -534,13 +544,33 @@ static void prepare(void)
     bits(CTRL, CTRL_ON, CTRL_ON);
     frost_bt_share_after_reset();
 }
-static void off(void) { bits(IRQ_ON, BTC_MINE, 0); unplace(); bits(CTRL, CTRL_ON, 0); SETREG(IRQ_CLEAR, BTC_MINE); }
+/* Beside BLE the core stays on without a window: switched off in the middle of one it would need a reset. */
+static void off(void)
+{
+    bits(IRQ_ON, BTC_MINE, 0); unplace();
+#ifndef FROST_BLE_BESIDE
+    bits(CTRL, CTRL_ON, 0);
+#endif
+    SETREG(IRQ_CLEAR, BTC_MINE);
+}
 static void reset_core(void)
 {
     unsigned i, n;
     for (i = 31; i >= 30u; i--) { bits(CTRL, 1u << i, 1u << i); for (n = 0; n < 20000u && (REG(CTRL) & 1u << i); n++) { } }
     for (i = 0; i < 6u; i++) SETREG(keep[i], s.saved[i]);
 }
+#ifdef FROST_BLE_BESIDE
+/* A reset takes BLE's connection with it, and one in the middle of a BLE event left BLE deaf for good (seen on the pedal,
+ * 2026-12-25). So BLE goes off before and starts afresh after: main loop only. */
+static void reset_both(void)
+{
+    s.redo = 0;
+    if (frost_bt_share_ble) frost_bt_share_ble(0);
+    off(); bits(CTRL, CTRL_ON, 0); reset_core(); prepare();
+    if (frost_bt_share_ble) frost_bt_share_ble(1);
+    scan();
+}
+#endif
 static void recover(uint32_t why)                              /* after an error, or a window that never ended */
 {
     frost_btc_count.why = why; frost_btc_count.where = s.state | (uint32_t)s.slot << 4; frost_btc_count.resets++;
@@ -548,6 +578,9 @@ static void recover(uint32_t why)                              /* after an error
     if (s.state == FROST_BTC_SCAN && s.search) s.shown = 0;    /* an error answering a search: calls go on without it */
     off();
     if (++s.resets > RESETS) { s.state = FROST_BTC_GAVE_UP; return; }
+#ifdef FROST_BLE_BESIDE
+    s.state = FROST_BTC_SCAN; s.redo = 1; return;              /* frost_btc_poll does it */
+#endif
     reset_core();
     prepare();
     scan();
@@ -561,6 +594,12 @@ int frost_btc_start(const uint8_t addr[6])
     for (i = 0; i < 6u; i++) { s.addr[i] = addr[i]; s.saved[i] = REG(keep[i]); }
     s.resets = 0; ciphered = 0; undo_n = 0;
     frost_btc_link_start(addr);
+#ifdef FROST_BLE_BESIDE
+    s.redo = 0;
+    if (s.ran) { reset_both(); return 0; }                     /* on before: what its receiver points at is not known */
+    s.ran = 1; off(); prepare(); scan();                       /* the first time nothing is under way: BLE keeps its connection */
+    return 0;
+#endif
     off();
     reset_core();                                              /* switched off in the middle of a window, it skips every later one */
     prepare();
@@ -692,6 +731,9 @@ void frost_btc_poll(void)
 {
     unsigned g;
     if (s.state == FROST_BTC_OFF || s.state == FROST_BTC_GAVE_UP) return;
+#ifdef FROST_BLE_BESIDE
+    if (s.redo) { reset_both(); return; }
+#endif
     g = gp5_irq_global_state(); gp5_irq_global(0);
     if (!s.armed) { if (s.state == FROST_BTC_LINK) lost(); else scan(); }   /* four tries came too late */
     else if (apart(now(), s.until) > 0) {

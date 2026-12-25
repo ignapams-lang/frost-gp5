@@ -19,7 +19,7 @@ import media_compat as mc
 C = ROOT / 'firmware/controller'
 MEDIA = ROOT / '.deps/OpenGP5Media'
 OFF, SCAN, FIRST, LINK, GAVE_UP = range(5)
-BLE = 'run missed late collide_ble collide_classic stalls gap_most plans claims armed refused withheld withdrawn moved resets'.split()
+BLE = 'run missed late collide_ble collide_classic stalls gap_most plans claims armed refused withheld withdrawn moved resets offs'.split()
 NAMES = '''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
 poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs
 put sent dropped repeats ops0 ops1 ops2 ops3'''.split()
@@ -192,10 +192,28 @@ class SharedRadio(unittest.TestCase):
 
     def test_resets_of_the_classic_core(self):
         r, b, _ = self.run_case(48, faults=3)
-        self.assertEqual((r['errors'], r['resets'], b['resets']), (3, 3, 3), (r, b))
+        self.assertEqual((r['errors'], r['resets'], b['offs']), (3, 3, 3), (r, b))         # BLE off and on again each time
+        self.assertGreaterEqual(b['run'], b['plans'] - 15, b)
         self.assertEqual((b['collide_ble'], b['collide_classic'], b['stalls']), (0, 0, 0), b)
         r, b, _ = self.run_case(48, faults=3, hook=0)             # without arming BLE's alarm again it stops each time
         self.assertGreaterEqual(b['stalls'], 2, b)
+
+    def test_the_first_start_keeps_ble_s_connection_and_a_restart_starts_it_afresh(self):
+        c = self.c
+        for k in range(12):                                       # at any moment of BLE's event
+            c.share_start(1000, 777778, 300.0, 1, 24, 0, 2, 1, 60.0); c.share_run(200 + .8 * k, 200.0); before = self.ble()
+            self.assertEqual(before['offs'], 0); c.share_first_start(); c.share_run(500, 200.0); b = self.ble()
+            self.assertEqual((b['offs'], b['stalls']), (0, 0), b); self.assertGreaterEqual(b['run'] - before['run'], 30, b)
+            c.share_restart(); c.share_run(500, 200.0); d = self.ble()
+            self.assertEqual((d['offs'], d['stalls']), (1, 0), d); self.assertGreaterEqual(d['run'] - b['run'], 28, d)
+
+    def test_waiting_to_be_called_leaves_a_ble_connection_most_events(self):
+        c = self.c
+        for every in (12, 24, 48):
+            c.share_start(1000, 777778, 300.0, 1, every, 0, 2, 1, 60.0); c.share_run(5000, 200.0); r, b = self.link(), self.ble()
+            self.assertEqual((r['state'], r['errors'], b['collide_ble'], b['collide_classic'], b['stalls']), (SCAN, 0, 0, 0, 0), (r, b))
+            self.assertGreater(r['windows'], 12, r); self.assertGreater(b['run'], .85 * 8000 / every, b)
+            c.sim_set(1, 0, 0, 0, 0, 0, 0); c.share_run(2000, 200.0); r = self.link(); self.assertEqual((r['state'], r['links']), (LINK, 1), r)   # and it is called
 
     def test_an_event_longer_than_its_claim_collides(self):
         """Why a connection event is cut at FROST_BLE_EVENT_SLOTS (C_MAXEVT): longer, it runs into the link's next turn."""

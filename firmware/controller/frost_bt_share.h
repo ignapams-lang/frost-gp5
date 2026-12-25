@@ -20,8 +20,9 @@
  *
  * Interrupt line 18 is the classic core's: its bits are the link's, but bit 9 (FROST_BT_SHARE_BLE_TIMER, the core's
  * fine timer) is BLE's alarm a few slots before an event. Each side reads, clears and switches on only its own bits.
- * A reset of the classic core (frost_btc.c, at its start and after an error) can lose BLE's alarm: frost_bt_share_rearm,
- * set by ble.c, arms it again.
+ * The link's first start resets nothing: a BLE connection goes on (frost_bt_share_rearm arms its alarm again, in case). A
+ * reset of the core (after an error, or a start after a stop) is BLE's too: frost_bt_share_ble ends its connection before
+ * and starts it afresh after, from the main loop.
  *
  * Clocks count slots and wrap at 27 bits. Everything here runs with the Bluetooth interrupts held off: in the interrupts
  * themselves (lines 18 and 19 share level 2 and don't nest) or in the main loop with every interrupt off. */
@@ -45,11 +46,13 @@ struct frost_bt_share_count {
 };
 extern struct frost_bt_share_count frost_bt_share_count;
 extern void (*frost_bt_share_rearm)(void);                     /* ble.c: arm its alarm again */
+extern void (*frost_bt_share_ble)(int on);                     /* BLE off, and from the start again: around a reset of the core */
 
 /* the classic link (frost_btc.c) */
 int frost_bt_share_from(uint32_t *slot, unsigned length, uint32_t now, int wait);   /* a long window: where; 0: not yet */
 int frost_bt_share_may(uint32_t slot);                         /* a turn of the link at slot: 1 if it may be written */
 int frost_bt_share_ours(unsigned at);                          /* an entry (its byte in the table): 1 if not BLE's */
+int frost_bt_share_often(uint32_t now);                               /* 1: a BLE connection's events, not just advertising: windows of the link are rare */
 void frost_bt_share_after_reset(void);
 /* BLE (ble.c) */
 void frost_bt_share_claim(uint32_t slot, unsigned length, uint32_t now);
