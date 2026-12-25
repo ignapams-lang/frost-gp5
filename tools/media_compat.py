@@ -96,9 +96,69 @@ static void system_on(void)''')
                   '        if (proto_port) return PROTO_NONE; /* flashing is USB-only */\n        proto_reply(0x01, 0, ack, 3);')
     return s
 
-def apply(stage,source,bt_own=False):
+def own(s):
+    """ble.c (after adapt) in a --bt-own image: line 18 goes to the own classic link while it is on."""
+    s='#define FROST_BT_OWN 1\n'+s
+    s=replace(s,'void gp5_bt_irq(void)                   /* BT core: the fine timer, a few slots before an event */\n{\n',
+        'extern int frost_btc_on(void);\nextern void frost_btc_irq(void);\nextern void frost_btc_poll(void);\n'
+        'void gp5_bt_irq(void)                   /* BT core: the fine timer, a few slots before an event */\n{\n'
+        '    if (frost_btc_on()) { frost_btc_irq(); return; }\n')
+    return replace(s,'    uint32_t now = gp5_ms(), on;\n    if (ble.state == BLE_OFF) return;',
+        '    uint32_t now = gp5_ms(), on;\n    frost_btc_poll();\n    if (ble.state == BLE_OFF) return;')
+
+# BLE beside the own classic link (--ble-beside, a test image only). frost_btc.c keeps its places in the radio's exchange
+# memory: its link structure from 0x100, its descriptors and control buffers up to 0x3BF, its cipher area from 0xF5E, its
+# data at 0x1C00 and from 0x2000. ble.c's structures, which lay over those, move together by 0x30A and stay below 4 KB as
+# before; only its eight receive buffers go above, as the link's own receive buffers already are. The window table (0x000)
+# and the frequency table (0x040) stay where both cores read them. tests/test_frost_bt_share.py checks that no two places
+# meet. The core's own three areas (BLE+0xB0, +0xB4, +0x120) move with the structures.
+BLE_BESIDE_PLACES={'CS':0x3C0,'TXD':0x534,'TXBUF':0x6A4,'TXDBUF':0x73C,'RXD':0x644,'RXBUF':0x1000}
+BLE_BESIDE_CORE=(0x474,0x486,0x498)
+BLE_BESIDE_EM_SIZE=0x1820                                     # em_clear (at power-up only): all of BLE's memory
+
+def beside(s):
+    """ble.c (after adapt and the bt_own changes) beside the own classic link: frost_bt_share.h says how they share."""
+    import re
+    s='#define FROST_BLE_BESIDE 1\n#include "frost_bt_share.h"\n'+s
+    for name,at in BLE_BESIDE_PLACES.items():
+        pattern=r'(#define %s\(n\)\s+\()0x[0-9A-F]+u'%name
+        if len(re.findall(pattern,s))!=1:raise ValueError('Media integration anchor mismatch: '+name)
+        s=re.sub(pattern,lambda m:m.group(1)+'0x%03Xu'%at,s)
+    s=replace(s,'#define EM_SIZE   0x1000u','#define EM_SIZE   0x%04Xu   /* beside the own classic link: all of BLE\'s memory */'%BLE_BESIDE_EM_SIZE)
+    s=replace(s,'R32(BLE + 0xB0) = 0x16A; R32(BLE + 0xB4) = 0x17C; R32(BLE + 0x120) = 0x18E;',
+        'R32(BLE + 0xB0) = 0x%03X; R32(BLE + 0xB4) = 0x%03X; R32(BLE + 0x120) = 0x%03X;   /* moved with the structures */'%BLE_BESIDE_CORE)
+    # An event claims its slots when it is planned, and gets its entry only if no long classic window holds them; else
+    # its alarm comes again next slot, until it is too late (gp5_bt_irq's late path skips the event).
+    s=replace(s,'static void arm_now(void)                /* the exchange-table entry for ev.slot */\n{\n    uint32_t e = EM_EXTAB + 4u * (ev.slot & 15u);\n',
+        'static void fine_timer(uint32_t slot);\n'
+        '/* Beside the own classic link: the slots an event planned now takes (frost_bt_share.h) */\n'
+        'static unsigned frost_ble_slots(uint16_t cs)\n{\n'
+        '    uint32_t w = EM16(cs + C_RXWIN);\n'
+        '    if (cs == CS_ADV) return 8u;                                /* its C_MAXEVT */\n'
+        '    w = w & 0x8000u ? (w & 0x7FFFu) * 625u : w;\n'
+        '    return (EM16(cs + C_FCNTOFF) + w + 624u) / 625u + FROST_BLE_EVENT_SLOTS;\n}\n\n'
+        'static void arm_now(void)                /* the exchange-table entry for ev.slot */\n{\n    uint32_t e = EM_EXTAB + 4u * (ev.slot & 15u);\n'
+        '    if (!frost_bt_share_arm(ev.slot, frost_ble_slots(ev.cs), slot_now())) { fine_timer(slot_now() + 1u); return; }   /* a classic window\'s */\n')
+    s=replace(s,'    ev.slot = slot; ev.cs = cs; ev.pending = 1; ev.armed = 0;\n',
+        '    ev.slot = slot; ev.cs = cs; ev.pending = 1; ev.armed = 0;\n    frost_bt_share_claim(slot, frost_ble_slots(cs), slot_now());\n')
+    s=replace(s,'static void clear_entry(void) { if (ev.armed) EM16(EM_EXTAB + 4u * (ev.slot & 15u)) = 0; ev.armed = 0; }',
+        'static void clear_entry(void) { if (ev.armed) EM16(EM_EXTAB + 4u * (ev.slot & 15u)) = 0; ev.armed = 0; frost_bt_share_release(); }')
+    # Line 18: only the fine timer's bit is BLE's; the classic link keeps its own switched on.
+    s=replace(s,'    R32(BT + 0x18) = 0x200;\n    R32(BT + 0x0C) = 0x200;\n','    R32(BT + 0x18) = 0x200;\n    R32(BT + 0x0C) |= 0x200u;\n')
+    s=replace(s,'    while ((now = R32(BT + 0x10)) != 0u && ++k < 8u) { R32(BT + 0x18) = now; st |= now; }   /* (as gp5_ble_irq) */',
+        '    while ((now = R32(BT + 0x10) & FROST_BT_SHARE_BLE_TIMER) != 0u && ++k < 8u) { R32(BT + 0x18) = now; st |= now; }   /* (as gp5_ble_irq) */')
+    s=replace(s,'    if (frost_btc_on()) { frost_btc_irq(); return; }\n',
+        '    if (frost_btc_on()) { frost_btc_irq(); if (!(R32(BT + 0x10) & FROST_BT_SHARE_BLE_TIMER)) return; }   /* the link\'s bits; BLE\'s timer below */\n')
+    # A connection event ends after a few slots, so the link's next turn finds the radio free.
+    s=replace(s,'    EM16(CS_CONN + C_MINEVT) = 0; EM16(CS_CONN + C_MAXEVT) = 0;',
+        '    EM16(CS_CONN + C_MINEVT) = 0; EM16(CS_CONN + C_MAXEVT) = FROST_BLE_EVENT_SLOTS;')
+    return s
+
+def apply(stage,source,bt_own=False,ble_beside=False):
     # bt_own: a local test image with Frost's own Bluetooth Classic link (firmware/controller/frost_btc.c), started by a
     # USB command only. Off by default; with it off nothing here changes.
+    # ble_beside (needs bt_own): BLE-MIDI stays on beside that link (beside() above, frost_bt_share.h). Off by default.
+    if ble_beside and not bt_own:raise ValueError('ble_beside needs bt_own')
     source,revision=validate(source)
     app=stage/'platform/nds32';up=source/'platform/nds32'
     hashes={}
@@ -110,13 +170,8 @@ def apply(stage,source,bt_own=False):
         s=s.replace('#define LOWRAM __attribute__((section(".lowram")))','#define LOWRAM')
         s=adapt(name,s)
         if bt_own and name=='bt/ble.c':
-            s='#define FROST_BT_OWN 1\n'+s
-            s=replace(s,'void gp5_bt_irq(void)                   /* BT core: the fine timer, a few slots before an event */\n{\n',
-                'extern int frost_btc_on(void);\nextern void frost_btc_irq(void);\nextern void frost_btc_poll(void);\n'
-                'void gp5_bt_irq(void)                   /* BT core: the fine timer, a few slots before an event */\n{\n'
-                '    if (frost_btc_on()) { frost_btc_irq(); return; }\n')
-            s=replace(s,'    uint32_t now = gp5_ms(), on;\n    if (ble.state == BLE_OFF) return;',
-                '    uint32_t now = gp5_ms(), on;\n    frost_btc_poll();\n    if (ble.state == BLE_OFF) return;')
+            s=own(s)
+            if ble_beside:s=beside(s)
         if name=='usb_audio.c' and bt_own:
             # Music from the stack goes in where the computer's playback does (USB first), once an audio block.
             s=replace(s,'/* ---- the link\'s handler, once a block, after the firmware\'s on_block ---- */','''extern unsigned frost_bts_pull(uint32_t *, unsigned);
@@ -211,7 +266,9 @@ uint32_t gp5_ms(void);
         p=app/'start/app.ld';s=p.read_text();s+='\nASSERT(ADDR(.lowram) + SIZEOF(.lowram) <= 0x20003000, "low memory runs into the stack")\n';p.write_text(s,newline='\n')
         for name in('media_io.c','frost_btc.c','frost_btc_link.c','frost_lmp.c','frost_ssp.c','frost_l2cap.c','frost_sdp.c','frost_avdtp.c','frost_a2dp.c','frost_btc_music.c'):
             p=stage/'firmwares/frost/nds32'/name;p.write_text('#define FROST_BT_OWN 1\n'+p.read_text(),newline='\n')
+        for name in(('media_io.c','frost_btc.c','frost_bt_share.c') if ble_beside else ()):
+            p=stage/'firmwares/frost/nds32'/name;p.write_text('#define FROST_BLE_BESIDE 1\n'+p.read_text(),newline='\n')
     p=stage/'platform/dsp/responder.c';p.write_text('#define FROST_USB_AUDIO 1\n'+p.read_text(),newline='\n')
     p=stage/'firmwares/frost/nds32/firmware.c';p.write_text('#define FROST_USB_AUDIO 1\n'+p.read_text(),newline='\n')
-    return dict(commit=revision,source_sha256=hashes,usb_audio='stereo-16bit-44100',bluetooth='BLE-MIDI + own classic link (test)' if bt_own else 'BLE-MIDI',
+    return dict(commit=revision,source_sha256=hashes,usb_audio='stereo-16bit-44100',bluetooth=('BLE-MIDI beside the own classic link (test)' if ble_beside else 'BLE-MIDI + own classic link (test)') if bt_own else 'BLE-MIDI',
                 recording='post-effects/pre-master/pre-playback',physical_validation=False)

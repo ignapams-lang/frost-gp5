@@ -5,6 +5,16 @@
 #include "frost_btc.h"
 static uint8_t frost_btc_used;           /* its memory lies over BLE's: no BLE again until the pedal is switched off */
 #endif
+#ifdef FROST_BLE_BESIDE
+/* BLE beside the own classic link (frost_bt_share.h): its memory is moved off the link's (tools/media_compat.py), the two
+ * share the window table, and of line 18 only the fine timer's bit is BLE's. */
+#include "frost_bt_share.h"
+#define FROST_BT_LINE_OFF() (R32(BT+0x0C)&=~FROST_BT_SHARE_BLE_TIMER)
+#define FROST_BT_LINE_CLEAR() (R32(BT+0x18)=FROST_BT_SHARE_BLE_TIMER)
+#else
+#define FROST_BT_LINE_OFF() (R32(BT+0x0C)=0)
+#define FROST_BT_LINE_CLEAR() (R32(BT+0x18)=0xFFFFFFFFu)
+#endif
 void gp5_bt_set_enabled(int on)
 {
     unsigned irq;
@@ -14,9 +24,9 @@ void gp5_bt_set_enabled(int on)
     if(!frost_ble_ready || (!!on)==(ble.state!=BLE_OFF))return;
     irq=gp5_irq_global_state();gp5_irq_global(0);
     BIT_SET(BLE+0x00,1u<<8,0);
-    R32(BLE+0x0C)=0;R32(BT+0x0C)=0;
+    R32(BLE+0x0C)=0;FROST_BT_LINE_OFF();
     clear_entry();ev.pending=0;
-    R32(BLE+0x18)=0xFFFFFFFFu;R32(BT+0x18)=0xFFFFFFFFu;
+    R32(BLE+0x18)=0xFFFFFFFFu;FROST_BT_LINE_CLEAR();
     if(ble.state==BLE_CONNECTED){++ble.disconnects;ble.last_reason=0x16;}
     ble.state=BLE_OFF;
     tx_reset();portq_head=portq_n=0;sxn=in_sx=0;
@@ -29,6 +39,17 @@ void gp5_bt_set_enabled(int on)
     if(irq)gp5_irq_global(1);
 }
 
+#if defined(FROST_BLE_BESIDE) && defined(FROST_BT_OWN)
+/* The classic core was reset (at the link's start, after an error): its fine timer and line 18's enable for it may be gone.
+ * An armed event needs neither (its end comes on line 19); a planned one gets its alarm again. */
+static void frost_ble_rearm(void)
+{
+    uint32_t now;
+    if(ble.state==BLE_OFF||!ev.pending)return;
+    now=slot_now();
+    fine_timer(slot_diff(ev.slot,now)>10?ev.slot-8u:now+1u);
+}
+#endif
 #ifdef FROST_BT_OWN
 void frost_btc_request(int on)           /* main loop, from the USB command */
 {
@@ -36,8 +57,12 @@ void frost_btc_request(int on)           /* main loop, from the USB command */
     if(!frost_ble_ready)return;
     if(frost_btc_on())frost_btc_stop();
     if(!on)return;
+#ifdef FROST_BLE_BESIDE
+    frost_bt_share_rearm=frost_ble_rearm;  /* BLE stays as it is */
+#else
     gp5_bt_set_enabled(0);
     frost_btc_used=1;
+#endif
     /* The classic address isn't a random one: its top two bits are 0, as in every classic image before. Computers
      * remember it, and pairing computes with all of it. */
     for(i=0;i<6u;i++)a[i]=our_addr[i];

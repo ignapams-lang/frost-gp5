@@ -5,6 +5,9 @@
 #include "usb_audio.h"
 #include "bt/ble.h"
 #include "firmware/protocol/slot_wire.h"
+#ifdef FROST_BLE_BESIDE
+#include "frost_bt_share.h"
+#endif
 volatile uint8_t dsp_ctl_direct_off;
 /* BLE timing compensation uses the actual Frost link-handler interval. */
 volatile uint32_t gp5_link_t_in,gp5_link_t_out;
@@ -34,6 +37,14 @@ unsigned fw_media_host(const uint8_t *q,unsigned n,uint8_t *p,unsigned max)
         for(i=0;i<13u;++i)frost_wire_put32(p+12+4*i,v[i]);
         return 64;
     }
+#ifdef FROST_BLE_BESIDE
+    if(n==3 && q[0]==0x7e && q[1]==0x5b && q[2]==0x10 && max>=32){   /* 7E 5B 10: BLE beside the own link, the window table's counters */
+        const uint32_t *w=(const uint32_t *)&frost_bt_share_count;
+        p[0]=0x7e;p[1]=0x5b;p[2]=0x10;p[3]=(uint8_t)ble.state;
+        for(i=0;i<7u;++i)frost_wire_put32(p+4+4*i,w[i]);
+        return 32;
+    }
+#endif
 #ifdef FROST_BT_OWN
     if(n==14 && q[0]==0x7e && q[1]==0x5b && q[2]==0x0f && max>=4){   /* 7E 5B 0F + 11 bytes: frost_btc_try_set */
         extern int frost_btc_try_set(const uint8_t *);

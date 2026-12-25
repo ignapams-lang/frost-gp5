@@ -26,6 +26,16 @@ extern void btc_host_mem_set(uint32_t at, uint16_t v);
 #define MEM(a) (*(volatile uint16_t *)(0x80000000u + (a)))
 #define SETMEM(a, v) (*(volatile uint16_t *)(0x80000000u + (a)) = (uint16_t)(v))
 #endif
+#ifdef FROST_BLE_BESIDE                                        /* BLE beside the link: the window table and line 18 are shared */
+#include "frost_bt_share.h"
+#define BTC_MINE (~FROST_BT_SHARE_BLE_TIMER)                   /* line 18's bits that are the link's */
+#else
+#define BTC_MINE 0xFFFFFFFFu
+#define frost_bt_share_from(slot, length, now, wait) 1
+#define frost_bt_share_may(slot) 1
+#define frost_bt_share_ours(at) 1
+#define frost_bt_share_after_reset() ((void)0)
+#endif
 extern uint32_t gp5_ms(void);
 extern unsigned gp5_irq_global_state(void);
 extern void gp5_irq_global(int on);
@@ -171,9 +181,11 @@ static void set_clock(uint32_t off, uint32_t fine)
 /* The window's entry; the state goes last. 0 if its slot is too near: an entry written after its slot can hang the core. */
 static int place(uint32_t slot, uint32_t length)
 {
-    uint32_t e = 4u * (slot & 15u);
+    uint32_t e;
     unsigned g = gp5_irq_global_state();
     int ok;
+    if (!frost_bt_share_from(&slot, length, now(), s.state == FROST_BTC_SCAN)) return 0;   /* BLE's slots: later */
+    e = 4u * (slot & 15u);
     gp5_irq_global(0);
     ok = apart(slot, now()) >= AHEAD;
     if (ok) { SETMEM(e + 2u, LINK); SETMEM(e, 1u); }
@@ -182,7 +194,7 @@ static int place(uint32_t slot, uint32_t length)
     s.slot = slot & CLK; s.until = (slot + length + STUCK) & CLK; s.armed = 1; frost_btc_count.windows++;
     return 1;
 }
-static void unplace(void) { unsigned i; if (s.armed) for (i = 0; i < 0x40u; i += 4u) SETMEM(i, 0); s.armed = 0; s.steady = 0; }
+static void unplace(void) { unsigned i; if (s.armed) for (i = 0; i < 0x40u; i += 4u) if (frost_bt_share_ours(i)) SETMEM(i, 0); s.armed = 0; s.steady = 0; }
 /* The caller hops over fewer channels, those without Wi-Fi: from the window at the slot it said. */
 static void hop(uint32_t clk)                                  /* the caller's clock at the next window */
 {
@@ -211,7 +223,7 @@ static void keep_windows(void)
     w = frost_btc_widen((n + 1u - s.seen) & CLK, &off, &fine);
     if (s.steady && ((off - s.used_off) & CLK) == 1u && fine >= 615u) { off = s.used_off; fine = 0; }     /* not to and fro at the edge */
     if (!s.steady || off != s.used_off) {                      /* other slots of ours */
-        for (k = 2; k < 16u; k++) SETMEM(4u * ((n + k) & 15u), 0);     /* not this slot's nor the next one's: the core may be reading them */
+        for (k = 2; k < 16u; k++) if (frost_bt_share_ours(4u * ((n + k) & 15u))) SETMEM(4u * ((n + k) & 15u), 0);     /* not this slot's nor the next one's: the core may be reading them */
         s.used_off = off; s.steady = 1;
         s.slot = (n + 1u + ((n + 1u + off) & 1u)) & CLK;
     }
@@ -222,8 +234,9 @@ static void keep_windows(void)
         unsigned st = MEM(e);
         if ((at + off) & 1u || st == 1u) continue;
         /* The same place 16 slots before: with this interrupt late, the core can be in the middle of it, and writes over it end
-         * in an error (0x200, seen on the pedal after minutes of music). 0x11: it is done with it. */
-        if (k > 8u && st && st != 0x11u) continue;
+         * in an error (0x200, seen on the pedal after minutes of music). 0x11: it is done with it; 0x21: it passed it by. */
+        if (k > 8u && st && st != 0x11u && st != 0x21u) continue;
+        if (!frost_bt_share_may(at)) continue;                 /* BLE's slots */
         SETMEM(e + 2u, LINK); SETMEM(e, 1u);
     }
     hop((n + off + ((n + off) & 1u)) & CLK);                   /* our clock reads the next slot from the middle of this one: n's window can still be to come */
@@ -460,7 +473,7 @@ static void ended(void)
 static void prepare(void)
 {
     unsigned i;
-    for (i = 0; i < 0x40u; i += 2u) SETMEM(i, 0);
+    for (i = 0; i < 0x40u; i += 2u) if (frost_bt_share_ours(i)) SETMEM(i, 0);
     for (i = LINK; i < RXCTL(RXN); i += 2u) SETMEM(i, 0);
     bits(CTRL, CTRL_ON, 0);
     SETREG(DIAG, 0);
@@ -472,11 +485,12 @@ static void prepare(void)
     for (i = 0; i < RXN; i++) { SETMEM(RXD(i), RXD((i + 1u) % RXN)); SETMEM(RXD(i) + 10u, RXDATA(i)); SETMEM(RXD(i) + 12u, RXCTL(i)); }
     s.rx = 0; s.armed = 0;
     SETREG(RX_FIRST, RXD(0));
-    SETREG(IRQ_CLEAR, 0xFFFFFFFFu);
-    SETREG(IRQ_ON, I_ERROR | I_ENDED | I_SKIPPED);
+    SETREG(IRQ_CLEAR, BTC_MINE);
+    SETREG(IRQ_ON, (REG(IRQ_ON) & ~BTC_MINE) | I_ERROR | I_ENDED | I_SKIPPED);
     bits(CTRL, CTRL_ON, CTRL_ON);
+    frost_bt_share_after_reset();
 }
-static void off(void) { SETREG(IRQ_ON, 0); unplace(); bits(CTRL, CTRL_ON, 0); SETREG(IRQ_CLEAR, 0xFFFFFFFFu); }
+static void off(void) { bits(IRQ_ON, BTC_MINE, 0); unplace(); bits(CTRL, CTRL_ON, 0); SETREG(IRQ_CLEAR, BTC_MINE); }
 static void reset_core(void)
 {
     unsigned i, n;
@@ -520,7 +534,7 @@ void frost_btc_irq(void)
 {
     uint32_t st = 0, v;
     unsigned n = 0;
-    while ((v = REG(IRQ_NOW)) != 0u && ++n < 8u) { SETREG(IRQ_CLEAR, v); st |= v; }
+    while ((v = REG(IRQ_NOW) & BTC_MINE) != 0u && ++n < 8u) { SETREG(IRQ_CLEAR, v); st |= v; }
     if (s.state == FROST_BTC_OFF || s.state == FROST_BTC_GAVE_UP) return;
     frost_btc_count.irqs++; frost_btc_stir(REG(CLOCK) ^ (uint32_t)MEM(LINK + L_AT_FINE) << 20);
     if (st & I_ERROR) { frost_btc_count.errors++; recover(REG(WHY)); return; }

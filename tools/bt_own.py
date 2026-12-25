@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Frost's own Bluetooth Classic link over USB (a --bt-own test image): start it, watch it, stop it.
 
-  bt_own.py start | pair | stop | read | watch [seconds]
+  bt_own.py start | pair | stop | read | watch [seconds] | share
+
+share: with --ble-beside, how BLE and the link shared the radio's window table (7E 5B 10; frost_bt_share.h).
 """
 import struct
 import sys
@@ -37,6 +39,14 @@ def events(a,b):
     after=['%04x:%04x'%(w>>16,w&0xFFFF) for w in struct.unpack('<12I',bytes(b[20:68]))[:min(b[18],12)]]     # header:status
     return dict(events=names,cipher=cipher,pairing=b[16],keys=b[17],after=after)
 
+SHARE='claims armed refused withheld withdrawn moved resets'.split()
+BLE_STATES=('off','advertising','connected')
+def share(b):
+    """7E 5B 10: BLE's state, then the window table's counters"""
+    if len(b)<32 or bytes(b[:3])!=bytes((0x7E,0x5B,0x10)):raise ValueError('Not a report of BLE beside the link (--ble-beside)')
+    r=dict(zip(SHARE,struct.unpack('<7I',bytes(b[4:32]))));r['ble']=BLE_STATES[b[3]] if b[3]<3 else b[3]
+    return r
+
 def show(r):
     print(STATES[r['state']],'| linked now %.1f s'%r['linked_s'],'| longest gap %.0f ms'%(r['gap_most']*0.625))
     print(' '.join('%s=%s'%(k,hex(v) if k in('why','where','last_status') else v) for k,v in r.items() if k not in('state','linked_s')))
@@ -49,6 +59,7 @@ def main(argv):
         if not r:raise SystemExit('No answer: is this the --bt-own test image?')
         return r
     what=argv[0] if argv else 'read'
+    if what=='share':print(share(ask(bytes((0x7E,0x5B,0x10)))));return
     if what in('start','stop','pair'):ask(bytes((0x7E,0x5B,0x0E,dict(start=0x10,stop=0x11,pair=0x12)[what])))
     end=time.time()+(float(argv[1]) if len(argv)>1 else 30.0 if what=='watch' else 0)
     while 1:

@@ -179,6 +179,7 @@ def main():
     parser.add_argument("--channel", choices=("beta", "release"), default="release")
     parser.add_argument("--beta-number", type=int, default=1)
     parser.add_argument("--bt-own", action="store_true", help="a TEST image with Frost's own Bluetooth Classic link (never a release)")
+    parser.add_argument("--ble-beside", action="store_true", help="with --bt-own: Bluetooth MIDI stays on beside that link (a TEST image)")
     options = parser.parse_args()
     cabinet, taps = read_cab(options.cab)
     # As loud as an imported cabinet: those are levelled to a response peak of one when they load (ir_normalize.h).
@@ -193,7 +194,8 @@ def main():
     run(sys.executable, "-B", source / "tools/prepare_gp5.py", "--platform", options.platform.resolve(),
         "--media-platform", options.media_platform.resolve(), "--stage", stage, "--channel", options.channel,
         "--beta-number", str(options.beta_number), "--audio-input", "adc", "--audio-output", "line-test", "--control-scheduler",
-        "--large-code", "--xflash", "--overlays", "--reverb-int16", "--dsp-usage", "--ir-link", *(["--bt-own"] if options.bt_own else []), cwd=source, env=env)
+        "--large-code", "--xflash", "--overlays", "--reverb-int16", "--dsp-usage", "--ir-link", *(["--bt-own"] if options.bt_own else []),
+        *(["--ble-beside"] if options.ble_beside else []), cwd=source, env=env)
     frost = stage / "firmwares/frost"
     shutil.copyfile(source / "firmware/dsp/nam_link.h", frost / "dsp/nam_link.h")
     for processor in ("dsp", "nds32"):

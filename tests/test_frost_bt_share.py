@@ -1,0 +1,230 @@
+"""BLE beside Frost's own classic link (firmware/controller/frost_bt_share.c, tools/media_compat.py --ble-beside): the two
+drivers' places in the radio's memory don't meet, and on one simulated radio (tests/frost_bt_share_host.c) BLE's events
+and the link's turns take turns without a collision, the link waiting to be called, linked, with long packets and across
+resets of the classic core."""
+import ctypes as ct
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tools'))
+from host import build, compiler
+import media_compat as mc
+
+C = ROOT / 'firmware/controller'
+MEDIA = ROOT / '.deps/OpenGP5Media'
+OFF, SCAN, FIRST, LINK, GAVE_UP = range(5)
+BLE = 'run missed late collide_ble collide_classic stalls gap_most plans claims armed refused withheld withdrawn moved resets'.split()
+NAMES = '''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
+poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs
+put sent dropped repeats ops0 ops1 ops2 ops3'''.split()
+
+
+def value(expr, n=None):
+    """A C integer expression of ble.c or frost_btc.c (hex with u, + and *, n)"""
+    e = re.sub(r'(0x[0-9A-Fa-f]+|\d+)u\b', r'\1', expr)
+    if not re.fullmatch(r'[\s0-9a-fA-FxXn+*()]+', e): raise ValueError(expr)
+    return eval(e, {}, {'n': n})
+
+
+def defines(text):
+    return {m[1]: m[3] for m in re.finditer(r'^#define (\w+)(\(n\))?\s+(.+?)\s*(?:/\*.*)?$', text, re.M)}
+
+
+def classic_places():
+    """frost_btc.c's places in the exchange memory: (name, first byte, bytes)"""
+    d = defines((C / 'frost_btc.c').read_text(encoding='utf-8'))
+    rxn = value(d['RXN']); link = value(d['LINK']); cipher = value(d['CIPHER'])
+    l_bytes = int(re.search(r'L_BYTES = (\d+)', (C / 'frost_btc.c').read_text(encoding='utf-8'))[1])
+    p = [('LINK', link, l_bytes), ('CIPHER', cipher, 0x1000 - cipher)]
+    p += [('TXD%d' % n, value(d['TXD'], n), 10) for n in range(2)] + [('TXCTL%d' % n, value(d['TXCTL'], n), 32) for n in range(2)]
+    p += [('TXDATA%d' % n, value(d['TXDATA'], n), 32) for n in range(2)]
+    p += [('RXD%d' % n, value(d['RXD'], n), 14) for n in range(rxn)] + [('RXCTL%d' % n, value(d['RXCTL'], n), 32) for n in range(rxn)]
+    p += [('RXDATA%d' % n, value(d['RXDATA'], n), 0x400) for n in range(rxn)]
+    text = ''.join((C / n).read_text(encoding='utf-8') for n in ('frost_btc_link.c', 'frost_btc_music.c'))
+    ring = int(re.search(r'bts_ring \(\(uint32_t \*\)(0x\w+)u', text)[1], 16) - 0x80000000
+    l2 = int(re.search(r'l2 \(\*\(frost_l2cap \*\)(0x\w+)u', text)[1], 16) - 0x80000000
+    p += [('MUSIC', ring, 4 * int(re.search(r'define PRING (\d+)u', text)[1])), ('L2CAP', l2, 0x2000)]
+    return p
+
+
+def ble_places(text):
+    """ble.c's: its two control structures, the core's three areas after them (up to the send descriptors), the
+    descriptors and buffers. The window table and the frequency table are both cores' and left out."""
+    d = defines(text)
+    core = [int(x, 16) for x in re.search(r'R32\(BLE \+ 0xB0\) = (0x\w+); R32\(BLE \+ 0xB4\) = (0x\w+); R32\(BLE \+ 0x120\) = (0x\w+);', text).groups()]
+    p = [('CS%d' % n, value(d['CS'], n), 90) for n in range(2)]
+    p += [('CORE', core[0], value(d['TXD'], 0) - core[0])]
+    p += [('TXD%d' % n, value(d['TXD'], n), 8) for n in range(9)] + [('RXD%d' % n, value(d['RXD'], n), 12) for n in range(value(d['RXN']))]
+    p += [('TXBUF%d' % n, value(d['TXBUF'], n), 38) for n in range(4)] + [('TXDBUF%d' % n, value(d['TXDBUF'], n), 0x104) for n in range(3)]
+    p += [('RXBUF%d' % n, value(d['RXBUF'], n), 0x104) for n in range(value(d['RXN']))]
+    return p, d
+
+
+def meets(a, b): return a[1] < b[1] + b[2] and b[1] < a[1] + a[2]
+
+
+def pinned_ble():
+    return (MEDIA / 'platform/nds32/bt/ble.c').read_text(encoding='utf-8').replace('\r\n', '\n')
+
+
+class MemoryMap(unittest.TestCase):
+    def test_classic_places_are_apart(self):
+        p = classic_places()
+        for i, a in enumerate(p):
+            self.assertLessEqual(a[1] + a[2], 0x8000, a)
+            self.assertGreaterEqual(a[1], 0x90, a)                                  # past the window and frequency tables
+            for b in p[i + 1:]: self.assertFalse(meets(a, b), (a, b))
+
+    @unittest.skipUnless(MEDIA.exists(), 'pinned OpenGP5Media checkout not here (tools/fetch_platform.py --component media)')
+    def test_ble_beside_the_link_meets_none_of_its_places(self):
+        text = mc.beside(mc.own(mc.adapt('bt/ble.c', pinned_ble())))
+        ble, d = ble_places(text)
+        classic = classic_places()
+        for i, a in enumerate(ble):
+            self.assertLessEqual(a[1] + a[2], value(d['EM_SIZE']), a)                 # em_clear (at power-up) clears all of it
+            self.assertLess(a[1] + a[2], 0x8000, a)                                  # 15-bit pointers in the descriptors
+            self.assertGreaterEqual(a[1], 0x90, a)
+            for b in ble[i + 1:]: self.assertFalse(meets(a, b), (a, b))
+            for b in classic: self.assertFalse(meets(a, b), (a, b))
+        self.assertEqual((value(d['EM_EXTAB']), value(d['EM_FREQ'])), (0, 0x40))   # where frost_btc.c finds them too
+        below = [a for a in ble if not a[0].startswith('RXBUF')]
+        self.assertTrue(all(a[1] + a[2] <= 0x1000 for a in below))                 # structures and send buffers below 4 KB, as before
+        self.assertIn('EM16(CS_CONN + C_MINEVT) = 0; EM16(CS_CONN + C_MAXEVT) = FROST_BLE_EVENT_SLOTS;', text)
+
+    @unittest.skipUnless(MEDIA.exists(), 'pinned OpenGP5Media checkout not here')
+    def test_without_beside_they_meet(self):
+        """Why BLE goes off for good once the link starts in a plain --bt-own image."""
+        ble, _ = ble_places(mc.own(mc.adapt('bt/ble.c', pinned_ble())))
+        hits = {(a[0], b[0]) for a in ble for b in classic_places() if meets(a, b)}
+        self.assertTrue({('CS0', 'LINK'), ('CS1', 'LINK'), ('RXD0', 'RXCTL3')} <= hits, hits)
+
+    @unittest.skipUnless(MEDIA.exists(), 'pinned OpenGP5Media checkout not here')
+    def test_ble_takes_only_its_bit_of_line_18(self):
+        text = mc.beside(mc.own(mc.adapt('bt/ble.c', pinned_ble())))
+        irq = text[text.index('void gp5_bt_irq(void)'):text.index('/* ----', text.index('void gp5_bt_irq(void)'))]
+        self.assertIn('R32(BT + 0x10) & FROST_BT_SHARE_BLE_TIMER', irq)
+        self.assertNotIn('R32(BT + 0x0C) = 0x200;', text)
+        self.assertIn('R32(BT + 0x0C) |= 0x200u;', text)
+        for hook in ('frost_bt_share_claim(slot,', 'frost_bt_share_arm(ev.slot,', 'frost_bt_share_release();'): self.assertEqual(text.count(hook), 1, hook)
+        inc = (C / 'media_bluetooth.inc').read_text(encoding='utf-8')
+        self.assertIn('#define FROST_BT_LINE_OFF() (R32(BT+0x0C)&=~FROST_BT_SHARE_BLE_TIMER)', inc)
+
+    def test_ble_off_and_on_leave_the_link_s_interrupts(self):
+        lib = ct.CDLL(str(build(ROOT / ('build/media_bluetooth_beside' + ('.dll' if os.name == 'nt' else '.so')), ROOT / 'tests/media_bluetooth_beside_host.c')))
+        link = 1 << 11 | 3 << 14 | 1 << 17                                          # frost_btc.c's: error, window ended, skipped
+        for state in (1, 2):
+            lib.init(1, state, 1); lib.set_reg(32 + 0x0C, 0x200 | link); lib.set_reg(32 + 0x18, 0)
+            lib.enable(0)
+            self.assertEqual((lib.reg_at(32 + 0x0C), lib.reg_at(32 + 0x18)), (link, 0x200))   # BT is at 32 in media_bluetooth_host.c
+            lib.enable(1)
+            self.assertEqual(lib.reg_at(32 + 0x0C) & link, link)
+
+    def test_option_off_adds_no_code(self):
+        cc = compiler()
+        with tempfile.TemporaryDirectory() as d:
+            obj = Path(d) / 'share.o'
+            subprocess.run([cc, '-std=c99', '-O2', '-Wall', '-Wextra', '-Werror', '-Wpedantic', '-c', str(C / 'frost_bt_share.c'), '-o', str(obj)], check=True, capture_output=True)
+            nm = subprocess.run(['nm', str(obj)], capture_output=True, text=True)
+            if nm.returncode == 0: self.assertEqual(nm.stdout.strip(), '')
+
+
+class SharedRadio(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        c = cls.c = ct.CDLL(str(build(ROOT / ('build/frost_bt_share' + ('.dll' if os.name == 'nt' else '.so')), ROOT / 'tests/frost_bt_share_host.c',
+            flags=('-DFROST_LMP_HOST', '-DFROST_BLE_BESIDE', '-DFROST_BTC_HOST=1',
+                   *(str(C / n) for n in ('frost_bt_share.c', 'frost_lmp.c', 'frost_ssp.c', 'frost_l2cap.c', 'frost_sdp.c', 'frost_avdtp.c', 'frost_a2dp.c'))))))
+        c.share_start.argtypes = [ct.c_uint32, ct.c_uint32, ct.c_double, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_int, ct.c_double]
+        c.share_run.argtypes = [ct.c_double, ct.c_double]
+
+    def ble(self):
+        o = (ct.c_uint32 * 16)(); n = self.c.share_report(o); return dict(zip(BLE, o[:n]))
+
+    def link(self):
+        w = []
+        for page in (0, 1, 2):
+            p = (ct.c_uint8 * 72)(); self.c.sim_report(p, page); w += struct.unpack('<16I', bytes(p)[8:])
+        r = dict(zip(NAMES, w)); r['state'] = bytes(p)[4]; return r
+
+    def run_case(self, every, adv=0, on_air=2, slots=1, big=0, ms=10000.0, hook=1, faults=0, theirs=777778, phase=300.0):
+        c = self.c
+        c.share_start(1000, theirs, phase, slots, every, adv, on_air, hook, 60.0)
+        if big: c.sim_big()
+        c.share_run(60, 200.0); c.sim_set(1, 0, 0, 0, 0, 0, 0)
+        for _ in range(faults): c.share_run(ms / (faults + 1), 200.0); c.share_fault()
+        c.share_run(ms / (faults + 1), 200.0)
+        return self.link(), self.ble(), c.sim_heard()
+
+    def test_linked_beside_a_ble_connection(self):
+        heard = {}
+        for every in (0, 12, 24, 48, 72):                       # slots: 7.5, 15, 30 and 45 ms (0: no BLE)
+            for theirs, phase in ((777778, 300.0), (12345, 17.0)):
+                r, b, h = self.run_case(every, theirs=theirs, phase=phase)
+                with self.subTest(every=every, theirs=theirs):
+                    self.assertEqual((r['state'], r['links'], r['lost'], r['errors'], r['resets']), (LINK, 1, 0, 0, 0), r)
+                    self.assertEqual((b['collide_ble'], b['collide_classic'], b['stalls']), (0, 0, 0), b)
+                    self.assertGreaterEqual(b['run'], b['plans'] - 12, b)      # only the link's first turns (32 slots, once) skip one
+                    self.assertLessEqual(b['gap_most'], 12, b)                 # events in a row without one: far from a 5 s time-out
+                heard[every] = h
+        for every, least in ((12, .45), (24, .7), (48, .84), (72, .89)): self.assertGreater(heard[every], least * heard[0], heard)
+
+    def test_waiting_to_be_called_beside_ble_advertising_then_a_call(self):
+        r, b, _ = self.run_case(160, adv=1, on_air=6)
+        self.assertEqual((r['state'], r['links'], r['errors'], r['resets']), (LINK, 1, 0, 0), r)
+        self.assertEqual((b['collide_ble'], b['collide_classic'], b['stalls'], b['refused']), (0, 0, 0, 0), b)
+        self.assertGreaterEqual(b['moved'], 1, b); self.assertGreaterEqual(b['run'], b['plans'] - 2, b)
+        c = self.c; c.share_start(1000, 777778, 300.0, 1, 160, 1, 6, 1, 60.0); c.share_run(5000, 200.0)   # nobody calls: 5 s
+        r, b = self.link(), self.ble()
+        self.assertEqual((r['state'], r['errors'], r['resets'], b['collide_ble'], b['collide_classic']), (SCAN, 0, 0, 0, 0), (r, b))
+        self.assertGreaterEqual(b['run'], b['plans'] - 1, b); self.assertGreater(r['windows'], 200, r)
+
+    def test_long_packets(self):
+        """DH5 after DH5: a turn reaches over six slots when the link takes five-slot packets (frost_btc_slots)."""
+        r, b, _ = self.run_case(48, slots=5, big=1)
+        self.assertEqual((r['state'], r['lost'], r['errors'], b['collide_ble'], b['collide_classic']), (LINK, 0, 0, 0, 0), (r, b))
+        self.assertGreaterEqual(b['run'], b['plans'] - 12, b)
+
+    def test_resets_of_the_classic_core(self):
+        r, b, _ = self.run_case(48, faults=3)
+        self.assertEqual((r['errors'], r['resets'], b['resets']), (3, 3, 3), (r, b))
+        self.assertEqual((b['collide_ble'], b['collide_classic'], b['stalls']), (0, 0, 0), b)
+        r, b, _ = self.run_case(48, faults=3, hook=0)             # without arming BLE's alarm again it stops each time
+        self.assertGreaterEqual(b['stalls'], 2, b)
+
+    def test_an_event_longer_than_its_claim_collides(self):
+        """Why a connection event is cut at FROST_BLE_EVENT_SLOTS (C_MAXEVT): longer, it runs into the link's next turn."""
+        _, b, _ = self.run_case(48, on_air=8)
+        self.assertGreater(b['collide_classic'], 100, b)
+
+    def test_line_18_bits(self):
+        c = self.c; c.share_start(1000, 777778, 300.0, 1, 0, 0, 2, 1, 60.0)
+        self.assertEqual(c.share_bits(0), 0x200 | 1 << 11 | 3 << 14 | 1 << 17)     # the link's start keeps BLE's enable
+        self.assertEqual(c.share_bits(1), 0x200)                                    # its stop too
+        self.assertTrue(c.share_bits(2) & 0x200)                                    # its interrupt leaves BLE's bit pending
+        c.share_start(1000, 777778, 300.0, 1, 0, 0, 2, 1, 60.0)
+        self.assertEqual(c.share_bits(3), 2)                                        # its stop leaves BLE's entry
+
+    def test_the_link_writes_none_of_ble_s_memory(self):
+        ble, _ = ble_places(mc.beside(mc.own(mc.adapt('bt/ble.c', pinned_ble())))) if MEDIA.exists() else (None, None)
+        if ble is None:
+            P = mc.BLE_BESIDE_PLACES
+            ble = [('CS', P['CS'], 180), ('CORE', mc.BLE_BESIDE_CORE[0], P['TXD'] - mc.BLE_BESIDE_CORE[0]), ('TXD', P['TXD'], 72), ('RXD', P['RXD'], 96),
+                   ('TXBUF', P['TXBUF'], 152), ('TXDBUF', P['TXDBUF'], 3 * 0x104), ('RXBUF', P['RXBUF'], 8 * 0x104)]
+        c = self.c; c.share_start(1000, 777778, 300.0, 1, 0, 0, 2, 1, 60.0)
+        for _, at, n in ble: c.share_fill(at, n, 0xA55A)
+        c.share_run(60, 200.0); c.sim_set(1, 0, 0, 0, 0, 0, 0); c.share_run(900, 200.0)
+        for k in range(3): c.sim_piece(2 if k == 0 else 1, bytes(range(10 * k, 10 * k + 17)), 17)
+        c.sim_cipher(bytes(range(16))); c.share_run(900, 200.0)
+        c.share_fault(); c.share_run(300, 200.0); c.sim_stop(); c.share_run(10, 200.0)
+        self.assertEqual(self.link()['links'], 1)
+        for name, at, n in ble: self.assertEqual(c.share_changed(at, n, 0xA55A), 0, name)
+
+
+if __name__ == '__main__':
+    unittest.main()
