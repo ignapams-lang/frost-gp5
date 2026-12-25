@@ -190,6 +190,14 @@ class SharedRadio(unittest.TestCase):
         self.assertEqual((r['state'], r['lost'], r['errors'], b['collide_ble'], b['collide_classic']), (LINK, 0, 0, 0, 0), (r, b))
         self.assertGreaterEqual(b['run'], b['plans'] - 12, b)
 
+    def test_long_packets_beside_advertising(self):
+        """An advertising event's 8 slots and a turn of 6 leave none of the next 14 for the link: it must find its turns again after."""
+        for phase in (17.0, 300.0, 580.0):
+            for on_air in (2, 6):
+                r, b, _ = self.run_case(160, adv=1, on_air=on_air, slots=5, big=1, phase=phase)
+                self.assertEqual((r['state'], r['links'], r['lost'], r['errors'], r['resets']), (LINK, 1, 0, 0, 0), (phase, r, b))
+                self.assertEqual((b['collide_ble'], b['collide_classic'], b['stalls']), (0, 0, 0), b)
+
     def test_resets_of_the_classic_core(self):
         r, b, _ = self.run_case(48, faults=3)
         self.assertEqual((r['errors'], r['resets'], b['offs']), (3, 3, 3), (r, b))         # BLE off and on again each time
@@ -210,6 +218,9 @@ class SharedRadio(unittest.TestCase):
     def test_waiting_to_be_called_leaves_a_ble_connection_most_events(self):
         c = self.c
         for every in (12, 24, 48):
+            for k in range(12):                                   # whenever it starts: 480 slots are whole intervals of BLE's
+                c.share_start(1000, 777778, 300.0, 1, every, 0, 2, 1, 60.0); c.share_run(100 + 1.3 * k, 200.0); c.share_first_start(); c.share_run(3000, 200.0)
+                r = self.link(); self.assertGreater(r['windows'], 7, (every, k, r))
             c.share_start(1000, 777778, 300.0, 1, every, 0, 2, 1, 60.0); c.share_run(5000, 200.0); r, b = self.link(), self.ble()
             self.assertEqual((r['state'], r['errors'], b['collide_ble'], b['collide_classic'], b['stalls']), (SCAN, 0, 0, 0, 0), (r, b))
             self.assertGreater(r['windows'], 12, r); self.assertGreater(b['run'], .85 * 8000 / every, b)

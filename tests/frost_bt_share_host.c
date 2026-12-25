@@ -137,7 +137,7 @@ API unsigned share_report(uint32_t *out)
     return (unsigned)(sizeof v / sizeof v[0]);
 }
 API void share_restart(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); frost_btc_start(a); }
-API void share_first_start(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); s.ran = 0; reg[CTRL / 4] &= ~CTRL_ON; frost_btc_start(a); }
+API void share_first_start(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); s.ran = 0; s.scanned = 0; s.scan_at = s.scan_try = 0; reg[CTRL / 4] &= ~CTRL_ON; frost_btc_start(a); }
 API void share_fault(void) { fault_at = 1; }
 API void share_fill(unsigned at, unsigned bytes, unsigned v) { unsigned i; for (i = 0; i < bytes; i += 2u) mem[(at + i) / 2] = (uint16_t)v; }
 API unsigned share_changed(unsigned at, unsigned bytes, unsigned v) { unsigned i, c = 0; for (i = 0; i < bytes; i += 2u) c += mem[(at + i) / 2] != (uint16_t)v; return c; }

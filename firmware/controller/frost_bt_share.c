@@ -13,6 +13,7 @@ extern void btc_host_mem_set(uint32_t at, uint16_t v);
 #define TABLE(a) (*(volatile uint16_t *)(0x80000000u + (a)))
 #define SET_TABLE(a, v) (*(volatile uint16_t *)(0x80000000u + (a)) = (uint16_t)(v))
 #endif
+extern void frost_btc_refill(void);                            /* frost_btc.c: the link's turns again, if it has none left */
 extern uint8_t frost_btc_slots;                                /* frost_btc_link.c: the longest packets the link takes */
 
 #define SLOTS 0x07FFFFFFu
@@ -92,6 +93,7 @@ void frost_bt_share_claim(uint32_t slot, unsigned length, uint32_t now)
     sh.from = slot & SLOTS; sh.to = (slot + (length ? length : 1u)) & SLOTS; sh.on = 1;
     frost_bt_share_count.claims++;
     (void)take_back(sh.from, claimed(), now);
+    frost_btc_refill();
 }
 int frost_bt_share_arm(uint32_t slot, unsigned length, uint32_t now)
 {

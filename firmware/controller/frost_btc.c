@@ -99,7 +99,7 @@ static struct {
     uint32_t seen, began, began_ms;                            /* our slot at the last packet, at the link's start */
     uint32_t used_off;                                         /* the difference the placed window was made with */
     uint32_t saved[6], skips;
-    uint32_t scan_at; uint8_t scanned;                         /* the last window that waited for a call or a search */
+    uint32_t scan_at, scan_try; uint8_t scanned;                         /* the last window that waited for a call or a search */
     uint8_t redo, ran;                                         /* beside BLE: the main loop is to reset the core; it was on before */
     uint8_t shown, search;                                     /* a search finds us; this window waits for one */
     uint32_t afh_at; uint8_t afh, map[10];                     /* 1: the caller changes channels at that slot of its clock; the new ones */
@@ -249,6 +249,16 @@ static void keep_windows(void)
     if (g) gp5_irq_global(1);
 }
 
+#ifdef FROST_BLE_BESIDE
+/* Each window's end places the next ones. With all of the next 14 slots BLE's there is none, and nothing would place one
+ * again: so BLE's side asks after planning an event, and the main loop. 7: no window of ours is under way. */
+void frost_btc_refill(void)                                    /* the interrupts off, or in one */
+{
+    uint32_t until = s.until;
+    if (s.state != FROST_BTC_LINK || !s.steady || !s.armed || apart(now(), (until - STUCK) & CLK) < 7) return;
+    keep_windows(); s.until = until;                           /* a core that ends none is still found out */
+}
+#endif
 /* A window that waits for a search (everybody searches with one same address) and answers with our FHS and then our name. The
  * core sends both by itself. The numbers are those a phone and a PC found the pedal with on 2026-12-23. */
 static void put(unsigned at, const uint8_t *p, unsigned n)
@@ -279,15 +289,23 @@ static void wait_search(void)
 void frost_btc_show(int on) { s.shown = (uint8_t)(on != 0); }  /* from the next window on */
 static void scan(void)
 {
-    unsigned i;
+    unsigned i, was = s.search;
     unplace();
     s.state = FROST_BTC_SCAN;
-    if (s.scanned && frost_bt_share_often(now()) && apart(now(), s.scan_at) < (int32_t)SCAN_REST) return;   /* frost_btc_poll comes back */
-    s.scan_at = now(); s.scanned = 1;
+    if (frost_bt_share_often(now())) {                         /* frost_btc_poll comes back: once a slot until one is placed, then after the rest */
+        if (s.scan_try == now() || (s.scanned && apart(now(), s.scan_at) < (int32_t)SCAN_REST)) return;
+        s.scan_try = now();
+    }
     for (i = 0; i < L_BYTES; i += 2u) SETMEM(LINK + i, 0);
     s.search = (uint8_t)(s.shown && !s.search);                /* by turns with the calls */
     s.state = FROST_BTC_SCAN;
-    if (s.search) { wait_search(); for (i = 0; i < 4u && !place(now() + SCAN_AHEAD, SCAN_SLOTS); i++) { } return; }
+    if (s.search) {
+        wait_search();
+        for (i = 0; i < 4u && !place(now() + SCAN_AHEAD, SCAN_SLOTS); i++) { }
+        if (s.armed) { s.scan_at = now(); s.scanned = 1; }
+        else s.search = (uint8_t)was;                          /* its turn again */
+        return;
+    }
     SETMEM(LINK + L_MODE, M_WAIT);
     SETMEM(LINK + L_ID, 3u);
     set_address(s.addr, FROST_BTC_FHS_BYTES);
@@ -299,6 +317,8 @@ static void scan(void)
     SETMEM(LINK + L_PRIO, 0x2808u);
     s.state = FROST_BTC_SCAN;
     for (i = 0; i < 4u && !place(now() + SCAN_AHEAD, SCAN_SLOTS); i++) { }
+    if (s.armed) { s.scan_at = now(); s.scanned = 1; }
+    else s.search = (uint8_t)was;
 }
 /* The next window where the caller talks: an even slot of its clock, at least `after` and not too near. */
 static void next(uint32_t after, uint32_t length)
@@ -735,6 +755,9 @@ void frost_btc_poll(void)
     if (s.redo) { reset_both(); return; }
 #endif
     g = gp5_irq_global_state(); gp5_irq_global(0);
+#ifdef FROST_BLE_BESIDE
+    frost_btc_refill();
+#endif
     if (!s.armed) { if (s.state == FROST_BTC_LINK) lost(); else scan(); }   /* four tries came too late */
     else if (apart(now(), s.until) > 0) {
         if (s.state == FROST_BTC_SCAN && (MEM(LINK + L_MODE) & 31u) == M_ANSWER) { frost_btc_count.calls++; frost_btc_count.unfinished++; scan(); }
