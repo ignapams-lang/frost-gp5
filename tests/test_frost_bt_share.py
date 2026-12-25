@@ -126,6 +126,21 @@ class MemoryMap(unittest.TestCase):
             lib.enable(1)
             self.assertEqual(lib.reg_at(32 + 0x0C) & link, link)
 
+    def test_a_stuck_ble_core_is_reset(self):
+        """Seen on the pedal: "advertising", the watchdog planning it again and again, and no event ever ending."""
+        lib = ct.CDLL(str(build(ROOT / ('build/media_bluetooth_revive' + ('.dll' if os.name == 'nt' else '.so')), ROOT / 'tests/media_bluetooth_revive_host.c')))
+        lib.init(1, 1, 1); lib.set_reg(0x70, 0x1234); lib.set_reg(32 + 0x0C, 0x200 | 1 << 14)
+        lib.watch(50, 0); lib.ask(0)
+        for restarts in (1, 2): lib.watch(50, restarts); lib.ask(restarts * 500)
+        self.assertEqual((lib.revived(), lib.get(4)), (0, 0))                       # the watchdog's cure first
+        lib.watch(50, 3); lib.ask(1500)
+        self.assertEqual((lib.revived(), lib.get(0), lib.get(4), lib.get(3)), (1, 1, 1, 1))     # advertising again, set up once, interrupts on
+        self.assertEqual((lib.reg_at(0x70), lib.reg_at(32 + 0x0C) & 1 << 14), (0x1234, 1 << 14))    # the radio's timing and the link's bits kept
+        lib.ask(1600); self.assertEqual(lib.revived(), 1)                           # not again at once
+        for n in range(4, 9): lib.watch(50 + n, n); lib.ask(n * 500)                # events do end: a rare stop needs no reset
+        self.assertEqual(lib.revived(), 1)
+        lib.init(1, 2, 1); lib.watch(58, 20); lib.ask(9000); self.assertEqual(lib.revived(), 1)     # never a connection
+
     def test_option_off_adds_no_code(self):
         cc = compiler()
         with tempfile.TemporaryDirectory() as d:

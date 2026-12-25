@@ -3,11 +3,11 @@
 enum {BLE_OFF,BLE_ADVERTISING,BLE_CONNECTED};
 #define BLE 0u
 #define BT 32u
-static uint32_t regs[64];
+static uint32_t regs[128];
 #define R32(a) regs[(a)/4u]
 #define BIT_SET(a,mask,v) (R32(a)=(R32(a)&~(mask))|(v))
-static struct {unsigned state,disconnects,last_reason,midi_notify,connects,interval;} ble;
-static struct {unsigned pending,armed;} ev;
+static struct {unsigned state,disconnects,last_reason,midi_notify,connects,interval,events,adv_restarts;} ble;
+static struct {unsigned pending,armed,slot;} ev;
 static struct {unsigned rxi;} cn;
 static unsigned frost_ble_ready,irq_on,core_calls,adv_calls,schedules,tx_calls;
 static unsigned portq_head,portq_n,sxn,in_sx,oxn,ch_n,ch_status;

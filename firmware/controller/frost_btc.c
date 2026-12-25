@@ -184,6 +184,11 @@ int frost_btc_tune(unsigned what, uint32_t v, uint32_t *was)
 #ifdef FROST_BLE_BESIDE
     if (what == 6u) { *was = frost_bt_share_interval; if (v) { if (v < 0x100u || v > 0x1C8u) return 0; frost_bt_share_interval = (uint8_t)v; } return 1; }   /* ms + 0x100 */
     if (what == 5u) { *was = frost_bt_share_reach; if (v) { if (v < 0x100u || v > 0x106u) return 0; frost_bt_share_reach = (uint8_t)v; } return 1; }   /* + 0x100 */
+    if (what == 12u) {                                         /* a trial, main loop: 0x101 resets BLE's core only, 0x102 both */
+        if (v == 0x101u && frost_bt_share_ble) { frost_bt_share_ble(0); frost_bt_share_ble(1); return 1; }
+        if (v == 0x102u && s.state != FROST_BTC_OFF) { s.redo = 1; return 1; }
+        return 0;
+    }
     if (what == 4u) {                                          /* BLE's events left out while music plays: idle, with traffic << 8, + 0x10000 */
         *was = frost_bt_share_rest[0] | (uint32_t)frost_bt_share_rest[1] << 8;
         if (v) { if ((v & 255u) > 20u || (v >> 8 & 255u) > 20u || v >> 16 != 1u) return 0; frost_bt_share_rest[0] = (uint8_t)v; frost_bt_share_rest[1] = (uint8_t)(v >> 8); }

@@ -40,10 +40,22 @@ void gp5_bt_set_enabled(int on)
 }
 
 #if defined(FROST_BLE_BESIDE) && defined(FROST_BT_OWN)
+/* BLE's own core, stopped in the middle of an event, can stay deaf: it takes no event any more, and neither off and on nor a
+ * reset of the classic core helps (seen on the pedal, 2026-12-25: "advertising", and nothing on the air). Its reset clears
+ * the radio timing that ble.c's rf_setup wrote once: kept over it. BLE off, and core_setup after. */
+static void frost_ble_core_reset(void)
+{
+    static const uint16_t keep[6]={0x70,0x74,0x78,0x7C,0x80,0x190};
+    uint32_t v[6];unsigned i,n,b;
+    for(i=0;i<6u;i++)v[i]=R32(BLE+keep[i]);
+    for(b=31;b>=30u;b--){BIT_SET(BLE+0x00,1u<<b,1u<<b);for(n=0;n<20000u && (R32(BLE+0x00)&1u<<b);n++){}}
+    for(i=0;i<6u;i++)R32(BLE+keep[i])=v[i];
+}
 static void frost_ble_around(int on)     /* a reset of the core: BLE off before, and on after if it was */
 {
     static uint8_t was;
-    if(!on){was=(uint8_t)(ble.state!=BLE_OFF);gp5_bt_set_enabled(0);}
+    if(!on){was=(uint8_t)(ble.state!=BLE_OFF);gp5_bt_set_enabled(0);
+        {unsigned irq=gp5_irq_global_state();gp5_irq_global(0);frost_ble_core_reset();if(irq)gp5_irq_global(1);}}
     else if(was)gp5_bt_set_enabled(1);
 }
 /* The classic core was reset (at the link's start, after an error): its fine timer and line 18's enable for it may be gone.
@@ -95,8 +107,24 @@ static uint8_t frost_ble_awake;          /* an answer or a new interval is on it
 static uint32_t frost_ble_awake_since;
 static int frost_ble_music(void) { return frost_btc_on() && frost_btc_data.state == 3u; }
 #endif
+#if defined(FROST_BLE_BESIDE) && defined(FROST_BT_OWN)
+/* ble.c's watchdog plans the advertising again when its events stop. When that didn't help three times running, the core
+ * itself is stuck: reset it. Not the classic link's, which goes on. Main loop. */
+uint8_t frost_ble_revived;               /* wraps */
+static void frost_ble_revive(void)
+{
+    static uint32_t events,again;
+    if(ble.state!=BLE_ADVERTISING||ble.events!=events){events=ble.events;again=ble.adv_restarts;return;}
+    if(ble.adv_restarts-again<3u)return;
+    again=ble.adv_restarts;frost_ble_revived++;
+    frost_ble_around(0);frost_ble_around(1);
+}
+#endif
 static void frost_ble_ask_interval(uint32_t now)
 {
+#if defined(FROST_BLE_BESIDE) && defined(FROST_BT_OWN)
+    frost_ble_revive();
+#endif
     static const uint8_t req[12]   = { 0x12, 0x01, 8, 0, 6, 0, 12, 0, 0, 0, 0xF4, 0x01 };    /* 7.5..15 ms */
     static const uint8_t req15[12] = { 0x12, 0x02, 8, 0, 12, 0, 12, 0, 0, 0, 0xF4, 0x01 };   /* 15..15 ms (iOS) */
 #ifdef FROST_BLE_BESIDE
