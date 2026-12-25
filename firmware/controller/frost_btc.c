@@ -83,7 +83,6 @@ enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7, M_SHOWN = 9 };     /* 9: waits for 
 struct frost_btc_count frost_btc_count;
 struct frost_btc_data frost_btc_data;
 struct frost_btc_try frost_btc_try = { LINK + 0x2Eu, { LINK + L_OPTIONS, 0 }, { 0x101u, 0 }, 0 };   /* measured on the pedal, 2026-12-24 */
-static uint16_t seen[3][10]; static uint8_t seen_n;            /* descriptor words 1 to 6, then the start of the data: the first kinds of packet after the cipher */
 static uint8_t cipher_key[16], ciphered, undo_n;
 static struct { uint16_t at, was; } undo[10];
 uint32_t frost_btc_after[12]; uint8_t frost_btc_afters = 255;
@@ -162,6 +161,7 @@ int frost_btc_tune(unsigned what, uint32_t v, uint32_t *was)
     if (what == 0u) { *was = span; if (v) { if (v < 20u || v > 250u) return 0; span = (uint8_t)v; } return 1; }
     if (what == 1u) { *was = opens; if (v) { if (v > 100u) return 0; opens = (uint8_t)v; } return 1; }
     if (what == 3u) { *was = frost_btc_bitpool; if (v) { if (v < 20u || v > 53u) return 0; frost_btc_bitpool = (uint8_t)v; } return 1; }   /* from the next start */
+    if (what == 11u) { *was = frost_btc_rate; if (v) { if (v < 0x100u || v > 0x17Fu) return 0; frost_btc_prefer((uint8_t)v); } return 1; }   /* + 0x100; declared from the next start if it was 0 */
     if (what == 7u) { *was = frost_btc_edr; if (v) { if (v < 0x100u || v > 0x101u) return 0; frost_btc_edr = (uint8_t)v; } return 1; }   /* + 0x100; from the next start */
     if (what == 9u) {                                          /* which register, + 0x100; gives its value. The one tried before goes back */
         if (v < 0x100u || v >= 0x140u) return 0;
@@ -436,12 +436,22 @@ static uint32_t fetch(unsigned at, unsigned n, unsigned head, uint8_t *p)      /
         sum = (sum ^ v) * 16777619u; }
     return sum;
 }
+/* The last pieces of L2CAP as they came, 7E 5B 0E 8: bits 0 to 9 the length (0: broken), 10 a start, 11 its number (SEQN),
+ * 12 came twice (1023 long: a message of the link), 13 to 15 the slots since the one before, in eights, 7 at most. Which of a music packet's pieces is missing. */
+static struct { uint16_t p[32]; uint32_t n, at; } trail;
+static void note_piece(unsigned n, unsigned h, unsigned head, unsigned twice)
+{
+    uint32_t gap = (s.seen - trail.at) & CLK;
+    if (n || head) trail.at = s.seen;
+    trail.p[trail.n++ & 31u] = (uint16_t)(n | ((head & 3u) == 2u ? 1u << 10 : 0u) | (h >> 9 & 1u) << 11 | twice << 12 | (gap > 63u ? 7u : gap / 8u) << 13);
+}
 static void heard(unsigned h, unsigned head)                   /* an LMP message; h: the packet's header, head: its payload's */
 {
     uint8_t p[18], op;
     unsigned k;
     uint32_t sum = fetch(RXCTL(s.rx), 18u, head, p);
     if (came_twice(h, sum)) { frost_btc_count.repeats++; return; }
+    note_piece(1023u, h, 1u, 0);
     k = frost_btc_count.lmp++ & 15u; op = p[0] >> 1; if (op == 127u) op = 0x80u | p[1];
     frost_btc_count.last_lmp = op;
     frost_btc_count.ops[k / 4u] = (frost_btc_count.ops[k / 4u] & ~(255u << (k % 4u * 8u))) | (uint32_t)op << (k % 4u * 8u);
@@ -453,8 +463,8 @@ static void heard_data(unsigned h, unsigned head)                    /* a piece 
     unsigned n = head >> 3 & 1023u;
     if (!n) return;
     if (n > 1021u) { frost_btc_count.bad++; return; }
-    if (came_twice(h, fetch(RXDATA(s.rx), n, head, p))) { frost_btc_data.twice++; return; }
-    frost_btc_data.got++;
+    if (came_twice(h, fetch(RXDATA(s.rx), n, head, p))) { frost_btc_data.twice++; note_piece(n, h, head, 1); return; }
+    frost_btc_data.got++; note_piece(n, h, head, 0);
     if (!frost_btc_link_data((head & 3u) == 2u, p, n)) frost_btc_data.full++;
 }
 /* How the link hears each of the 79 channels: packets good and bad, and the power of the last good and bad ones in dBm (the word
@@ -509,14 +519,8 @@ static uint32_t received(uint8_t *fhs)                         /* in a link: of 
         unsigned d = RXD(s.rx), st = MEM(d + 2u), h = MEM(d + 4u), type = h >> 3 & 15u;
         frost_btc_count.last_status = st | h << 16;
         if (frost_btc_afters < 12u && type && s.hit && type != 1u) frost_btc_after[frost_btc_afters++] = st | h << 16;
-        if (ciphered && seen_n < 3u && !(st & 0x43u) && type > 1u && !(seen_n && seen[seen_n - 1u][0] == st && !((seen[seen_n - 1u][1] ^ h) & 0x27Fu))) {
-            uint16_t *w = seen[seen_n++];
-            for (i = 0; i < 6u; i++) w[i] = MEM(d + 2u + 2u * i);
-            for (i = 0; i < 3u; i++) w[6u + i] = MEM(RXDATA(s.rx) + 2u * i);
-            w[9] = MEM(RXCTL(s.rx));
-        }
         if (s.state == FROST_BTC_LINK && s.hit) count_channel(MEM(d + 8u), (st & 0x47u) != 0u);
-        if (st & 0x47u) { if (s.state == FROST_BTC_LINK ? s.hit : MEM(LINK + L_AT_FINE) & 0x8000u) frost_btc_count.bad++; }   /* else a window nobody talked in */
+        if (st & 0x47u) { if (s.state == FROST_BTC_LINK ? s.hit : MEM(LINK + L_AT_FINE) & 0x8000u) { frost_btc_count.bad++; if (s.state == FROST_BTC_LINK) note_piece(0, h, 0, st >> 6 & 1u); } }   /* else a window nobody talked in */
         else {
             types |= 1u << type;
             if (type == 2u && fhs) for (i = 0; i < 18u; i += 2u) {
@@ -752,7 +756,7 @@ static void try_now(void)
             change(t->key_at + i, t->reversed & 2u ? key[k + 1u] | key[k] << 8 : key[k] | key[k + 1u] << 8);
         }
         for (i = 0; i < 2u; i++) if (t->at[i]) change(t->at[i], MEM(t->at[i]) | t->set[i]);
-        seen_n = 0; frost_btc_afters = 0; memset(frost_btc_after, 0, sizeof frost_btc_after);
+        frost_btc_afters = 0; memset(frost_btc_after, 0, sizeof frost_btc_after);
     }
     if (g) gp5_irq_global(1);
 }
@@ -884,7 +888,14 @@ unsigned frost_btc_report(uint8_t *p, unsigned max, unsigned page)
     }
     if (page == 15u) { for (i = 0; i < 64u; i++) p[8u + i] = (uint8_t)heard_on.power[i / 2u * 79u / 32u][i & 1u]; return 72; }   /* the power, of 32 channels spread over all */
     if (page == 9u) { memcpy(v, &frost_btc_data, sizeof frost_btc_data); for (i = 0; i < 64u; i++) p[8u + i] = (uint8_t)(v[i / 4u] >> (i & 3u) * 8u); return 72; }
-    if (page == 8u) { p[5] = seen_n; for (i = 0; i < 60u; i++) p[8u + i] = (uint8_t)(seen[i / 20u][i % 20u / 2u] >> (i & 1u) * 8u); return 72; }
+    if (page == 8u) {                                          /* the oldest first */
+        unsigned g = gp5_irq_global_state();
+        gp5_irq_global(0);
+        p[6] = (uint8_t)trail.n; p[7] = (uint8_t)(trail.n >> 8);
+        for (i = 0; i < 64u; i++) p[8u + i] = (uint8_t)(trail.p[(trail.n + i / 2u) & 31u] >> (i & 1u) * 8u);
+        if (g) gp5_irq_global(1);
+        return 72;
+    }
     if (page == 7u) {                                          /* a bit for each word the core uses: the link's, the cipher's area. Not what is in them */
         for (i = 0; i < L_BYTES / 2u; i++) if (MEM(LINK + 2u * i)) p[8u + i / 8u] |= (uint8_t)(1u << (i & 7u));
         for (i = 0; i < (0x1000u - CIPHER) / 2u; i++) if (MEM(CIPHER + 2u * i)) p[16u + i / 8u] |= (uint8_t)(1u << (i & 7u));

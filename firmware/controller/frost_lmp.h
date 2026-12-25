@@ -95,7 +95,8 @@ enum {
     FROST_LMP_EV_DROP_LINK,           /* [error code] the radio should end the link now */
     FROST_LMP_EV_LINK_DOWN,           /* link ended (after frost_lmp_link_down) */
     FROST_LMP_EV_QUEUE_OVERFLOW,      /* an input was lost because the queue was full */
-    FROST_LMP_EV_PACKET_TABLE         /* [0: 1 Mb/s, 1: 2 Mb/s packets from now on] */
+    FROST_LMP_EV_PACKET_TABLE,        /* [0: 1 Mb/s, 1: 2 Mb/s packets from now on] */
+    FROST_LMP_EV_RATE_ASKED           /* [LMP_preferred_rate's value] sent */
 };
 
 typedef struct {
@@ -138,6 +139,8 @@ typedef struct {
     uint16_t company, subversion;     /* 0 = 0xFFFF ("no valid number") */
     uint8_t drift_ppm, jitter_us;     /* 0 = worst case 250 ppm and 10 us */
     uint8_t max_slots;                /* 1, 3 or 5; 0 = 5. Also sets the 3/5-slot feature bits */
+    uint8_t rate;                     /* what the Central is asked to send (LMP_preferred_rate, Part C 4.1.7): bit 0 no FEC,
+                                         bits 1 and 2: 3 = 5-slot packets; 0: it isn't asked */
     uint8_t edr;                      /* 1: take 2 Mb/s packets, if set_packet_table is there */
     uint8_t min_key_size;             /* 7..16; 0 = 7 */
     uint32_t ecc_limit;               /* 32-bit multiplications per poll; 0 = 36 */
@@ -168,6 +171,7 @@ typedef struct {
     uint8_t tx_len[FROST_LMP_TX_SLOTS];
     uint8_t tx[FROST_LMP_TX_SLOTS][FROST_LMP_MAX_PDU];
     uint8_t up, flags, peer_features[8];
+    uint8_t rate_due; uint32_t rate_ms;   /* the preferred rate is to be sent, from then on */
     uint8_t class_on, class_sent[10]; uint32_t class_ms, class_every;   /* the reports of the channels the Central asked for */
     /* keys and authentication */
     uint8_t key[16], aco[12], au_rand[16], sres[4];
@@ -192,6 +196,7 @@ int frost_lmp_acked(frost_lmp *l, const uint8_t *pdu, uint8_t len);
 /* Main loop */
 void frost_lmp_poll(frost_lmp *l, uint32_t now_ms);
 void frost_lmp_allow_pairing(frost_lmp *l, int allow);
+void frost_lmp_prefer(frost_lmp *l, uint8_t rate);   /* another preferred rate, now */
 void frost_lmp_disconnect(frost_lmp *l, uint8_t reason);
 /* 1 when the queue, the outputs and the pairing work are all idle */
 int frost_lmp_idle(const frost_lmp *l);

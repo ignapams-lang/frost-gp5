@@ -25,7 +25,7 @@ def parse(pages):
     return r
 
 EVENTS='''- link-up connected pairing-started paired pairing-failed auth-answered key-missing central-verified central-key-missing
-auth-failed encryption-on encryption-off supervision max-slots-tx max-slots-rx poll-interval detached drop-link link-down overflow packet-table'''.split()
+auth-failed encryption-on encryption-off supervision max-slots-tx max-slots-rx poll-interval detached drop-link link-down overflow packet-table rate-asked'''.split()
 
 EVENTS+=['?']*(0x40-len(EVENTS))+'- l2cap-up l2cap-down channel-open channel-closed channel-refused rx-overflow bad-pdu l2cap-timeout'.split()
 EVENTS+=['?']*(0x60-len(EVENTS))+'- signaling-up signaling-down stream-state sbc-configured media-up media-down rejected'.split()

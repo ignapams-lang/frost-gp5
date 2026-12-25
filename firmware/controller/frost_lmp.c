@@ -52,7 +52,7 @@ static const pdu_info pdu_table[] = {
     {OP_AU_RAND,0,17,R},{OP_SRES,0,5,0},{OP_TEMP_RAND,0,17,U},{OP_TEMP_KEY,0,17,U},{OP_ENC_MODE_REQ,0,2,R},
     {OP_ENC_KEY_SIZE_REQ,0,2,R},{OP_START_ENC_REQ,0,17,R},{OP_STOP_ENC_REQ,0,1,R},{OP_SWITCH_REQ,0,5,R|U},
     {OP_HOLD,0,7,U},{OP_HOLD_REQ,0,7,R|U},{OP_SNIFF_REQ,0,10,R|U},{OP_UNSNIFF_REQ,0,1,R|U},{OP_INCR_POWER_REQ,0,2,R},
-    {OP_DECR_POWER_REQ,0,2,R},{OP_MAX_POWER,0,1,0},{OP_MIN_POWER,0,1,0},{OP_AUTO_RATE,0,1,U},{OP_PREFERRED_RATE,0,2,U},
+    {OP_DECR_POWER_REQ,0,2,R},{OP_MAX_POWER,0,1,0},{OP_MIN_POWER,0,1,0},{OP_AUTO_RATE,0,1,0},{OP_PREFERRED_RATE,0,2,U},
     {OP_VERSION_REQ,0,6,R},{OP_VERSION_RES,0,6,0},{OP_FEATURES_REQ,0,9,R},{OP_FEATURES_RES,0,9,0},{OP_QOS,0,4,0},
     {OP_QOS_REQ,0,4,R},{OP_SCO_LINK_REQ,0,7,R|U},{OP_REMOVE_SCO_LINK_REQ,0,3,R|U},{OP_MAX_SLOT,0,2,0},
     {OP_MAX_SLOT_REQ,0,2,R},{OP_TIMING_ACCURACY_REQ,0,1,R},{OP_TIMING_ACCURACY_RES,0,3,0},{OP_SETUP_COMPLETE,0,1,0},
@@ -154,6 +154,7 @@ static void features_page(const frost_lmp *l, unsigned page, uint8_t f[8])
             if (l->cfg.max_slots >= 3) f[4] |= 0x80;  /* 3-slot EDR packets (39) */
             if (l->cfg.max_slots >= 5) f[5] |= 0x01;  /* 5-slot EDR packets (40) */
         }
+        if (l->cfg.rate) f[1] |= 0x04;                /* channel quality driven data rate (bit 10) */
         f[0] |= 0x04 | 0x10;                          /* encryption, timing accuracy */
         if (l->ops.set_afh) f[4] |= 0x08;             /* AFH capable Peripheral (bit 35) */
         if (l->ops.set_afh && l->ops.classify) f[4] |= 0x10;   /* AFH classification Peripheral (bit 36) */
@@ -164,6 +165,7 @@ static void features_page(const frost_lmp *l, unsigned page, uint8_t f[8])
     }                                                 /* page 2: no Secure Connections, no ping */
 }
 #define MAX_FEATURE_PAGE 1u
+#define RATE_AFTER_MS 2000u                           /* after the pairing and the cipher */
 
 /* ---------------------------------------------------------------- output queue */
 static int tx_free(const frost_lmp *l) { return FROST_LMP_TX_SLOTS - l->tx_count; }
@@ -769,6 +771,7 @@ static uint8_t dispatch(frost_lmp *l, uint8_t tid, uint8_t op, uint8_t ext, cons
         q[0] = l->cfg.drift_ppm; q[1] = l->cfg.jitter_us;
         send_pdu(l, PDU(tid, OP_TIMING_ACCURACY_RES), q, 2);
         break;
+    case OP_AUTO_RATE: l->rate_due = l->cfg.rate != 0; l->rate_ms = l->now; break;   /* the Central lets us choose */
     case OP_SETUP_COMPLETE: l->flags |= F_SETUP_RCVD; break;
     case OP_HOST_CONNECTION_REQ: l->flags |= F_HOSTCONN; return ACK;
     case OP_SUPERVISION_TIMEOUT:
@@ -891,6 +894,7 @@ void frost_lmp_init(frost_lmp *l, const frost_lmp_config *cfg, const frost_lmp_o
 
 void frost_lmp_allow_pairing(frost_lmp *l, int allow) { l->allow_pairing = (uint8_t)(allow != 0); }
 
+void frost_lmp_prefer(frost_lmp *l, uint8_t rate) { l->cfg.rate = rate; l->rate_due = rate != 0; l->rate_ms = l->now; }
 void frost_lmp_disconnect(frost_lmp *l, uint8_t reason) { detach(l, reason); }
 
 int frost_lmp_idle(const frost_lmp *l)
@@ -999,7 +1003,15 @@ void frost_lmp_poll(frost_lmp *l, uint32_t now_ms)
             }
             if ((l->flags & (F_SETUP_SENT | F_SETUP_RCVD | F_CONNECTED)) == (F_SETUP_SENT | F_SETUP_RCVD)) {
                 l->flags |= F_CONNECTED;
+                l->rate_due = l->cfg.rate != 0; l->rate_ms = now_ms + RATE_AFTER_MS;
                 notify(l, FROST_LMP_EV_CONNECTED, 0);
+            }
+            /* A Central that hears few answers takes short packets with FEC (seen with a PC, 2026-12-25: DM5, a third less in
+             * the same time), and then a stream doesn't fit any more. */
+            if (l->rate_due && (l->flags & F_CONNECTED) && l->peer_features[1] & 0x04 && (int32_t)(now_ms - l->rate_ms) >= 0 && tx_free(l) >= 3) {
+                l->rate_due = 0;
+                send_pdu(l, PDU(1, OP_PREFERRED_RATE), &l->cfg.rate, 1);
+                notify(l, FROST_LMP_EV_RATE_ASKED, l->cfg.rate);
             }
             if (l->class_on && (uint32_t)(now_ms - l->class_ms) >= l->class_every && tx_free(l) >= 3) {   /* only news is sent */
                 uint8_t map[10];

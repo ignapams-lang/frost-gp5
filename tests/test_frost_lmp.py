@@ -18,7 +18,7 @@ sys.path.insert(0, str(ROOT/'tests'))
 sys.path.insert(0, str(ROOT/'tools'))
 from test_frost_ssp import build_program, candidates
 
-SCENARIOS = ['link_basics', 'no_classification', 'refusals', 'short_and_long', 'first_pairing', 'reconnect', 'pedal_lost_key',
+SCENARIOS = ['link_basics', 'no_classification', 'refusals', 'preferred_rate', 'short_and_long', 'first_pairing', 'reconnect', 'pedal_lost_key',
              'phone_lost_key', 'drop_at_every_step', 'repeats', 'not_now', 'timeouts', 'bad_peer_key',
              'bad_checks', 'key_size', 'collisions']
 

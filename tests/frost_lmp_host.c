@@ -396,6 +396,24 @@ static void s_link_basics(void)
 
 static uint8_t table_now;
 static void took_table(void *ctx, uint8_t table) { (void)ctx; table_now = table; }
+static void s_preferred_rate(void)
+{
+    pdu p;
+    uint8_t q[8];
+    pedal_init(0, 0); L.cfg.rate = 7;
+    connect();
+    expect_silence(2500);                                /* the Central hasn't said it can */
+    memset(q, 0, 8); q[1] = 0x04;
+    tx_op(0, OP_FEATURES_REQ, q, 8);
+    p = expect(OP_FEATURES_RES, 0); CHECK(p.b[2] == 0x04);
+    p = expect(OP_PREFERRED_RATE, 0); CHECK(p.len == 2 && p.b[0] == (OP_PREFERRED_RATE << 1 | 1) && p.b[1] == 7);
+    expect_silence(3000);                                /* once */
+    tx_op(0, OP_AUTO_RATE, 0, 0);
+    p = expect(OP_PREFERRED_RATE, 0); CHECK(p.b[1] == 7);
+    frost_lmp_prefer(&L, 5);
+    p = expect(OP_PREFERRED_RATE, 0); CHECK(p.b[1] == 5);
+    printf("ok\n");
+}
 static void s_refusals(void)
 {
     pedal_init(0, 0);
@@ -909,7 +927,7 @@ static void s_no_classification(void) { class_given = 0; s_link_basics(); }
 int main(int argc, char **argv)
 {
     static const struct { const char *name; void (*run)(void); } list[] = {
-        {"link_basics", s_link_basics}, {"no_classification", s_no_classification}, {"refusals", s_refusals}, {"short_and_long", s_short_and_long},
+        {"link_basics", s_link_basics}, {"no_classification", s_no_classification}, {"refusals", s_refusals}, {"preferred_rate", s_preferred_rate}, {"short_and_long", s_short_and_long},
         {"first_pairing", s_first_pairing}, {"ecc_limit", s_ecc_limit}, {"reconnect", s_reconnect},
         {"pedal_lost_key", s_pedal_lost_key}, {"phone_lost_key", s_phone_lost_key},
         {"drop_at_every_step", s_drop_at_every_step}, {"repeats", s_repeats}, {"not_now", s_not_now},

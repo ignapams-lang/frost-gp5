@@ -190,6 +190,7 @@ class FrostBtc(unittest.TestCase):
                 self.start(ours,every=3,delay=delay);self.c.sim_big();self.set(call=1);self.run_ms(900)
                 import bt_own;p=(ct.c_uint8*72)();self.c.sim_report(p,9);a=bt_own.data(p)['got'];self.run_ms(3000);self.c.sim_report(p,9);d=bt_own.data(p)
                 self.assertGreater(d['got']-a,3000/3.75*.97);self.assertEqual(self.report()['errors'],0)          # one every six slots
+                self.c.sim_report(p,8);w=struct.unpack('<32H',bytes(p)[8:]);self.assertTrue(all(v&1023 and v>>13==0 for v in w))
     def test_a_longer_or_moved_window_keeps_the_link(self):
         self.addCleanup(self.c.sim_tune,0,60);self.addCleanup(self.c.sim_tune,1,9)
         for half,early in ((60,9),(30,9),(200,9),(60,5),(60,13)):

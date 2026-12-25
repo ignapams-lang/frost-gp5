@@ -31,7 +31,7 @@ static struct { uint8_t used, addr[6], key[16]; } keys[KEYS];
 static uint32_t pool[8], drawn, pair_until;
 static uint8_t pool_at, pairing;
 struct frost_btc_events frost_btc_events;
-uint8_t frost_btc_slots = 1, frost_btc_edr;
+uint8_t frost_btc_slots = 1, frost_btc_edr, frost_btc_rate = 7;   /* no FEC, 5 slots */
 
 /* Randomness: the CPU's cycle count at every radio interrupt and where in the slot each packet came; the two clocks are
  * independent. Enough to try pairing; before a release it needs a measured source. */
@@ -110,6 +110,7 @@ void frost_btc_link_start(const uint8_t addr[6])               /* before the rad
     memset(&c, 0, sizeof c); memset(&o, 0, sizeof o);
     memcpy(c.local_addr, addr, 6);
     c.max_slots = frost_btc_slots;                             /* longer packets aren't measured yet */
+    c.rate = frost_btc_slots == 5u ? frost_btc_rate : 0;
     c.edr = frost_btc_edr; o.set_packet_table = set_packet_table;
     c.drift_ppm = 50; c.ecc_limit = 4u * FROST_ECC_MUL32_PER_FIELD;
     o.send = send; o.set_encryption = set_encryption; o.key_find = key_find; o.key_store = key_store; o.key_delete = key_delete;
@@ -139,6 +140,7 @@ int frost_btc_link_data(int start, const uint8_t *p, unsigned n) { return frost_
 void frost_btc_link_heard(const uint8_t *p, unsigned n) { frost_lmp_rx(&lm, p, (uint8_t)n); }
 void frost_btc_link_sent(const uint8_t *p) { frost_lmp_acked(&lm, p, 2); }
 
+void frost_btc_prefer(uint8_t rate) { frost_btc_rate = rate; frost_lmp_prefer(&lm, rate); }
 void frost_btc_link_poll(void)                                 /* main loop */
 {
     unsigned i;

@@ -46,6 +46,8 @@ extern struct frost_btc_events frost_btc_events;
 extern uint8_t frost_btc_bitpool;                              /* the most music bits we ask for, 20 to 53, from the next start */
 void frost_btc_show(int on);                                   /* a search finds us, while there is no link */
 extern uint8_t frost_btc_slots;                                /* 1, 3 or 5: the longest packets we take, from the next start */
+extern uint8_t frost_btc_rate;                                 /* what the caller is asked to send (frost_lmp.h), 0: nothing */
+void frost_btc_prefer(uint8_t rate);                           /* main loop: ask now */
 extern uint8_t frost_btc_edr;                                  /* 1: take 2 Mb/s packets, from the next start (a trial) */
 void frost_btc_packets(int edr);                               /* the caller's data comes in the 2 Mb/s types now, or not */
 void frost_btc_link_start(const uint8_t addr[6]);
