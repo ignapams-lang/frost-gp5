@@ -86,6 +86,7 @@ static double grid(double after, uint32_t *k)                  /* the caller's f
     while (caller_t0 + (double)i * 625.0 * caller_rate < after) i++;
     *k = (caller_clk + (uint32_t)i) & CLK; return caller_t0 + (double)i * 625.0 * caller_rate;
 }
+static uint32_t hop_at; static int hop_to, hop_was, deaf;
 static double window(uint32_t e, double start)                 /* one entry; returns when it ends */
 {
     unsigned mode = mem[LINK / 2] & 31u, w = mem[(LINK + L_WINDOW) / 2], tries = mem[(LINK + L_TRIES) / 2] & 255u, i;
@@ -110,6 +111,11 @@ static double window(uint32_t e, double start)                 /* one entry; ret
         if (g <= open + len && !(k & 1u) && !silent && (sim.fresh || (k >> 1) % (unsigned)sim.every == 0u))   /* POLL in every turn until answered */ {
             if (sim.first_after) { sim.first_after--; continue; }   /* its first POLLs weren't heard */
             if (((slot_at(start + 1.0) + 2u * i + (uint32_t)(mem[(LINK + L_OFF0) / 2] | mem[(LINK + L_OFF1) / 2] << 16) - k) & CLK) != 0u) { sim.wrong_clock++; continue; }
+            {   /* from the slot it said the caller is on its new channels: with the old ones we hear nothing */
+                int now_fewer = hop_at && (int32_t)((k - hop_at) << 5) >= 0 ? hop_to : hop_was, i2, same = 1;
+                for (i2 = 0; i2 < 5; i2++) same &= mem[(LINK + L_MAP) / 2 + i2] == (now_fewer ? (i2 == 4 ? 0x7000u : 0x0F0Fu) : i2 == 4 ? 0x7FFFu : 0xFFFFu);
+                if ((mem[(LINK + L_ID) / 2] >> 14 & 1u) != (unsigned)now_fewer || !same) { deaf++; continue; }
+            }
             stamp(g); sim.heard++; sim.fresh = 0;
             {   /* our packet in the next slot carries what the send descriptor holds; the caller acknowledges it */
                 unsigned d = mem[(LINK + L_TX) / 2], n, j;
@@ -147,6 +153,7 @@ API void sim_start(uint32_t our, uint32_t theirs, double phase, double ppm, int 
     static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 };
     memset(reg, 0, sizeof reg); memset(mem, 0, sizeof mem); memset(&sim, 0, sizeof sim); memset(&s, 0, sizeof s);
     t = 0; base = our; caller_clk = theirs; caller_t0 = phase; caller_rate = 1.0 + ppm * 1e-6; pend = 0; sim.every = every;
+    hop_at = 0; hop_to = hop_was = deaf = 0;
     pieces = piece = came_n = big = 0; llid = 3u; twice = 0;
     calling = silent = irqs_off = wedge = fault_at = corrupt = answer_only = 0; irq_delay = delay;
     frost_btc_start(a);
@@ -190,6 +197,13 @@ API int sim_try(const uint8_t *p) { return frost_btc_try_set(p); }
 API void sim_cipher(const uint8_t *k) { frost_btc_cipher(k); }
 API void sim_piece(unsigned l, const uint8_t *p, unsigned n) { to_send[pieces][0] = (uint8_t)l; to_send[pieces][1] = (uint8_t)n; memcpy(to_send[pieces++] + 2, p, n); }
 API int sim_came(uint8_t *p) { memcpy(p, came, sizeof came); return came_n; }
+API void sim_hop(int fewer, unsigned slots)                     /* told now; those slots later, at an even one */
+{
+    static const uint8_t map[10] = { 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0x0F, 0, 0xF0 }; uint32_t k;
+    if (hop_at) hop_was = hop_to;
+    grid(t, &k); hop_at = (k + slots) & CLK & ~1u; hop_to = fewer; frost_btc_channels(hop_at, fewer, map);
+}
+API int sim_deaf(void) { return deaf; }
 API void sim_big(void) { big = 1; }
 API void sim_repeat(int on) { repeat = on; }
 API void sim_pair(void) { frost_btc_pair(1); }

@@ -69,7 +69,7 @@ class FrostBtc(unittest.TestCase):
             replies=[bytes(log[20*i+1:20*i+1+log[20*i]]) for i in range(n)]
             self.assertEqual([(x[0]>>1,x[0]&1,len(x)) for x in replies],
                              [(38,0,6),(40,0,9),(127,0,12),(3,0,2),(49,1,1),(2,0,17),(4,0,3),(4,0,3)])
-            self.assertEqual(replies[1][1:],bytes((0x14,0,0,0,0,0,0x18,0x80)))      # one slot, no adaptive hopping
+            self.assertEqual(replies[1][1:],bytes((0x14,0,0,0,8,0,0x18,0x80)))      # one slot, adaptive hopping
             self.assertEqual(replies[3][1],51);self.assertEqual(replies[5][1:],b'\0\x0bFrost Audio\0\0\0')
             self.assertEqual((replies[6][1:],replies[7][1:]),(bytes((19,0x1A)),bytes((11,6))))    # no role switch; no key
             self.assertEqual((r['put'],r['sent'],r['lmp'],r['repeats']),(8,8,8,8*repeat))
@@ -184,6 +184,16 @@ class FrostBtc(unittest.TestCase):
                 self.start(ours,every=3,delay=delay);self.c.sim_big();self.set(call=1);self.run_ms(900)
                 import bt_own;p=(ct.c_uint8*72)();self.c.sim_report(p,9);a=bt_own.data(p)['got'];self.run_ms(3000);self.c.sim_report(p,9);d=bt_own.data(p)
                 self.assertGreater(d['got']-a,3000/3.75*.97);self.assertEqual(self.report()['errors'],0)          # one every six slots
+    def test_changes_channels_with_the_caller(self):
+        """At the slot it says or a turn later, on and off, also with long packets, at every phase and over the clock's wrap."""
+        for theirs in (0x1000,0x7FFFC00):
+            for phase in (0.0,200.0,480.0,600.0):
+                for big in (0,1):
+                    self.start(0x100,theirs,phase)
+                    if big:self.c.sim_big()
+                    self.set(call=1);self.run_ms(900);before=self.c.sim_heard()
+                    for fewer in (1,0,1):self.c.sim_hop(fewer,100);self.run_ms(300)
+                    self.assertEqual(self.report()['state'],LINK);self.assertLessEqual(self.c.sim_deaf(),3,(theirs,phase,big));self.assertGreater(self.c.sim_heard()-before,150)
     def test_fixed_places_are_mapped_and_apart(self):
         """The processor sees the radio's 32 KB only at 0x80000000; anywhere else past 0x20048000 it stops (seen on the pedal)."""
         import re

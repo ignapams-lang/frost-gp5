@@ -47,6 +47,7 @@ enum { CTRL = 0x00, IRQ_ON = 0x0C, IRQ_NOW = 0x10, IRQ_CLEAR = 0x18, CLOCK = 0x1
 #define RXDATA(n) (0x2000u + 0x400u * (n))
 #define TXDATA(n) (0x1C00u + 32u * (n))
 #define CIPHER 0x0F5Eu
+#define HOP_FEWER 0x4000u                                      /* in L_ID: only the map's channels */
 enum { L_MODE = 0x00, L_FINE = 0x02, L_OFF0 = 0x04, L_OFF1 = 0x06, L_ID = 0x08, L_ADDR = 0x0A, L_PAR0 = 0x10, L_PAR1 = 0x12,
        L_PAR2_MAX = 0x14, L_POWER_HOP = 0x16, L_OPTIONS = 0x18, L_WINDOW = 0x1A, L_TX = 0x1C, L_MAP = 0x1E, L_TRIES = 0x2A,
        L_AT0 = 0x52, L_AT1 = 0x54, L_AT_FINE = 0x56, L_TXSTATE = 0x5E, L_PRIO = 0x62, L_BYTES = 102 };
@@ -83,6 +84,7 @@ static struct {
     uint32_t seen, began, began_ms;                            /* our slot at the last packet, at the link's start */
     uint32_t used_off;                                         /* the difference the placed window was made with */
     uint32_t saved[6], skips;
+    uint32_t afh_at; uint8_t afh, map[10];                     /* 1: the caller changes channels at that slot of its clock; the new ones */
 } s;
 static const uint8_t keep[6] = { 0x28, 0x70, 0x74, 0x78, 0x7C, 0x80 };
 
@@ -161,6 +163,23 @@ static int place(uint32_t slot, uint32_t length)
     return 1;
 }
 static void unplace(void) { unsigned i; if (s.armed) for (i = 0; i < 0x40u; i += 4u) SETMEM(i, 0); s.armed = 0; s.steady = 0; }
+/* The caller hops over fewer channels, those without Wi-Fi: from the window at the slot it said. */
+static void hop(uint32_t clk)                                  /* the caller's clock at the next window */
+{
+    unsigned i;
+    if (!s.afh || apart(clk, s.afh_at) < 0) return;
+    for (i = 0; i < 10u; i += 2u) SETMEM(LINK + L_MAP + i, s.map[i] | s.map[i + 1u] << 8);
+    SETMEM(LINK + L_ID, (MEM(LINK + L_ID) & ~HOP_FEWER) | (s.afh == 1u ? HOP_FEWER : 0));
+    s.afh = 0; frost_btc_data.hops++;
+}
+void frost_btc_channels(uint32_t at, int fewer, const uint8_t map[10])
+{
+    unsigned g = gp5_irq_global_state(), i;
+    gp5_irq_global(0);
+    for (i = 0; i < 10u; i++) s.map[i] = fewer ? map[i] : 0xFFu;
+    s.map[9] &= 0x7Fu; s.afh_at = at & CLK; s.afh = fewer ? 1u : 2u;
+    if (g) gp5_irq_global(1);
+}
 /* In a link: a window in every turn of the caller, all written long before. One at a time, as each ends, is too late for the
  * next turn when the caller's slots start in the second half of ours. The core skips those that fall in a long packet. */
 static void keep_windows(void)
@@ -182,6 +201,7 @@ static void keep_windows(void)
         uint32_t at = n + k, e = 4u * (at & 15u);
         if (!((at + off) & 1u) && MEM(e) != 1u) { SETMEM(e + 2u, LINK); SETMEM(e, 1u); }
     }
+    hop((n + off + ((n + off) & 1u)) & CLK);                   /* our clock reads the next slot from the middle of this one: n's window can still be to come */
     s.until = (n + STUCK) & CLK; s.armed = 1; frost_btc_count.windows++;
     if (g) gp5_irq_global(1);
 }
@@ -338,7 +358,7 @@ static void linked(void)
         SETMEM(TXD(i) + 6u, 0); SETMEM(TXD(i) + 8u, TXCTL(i)); }
     SETMEM(LINK + L_PAR2_MAX, (MEM(LINK + L_PAR2_MAX) & 3u) | 1021u << 6);
     SETMEM(LINK + L_OPTIONS, 1u << 6);                         /* NULL packets stay in the core */
-    SETMEM(LINK + L_TX, TXD(0)); s.tx = 0; s.pend = 0; s.data = 0; s.again = 0; ciphered = 0; undo_n = 0;
+    SETMEM(LINK + L_TX, TXD(0)); s.tx = 0; s.pend = 0; s.data = 0; s.again = 0; s.afh = 0; ciphered = 0; undo_n = 0;
     frost_btc_link_up(s.peer, (s.seen + s.off) & CLK, s.seen);
     SETMEM(LINK + L_TRIES, 0x0101u);
     s.state = FROST_BTC_LINK; s.began_ms = gp5_ms(); frost_btc_count.links++;

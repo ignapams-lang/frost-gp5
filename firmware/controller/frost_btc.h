@@ -12,7 +12,7 @@ struct frost_btc_count {
     uint32_t put, sent, dropped, repeats, ops[4];                 /* messages queued, taken by the PC, links we ended, messages that came twice; the last 16 */
 };
 extern struct frost_btc_count frost_btc_count;
-struct frost_btc_data { uint32_t put, sent, got, twice, full, media, frames, bad_frames, lost_media, rate, state, played, unread, dropped, dry; };   /* L2CAP's packets, then the stream */
+struct frost_btc_data { uint32_t put, sent, got, twice, full, media, frames, bad_frames, lost_media, rate, state, played, unread, dropped, dry, hops; };   /* L2CAP's packets, then the stream */
 extern struct frost_btc_data frost_btc_data;
 /* frost_btc_music.c */
 void frost_btc_music_reset(void);
@@ -25,6 +25,7 @@ void frost_btc_irq(void);                                      /* interrupt line
 void frost_btc_poll(void);                                     /* main loop */
 int frost_btc_send(const uint8_t *message, unsigned bytes);    /* main loop; an LMP message, up to 17 bytes; 0: no room */
 int frost_btc_send_data(int start, const uint8_t *p, unsigned bytes);   /* the same, up to 17 bytes of L2CAP */
+void frost_btc_channels(uint32_t at, int fewer, const uint8_t map[10]);   /* from that slot of the caller's clock; fewer 0: all 79 */
 unsigned frost_btc_report(uint8_t *out, unsigned max, unsigned page);
 void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uint32_t *place);
 unsigned frost_btc_widen(uint32_t gone, uint32_t *off, uint32_t *place);

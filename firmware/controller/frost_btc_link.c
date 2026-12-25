@@ -99,6 +99,8 @@ static void event(void *ctx, int ev, uint32_t v)
     if (ev == FROST_LMP_EV_DROP_LINK) frost_btc_drop();
 }
 
+static void set_afh(void *ctx, uint32_t instant, uint8_t mode, const uint8_t map[10]) { (void)ctx; frost_btc_channels(instant, mode, map); }   /* it counts slots, like the clock */
+
 void frost_btc_link_start(const uint8_t addr[6])               /* before the radio starts */
 {
     frost_lmp_config c;
@@ -108,7 +110,7 @@ void frost_btc_link_start(const uint8_t addr[6])               /* before the rad
     c.max_slots = frost_btc_slots;                             /* longer packets aren't measured yet */
     c.drift_ppm = 50; c.ecc_limit = 4u * FROST_ECC_MUL32_PER_FIELD;
     o.send = send; o.set_encryption = set_encryption; o.key_find = key_find; o.key_store = key_store; o.key_delete = key_delete;
-    o.random = random_bytes; o.event = event;                  /* no set_afh: not declared then */
+    o.random = random_bytes; o.event = event; o.set_afh = set_afh;
     memset(&frost_btc_events, 0, sizeof frost_btc_events);
     pairing = 0;
     frost_lmp_init(&lm, &c, &o);
