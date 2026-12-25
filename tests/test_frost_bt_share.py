@@ -198,6 +198,23 @@ class SharedRadio(unittest.TestCase):
                 self.assertEqual((r['state'], r['links'], r['lost'], r['errors'], r['resets']), (LINK, 1, 0, 0, 0), (phase, r, b))
                 self.assertEqual((b['collide_ble'], b['collide_classic'], b['stalls']), (0, 0, 0), b)
 
+    def test_ble_taking_every_turn_for_a_while_is_no_stuck_core(self):
+        c = self.c
+        for slots in (1, 5):
+            r, b, _ = self.run_case(0, slots=slots, big=slots == 5, ms=1000.0); self.assertEqual(r['state'], LINK, r)
+            before = [c.share_quiet(k) for k in (0, 1)]
+            c.share_hog(300); c.share_run(1000, 200.0); r = self.link()
+            self.assertEqual((r['state'], r['links'], r['lost'], r['errors'], r['resets']), (LINK, 1, 0, 0, 0), (slots, r))
+            self.assertGreater(c.share_quiet(0), before[0]); self.assertEqual(c.share_quiet(1), before[1])
+            c.share_hog(2500); r = self.link(); self.assertEqual((r['lost'], r['resets']), (1, 0), r)       # over 2 s without a packet: the call is over
+
+    def test_a_core_that_ends_no_window_is_found_out_beside_ble(self):
+        c = self.c
+        for every in (0, 24):
+            r, b, _ = self.run_case(every, ms=1000.0); self.assertEqual(r['state'], LINK, r)
+            c.sim_set(0, 0, 1, 0, 0, 0, 0); c.share_run(300, 200.0); r = self.link()
+            self.assertGreater(r['resets'], 0, r); self.assertEqual(r['why'], 0xFFFFFFFF); c.sim_set(0, 0, 0, 0, 0, 0, 0)
+
     def test_resets_of_the_classic_core(self):
         r, b, _ = self.run_case(48, faults=3)
         self.assertEqual((r['errors'], r['resets'], b['offs']), (3, 3, 3), (r, b))         # BLE off and on again each time

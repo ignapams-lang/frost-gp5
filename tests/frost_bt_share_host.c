@@ -20,7 +20,8 @@ static struct {
 } b;
 static double s_ends = 1e18, s_irq = 1e18; static int s_busy;
 
-static unsigned ble_slots(void) { return b.adv ? 8u : 1u + FROST_BLE_EVENT_SLOTS; }   /* as frost_ble_slots(): a short window */
+static int ble_claims;                                         /* slots an event claims, if not the usual: a wide first window */
+static unsigned ble_slots(void) { return ble_claims ? (unsigned)ble_claims : b.adv ? 8u : 1u + FROST_BLE_EVENT_SLOTS; }   /* as frost_ble_slots(): a short window */
 static void ble_timer(uint32_t at)                             /* fine_timer(): BT+0xB8, BT+0x18 = 0x200, BT+0x0C |= 0x200 */
 { b.timer = 1; b.timer_at = at & CLK; b.timer_resets = resets; pend &= ~FROST_BT_SHARE_BLE_TIMER; reg[IRQ_ON / 4] |= FROST_BT_SHARE_BLE_TIMER; }
 static void ble_arm(void)
@@ -76,7 +77,7 @@ static void ble_irq(void)                                      /* line 19: the e
 
 API void share_start(uint32_t our, uint32_t theirs, double phase, int slots, int every, int adv, int run, int hook, double delay)
 {
-    frost_bt_share_rearm = 0; frost_btc_slots = (uint8_t)slots;
+    frost_bt_share_rearm = 0; frost_btc_slots = (uint8_t)slots; ble_claims = 0;
     sim_start(our, theirs, phase, 0.0, 1, delay);
     memset(&b, 0, sizeof b); memset(&frost_bt_share_count, 0, sizeof frost_bt_share_count);
     frost_bt_share_release();
@@ -136,6 +137,17 @@ API unsigned share_report(uint32_t *out)
     memcpy(out, v, sizeof v);
     return (unsigned)(sizeof v / sizeof v[0]);
 }
+/* From now on: a BLE connection whose events come every that many slots and claim that many; every 0: none any more */
+API void share_ble(int every, int claims)
+{
+    ble_claims = claims;
+    if (mem[4u * (b.slot & 15u) / 2] == 2u) mem[4u * (b.slot & 15u) / 2] = 0;
+    b.pending = b.armed = b.timer = b.adv = b.busy = 0; b.ends = b.end_irq = 1e18; frost_bt_share_release(); b.on = every != 0; b.every = every; b.run = claims;
+    if (every) { b.next = (slot_at(t) + 16u) & CLK; ble_plan(); }
+}
+/* BLE claims all the slots ahead for that many ms */
+API void share_hog(int ms) { while (ms--) { frost_bt_share_claim(slot_at(t) + 1u, 30u, slot_at(t)); share_run(1.0, 200.0); } frost_bt_share_release(); }
+API unsigned share_quiet(unsigned what) { return what ? frost_btc_quiet.stuck : frost_btc_quiet.times; }
 API void share_restart(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); frost_btc_start(a); }
 API void share_first_start(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); s.ran = 0; s.scanned = 0; s.scan_at = s.scan_try = 0; reg[CTRL / 4] &= ~CTRL_ON; frost_btc_start(a); }
 API unsigned share_skip(int music, int traffic) { return frost_bt_share_skip(music, traffic); }

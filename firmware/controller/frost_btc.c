@@ -104,6 +104,10 @@ static struct {
     uint8_t shown, search;                                     /* a search finds us; this window waits for one */
     uint32_t afh_at; uint8_t afh, map[10];                     /* 1: the caller changes channels at that slot of its clock; the new ones */
 } s;
+#ifdef FROST_BLE_BESIDE
+static uint32_t given[16];                                     /* the slot each entry of ours was written for */
+struct frost_btc_quiet frost_btc_quiet;
+#endif
 static const uint8_t keep[6] = { 0x28, 0x70, 0x74, 0x78, 0x7C, 0x80 };
 
 static uint32_t now(void)
@@ -250,6 +254,9 @@ static void keep_windows(void)
         if (k > 8u && st && st != 0x11u && st != 0x21u) continue;
         if (!frost_bt_share_may(at)) continue;                 /* BLE's slots */
         SETMEM(e + 2u, LINK); SETMEM(e, 1u);
+#ifdef FROST_BLE_BESIDE
+        given[at & 15u] = at & CLK;
+#endif
     }
     hop((n + off + ((n + off) & 1u)) & CLK);                   /* our clock reads the next slot from the middle of this one: n's window can still be to come */
     s.until = (n + STUCK) & CLK; s.armed = 1; frost_btc_count.windows++;
@@ -264,6 +271,23 @@ void frost_btc_refill(void)                                    /* the interrupts
     uint32_t until = s.until;
     if (s.state != FROST_BTC_LINK || !s.steady || !s.armed || apart(now(), (until - STUCK) & CLK) < 7) return;
     keep_windows(); s.until = until;                           /* a core that ends none is still found out */
+}
+/* No window of the link has ended for STUCK slots. Beside BLE that can be BLE's doing: it had all the turns, and the core is
+ * fine. 1: the core was given a turn, that turn is well past, and the core neither ran it to an end we heard of nor passed
+ * it by. The table and BLE's claim are kept for a diagnosis (7E 5B 10). */
+static int overdue(void)
+{
+    uint32_t n = now(), ended = (s.until - STUCK) & CLK;
+    unsigned i, k = 0;
+    for (i = 0; i < 16u; i++) {
+        unsigned st = MEM(4u * i);
+        frost_btc_quiet.table[i] = (uint8_t)st; frost_btc_quiet.age[i] = 0;
+        if (!frost_bt_share_ours(4u * i) || !st || st == 0x21u) continue;
+        frost_btc_quiet.age[i] = (int8_t)(apart(n, given[i]) > 127 ? 127 : apart(n, given[i]) < -127 ? -127 : apart(n, given[i]));
+        if (apart(given[i], ended) > 0 && apart(n, given[i]) > 12) k++;
+    }
+    frost_btc_quiet.times++; frost_btc_quiet.stuck += k != 0; frost_btc_quiet.overdue = (uint8_t)k;
+    return k != 0;
 }
 #endif
 /* A window that waits for a search (everybody searches with one same address) and answers with our FHS and then our name. The
@@ -768,6 +792,11 @@ void frost_btc_poll(void)
     if (!s.armed) { if (s.state == FROST_BTC_LINK) lost(); else scan(); }   /* four tries came too late */
     else if (apart(now(), s.until) > 0) {
         if (s.state == FROST_BTC_SCAN && (MEM(LINK + L_MODE) & 31u) == M_ANSWER) { frost_btc_count.calls++; frost_btc_count.unfinished++; scan(); }
+#ifdef FROST_BLE_BESIDE
+        else if (s.state == FROST_BTC_LINK && s.steady && !overdue()) {
+            if (apart(now(), s.seen) > (int32_t)LOST) lost(); else keep_windows();
+        }
+#endif
         else recover(0xFFFFFFFFu);
     }
     taken();

@@ -7,6 +7,7 @@
 #include "firmware/protocol/slot_wire.h"
 #ifdef FROST_BLE_BESIDE
 #include "frost_bt_share.h"
+#include "frost_btc.h"
 #endif
 volatile uint8_t dsp_ctl_direct_off;
 /* BLE timing compensation uses the actual Frost link-handler interval. */
@@ -42,7 +43,10 @@ unsigned fw_media_host(const uint8_t *q,unsigned n,uint8_t *p,unsigned max)
         const uint32_t *w=(const uint32_t *)&frost_bt_share_count;
         p[0]=0x7e;p[1]=0x5b;p[2]=0x10;p[3]=(uint8_t)ble.state;
         for(i=0;i<7u;++i)frost_wire_put32(p+4+4*i,w[i]);
-        return 32;
+        if(max<72)return 32;
+        frost_wire_put32(p+32,frost_btc_quiet.times);frost_wire_put32(p+36,frost_btc_quiet.stuck);
+        for(i=0;i<16u;++i){p[40+i]=frost_btc_quiet.table[i];p[56+i]=(uint8_t)frost_btc_quiet.age[i];}
+        return 72;
     }
 #endif
 #ifdef FROST_BT_OWN
