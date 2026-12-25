@@ -24,6 +24,7 @@ struct frost_bt_share_count frost_bt_share_count;
 void (*frost_bt_share_rearm)(void);
 void (*frost_bt_share_ble)(int on);
 uint8_t frost_bt_share_rest[2] = { 3, 1 };
+uint8_t frost_bt_share_reach;
 static struct {
     uint32_t from, to; uint8_t on;                             /* BLE's claim: slots from .. to - 1 */
     int8_t held;                                               /* the entry BLE wrote, until its event's end; -1: none */
@@ -37,7 +38,7 @@ static int meets(uint32_t a, uint32_t an, uint32_t b, uint32_t bn)   /* a .. a +
 {
     return apart(a + an, b) > 0 && apart(b + bn, a) > 0;
 }
-static uint32_t turn(void) { return (frost_btc_slots ? frost_btc_slots : 1u) + 1u; }   /* the caller's packet and our answer */
+static uint32_t turn(void) { return frost_bt_share_reach ? frost_bt_share_reach : (frost_btc_slots ? frost_btc_slots : 1u) + 1u; }   /* the caller's packet and our answer */
 static uint32_t claimed(void) { return (sh.to - sh.from) & SLOTS; }
 
 /* The classic turns already written into slots from .. from + n - 1 come out of the table. 0 if one is too near for that,

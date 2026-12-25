@@ -151,6 +151,7 @@ API unsigned share_quiet(unsigned what) { return what ? frost_btc_quiet.stuck : 
 API void share_restart(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); frost_btc_start(a); }
 API void share_first_start(void) { static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 }; frost_btc_stop(); s.ran = 0; s.scanned = 0; s.scan_at = s.scan_try = 0; reg[CTRL / 4] &= ~CTRL_ON; frost_btc_start(a); }
 API unsigned share_skip(int music, int traffic) { return frost_bt_share_skip(music, traffic); }
+API int share_reach(uint32_t v) { uint32_t was = 0; return frost_btc_tune(5, v, &was) ? (int)was : -1; }
 API int share_tune(uint32_t v) { uint32_t was = 0; return frost_btc_tune(4, v, &was) ? (int)was : -1; }
 API void share_fault(void) { fault_at = 1; }
 API void share_fill(unsigned at, unsigned bytes, unsigned v) { unsigned i; for (i = 0; i < bytes; i += 2u) mem[(at + i) / 2] = (uint16_t)v; }

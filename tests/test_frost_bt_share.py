@@ -208,6 +208,16 @@ class SharedRadio(unittest.TestCase):
             self.assertGreater(c.share_quiet(0), before[0]); self.assertEqual(c.share_quiet(1), before[1])
             c.share_hog(2500); r = self.link(); self.assertEqual((r['lost'], r['resets']), (1, 0), r)       # over 2 s without a packet: the call is over
 
+    def test_turns_right_before_a_ble_event(self):
+        """With a shorter reach the link listens more, and long packets cost BLE some events; neither side is lost."""
+        c = self.c; self.addCleanup(c.share_reach, 0x100); heard = {}
+        self.assertEqual((c.share_reach(0x107), c.share_reach(2)), (-1, -1))
+        for reach in (0, 2):
+            c.share_reach(0x100 | reach)
+            r, b, heard[reach] = self.run_case(24, slots=5, big=1)
+            self.assertEqual((r['state'], r['links'], r['lost'], r['errors'], r['resets'], b['stalls']), (LINK, 1, 0, 0, 0, 0), (r, b))
+        self.assertGreater(heard[2], heard[0])
+
     def test_a_core_that_ends_no_window_is_found_out_beside_ble(self):
         c = self.c
         for every in (0, 24):
