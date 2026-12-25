@@ -63,6 +63,7 @@ int main(int c,char **v)
     check("  another effect is not",ask4(0x17,1,FROST_TS));settle();check("the NAM's place takes an IR",ask4(0x17,0,FROST_IR));settle();
     check("  whose files go to 42",ask4(0x1a,0,42) && !ask4(0x1a,0,43) && ask3(0x19,0)==25 && out[4]==42 && !out[7] && !strcmp((char *)out+8,"EMPTY"));settle();
     check("captures are readable, nothing around them",readable(0x060000,64) && readable(0x13bfc0,64) && !readable(0x05fff0,16) && !readable(0x13bff0,32) && !readable(0x13c000,4) && !readable(0x13eff0,16) && readable(0x13f000,64) && !readable(0x160000,4));
+    {static const uint8_t whoq[2]={0x7e,0x0d};check("who names the first free capture place: 1, all of them",ask(whoq,2)==14 && out[12]==FROST_STORAGE_VERSION && out[13]==1);}
     ok=!flash(7,0x05f000,0,0) && !flash(7,0x13c000,0,0) && !flash(7,0x13d000,0,0) && !flash(7,0x13e000,0,0) && !flash(7,0x160000,0,0) && !flash(7,0x170000,0,0) && !flash(7,0x060004,0,0) && !flash(7,0xfffff000u,0,0);
     check("erases outside are refused",ok);
     ok=!flash(8,0x05fffc,capture,8) && !flash(8,0x13bffc,capture,8) && !flash(8,0x13c000,capture,8) && !flash(8,0x170000,capture,8) && !flash(8,0x060002,capture,8);check("writes outside are refused",ok);

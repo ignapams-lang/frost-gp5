@@ -18,6 +18,11 @@
 #define FROST_CAPTURE_PLACES 30
 #define FROST_CAB_PLACES 20
 #endif
+/* The first capture place that the controller's own code leaves free (tools/build_native_frost.py --capture-first):
+ * the places before it hold program code, which is never taken for a file. */
+#ifndef FROST_CAPTURE_FIRST
+#define FROST_CAPTURE_FIRST 1u
+#endif
 #define FROST_STORE_SETTINGS (FROST_STORE_CABS + FROST_CAB_PLACES * 0x2000u)
 #define FROST_STORE_END (FROST_STORE_SETTINGS + 0x2000u)
 

@@ -345,6 +345,14 @@ tool runs both processors' link code and the screens on the computer, then write
 `GP-5_Frost_Merged_48k.bin` to the work directory. It never accesses a pedal.
 `tools/build.py` (see "Quick build") runs this tool and packages its image.
 
+The controller program is written from 0x010000 and the stored NAM captures start at 0x060000, 55 slots of 16 KB.
+A controller program longer than 0x050000 bytes (327,680), such as one with a Bluetooth audio stack, would cover the
+first slots: installing it overwrites the captures stored there, and a firmware allowed to write there could erase its
+own code. The tool stops and names the first slot the program leaves free; build again with `--capture-first N`. That
+firmware then erases and writes captures only from slot N, its 7E 0D reply names N after the storage version, the
+website shows slots 1 to N-1 as used by the firmware and offers none of them, and its installer says which slots an
+image erases before it starts.
+
 ## 7. Check and identify the output
 
 ```sh

@@ -11,7 +11,7 @@ import zlib
 from pathlib import Path
 
 from build_native_nam import (
-    HOT_CODE, adapt_flash, adapt_hot_code, adapt_kernel, check_capture, check_hot_code, read_cab, replace_once, shorten_request_wait, write_array,
+    APP_BASE, HOT_CODE, adapt_flash, adapt_hot_code, adapt_kernel, check_capture, check_hot_code, read_cab, replace_once, shorten_request_wait, write_array,
 )
 from ir_normalize import response_gain
 from build_native_nam_baseline import NAM_LOADER_COMMIT, ROOT, git, require, run, stage_reference, tool_output
@@ -26,6 +26,29 @@ HOT = tuple(name for old in HOT_CODE for name in SWAPPED.get(old, (old,)))
 HOT_PRESENT = ("gp5_link_irq", "irl_work", "frost_native_unpack20*", "nam_conv*", "cabq_run*", "usb_audio_link_block")
 FILES = 0x13F000, 0x160000               # firmware/controller/flash_files.h
 STORE = 0x060000, 0x13C000               # captures, firmware/native_nam/nds32/storage.h
+CAPTURE_PLACE, CAPTURE_PLACES = 0x4000, 55  # two 8 KB banks a place
+
+
+def capture_store(first):
+    """The captures' flash from place `first` on: the places before it hold the controller's own code."""
+    require(1 <= first <= CAPTURE_PLACES, f"--capture-first is 1 to {CAPTURE_PLACES}.")
+    return STORE[0] + (first - 1) * CAPTURE_PLACE, STORE[1]
+
+
+def first_free_place(app_bytes):
+    """The first capture place that an app section of app_bytes, written from APP_BASE, leaves whole (web/firmware.js)."""
+    end = APP_BASE + app_bytes
+    return 1 if end <= STORE[0] else (end - STORE[0] + CAPTURE_PLACE - 1) // CAPTURE_PLACE + 1
+
+
+def app_section_bytes(image):
+    """The length of the controller's app section (type 0x62) in an HTFW image (web/flasher/gp5flash.js loadSections)."""
+    require(image[:4] == b"HTFW", "Not an HTFW image.")
+    for index in range(image[0x22]):
+        _, _, kind, _, _, length = struct.unpack_from("<HBBIII", image, 0x38 + 16 * index)
+        if kind == 0x62:
+            return length
+    raise SystemExit("The image has no app section.")
 
 
 def edit(path, *changes):
@@ -68,7 +91,7 @@ def copy_source(work, reference, taps, test):
     return source
 
 
-def adapt_controller(stage, platform):
+def adapt_controller(stage, platform, capture_first=1):
     """48 kHz, 320 MHz, the audio code in RAM and flash writes between audio blocks. platform: the NAM Loader's."""
     controller = stage / "platform/nds32"
     layout = (platform / "platform/nds32/start/app.ld").read_text()
@@ -79,7 +102,8 @@ def adapt_controller(stage, platform):
     edit(script, ("    /DISCARD/", low + "    /DISCARD/"))
     edit(controller / "build.sh", (
         "-DGP5_USB_PLAY_AT=166u -DGP5_USB_REC_AT=166u",
-        "-DGP5_USB_PLAY_AT=200u -DGP5_USB_REC_AT=0u -DGP5_SAMPLE_RATE=48000u -DGP5_CTL_MHZ=320u"))
+        "-DGP5_USB_PLAY_AT=200u -DGP5_USB_REC_AT=0u -DGP5_SAMPLE_RATE=48000u -DGP5_CTL_MHZ=320u"
+        f" -DFROST_CAPTURE_FIRST={capture_first}u"))
     adapt_hot_code(stage, HOT, "firmware.c")
 
     for name in ("hal/clock.c", "hal/clock.h", "hal/timer.h", "hal/tick.c", "led.c"):
@@ -92,7 +116,7 @@ def adapt_controller(stage, platform):
     # Frost's files and the stored captures; everything between and Valeton's presets above are out of reach.
     for name in ("hal/flash.c", "hal/flash.h"):
         shutil.copyfile(platform / "platform/nds32" / name, controller / name)
-    adapt_flash(controller, *FILES, also=STORE)
+    adapt_flash(controller, *FILES, also=capture_store(capture_first))
     shorten_request_wait(controller, stage / "firmwares/frost/nds32/media_bluetooth.inc")
 
     dsp = stage / "platform/dsp"
@@ -178,6 +202,9 @@ def main():
     parser.add_argument("--cab", required=True, type=Path, help="built-in cab: 512-tap 48 kHz CAB1 file")
     parser.add_argument("--channel", choices=("beta", "release"), default="release")
     parser.add_argument("--beta-number", type=int, default=1)
+    parser.add_argument("--capture-first", type=int, default=1,
+                        help="first NAM capture place the controller's code leaves free (a longer build, e.g. with a "
+                             "Bluetooth audio stack); the build stops and names the number when the code reaches a place")
     options = parser.parse_args()
     cabinet, taps = read_cab(options.cab)
     # As loud as an imported cabinet: those are levelled to a response peak of one when they load (ir_normalize.h).
@@ -197,13 +224,21 @@ def main():
     shutil.copyfile(source / "firmware/dsp/nam_link.h", frost / "dsp/nam_link.h")
     for processor in ("dsp", "nds32"):
         shutil.copytree(source / "firmware/native_link", frost / processor / "firmware/native_link")
-    adapt_controller(stage, platform)
+    capture_store(options.capture_first)
+    adapt_controller(stage, platform, options.capture_first)
     andes = tools / "andes/v3s/nds32le-elf-mculib-v3s/bin"
     kernel_test(work, source, andes)
     host_tests(work, source, stage, test_files(work, test, cabinet))
 
     run("bash", source / "tools/build_gp5.sh", stage, tools, cwd=stage, env=env)
     image = shutil.copyfile(stage / "build/GP5_Frost_line_test.bin", work / "GP-5_Frost_Merged_48k.bin")
+    # Installing an app section that reaches the stored captures overwrites them, and a firmware allowed to write there
+    # could erase its own code: the build stops unless the places it covers are left out (--capture-first).
+    app = app_section_bytes(image.read_bytes())
+    need = first_free_place(app)
+    require(need <= options.capture_first,
+            f"The controller image ({app} bytes from 0x{APP_BASE:X}) covers NAM capture places 1 to {need - 1}. "
+            f"Build again with --capture-first {need}; installing it overwrites the captures stored in those places.")
     elf = stage / "platform/nds32/out/app.elf"
     hot = check_hot_code(tool_output(andes / "nds32le-elf-nm", "--defined-only", elf),
                          tool_output(andes / "nds32le-elf-objdump", "-d", "-j", ".hot", elf), HOT_PRESENT)
@@ -211,7 +246,7 @@ def main():
     record = {"frost_revision": git(ROOT, "rev-parse", "HEAD"),
               "source_dirty": bool(git(ROOT, "status", "--porcelain")),
               "nam_loader_revision": NAM_LOADER_COMMIT,
-              "built_in_capture": None, "cab_sha256": hashlib.sha256(cabinet).hexdigest(), "cab_gain": level,
+              "built_in_capture": None, "capture_first": options.capture_first, "cab_sha256": hashlib.sha256(cabinet).hexdigest(), "cab_gain": level,
               "image": image.name, "bytes": image.stat().st_size, "sha256": hashlib.sha256(image.read_bytes()).hexdigest()}
     (work / "build-input.json").write_text(json.dumps(record, indent=2) + "\n")
     print(f"Frost image: {image}\nSHA-256: {record['sha256']}")

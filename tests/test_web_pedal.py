@@ -26,7 +26,7 @@ class WebPedalTests(unittest.TestCase):
     def test_js_add_list_remove_as_the_pedal_reads_them(self):
         pa,ra=self.rec('JCM800',2.0);pb,rb=self.rec('PLEXI',1.2)
         d=self.run_js(f'add:1:{pa}',f'add:2:{pb}',f'add:1:{pb}',drop_every=7)    # every 7th reply lost: retried
-        self.assertEqual(d['who'],{'platform':[0,2,1],'firmware':'frost','storage':4})
+        self.assertEqual(d['who'],{'platform':[0,2,1],'firmware':'frost','storage':4,'firstCapture':1})
         self.assertEqual({k:v['label'] for k,v in d['models'].items()},{'1':'PLEXI','2':'PLEXI'})
         self.assertEqual(d['used'],2);self.assertEqual(bytes.fromhex(d['download1']),rb)
         # the Python tool reads the same flash identically

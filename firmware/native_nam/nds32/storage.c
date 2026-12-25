@@ -54,6 +54,8 @@ void frost_store_scan(void)
             entry_t *file = entry(kind, slot);
             uint32_t newest = 0;
             file->crc = 0;
+            if (kind == FROST_STORE_CAPTURE && slot < FROST_CAPTURE_FIRST)
+                continue;                               /* the controller's code is there */
             for (unsigned bank = 0; bank < 2; ++bank) {
                 frost_store_header_t header;
                 uint32_t address = bank_address(kind, slot, bank);

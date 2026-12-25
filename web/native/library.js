@@ -1,7 +1,7 @@
 // The editor's library for the 48 kHz firmware with native NAM (app.js, NAMS & IRS): convert .nam files in the
 // browser, and load, rename and remove the captures. It shows in place of the FCM models; cabinets are the IR files (app.js).
-import { CAPTURES, NAME, cleanName } from './files.js?v=1.19.0';
-import { convertFile } from './convert.js?v=1.19.0';
+import { CAPTURES, NAME, cleanName } from './files.js?v=1.19.1';
+import { convertFile } from './convert.js?v=1.19.1';
 
 const pad2 = n => String(n).padStart(2, '0');
 function el(tag, props = {}, ...children) {
@@ -10,13 +10,16 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-/** Give every converted file without a chosen slot the first empty one: only the user's own choice replaces a file. */
-export function assignSlots(queue, held) {
-  const taken = new Set(queue.filter(item => item.chosen).map(item => item.slot));
+/** Give every converted file without a chosen slot the first empty one: only the user's own choice replaces a file.
+ *  first: the first slot the firmware's own code leaves free (CaptureFiles.first). */
+export function assignSlots(queue, held, first = 1) {
+  const taken = new Set(queue.filter(item => item.chosen && item.slot >= first).map(item => item.slot));
   for (const item of queue) {
-    if (item.chosen || !item.kind || item.state === 'failed') continue;
+    if (item.chosen && item.slot >= first) continue;
+    if (!item.kind || item.state === 'failed') continue;
+    item.chosen = false;
     item.slot = 0;
-    for (let slot = 1; slot <= CAPTURES && !item.slot; slot++)
+    for (let slot = first; slot <= CAPTURES && !item.slot; slot++)
       if (!held[slot] && !taken.has(slot)) { item.slot = slot; taken.add(slot); }
   }
 }
@@ -55,7 +58,7 @@ export class NativeLibrary {
 
   async load(items) {
     const store = this.hooks.store(); if (this.blocked()) return;
-    assignSlots(this.queue, this.held);
+    assignSlots(this.queue, this.held, this.first());
     const without = items.find(item => !item.slot);
     if (without) { without.bad = true; without.note = 'Every slot is in use. Choose one to replace.'; this.render(); return; }
     const replaced = items.filter(item => this.held[item.slot]);
@@ -107,7 +110,10 @@ export class NativeLibrary {
       const name = el('input', { id: `native-name-${item.id}`, value: item.name, maxLength: NAME, disabled: off, autocomplete: 'off', oninput: e => { item.name = e.target.value; } });
       const slot = el('select', { id: `native-slot-${item.id}`, disabled: off, onchange: e => { item.slot = Number(e.target.value); item.chosen = item.slot > 0; this.render(); } });
       if (!item.slot) slot.append(el('option', { value: 0, textContent: 'Choose a slot to replace' }));
-      for (let n = 1; n <= CAPTURES; n++) { const held = this.held[n]; slot.append(el('option', { value: n, textContent: `${pad2(n)} · ${held ? `replace ${held.label}` : 'empty'}` })); }
+      for (let n = 1; n <= CAPTURES; n++) {
+        if (n < this.first()) { slot.append(el('option', { value: n, disabled: true, textContent: `${pad2(n)} · used by this firmware` })); continue; }
+        const held = this.held[n]; slot.append(el('option', { value: n, textContent: `${pad2(n)} · ${held ? `replace ${held.label}` : 'empty'}` }));
+      }
       slot.value = item.slot;
       info.append(el('div', { className: 'inputrow' }, el('label', {}, el('span', { className: 'inputlabel', textContent: 'Name' }), name),
         el('label', {}, el('span', { className: 'inputlabel', textContent: 'Capture slot' }), slot)));
@@ -125,11 +131,13 @@ export class NativeLibrary {
     discard.setAttribute('aria-label', `Discard ${item.file}`); buttons.append(discard); li.append(buttons);
     return li;
   }
+  /** The first capture slot the connected firmware's own code leaves free (1 with no pedal). */
+  first() { return this.hooks.store()?.library?.first ?? 1; }
   render() {
     const store = this.hooks.store(), unread = store?.fileAccess === false;
     this.notice.hidden = !unread;
     this.notice.textContent = unread ? 'This build of the 48 kHz firmware cannot list or load files over USB. Install a newer build, or manage the files on the pedal.' : '';
-    assignSlots(this.queue, this.held);
+    assignSlots(this.queue, this.held, this.first());
     // another file finishing must not interrupt typing a name
     const at = document.activeElement, id = at && this.items.contains(at) ? at.id : '', from = at?.selectionStart, to = at?.selectionEnd;
     this.items.replaceChildren(...this.queue.map(item => this.row(item)));
@@ -137,7 +145,8 @@ export class NativeLibrary {
     if (again) { again.focus(); if (from != null) again.setSelectionRange?.(from, to); }
     this.all.hidden = this.ready().length < 2; this.all.disabled = this.blocked();
     const slots = Object.keys(this.held).map(Number).sort((a, b) => a - b);
-    this.used.textContent = !store ? 'Not connected' : unread ? 'Not readable with this firmware' : `${slots.length} of ${CAPTURES} used`;
+    this.used.textContent = !store ? 'Not connected' : unread ? 'Not readable with this firmware' : `${slots.length} of ${CAPTURES - this.first() + 1} used` +
+      (this.first() > 1 ? ` (slots 1 to ${this.first() - 1} hold this firmware's own code)` : '');
     this.hooks.list(this.ul, slots.map(slot => ({ tag: pad2(slot), name: this.held[slot].label, own: true, sub: `capture ${pad2(slot)}`, buttons: [
       ['Rename', 'ghost', () => this.rename(slot), `Rename capture ${pad2(slot)}`], ['Remove', 'danger', () => this.remove(slot), `Remove capture ${pad2(slot)}`]] })),
     !store ? 'Connect the pedal to see its captures.' : unread ? '' : 'No captures yet. The NAM block plays the guitar without an amp.');

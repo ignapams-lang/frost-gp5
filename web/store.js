@@ -8,8 +8,8 @@
 // Legacy single amp-NN files (Frost 31s/31t3) are migrated into the groups.
 //   storage 5, the experimental 48 kHz firmware with native NAM: the files of storage 4, presets saved there as record
 //   version 4, and NAM captures in a store of their own (native/files.js). It has no use for the amp-* files.
-import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.19.0';
-import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.19.0';
+import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.19.1';
+import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.19.1';
 
 export const GROUPS = {
   amp: { firm: 0x4d434646, prefix: 'amp-', files: 7, slots: 10, size: 400 },
@@ -176,7 +176,8 @@ export function parsePresetFile(text) {
 
 export class Store {
   /** files: a PedalFiles (pedal.js); storage: who().storage (2 six-slot, 3 nine-slot, 6 the 48 kHz firmware). */
-  constructor(files, storage = 2) { this.f = files; this.layout = storageLayout(storage); this.slots = this.layout.slots; this.irSlots = this.layout.irSlots; this.native = this.layout.native; this.library = this.native ? new CaptureFiles(files) : null; this.held = null; this.fileAccess = null; }
+  /** firstCapture: who().firstCapture, the first NAM capture place the firmware's own code leaves free. */
+  constructor(files, storage = 2, firstCapture = 1) { this.f = files; this.layout = storageLayout(storage); this.slots = this.layout.slots; this.irSlots = this.layout.irSlots; this.native = this.layout.native; this.library = this.native ? new CaptureFiles(files, undefined, firstCapture) : null; this.held = null; this.fileAccess = null; }
   group(kind) {
     const group = this.layout.groups[kind];
     if (!group) throw new Error(`Unknown storage group "${kind}". Reload the website with Ctrl+Shift+R to update its files.`);
@@ -461,6 +462,7 @@ export class Store {
       const held = await this.nativeFiles(true);
       if (this.fileAccess) for (let n = 1; n <= CAPTURES; n++) {
         const to = own[n], now = held.nam[n];
+        if (this.library.taken(n)) { if (to) say(`capture ${n} (${to.name}) not restored: that slot holds this firmware's own code`); continue; }
         if (to && (now?.crc !== to.crc || now.label !== cleanName(to.name))) { say(`restoring capture ${n}`); await this.nativePut('nam', n, to.name, to.data); }
         else if (!to && now) await this.nativeRemove('nam', n);
       } else if (Object.keys(own).length) this.needFileAccess();

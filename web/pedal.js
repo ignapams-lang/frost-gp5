@@ -130,8 +130,10 @@ export class PedalFiles {
     const r = await this.ask([0x7e, 0x0d]);
     if (!r || r.length < 7 || r[2] !== 1) return null;
     let e = 6; while (e < r.length && r[e]) e++;
-    // storage version after the name (Frost stage 2); absent on 31s/31t3 = 1 (single amp-NN files)
-    return { platform: [r[3], r[4], r[5]], firmware: new TextDecoder().decode(r.subarray(6, e)), storage: e + 1 < r.length ? r[e + 1] : 1 };
+    // storage version after the name (Frost stage 2); absent on 31s/31t3 = 1 (single amp-NN files). Then, on the 48 kHz
+    // firmware, the first NAM capture place its own code leaves free (absent = 1: every place is free).
+    return { platform: [r[3], r[4], r[5]], firmware: new TextDecoder().decode(r.subarray(6, e)), storage: e + 1 < r.length ? r[e + 1] : 1,
+             firstCapture: e + 2 < r.length && r[e + 2] >= 1 ? r[e + 2] : 1 };
   }
   async read(addr, n) {
     const out = new Uint8Array(n);

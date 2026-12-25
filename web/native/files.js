@@ -1,7 +1,7 @@
 // Captures and cabs on a pedal that runs the experimental native NAM firmware: the browser's side of
 // tools/native_nam_files.py. Layout: firmware/native_nam/nds32/storage.h. A file is written beside the one it replaces
 // and its header last, so an interrupted write leaves the old file in place.
-import { crc32 } from '../pedal.js?v=1.19.0';
+import { crc32 } from '../pedal.js?v=1.19.1';
 
 export const BASE = 0x060000, END = 0x102000, NAME = 24, VERSION = 1;
 export const KINDS = {
@@ -140,7 +140,36 @@ export class NativePedal {
   }
 }
 
+/** Places whose two banks a controller image of appBytes, written from 0x010000, covers: its first free place - 1.
+ *  0 for every Frost build that leaves the captures alone (web/firmware.js warns before installing a longer one). */
+export const APP_BASE = 0x010000, PLACE = 2 * KINDS.nam.bank;
+export const coveredPlaces = appBytes => Math.min(CAPTURES, Math.max(0, Math.ceil((APP_BASE + appBytes - BASE) / PLACE)));
+
 export class CaptureFiles extends NativePedal {
-  constructor(files, wait) { super(files, wait); this.end = 0x13c000; }
+  /** first: the first place the firmware's own code leaves free (who().firstCapture); the places before it hold code. */
+  constructor(files, wait, first = 1) { super(files, wait); this.end = 0x13c000; this.first = Math.min(Math.max(1, first | 0), CAPTURES); }
   slots() { return CAPTURES; }
+  /** True for a place that holds the firmware's own code: nothing is read, written or erased there. */
+  taken(slot) { return slot >= 1 && slot < this.first; }
+  refuse(slot) {
+    if (this.taken(slot)) throw new Error(`Capture slots 1 to ${this.first - 1} hold this firmware's own code. Choose slot ${this.first} or later.`);
+  }
+  async banks(kind, slot) { if (kind === 'nam') this.refuse(slot); return super.banks(kind, slot); }
+  async entries(kind) {
+    if (kind !== 'nam' || this.first === 1) return super.entries(kind);
+    const found = new Map();
+    for (let slot = this.first; slot <= this.slots(kind); slot++) {
+      const [{ held }] = await this.banks(kind, slot);
+      if (held) found.set(slot, held);
+    }
+    return found;
+  }
+  async erase(kind, address) {
+    if (kind === 'nam' && address < BASE + (this.first - 1) * PLACE) throw new Error('That flash holds this firmware\'s own code');
+    return super.erase(kind, address);
+  }
+  async program(address, data, progress) {
+    if (address < BASE + (this.first - 1) * PLACE) throw new Error('That flash holds this firmware\'s own code');
+    return super.program(address, data, progress);
+  }
 }

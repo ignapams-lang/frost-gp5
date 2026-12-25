@@ -3,12 +3,23 @@
 // SHA-256 come from firmware/manifest.json next to this page.
 import * as F from './flasher/gp5flash.js';
 import { webMidiPorts } from './flasher/webmidi.js';
+import { coveredPlaces } from './native/files.js?v=1.19.1';
 const $ = id => document.getElementById(id);
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 let frost = null, chosen = null, busy = false, hooks = {};
 
 // Valeton's app is long: it ends just below Frost's files (0x13F000) and covers the stored captures (0x060000 on).
 const STOCK_ERASES = 'Valeton\'s firmware erases all NAM files stored in the pedal. Your Frost presets, IRs and settings stay. To keep the NAM files, cancel and use Presets → Back up everything first.';
+
+/** The warning for a Frost or custom image whose controller app reaches the stored NAM captures (a longer build, such as
+ *  one with a Bluetooth audio stack): installing it overwrites the first places with program code. '' when it does not. */
+export function capturesWarning(bytes) {
+  const app = F.inspect(bytes).sections.find(([t]) => t === F.SECTIONS.app)?.[1];
+  const n = app ? coveredPlaces(app.length) : 0;
+  if (!n) return '';
+  return `This firmware is longer than usual: its program fills NAM capture slots 1 to ${n}. Installing it erases the captures ` +
+    `stored in those slots, and they stay unusable while it is installed. To keep them, cancel and use Presets → Back up everything first.`;
+}
 
 export function isBusy() { return busy; }
 /** hooks.blocked() -> reason or null; hooks.confirm(title, text, ok) -> Promise<bool>;
@@ -34,7 +45,7 @@ export async function initFirmware(h) {
       : `The bundled Frost firmware could not be used: ${e.message}.`;
     $('fw-frost-why').textContent = 'Install Frost is unavailable on this copy of the site. Restoring the stock firmware still works.';
   }
-  $('fw-frost').onclick = () => frost && install(frost.name, frost.bytes, false);
+  $('fw-frost').onclick = () => frost && install(frost.name, frost.bytes, false, capturesWarning(frost.bytes));
   const take = async f => {
     chosen = null; $('fw-file-install').hidden = true; $('fw-file-name').textContent = f.name;
     try {
@@ -42,7 +53,8 @@ export async function initFirmware(h) {
       chosen = { name: f.name, bytes, id };
       const what = id.kind === 'frost' ? `Frost firmware${id.version ? ' ' + id.version : ''}` : id.kind === 'stock' ? 'Valeton stock firmware (V1.0.6)' : 'Custom firmware (not Frost, not stock)';
       $('fw-file-info').textContent = `${what}. Sections: ${id.lines.map(l => l.name).join(', ')}. SHA-256 ${sha.slice(0, 16)}…` +
-        (id.kind === 'stock' ? ' Your presets section is not overwritten.' : '');
+        (id.kind === 'stock' ? ' Your presets section is not overwritten.' : '') +
+        (id.kind !== 'stock' && capturesWarning(bytes) ? ' Its program fills the first NAM capture slots: installing it erases the captures stored there.' : '');
       const b = $('fw-file-install');
       b.textContent = id.kind === 'frost' ? `Install ${what}` : id.kind === 'stock' ? 'Restore stock firmware' : 'Install this file';
       b.hidden = false; b.className = 'btn primary';
@@ -58,7 +70,8 @@ export async function initFirmware(h) {
     if (!chosen) return;
     const id = chosen.id;
     install(id.kind === 'frost' ? `Frost${id.version ? ' ' + id.version : ''} (${chosen.name})` : id.kind === 'stock' ? `Valeton stock firmware (${chosen.name})` : `"${chosen.name}"`, chosen.bytes, true,
-      id.kind === 'custom' ? 'This file is neither Frost nor Valeton\'s firmware. Only install it if you trust where it came from.' : id.kind === 'stock' ? STOCK_ERASES : '');
+      id.kind === 'stock' ? STOCK_ERASES : [id.kind === 'custom' ? 'This file is neither Frost nor Valeton\'s firmware. Only install it if you trust where it came from.' : '',
+        capturesWarning(chosen.bytes)].filter(Boolean).join('\n\n'));
   };
 }
 

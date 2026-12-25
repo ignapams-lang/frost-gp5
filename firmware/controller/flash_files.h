@@ -80,9 +80,19 @@ static unsigned files_epoch;   /* bumped by every USB write/erase/notify: client
 uint32_t gp5_ms(void);
 static uint32_t files_host_write_ms;static unsigned files_host_written;
 /* Flash the computer may read and write: n bytes from a inside one run. */
-/* Also the stored captures (nam_storage.h). */
+/* Also the stored captures (nam_storage.h): 55 places of two 8 KB banks from 0x060000. A controller image longer than
+ * 0x050000 bytes (from 0x010000) covers the first places with its own code: tools/build_native_frost.py --capture-first
+ * then names the first place it leaves free. The computer may read every place (an older website reads them all and
+ * finds no file there) but erases and writes only from that place on, and 7E 0D tells it where that is. */
+#ifndef FROST_CAPTURE_FIRST
+#define FROST_CAPTURE_FIRST 1u
+#endif
+#define FROST_CAPTURES_FROM (0x060000u+(FROST_CAPTURE_FIRST-1u)*0x4000u)
+typedef char frost_capture_first_ok[FROST_CAPTURE_FIRST>=1u && FROST_CAPTURE_FIRST<=55u ? 1 : -1];
 #define FROST_HOST_FLASH(a,n) (((a)>=FROST_FILES_BASE && (a)<FROST_FILES_END && (n)<=FROST_FILES_END-(a)) || \
                                ((a)>=0x060000u && (a)<0x13c000u && (n)<=0x13c000u-(a)))
+#define FROST_HOST_WRITABLE(a,n) (((a)>=FROST_FILES_BASE && (a)<FROST_FILES_END && (n)<=FROST_FILES_END-(a)) || \
+                                  ((a)>=FROST_CAPTURES_FROM && (a)<0x13c000u && (n)<=0x13c000u-(a)))
 void frost_store_scan(void);
 /* USB host commands 7E 05/07/08/0D/0E (OpenGP5 0.5 wire). pl = the platform's
  * reply buffer (pl[0..1] = 7E xx already). Returns reply length, 0 if the
@@ -102,23 +112,23 @@ static unsigned frost_files_host(const uint8_t *q,unsigned len,uint8_t *pl,unsig
     }
     if(q[1]==0x07 && len==6){          /* erase the 4 KB sector at <addr> */
         pl[2]=0;
-        if(!(a&(FROST_FILES_SECTOR-1u)) && FROST_HOST_FLASH(a,1u)){   /* both runs hold whole sectors */
+        if(!(a&(FROST_FILES_SECTOR-1u)) && FROST_HOST_WRITABLE(a,1u)){   /* both runs hold whole sectors */
             pl[2]=frost_flash_erase(a)==0;gp5_uart0_rx_err_clear();gp5_uart0_rx_int_clear();++files_epoch;files_host_write_ms=gp5_ms();files_host_written=1;
         }
         return 3;
     }
     if(q[1]==0x08 && len>=10){         /* program <addr> <bytes, multiple of 4, <= 56> */
         cnt=len-6u;pl[2]=0;
-        if(!(cnt&3u) && cnt<=56u && !(a&3u) && FROST_HOST_FLASH(a,cnt)){
+        if(!(cnt&3u) && cnt<=56u && !(a&3u) && FROST_HOST_WRITABLE(a,cnt)){
             for(i=0;i<cnt;++i)((uint8_t *)w)[i]=q[6+i];
             pl[2]=frost_flash_program(a,w,cnt)==0;gp5_uart0_rx_err_clear();gp5_uart0_rx_int_clear();++files_epoch;files_host_write_ms=gp5_ms();files_host_written=1;
         }
         return 3;
     }
-    if(q[1]==0x0d && len==2){          /* who: 7E 0D 1 <platform 0 2 1> "frost" 0 <Frost storage version> */
+    if(q[1]==0x0d && len==2){          /* who: 7E 0D 1 <platform 0 2 1> "frost" 0 <Frost storage version> <first capture place> */
         static const char me[]="frost";
         pl[2]=1;pl[3]=0;pl[4]=2;pl[5]=1;for(i=0;me[i];++i)pl[6+i]=(uint8_t)me[i];pl[6+i]=0;
-        pl[7+i]=FROST_STORAGE_VERSION;return 8+i;
+        pl[7+i]=FROST_STORAGE_VERSION;pl[8+i]=(uint8_t)FROST_CAPTURE_FIRST;return 9+i;
     }
     if(q[1]==0x0e && len==6){          /* the computer changed files of firmware <id> */
         ++files_epoch;files_host_write_ms=gp5_ms();files_host_written=1;
