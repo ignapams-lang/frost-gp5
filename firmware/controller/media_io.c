@@ -48,6 +48,13 @@ unsigned fw_media_host(const uint8_t *q,unsigned n,uint8_t *p,unsigned max)
         for(i=0;i<16u;++i){p[40+i]=frost_btc_quiet.table[i];p[56+i]=(uint8_t)frost_btc_quiet.age[i];}
         return 72;
     }
+    if(n==4 && q[0]==0x7e && q[1]==0x5b && q[2]==0x11 && q[3]<3u && max>=68){   /* 7E 5B 11 k: 16 words of bt_cht (ble.c: hop and map, then hits | misses << 16 of each unmapped channel); the last two of k = 2: how far from its place each packet came, us: the sum and how many */
+        extern volatile uint32_t bt_cht[48];
+        p[0]=0x7e;p[1]=0x5b;p[2]=0x11;p[3]=q[3];
+        for(i=0;i<16u;++i)frost_wire_put32(p+4+4*i,bt_cht[16u*q[3]+i]);
+        if(q[3]==2u){frost_wire_put32(p+60,(uint32_t)ble.delta_sum);frost_wire_put32(p+64,ble.delta_n);}
+        return 68;
+    }
 #endif
 #ifdef FROST_BT_OWN
     if(n==14 && q[0]==0x7e && q[1]==0x5b && q[2]==0x0f && max>=4){   /* 7E 5B 0F + 11 bytes: frost_btc_try_set */
