@@ -11,6 +11,13 @@ uint32_t frost_ssp_mul32_count;
 #define COUNT_MUL32(n) ((void)0)
 #endif
 
+/* small helpers called from many places: one copy is smaller than an inlined copy each */
+#if defined(__GNUC__) || defined(__clang__)
+#define SSP_ONE_COPY __attribute__((noinline))
+#else
+#define SSP_ONE_COPY
+#endif
+
 void frost_ssp_wipe(void *p, uint32_t n)
 {
     volatile uint8_t *v = (volatile uint8_t *)p;
@@ -75,19 +82,14 @@ void frost_sha256_update(frost_sha256_ctx *c, const uint8_t *p, uint32_t n)
 void frost_sha256_final(frost_sha256_ctx *c, uint8_t out[32])
 {
     uint32_t hi = c->total_hi << 3 | c->total_lo >> 29, lo = c->total_lo << 3;
+    uint8_t len[8], pad = 0x80;
     unsigned i;
-    c->buf[c->fill++] = 0x80;
-    if (c->fill > 56) {
-        memset(c->buf + c->fill, 0, 64u - c->fill);
-        sha_block(c->h, c->buf);
-        c->fill = 0;
+    for (i = 0; i < 4; i++) {                    /* the message length in bits, big-endian */
+        len[i] = (uint8_t)(hi >> (24 - 8 * i));
+        len[4 + i] = (uint8_t)(lo >> (24 - 8 * i));
     }
-    memset(c->buf + c->fill, 0, 56u - c->fill);
-    for (i = 0; i < 4; i++) {
-        c->buf[56 + i] = (uint8_t)(hi >> (24 - 8 * i));
-        c->buf[60 + i] = (uint8_t)(lo >> (24 - 8 * i));
-    }
-    sha_block(c->h, c->buf);
+    do { frost_sha256_update(c, &pad, 1); pad = 0; } while (c->fill != 56);   /* 0x80, then zeros */
+    frost_sha256_update(c, len, 8);
     for (i = 0; i < 32; i++) out[i] = (uint8_t)(c->h[i >> 2] >> (24 - 8 * (i & 3)));
     frost_ssp_wipe(c, sizeof *c);
 }
@@ -138,22 +140,25 @@ void frost_hmac_sha256(const uint8_t *key, uint32_t key_len, const uint8_t *p, u
 }
 
 /* ---------------------------------------------------------------- f1, g, f2, f3 (P-192) */
-static void take128(frost_hmac_ctx *c, uint8_t out[16])
+/* the most significant 128 bits of HMAC-SHA-256(key, part[0] || part[1] || ...) */
+static void mac128(const uint8_t *key, uint32_t key_len, const uint8_t *const *part, const uint8_t *len, unsigned n, uint8_t out[16])
 {
+    frost_hmac_ctx c;
     uint8_t mac[32];
-    frost_hmac_final(c, mac);
+    unsigned i;
+    frost_hmac_init(&c, key, key_len);
+    for (i = 0; i < n; i++) frost_hmac_update(&c, part[i], len[i]);
+    frost_hmac_final(&c, mac);
     memcpy(out, mac, 16);
     frost_ssp_wipe(mac, sizeof mac);
 }
 
 void frost_ssp_f1(const uint8_t u[24], const uint8_t v[24], const uint8_t x[16], uint8_t z, uint8_t out[16])
 {
-    frost_hmac_ctx c;
-    frost_hmac_init(&c, x, 16);
-    frost_hmac_update(&c, u, 24);
-    frost_hmac_update(&c, v, 24);
-    frost_hmac_update(&c, &z, 1);
-    take128(&c, out);
+    static const uint8_t len[3] = {24, 24, 1};
+    const uint8_t *part[3];
+    part[0] = u; part[1] = v; part[2] = &z;
+    mac128(x, 16, part, len, 3, out);
 }
 
 uint32_t frost_ssp_g(const uint8_t u[24], const uint8_t v[24], const uint8_t x[16], const uint8_t y[16])
@@ -175,28 +180,19 @@ uint32_t frost_ssp_g(const uint8_t u[24], const uint8_t v[24], const uint8_t x[1
 void frost_ssp_f2(const uint8_t w[24], const uint8_t n1[16], const uint8_t n2[16], const uint8_t key_id[4],
                   const uint8_t a1[6], const uint8_t a2[6], uint8_t out[16])
 {
-    frost_hmac_ctx c;
-    frost_hmac_init(&c, w, 24);
-    frost_hmac_update(&c, n1, 16);
-    frost_hmac_update(&c, n2, 16);
-    frost_hmac_update(&c, key_id, 4);
-    frost_hmac_update(&c, a1, 6);
-    frost_hmac_update(&c, a2, 6);
-    take128(&c, out);
+    static const uint8_t len[5] = {16, 16, 4, 6, 6};
+    const uint8_t *part[5];
+    part[0] = n1; part[1] = n2; part[2] = key_id; part[3] = a1; part[4] = a2;
+    mac128(w, 24, part, len, 5, out);
 }
 
 void frost_ssp_f3(const uint8_t w[24], const uint8_t n1[16], const uint8_t n2[16], const uint8_t r[16],
                   const uint8_t io_cap[3], const uint8_t a1[6], const uint8_t a2[6], uint8_t out[16])
 {
-    frost_hmac_ctx c;
-    frost_hmac_init(&c, w, 24);
-    frost_hmac_update(&c, n1, 16);
-    frost_hmac_update(&c, n2, 16);
-    frost_hmac_update(&c, r, 16);
-    frost_hmac_update(&c, io_cap, 3);
-    frost_hmac_update(&c, a1, 6);
-    frost_hmac_update(&c, a2, 6);
-    take128(&c, out);
+    static const uint8_t len[6] = {16, 16, 16, 3, 6, 6};
+    const uint8_t *part[6];
+    part[0] = n1; part[1] = n2; part[2] = r; part[3] = io_cap; part[4] = a1; part[5] = a2;
+    mac128(w, 24, part, len, 6, out);
 }
 
 /* ---------------------------------------------------------------- P-192 field arithmetic
@@ -211,7 +207,7 @@ const uint8_t frost_p192_gx[24] = {0x18,0x8d,0xa8,0x0e,0xb0,0x30,0x90,0xf6,0x7c,
 const uint8_t frost_p192_gy[24] = {0x07,0x19,0x2b,0x95,0xff,0xc8,0xda,0x78,0x63,0x10,0x11,0xed,
                                    0x6b,0x24,0xcd,0xd5,0x73,0xf9,0x77,0xa1,0x1e,0x79,0x48,0x11};
 
-static void fe_from_bytes(fe r, const uint8_t b[24])
+static SSP_ONE_COPY void fe_from_bytes(fe r, const uint8_t b[24])
 {
     unsigned i;
     for (i = 0; i < 6; i++) {
@@ -243,7 +239,7 @@ static int fe_is_zero(const fe a)
 }
 
 /* r = a - b over 192 bits, returns the borrow */
-static uint32_t sub192(fe r, const fe a, const fe b)
+static SSP_ONE_COPY uint32_t sub192(fe r, const fe a, const fe b)
 {
     uint64_t t;
     uint32_t borrow = 0;
@@ -256,25 +252,8 @@ static uint32_t sub192(fe r, const fe a, const fe b)
     return borrow;
 }
 
-/* r = x + carry * 2^192 reduced, for carry small */
-static void fe_fold(fe r, uint32_t carry)
-{
-    while (carry) {
-        uint64_t t = (uint64_t)r[0] + carry;
-        uint32_t c2;
-        r[0] = (uint32_t)t;
-        t = (uint64_t)r[1] + (t >> 32); r[1] = (uint32_t)t;
-        t = (uint64_t)r[2] + carry + (t >> 32); r[2] = (uint32_t)t;
-        t = (uint64_t)r[3] + (t >> 32); r[3] = (uint32_t)t;
-        t = (uint64_t)r[4] + (t >> 32); r[4] = (uint32_t)t;
-        t = (uint64_t)r[5] + (t >> 32); r[5] = (uint32_t)t;
-        c2 = (uint32_t)(t >> 32);
-        carry = c2;
-    }
-    if (fe_cmp(r, P192) >= 0) sub192(r, r, P192);
-}
-
-static void fe_add(fe r, const fe a, const fe b)
+/* r = a + b over 192 bits, returns the carry */
+static SSP_ONE_COPY uint32_t add192(fe r, const fe a, const fe b)
 {
     uint64_t t = 0;
     unsigned i;
@@ -283,20 +262,25 @@ static void fe_add(fe r, const fe a, const fe b)
         r[i] = (uint32_t)t;
         t >>= 32;
     }
-    fe_fold(r, (uint32_t)t);
+    return (uint32_t)t;
 }
+
+/* r = x + carry * 2^192 reduced, for carry small: 2^192 = 2^64 + 1 (mod p) */
+static void fe_fold(fe r, uint32_t carry)
+{
+    while (carry) {
+        fe c = {0, 0, 0, 0, 0, 0};
+        c[0] = c[2] = carry;
+        carry = add192(r, r, c);
+    }
+    if (fe_cmp(r, P192) >= 0) sub192(r, r, P192);
+}
+
+static void fe_add(fe r, const fe a, const fe b) { fe_fold(r, add192(r, a, b)); }
 
 static void fe_sub(fe r, const fe a, const fe b)
 {
-    if (sub192(r, a, b)) {          /* add p back */
-        uint64_t t = 0;
-        unsigned i;
-        for (i = 0; i < 6; i++) {
-            t += (uint64_t)r[i] + P192[i];
-            r[i] = (uint32_t)t;
-            t >>= 32;
-        }
-    }
+    if (sub192(r, a, b)) add192(r, r, P192);     /* add p back */
 }
 
 static void fe_mul(fe r, const fe a, const fe b)
@@ -323,22 +307,6 @@ static void fe_mul(fe r, const fe a, const fe b)
     for (i = 4; i < 6; i++) { acc += (uint64_t)t[i] + t[4 + i] + t[6 + i]; r[i] = (uint32_t)acc; acc >>= 32; }
     fe_fold(r, (uint32_t)acc);
     frost_ssp_wipe(t, sizeof t);
-}
-
-int frost_p192_on_curve(const uint8_t x[24], const uint8_t y[24])
-{
-    fe X, Y, l, r;
-    fe_from_bytes(X, x);
-    fe_from_bytes(Y, y);
-    if (fe_cmp(X, P192) >= 0 || fe_cmp(Y, P192) >= 0) return 0;
-    fe_mul(l, Y, Y);                    /* y^2 */
-    fe_mul(r, X, X);
-    fe_mul(r, r, X);                    /* x^3 */
-    fe_sub(r, r, X);
-    fe_sub(r, r, X);
-    fe_sub(r, r, X);                    /* x^3 - 3x */
-    fe_add(r, r, B192);
-    return fe_cmp(l, r) == 0;
 }
 
 void frost_p192_check_start(frost_p192_check *c, const uint8_t x[24], const uint8_t y[24])
@@ -371,6 +339,13 @@ int frost_p192_check_run(frost_p192_check *c, uint32_t limit_mul32)
     return c->state;
 }
 
+int frost_p192_on_curve(const uint8_t x[24], const uint8_t y[24])
+{
+    frost_p192_check c;
+    frost_p192_check_start(&c, x, y);
+    return frost_p192_check_run(&c, 0xffffffffu) == FROST_ECC_DONE;
+}
+
 int frost_p192_private_ok(const uint8_t d[24])
 {
     fe D;
@@ -386,9 +361,9 @@ int frost_p192_private_ok(const uint8_t d[24])
  * is set) is a small register program run one instruction at a time, so a call can stop
  * after any field multiplication. Jacobian coordinates, a = -3. */
 enum { X1, Y1, Z1, X2, Y2, Z2, PX, PY, T0, T1, T2, T3, T4, ZI };
-enum { OP_MUL, OP_ADD, OP_SUB, OP_SEL };
+enum { OP_MUL, OP_ADD, OP_SUB, OP_SEL, OP_NOP };
 typedef struct { uint8_t op, d, a, b; } instr;
-static const instr ladder[] = {
+static const instr prog[] = {
     /* R = 2R (dbl-2001-b): 3M + 5S */
     {OP_MUL,T0,Z1,Z1},{OP_MUL,T1,Y1,Y1},{OP_MUL,T2,X1,T1},{OP_SUB,T3,X1,T0},{OP_ADD,T4,X1,T0},
     {OP_MUL,T3,T3,T4},{OP_ADD,T4,T3,T3},{OP_ADD,T3,T3,T4},{OP_ADD,T4,Y1,Z1},{OP_MUL,T4,T4,T4},
@@ -401,11 +376,25 @@ static const instr ladder[] = {
     {OP_MUL,T4,T0,T0},{OP_SUB,T4,T4,T3},{OP_SUB,T4,T4,T2},{OP_SUB,X2,T4,T2},{OP_SUB,T2,T2,X2},
     {OP_MUL,T2,T0,T2},{OP_MUL,T3,Y1,T3},{OP_SUB,Y2,T2,T3},
     /* keep T when the scalar bit is set (no branch on the bit) */
-    {OP_SEL,0,0,0}};
-#define LADDER_LEN ((uint8_t)(sizeof ladder / sizeof ladder[0]))
+    {OP_SEL,0,0,0},
+    /* ZI = Z^(p-2), one exponent bit: square, then multiply by Z when the bit is set */
+    {OP_MUL,ZI,ZI,ZI},{OP_MUL,ZI,ZI,Z1},{OP_NOP,0,0,0},
+    /* x = X / Z^2, y = Y / Z^3 */
+    {OP_MUL,T0,ZI,ZI},{OP_MUL,X1,X1,T0},{OP_MUL,T0,T0,ZI},{OP_MUL,Y1,Y1,T0}};
+enum { LADDER_LEN = 43, INV_SQUARE = 43, INV_MUL = 44, INV_SKIP = 45, FINISH = 46, PROG_LEN = 50 };
+typedef char frost_ecc_prog_len[sizeof prog / sizeof prog[0] == PROG_LEN ? 1 : -1];
 enum { PH_LADDER, PH_INVERT, PH_FINISH };
 
 void frost_ecc_clear(frost_ecc_job *j) { frost_ssp_wipe(j, sizeof *j); }
+
+/* the inversion starts from acc = Z, at exponent bit `bit` */
+static void start_invert(frost_ecc_job *j, int bit)
+{
+    j->phase = PH_INVERT;
+    j->bit = (int16_t)bit;
+    j->pc = INV_SQUARE;
+    memcpy(j->reg[ZI], j->reg[Z1], sizeof(fe));
+}
 
 void frost_ecc_start(frost_ecc_job *j, const uint8_t k[24], const uint8_t px[24], const uint8_t py[24])
 {
@@ -420,10 +409,8 @@ void frost_ecc_start(frost_ecc_job *j, const uint8_t k[24], const uint8_t px[24]
     memcpy(j->reg[Y1], j->reg[PY], sizeof(fe));
     j->reg[Z1][0] = 1;
     j->bit = (int16_t)(top - 1);
-    j->phase = PH_LADDER;
-    j->pc = 0;
-    j->state = FROST_ECC_BUSY;
-    if (j->bit < 0) { j->phase = PH_INVERT; j->bit = 191; memcpy(j->reg[ZI], j->reg[Z1], sizeof(fe)); }
+    j->state = FROST_ECC_BUSY;                        /* phase PH_LADDER, pc 0 */
+    if (j->bit < 0) start_invert(j, 191);
 }
 
 static void select_sum(frost_ecc_job *j)
@@ -443,60 +430,37 @@ int frost_ecc_run(frost_ecc_job *j, uint32_t limit_mul32)
     uint32_t spent = 0;
     if (j->state != FROST_ECC_BUSY) return j->state;
     for (;;) {
+        const instr *in = &prog[j->pc];
+        /* the limit is checked before every multiplication, and before every inversion
+         * and final step */
+        if ((j->phase != PH_LADDER || in->op == OP_MUL) && spent && spent + FROST_ECC_MUL32_PER_FIELD > limit_mul32)
+            return j->state;
+        if (j->pc == FINISH && fe_is_zero(j->reg[Z1])) {   /* the point at infinity: no answer */
+            frost_ecc_clear(j);
+            j->state = FROST_ECC_FAILED;
+            return j->state;
+        }
+        if (in->op == OP_MUL) {
+            fe_mul(j->reg[in->d], j->reg[in->a], j->reg[in->b]);
+            spent += FROST_ECC_MUL32_PER_FIELD;
+        } else if (in->op == OP_ADD) fe_add(j->reg[in->d], j->reg[in->a], j->reg[in->b]);
+        else if (in->op == OP_SUB) fe_sub(j->reg[in->d], j->reg[in->a], j->reg[in->b]);
+        else if (in->op == OP_SEL) select_sum(j);
         if (j->phase == PH_LADDER) {
-            const instr *in = &ladder[j->pc];
-            if (in->op == OP_MUL) {
-                if (spent && spent + FROST_ECC_MUL32_PER_FIELD > limit_mul32) return j->state;
-                fe_mul(j->reg[in->d], j->reg[in->a], j->reg[in->b]);
-                spent += FROST_ECC_MUL32_PER_FIELD;
-            } else if (in->op == OP_ADD) fe_add(j->reg[in->d], j->reg[in->a], j->reg[in->b]);
-            else if (in->op == OP_SUB) fe_sub(j->reg[in->d], j->reg[in->a], j->reg[in->b]);
-            else select_sum(j);
             if (++j->pc == LADDER_LEN) {
                 j->pc = 0;
-                if (--j->bit < 0) {
-                    /* Z^(p-2) by square and multiply, from the top bit (set): acc = Z */
-                    j->phase = PH_INVERT;
-                    j->bit = 190;
-                    memcpy(j->reg[ZI], j->reg[Z1], sizeof(fe));
-                }
+                if (--j->bit < 0) start_invert(j, 190);   /* from the top bit (set): acc = Z */
             }
         } else if (j->phase == PH_INVERT) {
-            /* pc 0: square, pc 1: multiply by Z when the exponent bit is set */
-            if (spent && spent + FROST_ECC_MUL32_PER_FIELD > limit_mul32) return j->state;
-            if (j->pc == 0) {
-                fe_mul(j->reg[ZI], j->reg[ZI], j->reg[ZI]);
-                spent += FROST_ECC_MUL32_PER_FIELD;
-                j->pc = pm2_bit(j->bit) ? 1 : 2;
-            } else {
-                if (j->pc == 1) {
-                    fe_mul(j->reg[ZI], j->reg[ZI], j->reg[Z1]);
-                    spent += FROST_ECC_MUL32_PER_FIELD;
-                }
-                j->pc = 0;
-                if (--j->bit < 0) { j->phase = PH_FINISH; j->pc = 0; }
+            if (j->pc == INV_SQUARE) j->pc = pm2_bit(j->bit) ? INV_MUL : INV_SKIP;
+            else {
+                j->pc = INV_SQUARE;
+                if (--j->bit < 0) { j->phase = PH_FINISH; j->pc = FINISH; }
             }
-        } else {
-            /* x = X / Z^2, y = Y / Z^3: four multiplications */
-            if (spent && spent + FROST_ECC_MUL32_PER_FIELD > limit_mul32) return j->state;
-            switch (j->pc) {
-            case 0:
-                if (fe_is_zero(j->reg[Z1])) {         /* the point at infinity: no answer */
-                    frost_ecc_clear(j);
-                    j->state = FROST_ECC_FAILED;
-                    return j->state;
-                }
-                fe_mul(j->reg[T0], j->reg[ZI], j->reg[ZI]); break;
-            case 1: fe_mul(j->reg[X1], j->reg[X1], j->reg[T0]); break;
-            case 2: fe_mul(j->reg[T0], j->reg[T0], j->reg[ZI]); break;
-            default:
-                fe_mul(j->reg[Y1], j->reg[Y1], j->reg[T0]);
-                frost_ssp_wipe(j->k, sizeof j->k);
-                j->state = FROST_ECC_DONE;
-                return j->state;
-            }
-            spent += FROST_ECC_MUL32_PER_FIELD;
-            j->pc++;
+        } else if (++j->pc == PROG_LEN) {
+            frost_ssp_wipe(j->k, sizeof j->k);
+            j->state = FROST_ECC_DONE;
+            return j->state;
         }
     }
 }
