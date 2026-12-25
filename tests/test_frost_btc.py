@@ -225,6 +225,15 @@ class FrostBtc(unittest.TestCase):
         self.assertEqual([c for c in range(80) if got[2*c]],[0,26,52,78]);self.assertEqual(sum(got[1::2]),0)
         self.assertGreaterEqual(sum(got[0::2]),(r1['poll']+r1['null']-r0['poll']-r0['null'])//2)      # half of the simulated ones say a channel that is none
         self.assertEqual(power[0],-60)
+    def test_every_page_can_be_asked_over_usb(self):
+        """The filter of the USB questions (media_io.c) lets through every page there is, and no other number below the commands."""
+        import re
+        text=(ROOT/'firmware/controller/media_io.c').read_text(encoding='utf-8')
+        rule=re.search(r'q\[2\]==0x0e && (\(q\[3\].*\))\)\{',text).group(1).replace('||',' or ').replace('&&',' and ').replace('q[3]','q')
+        p=(ct.c_uint8*72)();self.start()
+        pages=[k for k in range(256) if self.c.sim_report(p,k)==72]
+        self.assertEqual(pages,[k for k in range(16) if eval(rule,{'q':k})]);self.assertEqual(pages,list(range(16)))
+        self.assertEqual([k for k in range(16,256) if eval(rule,{'q':k})],[0x10,0x11,0x12,0x21,0x23,0x25])
     def test_changes_channels_with_the_caller(self):
         """At the slot it says or a turn later, on and off, also with long packets, at every phase and over the clock's wrap."""
         for theirs in (0x1000,0x7FFFC00):
