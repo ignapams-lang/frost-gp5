@@ -359,12 +359,13 @@ static void heard_data(unsigned h, unsigned head)                    /* a piece 
  * at +8 of a descriptor: the channel, and the power as a signed byte). A diagnosis: 7E 5B 0E 10 to 15. */
 static struct { uint16_t n[79][2]; int8_t power[79][2]; } heard_on;
 /* The same for the caller, which can leave channels out (AFH): two channels are one place, as LMP tells it. A place is bad when
- * a third of its last 16 packets or more came broken. The caller then talks there no more, so after a minute it is
- * unknown again and gets another try. Never more than half of the places: the caller needs 20 channels. */
+ * a third of its last 16 packets or more came broken. The caller then talks there no more, so after a rest it is
+ * unknown again and gets another try: after 1 minute, and each time it is bad again after twice as long, up to 16. All of
+ * them back every minute cost music. Never more than half of the places: the caller needs 20 channels. */
 #define PLACES 40u
 #define PLACE_ENOUGH 16u
 #define PLACE_REST_MS 60000u
-static struct { uint8_t n[PLACES][2], is[PLACES]; uint32_t since[PLACES]; } chan;
+static struct { uint8_t n[PLACES][2], is[PLACES]; uint32_t since[PLACES]; uint8_t times[PLACES]; } chan;
 uint8_t frost_btc_classified[2];                               /* how often the caller was given an answer; bad places in the last */
 void frost_btc_classify(uint8_t map[10], uint32_t ms)          /* main loop */
 {
@@ -378,11 +379,14 @@ void frost_btc_classify(uint8_t map[10], uint32_t ms)          /* main loop */
         if (good + broken >= PLACE_ENOUGH) {
             chan.n[i][0] = chan.n[i][1] = 0;
             if (g) gp5_irq_global(1);
-            if (3u * broken < good + broken) chan.is[i] = 1u;
-            else if (was == 3u || bad < PLACES / 2u) { chan.is[i] = 3u; chan.since[i] = ms; }
+            if (3u * broken < good + broken) { chan.is[i] = 1u; if (chan.times[i]) chan.times[i]--; }
+            else if (was == 3u || bad < PLACES / 2u) {
+                chan.is[i] = 3u; chan.since[i] = ms;
+                if (was != 3u && chan.times[i] < 5u) chan.times[i]++;
+            }
         } else {
             if (g) gp5_irq_global(1);
-            if (was == 3u && ms - chan.since[i] >= PLACE_REST_MS) chan.is[i] = 0;
+            if (was == 3u && ms - chan.since[i] >= PLACE_REST_MS << (chan.times[i] - 1u)) chan.is[i] = 0;
         }
         bad += (chan.is[i] == 3u) - (was == 3u);
         map[i / 4u] |= (uint8_t)(chan.is[i] << (i % 4u * 2u));

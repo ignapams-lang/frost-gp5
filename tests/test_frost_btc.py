@@ -235,6 +235,15 @@ class FrostBtc(unittest.TestCase):
         self.set(call=1,corrupt=1);self.run_ms(500);p=places(2000)
         self.assertEqual({i:v for i,v in enumerate(p) if v},{0:3,13:3,26:3,39:3})
         self.assertEqual(places(61999)[13],3);self.assertEqual(places(62000)[13],0)   # after a minute it gets another try
+    def test_a_bad_channel_rests_longer_each_time(self):
+        m=(ct.c_uint8*10)()
+        def place(ms):self.c.sim_classify(m,ct.c_uint32(ms));return m[3]>>2&3      # channels 26 and 27
+        self.start();self.set(call=1);self.run_ms(500);place(0);self.set(call=1,corrupt=1);t=1000;rests=[]
+        for k in range(6):
+            self.run_ms(500);self.assertEqual(place(t),3);n=1
+            while place(t+n*60000)==3:n+=1
+            rests.append(n);t+=n*60000+1000
+        self.assertEqual(rests,[1,2,4,8,16,16])
     def test_every_page_can_be_asked_over_usb(self):
         """The filter of the USB questions (media_io.c) lets through every page there is, and no other number below the commands."""
         import re
