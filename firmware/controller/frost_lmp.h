@@ -146,24 +146,28 @@ typedef struct {
     frost_lmp_ops ops;
     frost_lmp_rxq rxq;
     volatile uint8_t overflow;
+    uint32_t now, up_ms, last_rx, backoff_until, backoff_mark;
+    uint32_t central_clock;
+    /* link: kept or set again when a link starts */
+    uint8_t peer[6], clock_offset_lo, clock_offset_hi;
+    uint8_t allow_pairing, drop_reason, backoff_fails, backoff_peer[6];
+    uint8_t max_slots_tx, max_slots_rx, own_auth_tid;
+    uint16_t poll_slots;
+    uint8_t enc_tid, ssp_tid, ssp_tid_payload, ssp_bond;
+    uint8_t io_peer[3], io_own[3];
+    /* From here to the end: cleared when a link starts or ends */
+    uint32_t wait_deadline, drop_at;
     uint8_t tx_head, tx_count;
     uint8_t tx_len[FROST_LMP_TX_SLOTS];
     uint8_t tx[FROST_LMP_TX_SLOTS][FROST_LMP_MAX_PDU];
-    uint32_t now, up_ms, last_rx, wait_deadline, drop_at, backoff_until, backoff_mark;
-    uint32_t central_clock;
-    /* link */
-    uint8_t up, peer[6], clock_offset_lo, clock_offset_hi;
-    uint8_t flags, allow_pairing, peer_features[8];
-    uint8_t max_slots_tx, max_slots_rx, backoff_fails, backoff_peer[6];
-    uint16_t poll_slots;
+    uint8_t up, flags, peer_features[8];
     /* keys and authentication */
     uint8_t key[16], aco[12], au_rand[16], sres[4];
-    uint8_t key_state, own_auth, own_auth_tid, own_auth_tries, drop_reason;
+    uint8_t key_state, own_auth, own_auth_tries;
     /* encryption */
-    uint8_t enc, enc_tid, key_size, pending_size;
-    /* Secure Simple Pairing */
-    uint8_t ssp, ssp_tid, ssp_tid_payload, ssp_bond, encap_count, ecc_task;
-    uint8_t io_peer[3], io_own[3];
+    uint8_t enc, key_size, pending_size;
+    /* Secure Simple Pairing. From ssp to the end: cleared when a pairing ends too */
+    uint8_t ssp, encap_count, ecc_task;
     uint8_t na[16], nb[16];
     uint8_t priv[24], pk_own[48], pk_peer[48], dhkey[24];
     uint8_t held[FROST_LMP_MAX_PDU], held_len;
