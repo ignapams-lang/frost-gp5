@@ -271,6 +271,27 @@ class SharedRadio(unittest.TestCase):
         self.assertEqual((c.share_tune(0), c.share_tune(5), c.share_tune(0x10000 | 2 << 8 | 5), c.share_tune(0)), (0x103, -1, 0x103, 0x205))
         self.assertEqual(c.share_skip(1, 0), 5); c.share_tune(0x10103)
 
+    def test_the_request_for_a_longer_interval(self):
+        lib = ct.CDLL(str(build(ROOT / ('build/media_bluetooth_beside_ask' + ('.dll' if os.name == 'nt' else '.so')), ROOT / 'tests/media_bluetooth_beside_host.c')))
+        lib.conn(0, 0, 0); lib.ask_for(0, 0); lib.ask(0); lib.l2cap_reset(); lib.conn(2, 1, 72)
+        lib.ask_for(45, 1); lib.ask(5000); sent = [lib.l2cap(i) for i in range(1, 15)]
+        self.assertEqual((lib.l2cap(0), lib.awake()), (1, 1)); self.assertIn([24, 0, 36, 0, 0, 0, 0xF4, 1], [sent[i:i + 8] for i in range(7)], sent)      # 30 to 45 ms
+        lib.ask(7000); lib.ask(20000); self.assertEqual((lib.l2cap(0), lib.awake()), (1, 0))                                       # and no short one while music plays
+        lib.ask_for(15, 0); lib.ask(30000); sent = [lib.l2cap(i) for i in range(1, 15)]
+        self.assertIn([12, 0, 12, 0, 0, 0, 0xF4, 1], [sent[i:i + 8] for i in range(7)], sent)
+
+    def test_a_longer_interval_is_asked_for_only_while_music_plays(self):
+        c = self.c
+        def follow(start, end, music, interval):                # one call every 100 ms: when it asked, and for what
+            return [(t, m) for t in range(start, end, 100) for m in [c.share_ask(1, music, interval, t)] if m]
+        c.share_ask(0, 0, 0, 0); self.assertEqual(follow(1000, 20000, 0, 24), [])                   # no music: the pedal's first request is ble.c's
+        self.assertEqual(follow(20000, 60000, 1, 24), [(21000, 45), (29000, 45)])                   # twice, no more
+        self.assertEqual(follow(60000, 80000, 1, 72), [])                                          # it moved: 45 ms
+        self.assertEqual(follow(80000, 82000, 0, 72), []); self.assertEqual(follow(82000, 90000, 1, 72), [])      # a pause between songs
+        self.assertEqual(follow(90000, 97000, 0, 72), [(93000, 15)]); self.assertEqual(follow(97000, 120000, 0, 24), [])
+        c.share_ask(0, 0, 0, 0); self.assertEqual(follow(200000, 210000, 1, 24), [(204000, 45)])    # a connection made with music playing
+        c.share_ask(0, 0, 0, 0); self.assertEqual(follow(300000, 320000, 1, 72) + follow(320000, 340000, 0, 72), [])     # a phone's own 45 ms
+
     def test_an_event_longer_than_its_claim_collides(self):
         """Why a connection event is cut at FROST_BLE_EVENT_SLOTS (C_MAXEVT): longer, it runs into the link's next turn."""
         _, b, _ = self.run_case(48, on_air=8)

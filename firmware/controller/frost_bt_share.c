@@ -25,6 +25,7 @@ void (*frost_bt_share_rearm)(void);
 void (*frost_bt_share_ble)(int on);
 uint8_t frost_bt_share_rest[2] = { 3, 1 };
 uint8_t frost_bt_share_reach;
+uint8_t frost_bt_share_interval = 45;
 static struct {
     uint32_t from, to; uint8_t on;                             /* BLE's claim: slots from .. to - 1 */
     int8_t held;                                               /* the entry BLE wrote, until its event's end; -1: none */
@@ -113,6 +114,19 @@ unsigned frost_bt_share_skip(int music, int traffic)
     if (traffic) left = 40;
     else if (left) left--;
     return music ? frost_bt_share_rest[left != 0] : 0;
+}
+unsigned frost_bt_share_ask(int linked, int music, unsigned interval, uint32_t ms)
+{
+    static struct { uint32_t linked, changed, asked; uint8_t on, music, tries, slower; } a;
+    unsigned want = frost_bt_share_interval;
+    if (!linked) { a.on = 0; return 0; }
+    if (!a.on) { a.on = 1; a.linked = a.changed = ms; a.music = music != 0; a.tries = a.slower = 0; }
+    if (a.music != (music != 0)) { a.music = music != 0; a.changed = ms; a.tries = 0; }
+    if (ms - a.linked < 4000u || ms - a.changed < (music ? 1000u : 3000u) || !want) return 0;    /* the first seconds are the central's; a short pause changes nothing */
+    if (music ? interval * 5u / 8u + 15u >= want : !a.slower || interval <= 24u) return 0;
+    if (a.tries >= 2u || (a.tries && ms - a.asked < 8000u)) return 0;
+    a.tries++; a.asked = ms; if (music) a.slower = 1;
+    return music ? want : 15u;
 }
 void frost_bt_share_release(void) { sh.on = 0; sh.held = -1; }
 #endif

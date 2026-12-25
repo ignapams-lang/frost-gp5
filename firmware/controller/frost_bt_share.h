@@ -64,5 +64,10 @@ extern uint8_t frost_bt_share_rest[2];
  * listens just before BLE's event, and a long packet that comes then costs BLE that event instead. A trial, over USB. */
 extern uint8_t frost_bt_share_reach;
 unsigned frost_bt_share_skip(int music, int traffic);
+/* The central talks at every interval, heard or not, and when it also sends the music that is its own radio's time: with one
+ * of 15 ms a PC never got all of the music across (2026-12-25). So the pedal asks for a longer one while music plays, and
+ * for 15 ms again after. Main loop; interval in slots. Returns the ms to ask for now, the longest it may be, or 0. */
+extern uint8_t frost_bt_share_interval;                        /* while music plays, in ms; 0: never ask */
+unsigned frost_bt_share_ask(int linked, int music, unsigned interval, uint32_t ms);
 void frost_bt_share_release(void);                             /* its event ended, was skipped or BLE stopped */
 #endif

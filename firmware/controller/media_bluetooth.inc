@@ -90,11 +90,30 @@ static uint32_t frost_ble_upd_conn = 0xFFFFFFFFu, frost_ble_upd_since;
 uint8_t frost_ble_upd_result;            /* 0 not answered (yet); 0x80 accepted; 0x81 rejected */
 uint8_t frost_ble_upd_asked;             /* requests sent (wraps) */
 uint8_t frost_ble_upd_retry;             /* 1: the 15 ms request went out on this connection */
+#ifdef FROST_BLE_BESIDE
+static uint8_t frost_ble_awake;          /* an answer or a new interval is on its way: no event may be left out */
+static uint32_t frost_ble_awake_since;
+static int frost_ble_music(void) { return frost_btc_on() && frost_btc_data.state == 3u; }
+#endif
 static void frost_ble_ask_interval(uint32_t now)
 {
     static const uint8_t req[12]   = { 0x12, 0x01, 8, 0, 6, 0, 12, 0, 0, 0, 0xF4, 0x01 };    /* 7.5..15 ms */
     static const uint8_t req15[12] = { 0x12, 0x02, 8, 0, 12, 0, 12, 0, 0, 0, 0xF4, 0x01 };   /* 15..15 ms (iOS) */
+#ifdef FROST_BLE_BESIDE
+    unsigned ms = frost_bt_share_ask(ble.state == BLE_CONNECTED, frost_ble_music(), ble.interval, now);
+    if (ms) {
+        uint8_t r[12] = { 0x12, 0x03, 8, 0, 0, 0, 0, 0, 0, 0, 0xF4, 0x01 };
+        r[6] = (uint8_t)(ms * 4u / 5u); r[4] = ms > 15u ? (uint8_t)((ms - 15u) * 4u / 5u) : r[6];     /* 1.25 ms each; a range of 15 ms, as Apple wants */
+        l2cap_send(5, r, sizeof r); frost_ble_upd_asked++;
+        frost_ble_awake = 1; frost_ble_awake_since = now;
+        frost_ble_upd_conn = ble.connects; frost_ble_upd_retry = 1;     /* the request below would undo it */
+    }
+    if (frost_ble_awake && now - frost_ble_awake_since > 3000u) frost_ble_awake = 0;
+#endif
     if (ble.state != BLE_CONNECTED) { frost_ble_upd_conn = 0xFFFFFFFFu; return; }
+#ifdef FROST_BLE_BESIDE
+    if (frost_ble_music()) return;                               /* not a short one now */
+#endif
     if (frost_ble_upd_conn == ble.connects) {                    /* asked on this connection already */
         if (frost_ble_upd_result == 0x81u && !frost_ble_upd_retry) {
             l2cap_send(5, req15, sizeof req15);

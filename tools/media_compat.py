@@ -152,16 +152,16 @@ def beside(s):
     # While music plays BLE leaves events out (frost_bt_share_skip), as the late path of conn_schedule does; never over the
     # instant of a new map or interval, nor before the connection's first packet or while a transmit window is open.
     s=replace(s,'    } else {\n        n = cn.interval;\n        window(cn.tw_us, (cn.since_sync + 1u) * n);\n    }\n',
-        '    } else {\n        uint32_t k = frost_bt_share_skip(frost_btc_on() && frost_btc_data.state == 3u, frost_ble_heard || ble.tx_ok != frost_ble_sent), j;\n'
+        '    } else {\n        uint32_t k = frost_bt_share_skip(frost_ble_music() && cn.interval < 48u, frost_ble_heard || ble.tx_ok != frost_ble_sent), j;\n'
         '        frost_ble_heard = 0; frost_ble_sent = ble.tx_ok;\n'
-        '        if (cn.map_upd || cn.upd || cn.tw_us || !cn.ever_rx) k = 0;\n'
+        '        if (cn.map_upd || cn.upd || cn.tw_us || !cn.ever_rx || frost_ble_awake) k = 0;\n'
         '        for (j = 0; j < k; j++) { skip_channel(); cn.unmapped = (uint8_t)((cn.unmapped + cn.hop) % 37u); }\n'
         '        cn.evt = (uint16_t)(cn.evt + k); cn.since_rx += k; cn.since_sync += k;\n'
         '        n = (k + 1u) * cn.interval;\n'
         '        window(cn.tw_us, (cn.since_sync + 1u) * cn.interval);\n    }\n')
     s=replace(s,'        } else if (len) {\n            if ((ph & 3u) == 3u) ll_ctrl(buf, len);\n',
         '        } else if (len) {\n            frost_ble_heard = 1;\n            if ((ph & 3u) == 3u) ll_ctrl(buf, len);\n')
-    s=replace(s,'static void conn_end(int reason);\n','static void conn_end(int reason);\n#include "frost_btc.h"\nstatic uint8_t frost_ble_heard;        /* the central sent something */\nstatic uint32_t frost_ble_sent;\n')
+    s=replace(s,'static void conn_end(int reason);\n','static void conn_end(int reason);\n#include "frost_btc.h"\nstatic int frost_ble_music(void);       /* media_bluetooth.inc */\nstatic uint8_t frost_ble_awake;\nstatic uint8_t frost_ble_heard;        /* the central sent something */\nstatic uint32_t frost_ble_sent;\n')
     # Line 18 calls when it rises, and both sides' bits hold it up: it must be down when we leave.
     s=replace(s,'void gp5_bt_irq(void)                   /* BT core: the fine timer, a few slots before an event */\n{\n',
         'static void bt_irq_once(void);\nvoid gp5_bt_irq(void)\n{\n    unsigned k = 0;\n    do bt_irq_once(); while ((R32(BT + 0x10) & R32(BT + 0x0C)) && ++k < 4u);\n}\n'
