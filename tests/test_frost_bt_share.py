@@ -111,7 +111,7 @@ class MemoryMap(unittest.TestCase):
         self.assertIn('R32(BT + 0x10) & FROST_BT_SHARE_BLE_TIMER', irq)
         self.assertNotIn('R32(BT + 0x0C) = 0x200;', text)
         self.assertIn('R32(BT + 0x0C) |= 0x200u;', text)
-        for hook in ('frost_bt_share_claim(slot,', 'frost_bt_share_arm(ev.slot,', 'frost_bt_share_release();'): self.assertEqual(text.count(hook), 1, hook)
+        for hook in ('frost_bt_share_skip(', 'frost_ble_heard = 1;', 'frost_bt_share_claim(slot,', 'frost_bt_share_arm(ev.slot,', 'frost_bt_share_release();'): self.assertEqual(text.count(hook), 1, hook)
         inc = (C / 'media_bluetooth.inc').read_text(encoding='utf-8')
         self.assertIn('#define FROST_BT_LINE_OFF() (R32(BT+0x0C)&=~FROST_BT_SHARE_BLE_TIMER)', inc)
 
@@ -225,6 +225,14 @@ class SharedRadio(unittest.TestCase):
             self.assertEqual((r['state'], r['errors'], b['collide_ble'], b['collide_classic'], b['stalls']), (SCAN, 0, 0, 0, 0), (r, b))
             self.assertGreater(r['windows'], 12, r); self.assertGreater(b['run'], .85 * 8000 / every, b)
             c.sim_set(1, 0, 0, 0, 0, 0, 0); c.share_run(2000, 200.0); r = self.link(); self.assertEqual((r['state'], r['links']), (LINK, 1), r)   # and it is called
+
+    def test_ble_leaves_events_out_only_while_music_plays(self):
+        c = self.c
+        for _ in range(50): c.share_skip(0, 0)
+        self.assertEqual([c.share_skip(0, 0), c.share_skip(1, 0), c.share_skip(1, 1), c.share_skip(0, 1)], [0, 3, 1, 0])
+        self.assertEqual([c.share_skip(1, 0) for _ in range(41)], [1] * 39 + [3] * 2)          # traffic counts for 40 events
+        self.assertEqual((c.share_tune(0), c.share_tune(5), c.share_tune(0x10000 | 2 << 8 | 5), c.share_tune(0)), (0x103, -1, 0x103, 0x205))
+        self.assertEqual(c.share_skip(1, 0), 5); c.share_tune(0x10103)
 
     def test_an_event_longer_than_its_claim_collides(self):
         """Why a connection event is cut at FROST_BLE_EVENT_SLOTS (C_MAXEVT): longer, it runs into the link's next turn."""

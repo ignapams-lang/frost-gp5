@@ -23,6 +23,7 @@ extern uint8_t frost_btc_slots;                                /* frost_btc_link
 struct frost_bt_share_count frost_bt_share_count;
 void (*frost_bt_share_rearm)(void);
 void (*frost_bt_share_ble)(int on);
+uint8_t frost_bt_share_rest[2] = { 3, 1 };
 static struct {
     uint32_t from, to; uint8_t on;                             /* BLE's claim: slots from .. to - 1 */
     int8_t held;                                               /* the entry BLE wrote, until its event's end; -1: none */
@@ -104,6 +105,13 @@ int frost_bt_share_arm(uint32_t slot, unsigned length, uint32_t now)
     }
     sh.held = (int8_t)(slot & 15u); frost_bt_share_count.armed++;
     return 1;
+}
+unsigned frost_bt_share_skip(int music, int traffic)
+{
+    static uint8_t left;                                       /* events since the last traffic, counted down */
+    if (traffic) left = 40;
+    else if (left) left--;
+    return music ? frost_bt_share_rest[left != 0] : 0;
 }
 void frost_bt_share_release(void) { sh.on = 0; sh.held = -1; }
 #endif

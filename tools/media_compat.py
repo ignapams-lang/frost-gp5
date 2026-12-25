@@ -149,6 +149,19 @@ def beside(s):
         '    while ((now = R32(BT + 0x10) & FROST_BT_SHARE_BLE_TIMER) != 0u && ++k < 8u) { R32(BT + 0x18) = now; st |= now; }   /* (as gp5_ble_irq) */')
     s=replace(s,'    if (frost_btc_on()) { frost_btc_irq(); return; }\n',
         '    if (frost_btc_on()) { frost_btc_irq(); if (!(R32(BT + 0x10) & FROST_BT_SHARE_BLE_TIMER)) return; }   /* the link\'s bits; BLE\'s timer below */\n')
+    # While music plays BLE leaves events out (frost_bt_share_skip), as the late path of conn_schedule does; never over the
+    # instant of a new map or interval, nor before the connection's first packet or while a transmit window is open.
+    s=replace(s,'    } else {\n        n = cn.interval;\n        window(cn.tw_us, (cn.since_sync + 1u) * n);\n    }\n',
+        '    } else {\n        uint32_t k = frost_bt_share_skip(frost_btc_on() && frost_btc_data.state == 3u, frost_ble_heard || ble.tx_ok != frost_ble_sent), j;\n'
+        '        frost_ble_heard = 0; frost_ble_sent = ble.tx_ok;\n'
+        '        if (cn.map_upd || cn.upd || cn.tw_us || !cn.ever_rx) k = 0;\n'
+        '        for (j = 0; j < k; j++) { skip_channel(); cn.unmapped = (uint8_t)((cn.unmapped + cn.hop) % 37u); }\n'
+        '        cn.evt = (uint16_t)(cn.evt + k); cn.since_rx += k; cn.since_sync += k;\n'
+        '        n = (k + 1u) * cn.interval;\n'
+        '        window(cn.tw_us, (cn.since_sync + 1u) * cn.interval);\n    }\n')
+    s=replace(s,'        } else if (len) {\n            if ((ph & 3u) == 3u) ll_ctrl(buf, len);\n',
+        '        } else if (len) {\n            frost_ble_heard = 1;\n            if ((ph & 3u) == 3u) ll_ctrl(buf, len);\n')
+    s=replace(s,'static void conn_end(int reason);\n','static void conn_end(int reason);\n#include "frost_btc.h"\nstatic uint8_t frost_ble_heard;        /* the central sent something */\nstatic uint32_t frost_ble_sent;\n')
     # A connection event ends after a few slots, so the link's next turn finds the radio free.
     s=replace(s,'    EM16(CS_CONN + C_MINEVT) = 0; EM16(CS_CONN + C_MAXEVT) = 0;',
         '    EM16(CS_CONN + C_MINEVT) = 0; EM16(CS_CONN + C_MAXEVT) = FROST_BLE_EVENT_SLOTS;')

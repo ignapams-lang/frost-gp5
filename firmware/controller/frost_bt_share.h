@@ -57,5 +57,9 @@ void frost_bt_share_after_reset(void);
 /* BLE (ble.c) */
 void frost_bt_share_claim(uint32_t slot, unsigned length, uint32_t now);
 int frost_bt_share_arm(uint32_t slot, unsigned length, uint32_t now);    /* 1: write the entry now */
+/* How many of its connection's next events BLE leaves out while music plays: every one takes air the music needs, and a
+ * central just repeats what wasn't taken. rest[0] with nothing said lately, rest[1] with traffic in the last 40 events. */
+extern uint8_t frost_bt_share_rest[2];
+unsigned frost_bt_share_skip(int music, int traffic);
 void frost_bt_share_release(void);                             /* its event ended, was skipped or BLE stopped */
 #endif
