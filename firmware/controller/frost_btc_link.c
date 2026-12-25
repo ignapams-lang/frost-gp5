@@ -120,6 +120,7 @@ void frost_btc_link_start(const uint8_t addr[6])               /* before the rad
         lc.fragment = 17; lo.send = l2_send; lo.event = l2_event;      /* DM1 */
         frost_l2cap_init(&l2, &lc, &lo);
         frost_sdp_init(&sdp, &l2, &sc);
+        ac.max_bitpool = frost_btc_bitpool;
         ao.event = av_event; ao.frame = av_frame;
         frost_avdtp_init(&av, &l2, &ac, &ao);
     }
@@ -140,7 +141,7 @@ void frost_btc_link_poll(void)                                 /* main loop */
     unsigned i;
     if (pairing && (int32_t)(gp5_ms() - pair_until) >= 0) pairing = 0;
     frost_lmp_allow_pairing(&lm, pairing);
-    frost_btc_events.pairing = pairing;
+    frost_btc_events.pairing = pairing; frost_btc_show(pairing);
     frost_btc_events.keys = (uint8_t)(keys[0].used + keys[1].used);
     frost_lmp_poll(&lm, gp5_ms());
     for (i = 0; i < 12u; i++) { frost_l2cap_poll(&l2, gp5_ms()); if (frost_l2cap_idle(&l2)) break; }     /* a piece a call */

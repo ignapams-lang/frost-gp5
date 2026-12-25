@@ -47,11 +47,12 @@ enum { CTRL = 0x00, IRQ_ON = 0x0C, IRQ_NOW = 0x10, IRQ_CLEAR = 0x18, CLOCK = 0x1
 #define RXDATA(n) (0x2000u + 0x400u * (n))
 #define TXDATA(n) (0x1C00u + 32u * (n))
 #define CIPHER 0x0F5Eu
+#define FROST_BTC_COD 0x240414u                                /* a loudspeaker that plays audio (Assigned Numbers) */
 #define HOP_FEWER 0x4000u                                      /* in L_ID: only the map's channels */
 enum { L_MODE = 0x00, L_FINE = 0x02, L_OFF0 = 0x04, L_OFF1 = 0x06, L_ID = 0x08, L_ADDR = 0x0A, L_PAR0 = 0x10, L_PAR1 = 0x12,
        L_PAR2_MAX = 0x14, L_POWER_HOP = 0x16, L_OPTIONS = 0x18, L_WINDOW = 0x1A, L_TX = 0x1C, L_MAP = 0x1E, L_TRIES = 0x2A,
        L_AT0 = 0x52, L_AT1 = 0x54, L_AT_FINE = 0x56, L_TXSTATE = 0x5E, L_PRIO = 0x62, L_BYTES = 102 };
-enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7 };
+enum { M_LINK = 3, M_WAIT = 5, M_ANSWER = 7, M_SHOWN = 9 };     /* 9: waits for a search, and answers it */
 #define POWER 19u                                              /* 0 dBm, as BLE */
 #define CLK 0x07FFFFFFu
 #define AHEAD 1                                                /* slots from now(), which rounds up: a window is placed 312 us or more
@@ -85,6 +86,7 @@ static struct {
     uint32_t seen, began, began_ms;                            /* our slot at the last packet, at the link's start */
     uint32_t used_off;                                         /* the difference the placed window was made with */
     uint32_t saved[6], skips;
+    uint8_t shown, search;                                     /* a search finds us; this window waits for one */
     uint32_t afh_at; uint8_t afh, map[10];                     /* 1: the caller changes channels at that slot of its clock; the new ones */
 } s;
 static const uint8_t keep[6] = { 0x28, 0x70, 0x74, 0x78, 0x7C, 0x80 };
@@ -113,10 +115,12 @@ void frost_btc_sync(uint32_t clk, uint32_t at, uint32_t fine, uint32_t *off, uin
  * 2026-12-25: opened 5 to 13 us before, every packet is heard; 0 to 3 loses some; from 14 on it hears less and less, from 16
  * nothing. How long it stays open is no matter. */
 static uint8_t span = SPAN, opens = OPENS;
+uint8_t frost_btc_bitpool = 53;
 int frost_btc_tune(unsigned what, uint32_t v, uint32_t *was)
 {
     if (what == 0u) { *was = span; if (v) { if (v < 20u || v > 250u) return 0; span = (uint8_t)v; } return 1; }
     if (what == 1u) { *was = opens; if (v) { if (v > 100u) return 0; opens = (uint8_t)v; } return 1; }
+    if (what == 3u) { *was = frost_btc_bitpool; if (v) { if (v < 20u || v > 53u) return 0; frost_btc_bitpool = (uint8_t)v; } return 1; }   /* from the next start */
     if (what == 2u) { *was = REG(TIMES); if (v) SETREG(TIMES, v); return 1; }
     return 0;
 }
@@ -222,11 +226,42 @@ static void keep_windows(void)
     if (g) gp5_irq_global(1);
 }
 
+/* A window that waits for a search (everybody searches with one same address) and answers with our FHS and then our name. The
+ * core sends both by itself. The numbers are those a phone and a PC found the pedal with on 2026-12-23. */
+static void put(unsigned at, const uint8_t *p, unsigned n)
+{
+    unsigned i;
+    for (i = 0; i < n; i += 2u) SETMEM(at + i, p[i] | (i + 1u < n ? p[i + 1u] : 0u) << 8);
+}
+static void wait_search(void)
+{
+    static const uint8_t all[6] = { FROST_BTC_GIAC_LAP & 255u, FROST_BTC_GIAC_LAP >> 8 & 255u, FROST_BTC_GIAC_LAP >> 16, 0, 0, 0 };
+    uint8_t fhs[FROST_BTC_FHS_BYTES], eir[18];
+    unsigned n;
+    frost_btc_fhs(fhs, s.addr, FROST_BTC_COD, 0, 0, 1, 1); n = frost_btc_eir(eir, sizeof eir, "Frost Audio");
+    put(TXCTL(0), fhs, FROST_BTC_FHS_BYTES); put(TXDATA(0), eir, n);
+    SETMEM(TXD(0) + 2u, 7u << 7 | 2u << 3); SETMEM(TXD(0) + 4u, FROST_BTC_FHS_BYTES << 3 | 2u); SETMEM(TXD(0) + 6u, 0); SETMEM(TXD(0) + 8u, TXCTL(0));
+    SETMEM(TXD(1) + 2u, 3u << 3); SETMEM(TXD(1) + 4u, n << 3 | 2u); SETMEM(TXD(1) + 6u, TXDATA(0)); SETMEM(TXD(1) + 8u, 0);
+    SETMEM(TXD(0), TXD(1)); SETMEM(TXD(1), TXD(0));
+    SETMEM(LINK + L_MODE, M_SHOWN);
+    SETMEM(LINK + L_ID, 3u);
+    set_address(all, 0);
+    SETMEM(LINK + L_POWER_HOP, 0x8000u | POWER);
+    SETMEM(LINK + L_OPTIONS, 1u << 3);                         /* our name after the FHS */
+    SETMEM(LINK + L_TX, TXD(0));
+    SETMEM(LINK + L_WINDOW, 0x8000u | SCAN_SLOTS);
+    SETMEM(LINK + L_TRIES, 0x0101u);
+    SETMEM(LINK + L_PRIO, 0x2505u);
+}
+void frost_btc_show(int on) { s.shown = (uint8_t)(on != 0); }  /* from the next window on */
 static void scan(void)
 {
     unsigned i;
     unplace();
     for (i = 0; i < L_BYTES; i += 2u) SETMEM(LINK + i, 0);
+    s.search = (uint8_t)(s.shown && !s.search);                /* by turns with the calls */
+    s.state = FROST_BTC_SCAN;
+    if (s.search) { wait_search(); for (i = 0; i < 4u && !place(now() + SCAN_AHEAD, SCAN_SLOTS); i++) { } return; }
     SETMEM(LINK + L_MODE, M_WAIT);
     SETMEM(LINK + L_ID, 3u);
     set_address(s.addr, FROST_BTC_FHS_BYTES);
@@ -386,6 +421,9 @@ static void ended(void)
     uint32_t types;
     unsigned mode = MEM(LINK + L_MODE) & 31u;
     if (!s.armed) return;
+    if (s.state == FROST_BTC_SCAN && s.search) {               /* the core marks what it sent */
+        if (MEM(TXD(0)) & 0x8000u) frost_btc_count.searched++;
+        unplace(); received(0); scan(); return; }
     if (s.state == FROST_BTC_SCAN && mode == M_ANSWER && !(MEM(RXD(s.rx)) & 0x8000u)) {
         /* It answered, and the window ended without the FHS. On the pedal the FHS never came later (0 of 17): listen again. */
         frost_btc_count.half++; frost_btc_count.calls++; frost_btc_count.unfinished++; scan(); return; }
@@ -444,6 +482,7 @@ static void recover(uint32_t why)                              /* after an error
 {
     frost_btc_count.why = why; frost_btc_count.where = s.state | (uint32_t)s.slot << 4; frost_btc_count.resets++;
     if (s.state == FROST_BTC_LINK) { frost_btc_count.link_ms = gp5_ms() - s.began_ms; frost_btc_link_down(); }
+    if (s.state == FROST_BTC_SCAN && s.search) s.shown = 0;    /* an error answering a search: calls go on without it */
     off();
     if (++s.resets > RESETS) { s.state = FROST_BTC_GAVE_UP; return; }
     reset_core();

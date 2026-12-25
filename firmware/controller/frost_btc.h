@@ -10,6 +10,7 @@ struct frost_btc_count {
     uint32_t poll, null, lmp, other, bad, last_status, last_lmp, gap_most;
     uint32_t errors, why, where, resets, skipped, irqs, half, half_fhs;
     uint32_t put, sent, dropped, repeats, ops[4];                 /* messages queued, taken by the PC, links we ended, messages that came twice; the last 16 */
+    uint32_t searched;                                         /* searches answered */
 };
 extern struct frost_btc_count frost_btc_count;
 struct frost_btc_data { uint32_t put, sent, got, twice, full, media, frames, bad_frames, lost_media, rate, state, played, unread, dropped, dry, hops; };   /* L2CAP's packets, then the stream */
@@ -34,6 +35,8 @@ void frost_btc_drop(void);                                     /* end the link, 
 /* frost_btc_link.c: the link manager on this radio */
 struct frost_btc_events { uint16_t log[32]; uint32_t n, cipher; uint8_t pairing, keys; };   /* log: event | value << 8 (frost_lmp.h) */
 extern struct frost_btc_events frost_btc_events;
+extern uint8_t frost_btc_bitpool;                              /* the most music bits we ask for, 20 to 53, from the next start */
+void frost_btc_show(int on);                                   /* a search finds us, while there is no link */
 extern uint8_t frost_btc_slots;                                /* 1, 3 or 5: the longest packets we take, from the next start */
 void frost_btc_link_start(const uint8_t addr[6]);
 void frost_btc_link_up(const uint8_t peer[6], uint32_t clk, uint32_t ours);

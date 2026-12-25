@@ -10,7 +10,7 @@ sys.path.insert(0,str(ROOT/'tools'))
 from host import build
 NAMES='''calls fhs fhs_bad unfinished first first_none links lost offset fine_lt link_ms link_ms_most windows synced missed late
 poll null lmp other bad last_status last_lmp gap_most errors why where resets skipped irqs half half_fhs
-put sent dropped repeats ops0 ops1 ops2 ops3'''.split()
+put sent dropped repeats ops0 ops1 ops2 ops3 searched'''.split()
 OFF,SCAN,FIRST,LINK,GAVE_UP=range(5)
 CLK=0x7FFFFFF
 
@@ -195,6 +195,14 @@ class FrostBtc(unittest.TestCase):
                 self.assertEqual((r['state'],r['links'],r['lost'],r['errors']),(LINK,1,0,0),(half,early,phase))
                 self.assertGreater(self.c.sim_heard(),600)          # every other turn at worst, near the edge of our slot
         self.assertEqual((self.c.sim_tune(0,5),self.c.sim_tune(1,200),self.c.sim_tune(9,0)),(-1,-1,-1))
+    def test_a_search_finds_it_only_while_pairing(self):
+        self.start();self.c.sim_search(3);self.run_ms(500);self.assertEqual(self.report()['searched'],0)
+        self.c.sim_pair();self.run_ms(500);r=self.report();self.assertEqual((r['searched'],r['errors'],r['state']),(3,0,SCAN))
+        b=(ct.c_uint8*80)();n=self.c.sim_found(b);b=bytes(b);self.assertEqual((n,b[0],b[1]),(17,2,3))
+        self.assertEqual(b[20:37],b'\x0c\x09Frost Audio\x03\x03\x0b\x11')
+        v=int.from_bytes(b[2:20],'little');self.assertEqual((v>>34&0xFFFFFF,v>>58&1,v>>88&0xFFFFFF),(0x030201,1,0x240414))
+        self.set(call=1);self.run_ms(900);self.assertEqual((self.report()['state'],self.report()['links']),(LINK,1))      # calls still get through
+        self.start();self.c.sim_pair();self.run_ms(121000);n=self.report()['searched'];self.c.sim_search(3);self.run_ms(300);self.assertEqual(self.report()['searched'],n)
     def test_changes_channels_with_the_caller(self):
         """At the slot it says or a turn later, on and off, also with long packets, at every phase and over the clock's wrap."""
         for theirs in (0x1000,0x7FFFC00):

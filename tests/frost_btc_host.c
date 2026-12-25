@@ -86,13 +86,21 @@ static double grid(double after, uint32_t *k)                  /* the caller's f
     while (caller_t0 + (double)i * 625.0 * caller_rate < after) i++;
     *k = (caller_clk + (uint32_t)i) & CLK; return caller_t0 + (double)i * 625.0 * caller_rate;
 }
-static int too_early; static uint32_t hop_at; static int hop_to, hop_was, deaf;
+static int searching; static unsigned found_n; static uint8_t found[80]; static int too_early; static uint32_t hop_at; static int hop_to, hop_was, deaf;
 static double window(uint32_t e, double start)                 /* one entry; returns when it ends */
 {
     unsigned mode = mem[LINK / 2] & 31u, w = mem[(LINK + L_WINDOW) / 2], tries = mem[(LINK + L_TRIES) / 2] & 255u, i;
     double len = w & 0x8000u ? (w & 0x7FFFu) * 625.0 : w;
     uint32_t k; double g;
     (void)e; sim.window_us = (int)len;
+    if (mode == 9u) {                                          /* a search: our FHS, then our name */
+        unsigned d = mem[(LINK + L_TX) / 2], i2, d2;
+        if (!searching || mem[(LINK + L_ADDR) / 2] != 0x8B33u || mem[(LINK + L_ADDR) / 2 + 1] != 0x9Eu) return start + len;
+        d2 = mem[d / 2] & 0x7FFFu; found_n = mem[(d2 + 4) / 2] >> 3; found[0] = (uint8_t)(mem[(d + 2) / 2] >> 3 & 15u); found[1] = (uint8_t)(mem[(d2 + 2) / 2] >> 3 & 15u);
+        for (i2 = 0; i2 < 18u; i2++) found[2 + i2] = (uint8_t)(mem[(mem[(d + 8) / 2] + i2) / 2] >> (i2 & 1u) * 8u);
+        for (i2 = 0; i2 < found_n && i2 < 40u; i2++) found[20 + i2] = (uint8_t)(mem[(mem[(d2 + 6) / 2] + i2) / 2] >> (i2 & 1u) * 8u);
+        mem[d / 2] |= 0x8000u; mem[d2 / 2] |= 0x8000u; searching--; return start + 3000.0;
+    }
     if (mode == M_WAIT) {
         uint8_t fhs[18];
         if (!calling || mem[(LINK + L_ADDR) / 2] != 0x0201u) return start + len;   /* our address, to be called by */
@@ -154,7 +162,7 @@ API void sim_start(uint32_t our, uint32_t theirs, double phase, double ppm, int 
     static const uint8_t a[6] = { 1, 2, 3, 4, 5, 6 };
     memset(reg, 0, sizeof reg); memset(mem, 0, sizeof mem); memset(&sim, 0, sizeof sim); memset(&s, 0, sizeof s);
     t = 0; base = our; caller_clk = theirs; caller_t0 = phase; caller_rate = 1.0 + ppm * 1e-6; pend = 0; sim.every = every;
-    too_early = 0; hop_at = 0; hop_to = hop_was = deaf = 0;
+    searching = 0; found_n = 0; too_early = 0; hop_at = 0; hop_to = hop_was = deaf = 0;
     pieces = piece = came_n = big = 0; llid = 3u; twice = 0;
     calling = silent = irqs_off = wedge = fault_at = corrupt = answer_only = 0; irq_delay = delay;
     frost_btc_start(a);
@@ -205,6 +213,8 @@ API void sim_hop(int fewer, unsigned slots)                     /* told now; tho
     grid(t, &k); hop_at = (k + slots) & CLK & ~1u; hop_to = fewer; frost_btc_channels(hop_at, fewer, map);
 }
 API int sim_tune(unsigned what, uint32_t v) { uint32_t was = 0; return frost_btc_tune(what, v, &was) ? (int)was : -1; }
+API void sim_search(int n) { searching = n; }
+API int sim_found(uint8_t *p) { memcpy(p, found, sizeof found); return (int)found_n; }
 API int sim_too_early(void) { return too_early; }
 API int sim_deaf(void) { return deaf; }
 API void sim_big(void) { big = 1; }
