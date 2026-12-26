@@ -2,17 +2,17 @@
 // 7E 20 save in slot_editor.h): the pedal's
 // editor does the work, so the pedal screen, SAVE and the DSP stay in sync.
 // effects.json is generated from the firmware catalog (tools/export_effects.py).
-import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, isCabKnob, namCells } from './gear.js?v=1.21.0';
-import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.21.0';
-import { keepName } from './i18n.js?v=1.21.0';
-import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.21.0';
-import { addCost, costList, costText, loadedCost, offDspText, pairOrder, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.21.0';
-import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.21.0';
-import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.21.0';
-import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.21.0';
-import { ICONS } from './color_icons.js?v=1.21.0';
-import { tempo as globalTempo } from './tempo.js?v=1.21.0';
-import { effectInfo, useNativeInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.21.0';
+import { gearKind, gearSvg, inkOn, knobSvg, toggleSvg, gearShape, niceName, pedalLayout, knobCells, switchCells, switchY, sliderCells, sliderGeom, eqLabel, PANEL, isNam, isCabKnob, namCells } from './gear.js?v=1.21.1';
+import { isColor, isPoster, paint, effectColor, colorFace, colorKnobHtml, toggleHtml, displaySvg, modelSvg, SCREEN, sliderXs, switchText, cabSpots, knobLabel, leverName, LEVER, LEVER_NUT, leverPos, leverHtml, SCREEN_COLORS, hqFirst } from './color.js?v=1.21.1';
+import { keepName } from './i18n.js?v=1.21.1';
+import { loadFavorites, saveFavorites, toggleFavorite, sortFavoritesFirst } from './favorites.js?v=1.21.1';
+import { addCost, costList, costText, loadedCost, offDspText, pairOrder, percent, refusal, roomFor, RING, tailCap } from './dsp_cost.js?v=1.21.1';
+import { chainPaths, railLevels, IN, OUT } from './chain_paths.js?v=1.21.1';
+import { TUNER_NAME, tunerArt } from './tuner_view.js?v=1.21.1';
+import { fitSwitch, oldPair, useOldPairs, wholeCatalog } from './gain_filters.js?v=1.21.1';
+import { ICONS } from './color_icons.js?v=1.21.1';
+import { tempo as globalTempo } from './tempo.js?v=1.21.1';
+import { effectInfo, useNativeInfo, infoButton, likeBlock, likeText } from './effect_info.js?v=1.21.1';
 /** A phone-sized window (the layout of mobile.css). */
 const phone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 1000px) and (max-height: 500px)').matches;
 /** "SQUASH on" (Color skins: "Squash on"; short codes such as NR or DST stay as they are). */
@@ -375,10 +375,6 @@ export class LiveView extends EventTarget {
     const ids = [...new Set(catalog.picker.flat())].filter(t => { const e = catalog.effects[t]; return e && t !== EMPTY && (this.fxpCategory < 0 || e.category === this.fxpCategory) && findText(t).includes(q); });
     ids.sort((a, b) => catalog.effects[a].category - catalog.effects[b].category);
     const scroll = list.scrollTop; list.replaceChildren();
-    // Each effect shows its DSP cost, or why the pedal would refuse it where a click puts it: the free block it fills
-    // (the chain's first empty one), or, on a full chain, the selected block it would replace.
-    const into = full ? this.selected : c.order.find(s => !catalog.effects[c.types[s]]);
-    const room = into == null ? null : roomFor(catalog, c.types, this.vals, into);
     let group = null;
     for (const t of ids) {
       const e = catalog.effects[t];
@@ -390,16 +386,11 @@ export class LiveView extends EventTarget {
       b.style.setProperty('--effect-color', effectColor(catalog, e.category));
       b.disabled = !c.editable; b.draggable = c.editable;
       const icon = el('span', 'fxp-icon'); icon.innerHTML = workbenchIcon(e);
-      const cost = costText(catalog, e), no = into == null ? null : refusal(catalog, c.types, this.vals, into, t), why = no && this.refusalText(no, t, room, into);
-      const load = el('small', 'fxp-load', !no ? cost || catalog.categories[e.category]
-        : (no.kind === 'shared' || no.kind === 'tail') && Number(no.with) === Number(t) ? 'Already in the chain'
-        : no.kind === 'shared' || no.kind === 'tail' ? `Shares with ${catalog.effects[no.with].short}` : no.kind === 'memory' ? 'No memory left' : 'Too heavy');
-      if (no) { load.classList.add('tight'); b.classList.add('wontfit'); }
-      const info = el('span', 'fxp-info'); info.append(el('strong', '', niceName(e.name)), load);
+      const info = el('span', 'fxp-info'); info.append(el('strong', '', niceName(e.name)), el('small', '', catalog.categories[e.category]));
       const about = infoButton(t, catalog);
-      b.append(el('span', 'fxp-grip'), icon, info, ...(about ? [about] : []));
-      b.title = no ? `${e.name}, does not fit: ${why}` : full ? `${niceName(e.name)}: drag onto a block to replace it` : `${niceName(e.name)}: drag into the chain, or click to add it after the selected block`;
-      b.setAttribute('aria-label', no ? `${e.name}, does not fit: ${why}` : cost ? `Add ${e.name}, ${cost}` : `Add ${e.name}`);
+      b.append(el('span', 'fxp-grip'), icon, info, ...(about ? [about] : []), el('span', 'fxp-add', '+'));
+      b.title = full ? `${niceName(e.name)}: drag onto a block to replace it` : `${niceName(e.name)}: drag into the chain, or click to add it after the selected block`;
+      b.setAttribute('aria-label', `Add ${e.name}`);
       b.ondragstart = ev => { this.dragEffect = t; this.dragging = null; b.classList.add('dragging'); ev.dataTransfer.effectAllowed = 'copy'; ev.dataTransfer.setData('text/plain', e.name); };
       b.ondragend = () => this.clearDrag();
       b.onclick = () => {
@@ -430,7 +421,7 @@ export class LiveView extends EventTarget {
     this.tempoStore = store;
     const box = el('div', 'edtempo');
     box.setAttribute('role', 'group'); box.setAttribute('aria-label', 'Tempo');
-    box.innerHTML = `<label class="edtempobpm"><span>Tempo</span><input type="number" min="30" max="300" step="1" data-role="edbpm" aria-label="Tempo in BPM" title="The tempo of the Metronome and the Looper, 30 to 300 BPM"></label><button class="edtap" type="button" data-role="edtap" title="Tap the tempo: the average of the last taps sets the BPM">Tap</button><label class="edsend" title="When on and the GP-5 is connected, a tempo change is tapped to the pedal: it sets the delay times and modulation rates of the current chain to the tap note"><input type="checkbox" data-role="edsend"><span>Send to pedal</span></label>`;
+    box.innerHTML = `<label class="edtempobpm"><span>Tempo</span><input type="number" min="30" max="300" step="1" data-role="edbpm" aria-label="Tempo in BPM" title="The tempo of the Metronome and the Looper, 30 to 300 BPM"></label><button class="edtap" type="button" data-role="edtap" title="Tap the tempo: the average of the last taps sets the BPM">TAP</button><label class="edsend" title="When on and the GP-5 is connected, a tempo change is tapped to the pedal: it sets the delay times and modulation rates of the current chain to the tap note"><input type="checkbox" data-role="edsend"><span>Send to pedal</span></label>`;
     const input = box.querySelector('[data-role="edbpm"]'), send = box.querySelector('[data-role="edsend"]');
     input.value = store.bpm;
     send.checked = store.sendToPedal;
@@ -955,13 +946,7 @@ export class LiveView extends EventTarget {
           ctl.onclick = e => { e.stopPropagation(); this.toggleCtl(s); };
           meta.append(ctl);
         } else meta.append(el('span', '', `${filled.length} / ${c.order.length}`));
-        if (eff) {   // the corner X removes the block (it asks first; Delete on a focused block does the same)
-          const x = el('button', 'block-x'); x.type = 'button'; x.disabled = !c.editable; x.title = 'Remove this block';
-          x.setAttribute('aria-label', `Remove ${eff.name}`);
-          x.innerHTML = '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15"/></svg>';
-          x.onclick = e => { e.stopPropagation(); this.removeBlock(this.chainState, s, eff); };
-          meta.append(x);
-        } else meta.append(el('span', '', family));
+        meta.append(el('span', '', family));
         const name = el('strong', 'workbench-name', empty ? 'Add effect' : shownName);
         if (!empty) keepName(name);
         b.title = empty ? 'Add an effect at the end of the chain (or drag one here from the effects list)' : join ? `${eff.name}: joins the two paths of the SPLIT before it` : eff.name;
@@ -1615,9 +1600,20 @@ export class LiveView extends EventTarget {
     const action = (text, label, fn, disabled = false, className = 'btn ghost small') => {
       const b = el('button', className, text); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.disabled = !c.editable || disabled; b.onclick = fn; actions.append(b); return b;
     };
-    // Skin Frost keeps a loaded block's controls on the block itself (CTL, ON, the X; Alt+arrows move it, M changes it).
-    if (!eff) action('Add effect', 'Add effect', () => this.openLibrary(true), false, 'btn primary small');
-    head.append(title, ...(actions.children.length ? [actions] : []));
+    const moveEarlier = action('', 'Move block earlier', () => this.nudge(s, -1), pos <= 0, 'btn ghost small move-block');
+    const moveLater = action('', 'Move block later', () => this.nudge(s, 1), pos < 0 || pos === list.length - 1, 'btn ghost small move-block');
+    const arrow = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"/></svg>`;
+    moveEarlier.innerHTML = arrow('m10 6-6 6 6 6M4 12h16'); moveLater.innerHTML = arrow('m14 6 6 6-6 6M4 12h16');
+    if (eff) {
+      const ctl = action('CTL', 'Include this block in the CTL group', () => this.toggleCtl(s), false, 'btn ghost small block-tagsw');
+      ctl.dataset.slot = s; ctl.setAttribute('role', 'switch'); this.paintCtl(ctl, c);
+      const sw = action('', `${eff.name} on`, () => this.toggle(s, this.switchEl.getAttribute('aria-checked') !== 'true'), false, 'btn ghost small workbench-power');
+      sw.setAttribute('role', 'switch'); sw.setAttribute('aria-checked', d.enabled);
+      this.switchText = el('span', '', d.enabled ? 'ON' : 'OFF'); sw.append(el('span', 'stripled' + (d.enabled ? ' lit' : '')), this.switchText); this.switchEl = sw;
+    }
+    action(eff ? 'Replace effect' : 'Add effect', eff ? 'Replace effect' : 'Add effect', () => this.openLibrary(!eff), false, 'btn primary small');
+    if (eff) action('Remove', 'Remove this block', () => this.removeBlock(this.chainState, s, eff), false, 'btn ghost small danger');
+    head.append(title, actions);
     const box = el('fieldset', 'pedalface workbench-controls' + (d.enabled ? '' : ' bypassed')); box.disabled = !c.editable;
     box.setAttribute('aria-label', eff ? `${eff.name} controls` : 'Empty slot');
     if (eff) {
@@ -1637,13 +1633,13 @@ export class LiveView extends EventTarget {
         if (p.name === 'QUALITY' && p.labels?.length === 2) { box.dataset.quality = 'true'; qualityControl = control; }
         else knobs.append(control);
       });
-      const rows = Math.max(1, Math.ceil(knobs.children.length / 4)); knobs.style.setProperty('--rows', rows); knobs.dataset.rows = rows;   // four to a row (studio.css)
-      this.showCabKnobs(s, cabNow, knobs);
+      knobs.style.setProperty('--n', Math.max(1, knobs.children.length)); this.showCabKnobs(s, cabNow, knobs);
       box.append(knobs);
       if (qualityControl) box.append(qualityControl);
       if (!eff.params.length) box.append(el('p', 'noparams', 'This effect has no settings.'));
     } else box.append(el('p', 'noparams', 'Choose an effect to fill this block.'));
     this.inspector.append(head);
+    if (eff && effectInfo(d.type)) this.inspector.append(this.aboutBlock(d.type));
     this.inspector.append(box);
     if (eff?.params.length) this.inspector.append(el('p', 'workbench-help', 'Drag a knob up or down or scroll on it (Shift: fine), double-click for the default, or use the arrow keys.'));
   }

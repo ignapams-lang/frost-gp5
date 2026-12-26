@@ -39,19 +39,22 @@ assert.ok(fields.every(([s]) => s === 1), 'all controls belong to the selected b
 const descendants = e => [e, ...(e.children || []).flatMap(descendants)];
 let nodes = descendants(view.inspector);
 assert.ok(nodes.some(e => e.dataset.cabSlot === 1), 'CAB selector is in the panel');
-// A loaded block's move, CTL, on/off and remove live on the block itself (and Alt+arrows, Space, Delete), not in the panel.
-assert.ok(!nodes.some(e => /^Move block|^Remove this block$|^Replace effect$/.test(e.attrs['aria-label'] || '')), 'no action row for a loaded block');
-assert.ok(!nodes.some(e => e.attrs['aria-label']?.endsWith(' on')), 'the on switch is on the block, not in the panel');
+nodes.find(e => e.attrs['aria-label'] === 'Move block earlier').onclick();
+assert.deepEqual(moves, [[1, 0]]);
+nodes.find(e => e.attrs['aria-label']?.endsWith(' on')).onclick();
+assert.deepEqual(toggles, [[1, false]], 'panel bypass targets only the selected block');
 view.selected = 0; fields.length = 0;
 await view.renderInspector();
 assert.ok(fields.every(([s]) => s === 0));
 nodes = descendants(view.inspector);
+assert.equal(nodes.find(e => e.attrs['aria-label'] === 'Move block earlier').disabled, true);
 view.selected = 2; fields.length = 0;
 await view.renderInspector();
 nodes = descendants(view.inspector);
 assert.equal(fields.length, 0, 'an empty slot keeps no stale controls');
 assert.ok(nodes.some(e => e.textContent === 'Add effect'));
 assert.ok(!nodes.some(e => e.textContent === 'Remove'));
+assert.equal(nodes.find(e => e.attrs['aria-label'] === 'Move block later').disabled, true);
 state.editable = false;
 await view.renderInspector();
 assert.ok(descendants(view.inspector).filter(e => e.tag === 'button').every(e => e.disabled), 'busy pedal disables every panel action');

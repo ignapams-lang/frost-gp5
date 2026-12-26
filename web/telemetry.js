@@ -3,7 +3,7 @@
 // counters (no account), a Google Form whose answers fill a Google Sheet, or the Apps Script web app in tools/telemetry/. Nothing is sent unless TELEMETRY_URL is set AND the person said yes; preset
 // names, MODEL / CAB files and knob values are never sent. The id is a random number made in this browser, only to
 // count people once; it says nothing about who they are.
-import { effectUsage, presetBlocks, pickable } from './effect_usage.js?v=1.21.0';
+import { effectUsage, presetBlocks, pickable } from './effect_usage.js?v=1.21.1';
 
 /** The collector's address: a Google Form's .../formResponse URL (with TELEMETRY_FIELD, its question's entry.N), or
  *  an Apps Script web app's .../exec URL (tools/telemetry/Code.gs). Empty: the whole feature stays off. */
