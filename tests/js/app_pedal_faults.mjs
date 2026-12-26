@@ -44,7 +44,7 @@ HTMLInputElement.prototype.setCustomValidity = function () {};
 for (const k of ['sessionStorage']) globalThis[k] = globalThis.localStorage;
 
 // ---------- hook the pedal: wrap whatever app.js attaches ----------
-const { LiveView } = await import('../../web/live.js?v=1.21.1');
+const { LiveView } = await import('../../web/live.js?v=1.21.2');
 LiveView.prototype.poll = function () {};   // no timer: pollOnce() is driven by hand
 let V = null, realAsk = null, fault = null; const sent = [];
 const origAttach = LiveView.prototype.attach;
@@ -57,7 +57,7 @@ LiveView.prototype.attach = function (ask) {
   });
 };
 const raw = q => realAsk(q);
-await import('../../web/app.js?v=1.21.1');
+await import('../../web/app.js?v=1.21.2');
 setTimeout(() => { console.log('WATCHDOG', sent.length, JSON.stringify(sent.slice(-8)), byId('status').dataset.kind, byId('status-text').textContent); process.exit(2); }, 100000).unref();
 
 // ---------- helpers ----------
@@ -214,6 +214,66 @@ console.log('### 5. a rejected in-flight poll must not wedge exclusive()');
   assert.equal(writes(), w + 1, 'the save ran despite the dead poll'); assert.equal(V.paused, false); assert.equal(dirty(), false);
   await dirtyUp(); const w2 = writes(); byId('save-preset').onclick(); await settle();
   assert.equal(writes(), w2 + 1, 'state.op was released: a second operation runs');
+}
+console.log('### 6. edits lost to a preset change on the pedal can be put back');
+{
+  // These edits go to the pedal directly; the Editor's own knobs also update what it shows, so read it back first.
+  const edited = await dirtyUp(); await V.pollOnce(); V.ui.edited(); await sleep(500);   // kept 400 ms after the last edit
+  const w = writes();
+  await raw([0x7e, 0x1d, 3]); V.ui.changed(); await V.pollOnce(); await settle();   // the footswitch moves to preset 04
+  assert.equal(dirty(), false, 'the edits are no longer shown');
+  assert.equal(byId('draft-banner').hidden, false, 'restoring them is offered');
+  assert.match(byId('draft-text').textContent, /preset 01 were not saved/);
+  assert.ok(JSON.parse(store.get('frost-live-draft')).index === 0, 'kept in this browser too');
+  await byId('draft-restore').onclick(); await settle();
+  assert.equal(await chainKey(), edited, 'preset 01 with the edits exactly');
+  assert.equal(dirty(), true, 'still unsaved'); assert.equal(writes(), w, 'nothing written');
+  assert.equal(byId('draft-banner').hidden, true);
+  // Discard: the offer goes and is not store.
+  await sleep(500); await raw([0x7e, 0x1d, 3]); V.ui.changed(); await V.pollOnce(); await settle();
+  assert.equal(byId('draft-banner').hidden, false);
+  byId('draft-drop').onclick();
+  assert.equal(byId('draft-banner').hidden, true); assert.equal(store.has('frost-live-draft'), false);
+  // Saving clears what was store.
+  await dirtyUp(); await V.pollOnce(); V.ui.edited(); await sleep(500); assert.ok(store.has('frost-live-draft'));
+  byId('save-preset').onclick(); await settle();
+  assert.equal(dirty(), false); assert.equal(store.has('frost-live-draft'), false, 'saved edits are not offered again');
+}
+console.log('### 7. a restored draft brings back the cabinet and the CTL group');
+{
+  await dirtyUp();
+  const c = await V.live.chain(); let s = c.types.indexOf(3);
+  if (s < 0) { s = c.types.indexOf(255); assert.ok(s >= 0); assert.equal(await V.live.setType(s, 3), true); V.ui.edited(); }
+  const cab = ((await V.live.cab(s)).number + 5) % 40 || 7;
+  await V.act(() => V.live.setCab(s, cab), 'cabinet');
+  const mask = ((await V.live.ctl()) ^ 0b101) & 0x1ff;
+  await V.act(() => V.live.setCtl(mask), 'CTL'); V.ui.edited();
+  const edited = await chainKey(); await V.pollOnce(); V.ui.edited(); await sleep(500);
+  const kept = JSON.parse(store.get('frost-live-draft'));
+  assert.equal(kept.slots[s].cab, cab, 'the draft keeps the cabinet'); assert.equal(kept.ctl, mask, 'and the CTL group');
+  const w = writes();
+  await raw([0x7e, 0x1d, 3]); V.ui.changed(); await V.pollOnce(); await settle();   // the footswitch moves to preset 04
+  assert.equal(byId('draft-banner').hidden, false);
+  await byId('draft-restore').onclick(); await settle();
+  assert.equal(await chainKey(), edited, 'the chain is back');
+  assert.equal((await raw([0x7e, 0x19, s]))[4], cab, 'the cabinet is back');
+  const m = await raw([0x7e, 0x23]); assert.equal(m[3] | (m[4] << 8), mask, 'the CTL group is back');
+  assert.equal(dirty(), true); assert.equal(writes(), w, 'nothing written');
+}
+console.log('### 8. the arrows stop at every slot, empty ones too, and a sound can be saved there');
+{
+  await reset();
+  const at = async () => (await raw([0x7e, 0x1c]))[3], types = async () => [...(await raw([0x7e, 0x18])).slice(3, 12)];
+  byId('preset-prev').onclick(); await settle();
+  assert.equal(await at(), 59); assert.deepEqual(await types(), Array(9).fill(255)); assert.equal(byId('preset-nav-name').textContent, 'empty');
+  byId('preset-prev').onclick(); await settle(); assert.equal(await at(), 58);
+  assert.equal(dirty(), false); assert.equal(byId('preset-next').disabled, false);
+  assert.equal(await V.live.setType(0, 1), true); V.ui.edited(); await settle();
+  assert.equal(byId('save-preset').textContent, 'Save to slot 59'); assert.equal(byId('save-preset').disabled, false);
+  assert.equal(byId('compare-saved').disabled, true, 'nothing is stored there to compare with');
+  const w = writes(); await byId('save-preset').onclick(); await settle();
+  assert.equal(writes(), w + 1); assert.equal(byId('preset-nav-name').textContent, 'PRESET 59'); assert.equal(dirty(), false);
+  byId('preset-next').onclick(); await settle(); byId('preset-next').onclick(); await settle(); assert.equal(await at(), 0, 'from 60 round to 01');
 }
 console.log('app pedal fault checks passed');
 process.exit(0);

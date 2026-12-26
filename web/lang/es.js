@@ -12,6 +12,18 @@
 // CHAIN TOO BIG popups. Names the user stores (presets, songs, parts, models, cabinets) are never here.
 export default {
   text: {
+    // the Frost skin keeps Alex's 1.20.0 Looper and start page
+    "The browser blocked the audio input. Allow the microphone for this page (the icon at the left of the address bar, and Windows Settings → Privacy → Microphone), then choose Start audio again.": "El navegador bloqueó la entrada de audio. Permite el micrófono para esta página (el ícono a la izquierda de la barra de direcciones, y Configuración de Windows → Privacidad → Micrófono) y elige Start audio de nuevo.",
+    "The chosen audio input is not there. Plug the GP-5 in by USB, choose it in AUDIO, then Start audio again.": "La entrada de audio elegida no está. Conecta la GP-5 por USB, elígela en AUDIO y luego Start audio de nuevo.",
+    "Another program is using the audio input. Close it (DAW, Valeton Suite), then Start audio again.": "Otro programa está usando la entrada de audio. Ciérralo (DAW, Valeton Suite) y luego Start audio de nuevo.",
+    "The note of the guitar that comes in from the GP-5 by USB, on this screen": "La nota de la guitarra que llega de la GP-5 por USB, en esta pantalla",
+    "Close the tuner": "Cerrar el afinador",
+    "In tune": "Afinado",
+    "Live looping": "Loop en vivo",
+    "Loop with the GP-5 as your audio interface: four tracks in sync, unlimited undo, and the footswitch controller in Loop mode.": "Haz loops con la GP-5 como placa de audio: cuatro pistas sincronizadas, deshacer ilimitado y el controlador de pie en modo Loop.",
+    "Start audio": "Encender el audio",
+    "Stop audio": "Apagar el audio",
+    "Audio off. Plug the GP-5 in by USB and choose Start audio.": "Audio apagado. Conecta la GP-5 por USB y haz clic en Encender el audio.",
     "The pedal did not send its chain over Bluetooth. Move closer to it and connect again.": "El pedal no envió su cadena por Bluetooth. Acércate y vuelve a conectar.",
     "Turn on Bluetooth for this page": "Activa el Bluetooth en esta página",
     "Chrome blocks Bluetooth on addresses without https. On Android you can allow this one:": "Chrome bloquea el Bluetooth en direcciones sin https. En Android puedes permitir esta:",
