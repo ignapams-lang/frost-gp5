@@ -19,8 +19,8 @@
   /* ---------------- Skin · Frost ---------------- */
 
   /* ---------------- every skin: only the pedals slide sideways; everything else stacks in one column ---------------- */
-  html:where([data-palette="poster"]) :is(#view-looper .lpside, #view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) { display: flex !important; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; overflow: visible; }
-  html:where([data-palette="poster"]) :is(#view-looper .lpside, #view-metronome .mtlibgroups, #setlist-editor > .grid2, #view-about > .grid2) > * { flex: none; width: auto; min-width: 0; max-width: 100%; margin: 0; }
+  html:where([data-palette="poster"]) :is(#view-looper .lpside, #setlist-editor > .grid2, #view-about > .grid2) { display: flex !important; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; overflow: visible; }
+  html:where([data-palette="poster"]) :is(#view-looper .lpside, #setlist-editor > .grid2, #view-about > .grid2) > * { flex: none; width: auto; min-width: 0; max-width: 100%; margin: 0; }
   html:where([data-palette="poster"]) #view-looper .lpfs :is(b, span) { font-size: max(10px, 1em); }
   /* a search field keeps room for its whole hint (Search by name); its button wraps under it when they do not fit */
   html:where([data-palette="poster"]) .library-toolbar { flex-wrap: wrap; }
@@ -37,12 +37,6 @@
   html:where([data-palette="poster"]) #view-looper .lptracks { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; overflow: visible; }
   html:where([data-palette="poster"]) #view-looper .lptracks > * { min-width: 0; }
   /* the drum patterns: the name gets the row's room (it wraps instead of being cut), its tempo goes under it */
-  html:where([data-palette="poster"]) .mtlibrow { grid-template-columns: 20px 22px minmax(0, 1fr) auto; grid-template-areas: "chk num name add" "chk num meta add"; gap: 0 8px; padding-block: 6px; }
-  html:where([data-palette="poster"]) .mtlibrow > .mtlibcheck { grid-area: chk; }
-  html:where([data-palette="poster"]) .mtlibrow > .mtlibnum { grid-area: num; }
-  html:where([data-palette="poster"]) .mtlibrow > .mtloopname { grid-area: name; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.15; }
-  html:where([data-palette="poster"]) .mtlibrow > .mtloopmeta { grid-area: meta; font-size: 11.5px; }
-  html:where([data-palette="poster"]) .mtlibrow > .mtlibadd { grid-area: add; }
   /* the effects of a preset's chain (Presets page): a long name wraps instead of being cut */
   html:where([data-palette="poster"]) #view-presets .fx { white-space: normal !important; overflow: visible !important; text-overflow: clip !important; overflow-wrap: anywhere; line-height: 1.15; }
   /* the looper's drum grid: a long sound name (Hi-hat abierto) wraps in its column */
@@ -365,7 +359,7 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   /* Drums */
   :where(html[data-palette="poster"]) #metronome { display: flex !important; flex-direction: column !important; gap: 10px !important; }
   :where(html[data-palette="poster"]) #metronome > * { flex: none !important; min-width: 0 !important; margin: 0 !important; }
-  :where(html[data-palette="poster"]) #view-metronome:not([data-section="play"]) .mtsettings,:where(html[data-palette="poster"])  #view-metronome:not([data-section="patterns"]) .mtlibrary { display: none !important; }
+  :where(html[data-palette="poster"]) #view-metronome:not([data-section="play"]) .mtstage,:where(html[data-palette="poster"]) #view-metronome:not([data-section="presets"]) .mtpresets,:where(html[data-palette="poster"]) #view-metronome:not([data-section="drums"]) .mtdrums,:where(html[data-palette="poster"]) #view-metronome:not([data-section="click"]) .mtclick,:where(html[data-palette="poster"]) #view-metronome:not([data-section="loops"]) .mtloops { display: none !important; }
 
   /* Firmware: the warning stays over both ways of installing */
   :where(html[data-palette="poster"]) #view-firmware:not([data-section="install"]) > :is(.banner:not(.warn), .help),:where(html[data-palette="poster"])  #view-firmware:not([data-section="install"]) > .grid2 > :nth-child(1),:where(html[data-palette="poster"])  #view-firmware:not([data-section="file"]) > .grid2 > :nth-child(2) { display: none !important; }

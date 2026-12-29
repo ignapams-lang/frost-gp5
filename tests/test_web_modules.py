@@ -19,6 +19,11 @@ class WebModuleTests(unittest.TestCase):
         subprocess.run(['node',str(ROOT/'tests/js/drum_patterns.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_drums_engine(self):
+        """MX5 drum machine engine: patterns, kits, presets, synthesis and orders"""
+        subprocess.run(['node',str(ROOT/'tests/js/drums.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=120)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_metronome(self):
         """metronome and loop scheduler"""
         subprocess.run(['node',str(ROOT/'tests/js/metronome.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)

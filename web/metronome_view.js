@@ -1,32 +1,147 @@
-// Metronome page: a standalone click, outside the Looper (web/metronome.js holds the timing and the scheduling;
-// the looper is untouched). The controls keep the looper tempo panel's shape and words (BPM, beats, click
-// volume, TAP); the sound goes to the browser's default output, or to a chosen one when the browser can set
-// it (AudioContext.setSinkId), so the clicks can play through the GP-5's USB output. It keeps playing while
-// another page is shown (only the beat dots wait for this page to be seen again).
-//
-// Drum loops live here too: drop WAV/MP3 files (or pick them), hear one in time with the clicks from beat 1.
-// The built-in patterns are in drum_patterns.js, played by the looper's synthesized kit: adding one renders it
-// here in the browser and keeps it in the same loop library at its own tempo and signature, ready from beat 1.
-// They are stored in this browser's IndexedDB (the looper's database, under mtloop keys, beside its session),
-// with their name, tempo and original bytes, so they are still here next visit. A loop's tempo comes from its
-// file name ("80 BPM") when it has one, otherwise it is estimated from its length (whole 4/4 bars, closest
-// to 100 BPM) and can be corrected by hand. The tempo itself is the app-wide one (web/tempo.js).
-import { MetronomeScheduler, normalizeSettings, clampBpm, clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP } from './metronome.js?v=1.21.20';
-import { tempo as globalTempo } from './tempo.js?v=1.21.20';
-import { DRUM_PATTERNS as DRUM_LIBRARY, renderPattern, wavBytes } from './drum_patterns.js?v=1.21.20';
-const libId = entry => `pattern:${entry.name}`;
+// Drums page: a live drum machine and a metronome, a port of the MX5 project's Bateria engine
+// (drums_engine.js) running in an AudioWorklet (drums_worklet.js), with its 93 rhythms in 13 styles,
+// five kits, fills, groove, intensity, humanize, drive, reverb, group mix and 20 presets. The
+// metronome mode plays a click with its own sounds, subdivisions, beats per bar (2-7 or 6/8) and
+// count-in. Your own WAV/MP3 loops live in the same IndexedDB loop library as before (mtloops keys,
+// beside the looper's session): drop or pick one, pick its tempo, and play it in time with the drum
+// machine or click. The tempo itself is the app-wide one (web/tempo.js).
+import {
+  clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP,
+} from './metronome.js?v=1.21.21';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.21';
+import {
+  KITS, RITMOS, NRITMOS, GENEROS, variaciones, generoDe, SUBDIVISIONES, GRUPOS, RELLENOS, GROOVES, CLICS,
+  PRESETS, NPRESETS, ESTADO, DrumsEngine, presetSettings,
+} from './drums_engine.js?v=1.21.21';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SETTINGS_KEY = 'frost.metronome';
+const USER_PRESETS_KEY = 'frost.drums.presets';
 const GP5 = /GP-5|Open FW|OpenGP5/i;
 // Drum loops in IndexedDB: the looper's own database and store (looper_view.js), our keys beside its session.
 const DB = 'frost', STORE = 'looper', LOOP_INDEX_KEY = 'mtloops:index';
-const loopKey = id => `mtloop:${id}`;
+const loopKey = id => 'mtloop:' + id;
 function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function idbPut(key, value) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
 async function idbGet(key) { const db = await idb(); return new Promise((ok, no) => { const r = db.transaction(STORE).objectStore(STORE).get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function idbDel(key) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
 const AUDIO_FILE = /\.(wav|mp3|ogg|m4a|flac)$/i;
+const LOOKAHEAD_LOOP = 0.3;
+
+function loadUserPresets() {
+  try {
+    const list = JSON.parse(localStorage.getItem(USER_PRESETS_KEY) || '[]');
+    return Array.isArray(list) ? list.filter(p => p && typeof p === 'object' && typeof p.nombre === 'string') : [];
+  } catch { return []; }
+}
+
+// The audio side of the page: owns the AudioContext and the frost-drums AudioWorkletNode (or, when the
+// browser has no AudioWorklet, a ScriptProcessor driving the same DrumsEngine in the page), settings and
+// orders to it, the output device, and the engine's gain (so a loop can play without the drum machine).
+class DrumsTransport {
+  constructor(view) {
+    this.view = view;
+    this.ctx = null; this.node = null; this.gain = null;
+    this.engine = null; this.usingWorklet = false;
+    this.running = false; this.sinkId = '';
+    this.state = null;
+  }
+  async ensureContext() {
+    if (this.ctx) return this.ctx;
+    const Ctor = globalThis.AudioContext || globalThis.webkitAudioContext;
+    if (!Ctor) throw new Error('Audio is not available in this browser.');
+    this.ctx = new Ctor({ latencyHint: 'interactive' });
+    return this.ctx;
+  }
+  async ensureNode() {
+    const ctx = await this.ensureContext();
+    if (this.node) return this.node;
+    if (ctx.audioWorklet && typeof globalThis.AudioWorkletNode === 'function') {
+      try {
+        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.21', import.meta.url).href);
+        const node = new AudioWorkletNode(ctx, 'frost-drums', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
+        node.port.onmessage = ev => {
+          const st = ev.data && ev.data.state;
+          if (st) { this.state = st; this.view._onEngineState(st); }
+        };
+        this.gain = ctx.createGain();
+        this.gain.gain.value = this.view.clickOn ? 1 : 0;
+        node.connect(this.gain);
+        this.gain.connect(ctx.destination);
+        this.node = node; this.usingWorklet = true;
+        node.port.postMessage({ cmd: 'settings', settings: this.view.settings });
+        return node;
+      } catch (err) {
+        // The browser has AudioWorklet but could not load the module (old Safari, blocked file): fall back below.
+        if (this.node) { try { this.node.disconnect(); } catch { /* gone */ } this.node = null; }
+        if (this.gain) { try { this.gain.disconnect(); } catch { /* gone */ } this.gain = null; }
+      }
+    }
+    if (typeof ctx.createScriptProcessor !== 'function') throw new Error('This browser cannot run the drum machine.');
+    const engine = new DrumsEngine(ctx.sampleRate || 48000);
+    engine.setSettings(this.view.settings);
+    const node = ctx.createScriptProcessor(1024, 0, 2);
+    node.onaudioprocess = ev => {
+      const buf = ev.outputBuffer;
+      const l = buf.getChannelData(0), r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l;
+      l.fill(0); if (r !== l) r.fill(0);
+      engine.process(l, r, l.length);
+    };
+    this.gain = ctx.createGain();
+    this.gain.gain.value = this.view.clickOn ? 1 : 0;
+    node.connect(this.gain);
+    this.gain.connect(ctx.destination);
+    this.engine = engine; this.node = node; this.usingWorklet = false;
+    this.state = engine.snapshot();
+    return node;
+  }
+  async setSinkId(id) {
+    this.sinkId = id || '';
+    if (!this.ctx) return true;
+    if (!supportsSinkId(this.ctx)) return false;
+    try { await this.ctx.setSinkId(this.sinkId); return true; } catch { return false; }
+  }
+  setEngineGain(on) {
+    if (!this.gain) return;
+    try { this.gain.gain.value = on ? 1 : 0; } catch { /* a closed context */ }
+  }
+  pushSettings() {
+    if (!this.node) return;
+    if (this.usingWorklet) this.node.port.postMessage({ cmd: 'settings', settings: this.view.settings });
+    else if (this.engine) { this.engine.setSettings(this.view.settings); this.state = this.engine.snapshot(); }
+  }
+  order(o) {
+    if (!this.node) return null;
+    if (this.usingWorklet) { this.node.port.postMessage({ cmd: 'order', order: o }); return null; }
+    if (this.engine) { this.engine.order(o); this.state = this.engine.snapshot(); return this.state; }
+    return null;
+  }
+  async start(order) {
+    order = order || 'TOCAR';
+    await this.ensureNode();
+    const ctx = this.ctx;
+    if (this.sinkId && supportsSinkId(ctx)) { try { await ctx.setSinkId(this.sinkId); } catch { this.sinkId = ''; } }
+    if ((ctx.state === 'suspended' || ctx.state === 'interrupted') && ctx.resume) { try { await ctx.resume(); } catch { /* starts on a gesture */ } }
+    this.pushSettings();
+    this.running = true;
+    this.order(order);
+  }
+  stop() {
+    if (this.node) this.order('PARAR');
+    this.running = false;
+  }
+  async preview() {
+    await this.ensureNode();
+    const ctx = this.ctx;
+    if (this.sinkId && supportsSinkId(ctx)) { try { await ctx.setSinkId(this.sinkId); } catch { /* gone */ } }
+    if (ctx && (ctx.state === 'suspended' || ctx.state === 'interrupted') && ctx.resume) { try { await ctx.resume(); } catch { /* silent */ } }
+    this.pushSettings();
+  }
+  snapshot() {
+    if (!this.usingWorklet && this.engine) return this.engine.snapshot();
+    return this.state;
+  }
+}
 
 export class MetronomeView {
   /** hooks: toast(text, kind), tempoStore (defaults to the app-wide tempo in web/tempo.js) */
@@ -34,20 +149,35 @@ export class MetronomeView {
     this.root = root; this.hooks = hooks;
     this.tempoStore = hooks.tempoStore || globalTempo;
     let saved = {};
-    try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); } catch { saved = {}; }
-    this.settings = normalizeSettings({ ...saved, bpm: this.tempoStore.bpm });
+    try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; } catch { saved = {}; }
+    this._clamp = new DrumsEngine(48000);
+    this.settings = this._normalizeSettings(Object.assign({}, saved, { bpm: this.tempoStore.bpm }));
     this.sinkId = typeof saved.sinkId === 'string' ? saved.sinkId : '';
-    this.scheduler = new MetronomeScheduler({ settings: this.settings, sinkId: this.sinkId });
     this.loopMode = saved.loopMode === LOOP_MODE_FOLLOW_BPM ? LOOP_MODE_FOLLOW_BPM : LOOP_MODE_FOLLOW_LOOP;
     this.loopVolume = saved.loopVolume === undefined ? 0.8 : clampVolume(saved.loopVolume);
     this.clickOn = saved.clickOn === undefined ? true : !!saved.clickOn;
-    this.scheduler.clickOn = this.clickOn;
+    this.userPresets = loadUserPresets();
+    this.selectedPreset = '';
+    this.genreMemory = new Map();
     this.loops = [];
     this.selectedLoopId = typeof saved.selectedLoopId === 'string' ? saved.selectedLoopId : null;
     this.loopBuffers = new Map();
+    this.loopGain = null; this._loopSources = new Set(); this._loopNextAt = 0; this._loopTimer = null;
+    this.transport = new DrumsTransport(this);
+    this.transport.sinkId = this.sinkId;
+    this.scheduler = this.transport;       // app.js checks .running to know audio is playing
+    this.engineState = null;
+    this._engineStateAt = 0;
+    this._wasPlaying = false;
     this._settingTempo = false;
     this.raf = null;
-    this.build(); this.renderDots(); this.showSettings(); this.renderStart(); this.renderLoops(); this.renderLibrary();
+    this._dotsBeats = 0;
+    this.build();
+    this.renderPresets();
+    this.renderDots(true);
+    this.showSettings();
+    this.renderStart();
+    this.renderLoops();
     this.refreshDevices();
     this.loadLoops();
     // One global tempo: a change made on the Editor or the Looper lands here (and ours goes out in apply/tap).
@@ -55,103 +185,417 @@ export class MetronomeView {
     this.tempoStore.subscribeSend(on => { const c = this.q('sendpedal'); if (c) c.checked = on; });
     try { navigator.mediaDevices?.addEventListener?.('devicechange', () => this.refreshDevices()); } catch { /* unsupported */ }
   }
-  q(role) { return this.root.querySelector(`[data-role="${role}"]`); }
+  q(role) { return this.root.querySelector('[data-role="' + role + '"]'); }
   /** Whether the browser lets the page choose the output device (Chrome's AudioContext.setSinkId). */
   get sinkSupported() {
     return supportsSinkId(globalThis.AudioContext?.prototype) || supportsSinkId(globalThis.webkitAudioContext?.prototype);
   }
   build() {
-    this.root.innerHTML = `
-      <div class="mtstage panel pad">
-        <div class="mttop">
-          <div class="mtbpm"><output class="mtbpmbig" data-role="bpmbig">100</output><span>BPM</span></div>
-          <div class="mtbeats" data-role="dots" aria-hidden="true"></div>
-        </div>
-        <div class="mtbeatlabel" data-role="beatlabel" role="status">Ready</div>
-        <div class="mtactions">
-          <button class="btn primary" type="button" data-role="start">Start</button>
-          <button class="btn ghost mttap" type="button" data-role="tap" title="Tap the tempo: the average of the last taps sets the BPM">TAP</button>
-        </div>
-      </div>
-      <fieldset class="ctlpanel mtsettings"><legend>Metronome</legend>
-        <div class="lptemporow">
-          <label><span class="ctllabel">BPM</span><input type="number" min="40" max="240" step="1" data-role="bpm"></label>
-          <label class="mtbpmrange"><span class="ctllabel">Tempo</span><input type="range" min="40" max="240" step="1" data-role="bpmrange"></label>
-        </div>
-        <div class="lptemporow">
-          <label><span class="ctllabel">Beats per bar</span><select data-role="beats"></select></label>
-          <label class="lpcheck mtcheck"><input type="checkbox" data-role="accent"> Accent beat 1</label>
-        </div>
-        <label class="mtvol"><span class="ctllabel">Click volume</span><input type="range" min="0" max="1" step="0.05" data-role="volume"><output data-role="volv"></output></label>
-        <label data-role="outrow" hidden><span class="ctllabel">Click output</span><select data-role="out"></select></label>
-        <label class="lpcheck mtcheck"><input type="checkbox" data-role="sendpedal"> Send tempo to pedal</label>
-        <p class="ctlnote">On: a tempo change is tapped to the pedal (two taps), setting every delay and modulation rate to the tap note. Clicks keep playing on other pages; hear them through the GP-5 by choosing its USB output above.</p>
-        <div class="mtloopcontrols">
-          <div class="mtloopmodes" role="group" aria-label="Loop tempo mode">
-            <label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-loop" data-role="modefollowloop"> Follow the loop</label>
-            <label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-bpm" data-role="modefollowbpm"> Follow the BPM</label>
-          </div>
-          <label class="lpcheck mtcheck"><input type="checkbox" data-role="clickon"> Click</label>
-          <label class="mtvol mtloopvol"><span class="ctllabel">Loop volume</span><input type="range" min="0" max="1" step="0.05" data-role="loopvolume"><output data-role="loopvolv"></output></label>
-        </div>
-        <p class="ctlnote" data-role="loopnote"></p>
-      </fieldset>
-      <fieldset class="ctlpanel mtlibrary"><legend>Built-in drum patterns</legend>
-        <div class="mtlibgroups" data-role="libgroups"></div>
-      </fieldset>`;
+    this.root.innerHTML = [
+      '<div class="mtstage panel pad">',
+        '<div class="mttop">',
+          '<div class="mtbpm"><output class="mtbpmbig" data-role="bpmbig">100</output><span>BPM</span></div>',
+          '<div class="mtbeats" data-role="dots" aria-hidden="true"></div>',
+        '</div>',
+        '<div class="lptemporow mtbpmrow">',
+          '<label><span class="ctllabel">BPM</span><input type="number" min="30" max="300" step="1" data-role="bpm"></label>',
+          '<label class="mtbpmrange"><span class="ctllabel">Tempo</span><input type="range" min="30" max="300" step="1" data-role="bpmrange"></label>',
+        '</div>',
+        '<div class="mtbeatlabel" data-role="beatlabel" role="status">Ready</div>',
+        '<div class="mtactions">',
+          '<button class="btn primary" type="button" data-role="start">Start</button>',
+          '<button class="btn ghost mttap" type="button" data-role="tap" title="Tap the tempo: the average of the last taps sets the BPM">TAP</button>',
+          '<button class="btn ghost small" type="button" data-role="intro" title="Count in for one bar, then play">Intro</button>',
+          '<button class="btn ghost small" type="button" data-role="fill" title="Play a half-bar fill at the end of this bar">Fill</button>',
+          '<button class="btn ghost small" type="button" data-role="part" aria-pressed="false" title="Switch verse A and chorus B at the next fill">Part A</button>',
+          '<button class="btn ghost small" type="button" data-role="accent" title="Hit the kick and crash now">Accent</button>',
+          '<button class="btn ghost small" type="button" data-role="final" title="Fill and finish with a last hit">Ending</button>',
+        '</div>',
+        '<div class="mtnow"><span class="mtnowstyle" data-role="nowstyle"></span><span class="mtnowmeta" data-role="nowmeta"></span></div>',
+        '<div class="mtprogress" aria-hidden="true"><i data-role="progress"></i></div>',
+        '<div class="mtmodes" role="group" aria-label="Drums or metronome">',
+          '<label class="lpcheck mtcheck"><input type="radio" name="mtmode" value="drums" data-role="modedrums"> Drums</label>',
+          '<label class="lpcheck mtcheck"><input type="radio" name="mtmode" value="click" data-role="modeclick"> Metronome</label>',
+        '</div>',
+        '<div class="mtpicker">',
+          '<label><span class="ctllabel">Style</span><select data-role="style"></select></label>',
+          '<label><span class="ctllabel">Variation</span><select data-role="variation"></select></label>',
+        '</div>',
+      '</div>',
+      '<fieldset class="ctlpanel mtpresets mtpanel">',
+        '<legend>Presets</legend>',
+        '<label class="mtfield"><span class="ctllabel">Preset</span><select data-role="preset"></select></label>',
+        '<div class="mtpresetrow">',
+          '<label><span class="ctllabel">Save as</span><input type="text" maxlength="32" data-role="presetname" placeholder="Preset name" autocomplete="off"></label>',
+          '<button class="btn primary small" type="button" data-role="presetsave">Save</button>',
+          '<button class="btn ghost small" type="button" data-role="presetdelete">Delete</button>',
+        '</div>',
+        '<p class="ctlnote">Save keeps the drum style, tempo, kit, mix and effects in this browser (up to 20 presets).</p>',
+      '</fieldset>',
+      '<fieldset class="ctlpanel mtdrums mtpanel">',
+        '<legend>Drum machine</legend>',
+        '<div class="mtgrid2">',
+          '<label class="mtfield"><span class="ctllabel">Kit</span><select data-role="kit"></select></label>',
+          '<label class="mtfield"><span class="ctllabel">Fill</span><select data-role="fillmode"></select></label>',
+          '<label class="mtfield"><span class="ctllabel">Groove</span><select data-role="groove"></select></label>',
+        '</div>',
+        '<label class="mtrow"><span class="ctllabel">Amount</span><input type="range" min="0" max="100" step="1" data-role="amount"><output data-role="amountv"></output></label>',
+        '<label class="mtrow"><span class="ctllabel">Intensity</span><input type="range" min="0" max="100" step="1" data-role="intensity"><output data-role="intensityv"></output></label>',
+        '<label class="mtrow"><span class="ctllabel">Humanize</span><input type="range" min="0" max="100" step="1" data-role="humano"><output data-role="humanov"></output></label>',
+        '<label class="mtrow"><span class="ctllabel">Drive</span><input type="range" min="0" max="100" step="1" data-role="drive"><output data-role="drivev"></output></label>',
+        '<label class="mtrow"><span class="ctllabel">Reverb</span><input type="range" min="0" max="100" step="1" data-role="reverb"><output data-role="reverbv"></output></label>',
+        '<div class="mtmix">',
+          '<div class="mtmixhead"><span class="ctllabel">Mix</span><span class="micro">0-150%</span></div>',
+          '<label class="mtrow"><span class="ctllabel">Kick</span><input type="range" min="0" max="150" step="1" data-role="mix0"><output data-role="mix0v"></output></label>',
+          '<label class="mtrow"><span class="ctllabel">Snare</span><input type="range" min="0" max="150" step="1" data-role="mix1"><output data-role="mix1v"></output></label>',
+          '<label class="mtrow"><span class="ctllabel">Toms</span><input type="range" min="0" max="150" step="1" data-role="mix2"><output data-role="mix2v"></output></label>',
+          '<label class="mtrow"><span class="ctllabel">Cymbals</span><input type="range" min="0" max="150" step="1" data-role="mix3"><output data-role="mix3v"></output></label>',
+        '</div>',
+        '<label class="mtrow"><span class="ctllabel">Volume</span><input type="range" min="0" max="1" step="0.05" data-role="volume"><output data-role="volumev"></output></label>',
+        '<p class="ctlnote">Style and Variation pick from 93 rhythms in 13 styles. Intro counts in; Fill plays a half-bar fill; Part A/B switches verse and chorus; Ending closes with a fill and a last hit. Accent hits kick and crash.</p>',
+      '</fieldset>',
+      '<fieldset class="ctlpanel mtclick mtpanel">',
+        '<legend>Metronome</legend>',
+        '<div class="mtgrid2">',
+          '<label class="mtfield"><span class="ctllabel">Click sound</span><select data-role="clicksound"></select></label>',
+          '<label class="mtfield"><span class="ctllabel">Subdivision</span><select data-role="subdivision"></select></label>',
+          '<label class="mtfield"><span class="ctllabel">Beats per bar</span><select data-role="beats"></select></label>',
+        '</div>',
+        '<label class="lpcheck mtcheck"><input type="checkbox" data-role="countin"> Count-in before playing</label>',
+        '<label class="mtrow"><span class="ctllabel">Click volume</span><input type="range" min="0" max="1" step="0.05" data-role="clickvolume"><output data-role="clickvolumev"></output></label>',
+        '<label data-role="outrow" hidden class="mtfield"><span class="ctllabel">Audio output</span><select data-role="out"></select></label>',
+        '<label class="lpcheck mtcheck"><input type="checkbox" data-role="sendpedal"> Send tempo to pedal</label>',
+        '<p class="ctlnote">On: a tempo change is tapped to the pedal (two taps), setting every delay and modulation rate to the tap note. Choose the GP-5 USB output above to hear the drums or click through the pedal. Metronome mode clicks each beat (the first beat higher), with optional subdivisions and count-in.</p>',
+      '</fieldset>',
+      '<fieldset class="ctlpanel mtloops mtpanel">',
+        '<legend>Your drum loops</legend>',
+        '<div class="mtdrumloops" data-role="dropzone">',
+          '<label class="mtloopdrop">',
+            '<input type="file" accept="audio/*,.wav,.mp3,.ogg,.m4a,.flac" multiple data-role="loopfile">',
+            '<span class="symbol" aria-hidden="true">&#8679;</span>',
+            '<b>Drop WAV or MP3 loops</b>',
+            '<small>or click to choose - they stay in this browser</small>',
+          '</label>',
+        '</div>',
+        '<div class="mtloopcontrols">',
+          '<div class="mtloopmodes" role="group" aria-label="Loop tempo mode">',
+            '<label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-loop" data-role="modefollowloop"> Follow the loop</label>',
+            '<label class="lpcheck mtcheck"><input type="radio" name="mtloopmode" value="follow-bpm" data-role="modefollowbpm"> Follow the BPM</label>',
+          '</div>',
+          '<label class="lpcheck mtcheck"><input type="checkbox" data-role="clickon"> Drum machine / click with loop</label>',
+          '<label class="mtvol mtloopvol"><span class="ctllabel">Loop volume</span><input type="range" min="0" max="1" step="0.05" data-role="loopvolume"><output data-role="loopvolv"></output></label>',
+        '</div>',
+        '<p class="ctlnote" data-role="loopnote"></p>',
+        '<p class="ctlnote" data-role="loopempty">No loops yet. Add a WAV or MP3 loop to play it in time with the drum machine.</p>',
+        '<ul class="mtlooplist" data-role="looplist"></ul>',
+      '</fieldset>'
+    ].join('');
+    this.bindControls();
+  }
+  bindControls() {
+    const style = this.q('style');
+    style.append(...GENEROS.map((g, i) => new Option(g, String(i))));
+    const kit = this.q('kit');
+    kit.append(...KITS.map((k, i) => new Option(k.nombre, String(i))));
+    const groove = this.q('groove');
+    groove.append(...GROOVES.map((g, i) => new Option(g, String(i))));
+    const fillmode = this.q('fillmode');
+    fillmode.add(new Option('Rotate through fills', '0'));
+    fillmode.add(new Option('Random fill', '1'));
+    RELLENOS.forEach((f, i) => fillmode.add(new Option('Fill ' + (i + 1) + ' · ' + f, String(i + 2))));
+    const clicksound = this.q('clicksound');
+    clicksound.append(...CLICS.map((c, i) => new Option(c, String(i))));
+    const subdivision = this.q('subdivision');
+    subdivision.append(...SUBDIVISIONES.map((s, i) => new Option(s, String(i + 1))));
     const beats = this.q('beats');
-    for (let i = 1; i <= 12; i++) beats.add(new Option(String(i), String(i)));
+    for (let i = 2; i <= 7; i++) beats.add(new Option(i + ' beats', String(i)));
+    beats.add(new Option('6/8 (six eighths)', '8'));
+
     const bpm = this.q('bpm');
-    bpm.oninput = e => {                        // while typing, only the slider follows; the field commits on change
+    bpm.oninput = e => {
       const n = Number(e.target.value);
-      if (e.target.value.trim() && Number.isFinite(n)) this.q('bpmrange').value = clampBpm(n);
+      if (e.target.value.trim() && Number.isFinite(n)) this.q('bpmrange').value = clampTempoBpm(n);
     };
-    bpm.onchange = e => { e.target.value = clampBpm(e.target.value); this.apply({ bpm: e.target.value }); };
+    bpm.onchange = e => { e.target.value = clampTempoBpm(e.target.value); this.apply({ bpm: Number(e.target.value) }); };
     this.q('bpmrange').oninput = e => this.apply({ bpm: Number(e.target.value) });
-    beats.onchange = e => { this.apply({ beats: Number(e.target.value) }); this.renderDots(); this.showBeat(-1); };
-    this.q('accent').onchange = e => this.apply({ accent: e.target.checked });
-    this.q('volume').oninput = e => this.apply({ volume: Number(e.target.value) });
-    this.q('sendpedal').onchange = e => this.tempoStore.setSendToPedal(e.target.checked);
-    this.q('tap').onclick = () => {
-      const bpm2 = this.scheduler.tap(performance.now());
-      if (bpm2 !== null) { this.settings = this.scheduler.settings; this.save(); this.showSettings(); this._pushTempo(); }
-    };
+    style.onchange = e => this.selectGenre(Number(e.target.value));
+    this.q('variation').onchange = e => this.apply({ estilo: Number(e.target.value) });
+    kit.onchange = e => this.apply({ kit: Number(e.target.value) });
+    groove.onchange = e => this.apply({ groove: Number(e.target.value) });
+    fillmode.onchange = e => this.apply({ queRelleno: Number(e.target.value) });
+    const range = (role, fn) => { const c = this.q(role); if (c) c.oninput = e => fn(Number(e.target.value)); };
+    range('amount', v => this.apply({ cantidad: v }));
+    range('intensity', v => this.apply({ intensidad: v }));
+    range('humano', v => this.apply({ humano: v }));
+    range('drive', v => this.apply({ drive: v }));
+    range('reverb', v => this.apply({ reverb: v }));
+    for (let i = 0; i < GRUPOS.length; i++) {
+      range('mix' + i, v => { const nivel = this.settings.nivel.slice(); nivel[i] = v; this.apply({ nivel }); });
+    }
+    range('volume', v => this.apply({ volumen: v }));
+    clicksound.onchange = e => this.apply({ sonidoClic: Number(e.target.value) });
+    subdivision.onchange = e => this.apply({ subdivision: Number(e.target.value) });
+    beats.onchange = e => this.apply({ golpes: Number(e.target.value) });
+    this.q('countin').onchange = e => this.apply({ cuentaPrevia: e.target.checked });
+    range('clickvolume', v => this.apply({ volClic: v }));
+    for (const [role, click] of [['modedrums', false], ['modeclick', true]]) {
+      this.q(role).onchange = e => { if (e.target.checked) this.apply({ clic: click }); };
+    }
     this.q('start').onclick = () => this.toggle();
+    this.q('tap').onclick = () => { this.tempoStore.tap(performance.now()); };
+    this.q('intro').onclick = () => this.intro();
+    this.q('fill').onclick = () => this.fill();
+    this.q('part').onclick = () => this.part();
+    this.q('accent').onclick = () => this.accent();
+    this.q('final').onclick = () => this.final();
+    this.q('preset').onchange = e => this.loadPresetById(e.target.value);
+    this.q('presetsave').onclick = () => this.saveCurrentPreset();
+    this.q('presetdelete').onclick = () => this.deleteSelectedPreset();
+    this.q('sendpedal').onchange = e => this.tempoStore.setSendToPedal(e.target.checked);
     this.q('out').onchange = async e => {
       this.sinkId = e.target.value; this.save();
       try {
-        if (!await this.scheduler.setSinkId(this.sinkId)) this.hooks.toast?.('This browser cannot change the output while the metronome plays. Stop it, choose again, then Start.', 'bad');
-      } catch (err) { this.hooks.toast?.(`Could not use that output: ${err.message || err}`, 'bad'); }
+        if (await this.transport.setSinkId(this.sinkId) === false) this.hooks.toast?.('This browser cannot change the output while the drum machine plays. Stop it, choose again, then Start.', 'bad');
+      } catch (err) { this.hooks.toast?.('Could not use that output: ' + (err.message || err), 'bad'); }
     };
-    // ---- how the picked pattern follows the tempo (the library below; a click on a row plays it) ----
     this.q('modefollowloop').onchange = e => { if (e.target.checked) this.setLoopMode(LOOP_MODE_FOLLOW_LOOP); };
     this.q('modefollowbpm').onchange = e => { if (e.target.checked) this.setLoopMode(LOOP_MODE_FOLLOW_BPM); };
     this.q('clickon').onchange = e => this.setClickOn(e.target.checked);
-    this.q('loopvolume').oninput = e => this.setLoopVolume(Number(e.target.value));
+    range('loopvolume', v => this.setLoopVolume(v));
+    const fileInput = this.q('loopfile');
+    fileInput.onchange = async e => { const files = [...e.target.files]; e.target.value = ''; await this.addLoopFiles(files); };
+    const zone = this.q('dropzone');
+    if (zone) {
+      const stop = ev => { ev.preventDefault(); ev.stopPropagation(); };
+      zone.ondragover = ev => { stop(ev); zone.classList.add('dragging'); };
+      zone.ondragenter = ev => { stop(ev); zone.classList.add('dragging'); };
+      zone.ondragleave = ev => { if (!zone.contains(ev.relatedTarget)) zone.classList.remove('dragging'); };
+      zone.ondrop = async ev => { stop(ev); zone.classList.remove('dragging'); await this.addLoopFiles(ev.dataTransfer?.files); };
+    }
   }
   save() {
     try {
-      localStorage.setItem(SETTINGS_KEY, JSON.stringify({
-        ...this.settings, sinkId: this.sinkId, selectedLoopId: this.selectedLoopId,
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign({}, this.settings, {
+        sinkId: this.sinkId, selectedLoopId: this.selectedLoopId,
         loopMode: this.loopMode, loopVolume: this.loopVolume, clickOn: this.clickOn,
-      }));
+      })));
     } catch { /* private mode */ }
   }
+  _normalizeSettings(partial = {}) {
+    const e = this._clamp;
+    e.setDefaults();
+    e.setSettings(Object.assign({ humano: 30 }, partial));
+    return e.settings();
+  }
+  _mergeSettings(partial = {}) { return this._normalizeSettings(Object.assign({}, this.settings, partial)); }
+  _pushSettings() { this.transport.pushSettings(); }
   /** Our tempo change, out to the one global BPM (the subscriber below ignores our own echo). */
   _pushTempo() {
     this._settingTempo = true;
     try { this.tempoStore.setBpm(this.settings.bpm); } finally { this._settingTempo = false; }
   }
-  /** A tempo change from elsewhere (Editor, Looper): the scheduler takes it from the next beat it writes. */
+  /** A tempo change from elsewhere (Editor, Looper): the drum machine takes it at once. */
   _onGlobalTempo(bpm) {
     if (this._settingTempo) return;
-    this.settings = this.scheduler.setSettings({ bpm });
-    this.save(); this.showSettings();
+    const rec = this.selectedLoop();
+    if (rec && this.loopMode === LOOP_MODE_FOLLOW_LOOP) {
+      if (this.settings.bpm !== rec.bpm) {
+        this.settings = this._mergeSettings({ bpm: rec.bpm });
+        this.save(); this.showSettings(); this._pushSettings();
+      }
+      if (bpm !== rec.bpm) {
+        this._settingTempo = true;
+        try { this.tempoStore.setBpm(rec.bpm); } finally { this._settingTempo = false; }
+      }
+      return;
+    }
+    if (this.settings.bpm === bpm) return;
+    this.settings = this._mergeSettings({ bpm });
+    this.save(); this.showSettings(); this._pushSettings();
+    if (this.transport.running) this._resetLoopAlignment();
   }
   apply(partial) {
-    this.settings = this.scheduler.setSettings(partial);
-    this.save(); this.showSettings();
-    if (partial.bpm !== undefined) this._pushTempo();
+    partial = partial || {};
+    const rec = this.selectedLoop();
+    if (partial.bpm !== undefined && rec && this.loopMode === LOOP_MODE_FOLLOW_LOOP) {
+      partial = Object.assign({}, partial, { bpm: rec.bpm });
+    }
+    const prev = this.settings;
+    const next = this._mergeSettings(partial);
+    const estiloChanged = partial.estilo !== undefined && next.estilo !== prev.estilo;
+    this.settings = next;
+    if (estiloChanged) this.genreMemory.set(generoDe(next.estilo), next.estilo);
+    if (this.selectedPreset) {
+      this.selectedPreset = '';
+      const sel = this.q('preset'); if (sel) sel.value = '';
+      const del = this.q('presetdelete'); if (del) del.disabled = true;
+    }
+    this.save();
+    this._pushSettings();
+    this.showSettings();
+    if (next.bpm !== prev.bpm) this._pushTempo();
+    if (this.transport.running && (next.bpm !== prev.bpm || next.clic !== prev.clic || next.golpes !== prev.golpes)) this._resetLoopAlignment();
+  }
+  selectGenre(genre) {
+    const current = generoDe(this.settings.estilo);
+    if (genre === current) { this.showSettings(); return; }
+    this.genreMemory.set(current, this.settings.estilo);
+    const list = variaciones(genre);
+    if (!list.length) { this.showSettings(); return; }
+    const remembered = this.genreMemory.get(genre);
+    const estilo = remembered !== undefined && generoDe(remembered) === genre ? remembered : list[0];
+    this.apply({ estilo });
+  }
+
+  // ---- presets (20 factory ones from drums_engine.js plus up to 20 saved in this browser) ----
+  renderPresets() {
+    const sel = this.q('preset'); if (!sel) return;
+    const keep = this.selectedPreset || '';
+    const options = [new Option('Current settings', '')];
+    const factory = document.createElement('optgroup'); factory.label = 'Factory';
+    PRESETS.forEach((p, i) => factory.append(new Option(p.nombre, 'f:' + i)));
+    options.push(factory);
+    if (this.userPresets.length) {
+      const mine = document.createElement('optgroup'); mine.label = 'Saved here';
+      this.userPresets.forEach((p, i) => mine.append(new Option(p.nombre || ('Preset ' + (i + 1)), 'u:' + i)));
+      options.push(mine);
+    }
+    sel.replaceChildren(...options);
+    sel.value = [...sel.options].some(o => o.value === keep) ? keep : '';
+    this.selectedPreset = sel.value;
+    const del = this.q('presetdelete'); if (del) del.disabled = !this.selectedPreset.startsWith('u:');
+  }
+  loadPresetById(id) {
+    const parts = String(id || '').split(':');
+    const kind = parts[0], rest = parts.slice(1).join(':');
+    let p = null;
+    if (kind === 'f') p = PRESETS[Number(rest)];
+    else if (kind === 'u') p = this.userPresets[Number(rest)];
+    if (!p) { this.renderPresets(); return; }
+    this.loadPreset(p, String(id));
+  }
+  loadPreset(p, id = '') {
+    const rec = this.selectedLoop();
+    // A preset is a drum machine sound: loading one returns to Drums mode.
+    let next = this._mergeSettings(Object.assign({ clic: false }, presetSettings(p)));
+    if (rec && this.loopMode === LOOP_MODE_FOLLOW_LOOP) next = this._mergeSettings(Object.assign({}, next, { bpm: rec.bpm }));
+    this.settings = next;
+    this.selectedPreset = id;
+    this._pushTempo();
+    this.save();
+    this._pushSettings();
+    this.showSettings();
+    this.renderPresets();
+    if (this.transport.running) this._resetLoopAlignment();
+  }
+  saveCurrentPreset() {
+    const input = this.q('presetname');
+    const name = String(input?.value || '').trim() || RITMOS[this.settings.estilo].nombre;
+    const p = {
+      nombre: name, estilo: this.settings.estilo, bpm: this.settings.bpm,
+      volumen: Math.round(this.settings.volumen * 100), kit: this.settings.kit,
+      intensidad: this.settings.intensidad, relleno: this.settings.queRelleno,
+      nivel: this.settings.nivel.slice(), groove: this.settings.groove, cantidad: this.settings.cantidad,
+      drive: this.settings.drive, reverb: this.settings.reverb, humano: this.settings.humano,
+    };
+    let idx = this.userPresets.findIndex(x => x.nombre === name);
+    if (idx < 0) {
+      if (this.userPresets.length >= NPRESETS) { this.hooks.toast?.('No room for more presets: delete one first.', 'bad'); return; }
+      this.userPresets.push(p); idx = this.userPresets.length - 1;
+    } else this.userPresets[idx] = p;
+    try { localStorage.setItem(USER_PRESETS_KEY, JSON.stringify(this.userPresets)); } catch { /* private mode */ }
+    if (input) input.value = '';
+    this.selectedPreset = 'u:' + idx;
+    this.renderPresets();
+    this.hooks.toast?.('"' + name + '" saved.', 'ok');
+  }
+  deleteSelectedPreset() {
+    if (!this.selectedPreset.startsWith('u:')) return;
+    const idx = Number(this.selectedPreset.slice(2));
+    const removed = this.userPresets.splice(idx, 1)[0];
+    try { localStorage.setItem(USER_PRESETS_KEY, JSON.stringify(this.userPresets)); } catch { /* private mode */ }
+    this.selectedPreset = '';
+    this.renderPresets();
+    if (removed) this.hooks.toast?.('Removed "' + removed.nombre + '".');
+  }
+  // ---- the controls in step with the settings ----
+  _dotsCount() {
+    if (this.settings.clic) return this.settings.golpes === 8 ? 6 : Math.max(2, Math.min(7, this.settings.golpes));
+    const r = RITMOS[this.settings.estilo] || RITMOS[0];
+    return Math.max(1, Math.min(12, Math.round((Number(r.pasosCompas) || 16) / 4)));
+  }
+  renderDots(force = false) {
+    const box = this.q('dots'); if (!box) return;
+    const beats = this._dotsCount();
+    if (!force && beats === this._dotsBeats) return;
+    this._dotsBeats = beats;
+    box.replaceChildren(...Array.from({ length: beats }, (_, i) => el('span', 'mtbeat' + (i === 0 ? ' first' : ''), String(i + 1))));
+  }
+  showSettings() {
+    const s = this.settings;
+    const setVal = (role, value) => {
+      const c = this.q(role); if (!c) return;
+      if (c.tagName === 'INPUT' && (c.type === 'number' || c.type === 'text' || c.type === 'search') && document.activeElement === c) return;
+      c.value = value;
+    };
+    const setText = (role, text) => { const c = this.q(role); if (c && c.textContent !== text) c.textContent = text; };
+    const setLabel = (role, text) => { const c = this.q(role); if (!c) return; if (c.dataset.en !== text) { c.dataset.en = text; c.textContent = text; } };
+    setVal('bpm', s.bpm);
+    this.q('bpmbig').textContent = s.bpm;
+    setVal('bpmrange', s.bpm);
+    const genre = generoDe(s.estilo);
+    setVal('style', String(genre));
+    const vs = this.q('variation');
+    if (vs) {
+      if (vs.dataset.genre !== String(genre)) {
+        vs.replaceChildren(...variaciones(genre).map(i => new Option(RITMOS[i].nombre, String(i))));
+        vs.dataset.genre = String(genre);
+      }
+      vs.value = String(s.estilo);
+    }
+    const modeD = this.q('modedrums'), modeC = this.q('modeclick');
+    if (modeD) modeD.checked = !s.clic;
+    if (modeC) modeC.checked = s.clic;
+    setVal('kit', String(s.kit));
+    setVal('fillmode', String(s.queRelleno));
+    setVal('groove', String(s.groove));
+    setVal('amount', s.cantidad); setText('amountv', s.cantidad + '%');
+    setVal('intensity', s.intensidad); setText('intensityv', s.intensidad + '%');
+    setVal('humano', s.humano); setText('humanov', s.humano + '%');
+    setVal('drive', s.drive); setText('drivev', s.drive + '%');
+    setVal('reverb', s.reverb); setText('reverbv', s.reverb + '%');
+    for (let i = 0; i < GRUPOS.length; i++) {
+      setVal('mix' + i, s.nivel[i]);
+      setText('mix' + i + 'v', s.nivel[i] + '%');
+    }
+    setVal('volume', s.volumen); setText('volumev', Math.round(s.volumen * 100) + '%');
+    setVal('clicksound', String(s.sonidoClic));
+    setVal('subdivision', String(s.subdivision));
+    setVal('beats', String(s.golpes));
+    const countin = this.q('countin'); if (countin) countin.checked = s.cuentaPrevia;
+    setVal('clickvolume', s.volClic); setText('clickvolumev', Math.round(s.volClic * 100) + '%');
+    const r = RITMOS[s.estilo] || RITMOS[0];
+    if (s.clic) {
+      setLabel('nowstyle', 'Metronome');
+      setLabel('nowmeta', CLICS[s.sonidoClic] + ' · ' + (s.golpes === 8 ? '6/8' : s.golpes + ' beats'));
+    } else {
+      setLabel('nowstyle', r.nombre);
+      setLabel('nowmeta', GENEROS[genre] + ' · ' + KITS[s.kit].nombre);
+    }
+    this.renderDots();
+    this.showLoopControls();
+    this._showState(this.engineState);
+  }
+  showLoopControls() {
+    const followLoop = this.q('modefollowloop'), followBpm = this.q('modefollowbpm');
+    if (followLoop) followLoop.checked = this.loopMode === LOOP_MODE_FOLLOW_LOOP;
+    if (followBpm) followBpm.checked = this.loopMode === LOOP_MODE_FOLLOW_BPM;
+    const click = this.q('clickon'); if (click) click.checked = this.clickOn;
+    const vol = this.q('loopvolume');
+    if (vol && document.activeElement !== vol) vol.value = this.loopVolume;
+    const volv = this.q('loopvolv'); if (volv) volv.textContent = Math.round(this.loopVolume * 100) + '%';
+    const send = this.q('sendpedal'); if (send) send.checked = this.tempoStore.sendToPedal;
+    this.renderLoopNote();
   }
   sinkLabel() { const s = this.q('out'); return s?.selectedOptions?.[0]?.textContent || ''; }
   /** Fill the output list (only where setSinkId exists): the browser default plus every audio output. */
@@ -163,68 +607,146 @@ export class MetronomeView {
     try {
       const all = await navigator.mediaDevices.enumerateDevices();
       const outs = all.filter(d => d.kind === 'audiooutput');
-      sel.replaceChildren(new Option('Default output', ''), ...outs.map((d, i) => new Option(d.label || `Output ${i + 1}`, d.deviceId)));
+      sel.replaceChildren(new Option('Default output', ''), ...outs.map((d, i) => new Option(d.label || ('Output ' + (i + 1)), d.deviceId)));
       sel.value = outs.some(d => d.deviceId === this.sinkId) ? this.sinkId : '';
       this.sinkId = sel.value;
-      this.scheduler.sinkId = this.sinkId;   // a vanished device falls back to the default here too
-      if (GP5.test(this.sinkLabel())) row.title = "The GP-5's USB output: the clicks play through the pedal";
+      this.transport.sinkId = this.sinkId;
+      if (GP5.test(this.sinkLabel())) row.title = "The GP-5's USB output: the drums and click play through the pedal";
     } catch { row.hidden = true; }
   }
-  // ---- the beat dots: one per beat, beat 1 ringed; the scheduler's due beat lights the next one
-  renderDots() {
-    const box = this.q('dots'), beats = this.settings.beats;
-    box.replaceChildren(...Array.from({ length: beats }, (_, i) => el('span', 'mtbeat' + (i === 0 ? ' first' : ''), String(i + 1))));
-  }
-  showBeat(beat) {
-    this.root.querySelectorAll('.mtbeat').forEach((d, i) => d.classList.toggle('on', i === beat));
-    const label = this.q('beatlabel');
-    const text = beat >= 0 ? `Beat ${beat + 1} of ${this.settings.beats}` : this.scheduler.running ? 'Starting…' : 'Ready';
-    if (label.dataset.en !== text) { label.dataset.en = text; label.textContent = text; }   // the translator rewrites these texts
-  }
+
+  // ---- transport: start/stop and the pedal's orders ----
   renderStart() {
-    const b = this.q('start'), on = this.scheduler.running;
-    b.textContent = on ? 'Stop' : 'Start';
+    const b = this.q('start'), on = this.transport.running;
+    if (!b) return;
+    const text = on ? 'Stop' : 'Start';
+    b.textContent = text;
     b.className = 'btn ' + (on ? 'ghost' : 'primary');
     b.setAttribute('aria-pressed', String(on));
   }
-  async toggle() {
-    if (this.scheduler.running) {
-      this.scheduler.stop(); this._stopPump(); this.renderStart(); this.renderLibrary(); this.showBeat(-1); return;
-    }
-    try {
-      const rec = this.selectedLoop();
-      if (rec) {
-        if (!this.scheduler.ctx) { try { await this.scheduler.ensureContext(); } catch { /* decoded offline below */ } }
-        const buffer = await this._bufferFor(rec);
-        this.scheduler.setLoop({ buffer, bpm: rec.bpm, mode: this.loopMode, volume: this.loopVolume, clickOn: this.clickOn });
-        this.settings = this.scheduler.settings; this._pushTempo(); this.showSettings();
+  _showState(st) {
+    const beats = this.root.querySelectorAll('.mtbeat');
+    const active = this.transport.running && st && st.estado !== ESTADO.CALLADA
+      ? Math.max(0, Math.min(beats.length - 1, Number(st.pulso) || 0)) : -1;
+    beats.forEach((d, i) => d.classList.toggle('on', i === active));
+    const label = this.q('beatlabel');
+    let text = 'Ready';
+    if (this.transport.running) {
+      if (!st) text = 'Starting…';
+      else if (st.estado === ESTADO.CUENTA) text = 'Count-in';
+      else if (st.estado === ESTADO.TERMINANDO) text = 'Ending';
+      else if (st.estado === ESTADO.CALLADA) text = 'Starting…';
+      else if (st.estado === ESTADO.TOCANDO) {
+        const parts = [this.settings.clic ? 'Click' : 'Playing'];
+        if (!this.settings.clic && st.parte) parts.push('Part B');
+        if (!this.settings.clic && st.relleno) parts.push('Fill');
+        text = parts.join(' · ');
       }
-      await this.scheduler.start();
-      this.renderStart(); this.renderLibrary(); this._startPump();
-    } catch (e) { this.hooks.toast?.(`Could not start the metronome: ${e.message || e}`, 'bad'); }
+    }
+    if (label && label.dataset.en !== text) { label.dataset.en = text; label.textContent = text; }
+    const prog = this.q('progress');
+    if (prog) prog.style.width = this.transport.running && st && st.estado === ESTADO.TOCANDO
+      ? Math.max(0, Math.min(100, Number(st.avance) || 0)) + '%' : '0%';
+    const part = this.q('part');
+    if (part) {
+      const p = st && st.parte ? 'Part B' : 'Part A';
+      if (part.dataset.en !== p) { part.dataset.en = p; part.textContent = p; }
+      part.setAttribute('aria-pressed', String(!!(st && st.parte)));
+    }
   }
-  _startPump() { if (this.raf == null) this.raf = requestAnimationFrame(() => this._pump()); }
+  _onEngineState(st) {
+    if (!st) return;
+    this.engineState = st;
+    this._engineStateAt = performance.now();
+    if (this.transport.running) {
+      if (st.estado !== ESTADO.CALLADA) this._wasPlaying = true;
+      else if (this._wasPlaying) {
+        this._wasPlaying = false;
+        this._finishPlayback();
+        return;
+      }
+      this._scheduleLoop();
+    }
+    this._showState(st);
+  }
+  _finishPlayback() {
+    this.transport.running = false;
+    this._stopLoopPlayback();
+    this._stopPump();
+    this._wasPlaying = false;
+    this.renderStart();
+    this.renderLoops();
+    this._showState(this.engineState);
+  }
+  _startPump() {
+    if (!this.transport.usingWorklet && this.raf == null) this.raf = requestAnimationFrame(() => this._pump());
+  }
   _stopPump() { if (this.raf != null) cancelAnimationFrame(this.raf); this.raf = null; }
   _pump() {
     this.raf = null;
-    if (!this.scheduler.running) return;
-    const due = this.scheduler.takeDueBeat();
-    if (due) this.showBeat(due.beat);
-    this.raf = requestAnimationFrame(() => this._pump());
+    if (!this.transport.running) return;
+    if (!this.transport.usingWorklet && this.transport.engine) this._onEngineState(this.transport.engine.snapshot());
+    if (this.transport.running) this.raf = requestAnimationFrame(() => this._pump());
   }
-  /** The controls in step with the settings (a field being typed in is left alone, as on the Looper page). */
-  showSettings() {
-    const s = this.settings;
-    if (document.activeElement !== this.q('bpm')) this.q('bpm').value = s.bpm;
-    this.q('bpmbig').textContent = s.bpm;
-    this.q('bpmrange').value = s.bpm;
-    this.q('beats').value = String(s.beats);
-    this.q('accent').checked = s.accent;
-    if (document.activeElement !== this.q('volume')) this.q('volume').value = s.volume;
-    this.q('volv').textContent = `${Math.round(s.volume * 100)}%`;
-    this.showLoopControls();
+  async start(order = 'TOCAR') {
+    if (this.transport.running) return;
+    try {
+      await this.transport.ensureContext();
+      const rec = this.selectedLoop();
+      if (rec) {
+        if (this.loopMode === LOOP_MODE_FOLLOW_LOOP && rec.bpm !== this.settings.bpm) {
+          this.settings = this._mergeSettings({ bpm: rec.bpm });
+          this._pushTempo(); this.save(); this._pushSettings(); this.showSettings();
+        }
+        try { await this._bufferFor(rec); } catch (e) { this.hooks.toast?.('Could not play that loop: ' + (e.message || e), 'bad'); }
+      }
+      this._stopLoopSources();
+      this._loopNextAt = 0;
+      await this.transport.start(order);
+      this._wasPlaying = false;
+      this.transport.setEngineGain(this.clickOn);
+      this.renderStart();
+      this._startPump();
+      this._startLoopTimer();
+      this._showState(this.transport.snapshot());
+      this._scheduleLoop();
+      this.renderLoops();
+    } catch (e) {
+      this.hooks.toast?.('Could not start the drum machine: ' + (e.message || e), 'bad');
+      this.renderStart();
+    }
   }
-
+  stop() {
+    if (!this.transport.running) return;
+    this.transport.stop();
+    this._stopLoopPlayback();
+    this._stopPump();
+    this._wasPlaying = false;
+    this.engineState = Object.assign({}, this.engineState || {}, { estado: ESTADO.CALLADA, pulso: 0, avance: 0, relleno: false });
+    this.renderStart();
+    this.renderLoops();
+    this._showState(this.engineState);
+  }
+  async toggle() { if (this.transport.running) this.stop(); else await this.start(); }
+  async intro() { if (this.transport.running) this.stop(); else await this.start('INTRO'); }
+  async fill() { if (this.transport.running) this.transport.order('RELLENO'); else await this.start('TOCAR'); }
+  async part() {
+    try {
+      await this.transport.preview();
+      const st = this.transport.order('PARTE');
+      if (st) { this.engineState = st; this._showState(st); }
+    } catch (e) { this.hooks.toast?.('Could not reach the drum machine: ' + (e.message || e), 'bad'); }
+  }
+  async accent() {
+    try {
+      await this.transport.preview();
+      this.transport.order('ACENTO');
+    } catch (e) { this.hooks.toast?.('Could not reach the drum machine: ' + (e.message || e), 'bad'); }
+  }
+  async final() {
+    if (!this.transport.running) return;
+    this.transport.order('FINAL');
+  }
   // ---- drum loops ----
   selectedLoop() { return this.loops.find(x => x.id === this.selectedLoopId) || null; }
   async _saveLoopIndex() { await idbPut(LOOP_INDEX_KEY, this.loops); }
@@ -235,24 +757,22 @@ export class MetronomeView {
       this.loops = Array.isArray(index) ? index.filter(x => x && x.id) : [];
     } catch { this.loops = []; }
     if (!this.selectedLoop() && this.loops.length) this.selectedLoopId = this.loops[0].id;
-    const sel = this.selectedLoop();
-    if (sel?.beatsPerBar && sel.beatsPerBar !== this.settings.beats) { this.apply({ beats: sel.beatsPerBar }); this.renderDots(); }
     this.renderLoops();
     const rec = this.selectedLoop();
     if (rec) this._bufferFor(rec).catch(() => { /* decoded again when Start is pressed */ });
   }
-  /** Decode audio bytes, keeping the file's channels (stereo stays stereo): on the scheduler's context when
+  /** Decode audio bytes, keeping the file's channels (stereo stays stereo): on the page's context when
    *  it exists, else on an offline one (no sound is made, so no output device is involved). */
   async _decode(bytes) {
-    let ctx = this.scheduler.ctx;
+    let ctx = this.transport.ctx;
     if (!ctx && typeof OfflineAudioContext !== 'undefined') ctx = new OfflineAudioContext(2, 1, 44100);
-    if (!ctx) ctx = await this.scheduler.ensureContext();
+    if (!ctx) ctx = await this.transport.ensureContext();
     return ctx.decodeAudioData(bytes.slice(0));   // decodeAudioData detaches what it is given
   }
   async _bufferFor(rec) {
     if (this.loopBuffers.has(rec.id)) return this.loopBuffers.get(rec.id);
     const blob = await idbGet(loopKey(rec.id));
-    if (!blob) throw new Error(`The loop "${rec.name}" is no longer in this browser. Add it again.`);
+    if (!blob) throw new Error('The loop "' + rec.name + '" is no longer in this browser. Add it again.');
     const buffer = await this._decode(await blob.arrayBuffer());
     if (!rec.duration) { rec.duration = buffer.duration; this._saveLoopIndex().catch(() => {}); }
     this.loopBuffers.set(rec.id, buffer);
@@ -268,7 +788,7 @@ export class MetronomeView {
         const buffer = await this._decode(bytes);
         const guess = guessLoopBpm(file.name, buffer.duration, 4);
         const rec = {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, name: file.name, bpm: guess.bpm,
+          id: Date.now() + '-' + Math.random().toString(36).slice(2, 9), name: file.name, bpm: guess.bpm,
           duration: buffer.duration, type: file.type || '', size: file.size, source: guess.source,
         };
         await idbPut(loopKey(rec.id), new Blob([bytes], { type: file.type || 'audio/wav' }));   // the original file bytes, as picked or dropped
@@ -276,172 +796,105 @@ export class MetronomeView {
         await this._saveLoopIndex();
         this.loopBuffers.set(rec.id, buffer);
         added++; last = rec;
-      } catch (err) { this.hooks.toast?.(`Could not read ${file.name}: ${err.message || err}`, 'bad'); }
+      } catch (err) { this.hooks.toast?.('Could not read ' + file.name + ': ' + (err.message || err), 'bad'); }
     }
     if (added && last) {
       this.selectedLoopId = last.id; this.save();
-      await this._applySelectedLoop();
+      this._onSelectedLoopChanged();
       this.renderLoops();
-      this.hooks.toast?.(`${added} drum loop${added === 1 ? '' : 's'} added.`, 'ok');
+      this.hooks.toast?.(added + ' drum loop' + (added === 1 ? '' : 's') + ' added.', 'ok');
     }
   }
   async selectLoop(id) {
     this.selectedLoopId = id; this.save(); this.renderLoops();
     const rec = this.selectedLoop();
-    if (rec?.beatsPerBar && rec.beatsPerBar !== this.settings.beats) { this.apply({ beats: rec.beatsPerBar }); this.renderDots(); this.showBeat(-1); }
-    await this._applySelectedLoop();
+    if (rec) {
+      try { await this._bufferFor(rec); }
+      catch (e) { this.hooks.toast?.('Could not play that loop: ' + (e.message || e), 'bad'); return; }
+    }
+    this._onSelectedLoopChanged();
   }
   async removeLoop(id) {
     const rec = this.loops.find(x => x.id === id);
+    const wasSelected = id === this.selectedLoopId;
     this.loops = this.loops.filter(x => x.id !== id);
     this.loopBuffers.delete(id);
     try { await idbDel(loopKey(id)); await this._saveLoopIndex(); } catch { /* the list below is still right */ }
-    if (this.selectedLoopId === id) this.selectedLoopId = this.loops[0]?.id || null;
+    if (wasSelected) this.selectedLoopId = this.loops[0]?.id || null;
     this.save(); this.renderLoops();
-    await this._applySelectedLoop();
-    if (rec) this.hooks.toast?.(`Removed "${rec.name}".`);
+    if (wasSelected) {
+      const next = this.selectedLoop();
+      if (next) this._bufferFor(next).then(() => this._onSelectedLoopChanged()).catch(() => { /* decoded on Start */ });
+      else this._onSelectedLoopChanged();
+    } else this.renderLoopNote();
+    if (rec) this.hooks.toast?.('Removed "' + rec.name + '".');
   }
-  // ---- built-in library: the patterns in drum_patterns.js, rendered by the looper's kit ----
-  /** Clicking a pattern: add it if needed, then play it in time with the click; clicking the playing one stops. */
-  async toggleLibraryPattern(entry, btn) {
-    const rec = this.loops.find(x => x.lib === libId(entry));
-    if (rec && rec.id === this.selectedLoopId && this.scheduler.running) { await this.toggle(); return; }
-    if (!rec) {
-      await this.addLibraryPattern(entry, btn);
-      if (!this.loops.some(x => x.lib === libId(entry))) { this.renderLibrary(); return; }   // the add failed (toasted there)
-    } else {
-      this.selectedLoopId = rec.id; this.save();
-      if (rec.beatsPerBar && rec.beatsPerBar !== this.settings.beats) { this.apply({ beats: rec.beatsPerBar }); this.renderDots(); this.showBeat(-1); }
-      await this._applySelectedLoop();
-    }
-    if (!this.scheduler.running) await this.toggle();
-    this.renderLibrary();
-  }
-  /** The library rows, grouped by signature; a pattern already added says so instead of offering itself again. */
-  renderLibrary() {
-    const box = this.q('libgroups'); if (!box) return;
-    box.replaceChildren(...['4/4', '3/4'].filter(sig => DRUM_LIBRARY.some(x => x.sig === sig)).map(sig => {
-      const wrap = el('div', 'mtlibgroupwrap');
-      wrap.append(el('div', 'mtlibgroup', `${sig} patterns`));
-      const list = el('ul', 'mtlooplist mtliblist');
-      let n = 0;
-      for (const entry of DRUM_LIBRARY.filter(x => x.sig === sig)) {
-        const rec = this.loops.find(x => x.lib === libId(entry));
-        const playing = !!rec && rec.id === this.selectedLoopId && this.scheduler.running;
-        const li = el('li', 'mtlibrow' + (rec ? ' added' : '') + (playing ? ' playing' : ''));
-        const btn = el('button', 'btn ghost small mtlibadd', playing ? 'Stop' : 'Play');
-        btn.type = 'button';
-        li.onclick = () => this.toggleLibraryPattern(entry, btn);
-        const name = el('span', 'mtloopname', entry.name); name.title = entry.name;
-        const check = el('span', 'mtlibcheck' + (rec ? ' on' : '')); check.setAttribute('aria-hidden', 'true');
-        li.append(check, el('span', 'mtlibnum', String(++n).padStart(2, '0')), name, el('span', 'mtloopmeta', `${entry.bpm} BPM`), btn);
-        list.append(li);
-      }
-      wrap.append(list);
-      return wrap;
-    }));
-  }
-  /** Add one built-in pattern to this browser's loops (rendered as WAV, at its own tempo and signature). */
-  async addLibraryPattern(entry, btn) {
-    if (btn) { btn.disabled = true; btn.textContent = 'Adding…'; }
-    try {
-      const rate = 48000, bytes = wavBytes(renderPattern(entry, rate), rate);
-      const buffer = await this._decode(bytes);
-      const rec = {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`, name: entry.name, bpm: entry.bpm,
-        duration: buffer.duration, type: 'audio/wav', size: bytes.byteLength, source: 'library',
-        lib: libId(entry), beatsPerBar: entry.sig === '3/4' ? 3 : 4,
-      };
-      await idbPut(loopKey(rec.id), new Blob([bytes], { type: 'audio/wav' }));
-      this.loops.push(rec); await this._saveLoopIndex(); this.loopBuffers.set(rec.id, buffer);
-      this.selectedLoopId = rec.id; this.save();
-      if (rec.beatsPerBar !== this.settings.beats) { this.apply({ beats: rec.beatsPerBar }); this.renderDots(); this.showBeat(-1); }
-      await this._applySelectedLoop();
-      this.renderLoops();
-      this.hooks.toast?.(`"${entry.name}" added.`, 'ok');
-    } catch (err) {
-      this.hooks.toast?.(`Could not add "${entry.name}": ${err.message || err}`, 'bad');
-      this.renderLibrary();
-    }
-  }
-  /** Wire the picked loop into the scheduler (decoded on the scheduler's clock): starting it is Start's job,
-   *  but a pick, a correction or a mode change while playing takes hold at the next beat 1. */
-  async _applySelectedLoop() {
+  /** The picked loop's tempo / mode changed: follow-loop snaps the tempo, and a playing loop re-aligns next bar. */
+  _onSelectedLoopChanged() {
     const rec = this.selectedLoop();
-    try {
-      if (!rec) { this.scheduler.setLoop(null); this.renderLoopNote(); return; }
-      const buffer = await this._bufferFor(rec);
-      if (this.scheduler.loop && this.scheduler.loop.buffer === buffer) {
-        this.scheduler.updateLoop({ bpm: rec.bpm, mode: this.loopMode, volume: this.loopVolume, clickOn: this.clickOn });
-      } else {
-        this.scheduler.setLoop({ buffer, bpm: rec.bpm, mode: this.loopMode, volume: this.loopVolume, clickOn: this.clickOn });
-      }
-      this.settings = this.scheduler.settings;
-      this._pushTempo();              // "follow the loop" just made the loop's tempo the global one
-      this.showSettings();
-    } catch (err) { this.hooks.toast?.(`Could not play that loop: ${err.message || err}`, 'bad'); }
+    let bpmChanged = false;
+    if (rec && this.loopMode === LOOP_MODE_FOLLOW_LOOP && rec.bpm !== this.settings.bpm) {
+      this.settings = this._mergeSettings({ bpm: rec.bpm });
+      this.save(); this._pushSettings(); this._pushTempo(); this.showSettings();
+      bpmChanged = true;
+    }
     this.renderLoopNote();
+    if (this.transport.running) this._resetLoopAlignment();
+    if (bpmChanged) this.renderLoops();
   }
   setLoopMode(mode) {
-    this.loopMode = mode === LOOP_MODE_FOLLOW_BPM ? LOOP_MODE_FOLLOW_BPM : LOOP_MODE_FOLLOW_LOOP;
+    const next = mode === LOOP_MODE_FOLLOW_BPM ? LOOP_MODE_FOLLOW_BPM : LOOP_MODE_FOLLOW_LOOP;
+    const changed = next !== this.loopMode;
+    this.loopMode = next;
     this.save(); this.showLoopControls();
-    this._applySelectedLoop();
+    if (changed) this._onSelectedLoopChanged();
   }
   setClickOn(on) {
     this.clickOn = !!on;
-    this.scheduler.setClickOn(this.clickOn);
+    this.transport.setEngineGain(this.clickOn);
     this.save(); this.showLoopControls();
   }
   setLoopVolume(value) {
     this.loopVolume = clampVolume(value);
-    if (this.scheduler.loop) this.scheduler.updateLoop({ volume: this.loopVolume });
+    if (this.loopGain) { try { this.loopGain.gain.value = this.loopVolume; } catch { /* closed */ } }
     this.save(); this.showLoopControls();
-  }
-  showLoopControls() {
-    const followLoop = this.q('modefollowloop'), followBpm = this.q('modefollowbpm');
-    if (followLoop) followLoop.checked = this.loopMode === LOOP_MODE_FOLLOW_LOOP;
-    if (followBpm) followBpm.checked = this.loopMode === LOOP_MODE_FOLLOW_BPM;
-    const click = this.q('clickon'); if (click) click.checked = this.clickOn;
-    const vol = this.q('loopvolume');
-    if (vol && document.activeElement !== vol) vol.value = this.loopVolume;
-    const volv = this.q('loopvolv'); if (volv) volv.textContent = `${Math.round(this.loopVolume * 100)}%`;
-    const send = this.q('sendpedal'); if (send) send.checked = this.tempoStore.sendToPedal;
-    this.renderLoopNote();
   }
   renderLoopNote() {
     const note = this.q('loopnote');
     if (!note) return;
     const rec = this.selectedLoop();
     let text = '';
-    if (!rec) text = '';   // no pattern picked: no note
-    else if (this.loopMode === LOOP_MODE_FOLLOW_LOOP) text = `Follow the loop: the tempo is this loop's ${rec.bpm} BPM, played at its natural speed.`;
-    else {
+    if (!rec) text = '';
+    else if (this.loopMode === LOOP_MODE_FOLLOW_LOOP) {
+      text = 'Follow the loop: the tempo is this loop\'s ' + rec.bpm + ' BPM, played at its natural speed.';
+    } else {
       const t = effectiveLoopTiming({ mode: this.loopMode, metronomeBpm: this.settings.bpm, loopBpm: rec.bpm, durationSeconds: rec.duration || 0 });
-      text = `Follow the BPM: this loop plays at ×${t.rate.toFixed(2)} (metronome ${this.settings.bpm} ÷ loop ${rec.bpm}), so its pitch shifts a little; the rate is limited to 0.75–1.33${t.clamped ? ' and is at that limit now' : ''}.`;
+      text = 'Follow the BPM: this loop plays at \u00d7' + t.rate.toFixed(2) + ' (tempo ' + this.settings.bpm + ' \u00f7 loop ' + rec.bpm + '), so its pitch shifts a little; the rate is limited to 0.75-1.33' + (t.clamped ? ' and is at that limit now' : '') + '.';
     }
     if (note.dataset.en !== text) { note.dataset.en = text; note.textContent = text; }
   }
   renderLoops() {
     const list = this.q('looplist');
-    if (!list) { this.renderLibrary(); return; }   // no loops list any more: the library rows carry the state
+    if (!list) return;
     const empty = this.q('loopempty');
     if (empty) empty.hidden = this.loops.length > 0;
     list.replaceChildren(...this.loops.map(rec => {
       const on = rec.id === this.selectedLoopId;
-      const li = el('li', 'mtloop' + (on ? ' on' : ''));
+      const playing = on && this.transport.running;
+      const li = el('li', 'mtloop' + (on ? ' on' : '') + (playing ? ' playing' : ''));
       const pick = el('label', 'mtloopselect');
       const radio = el('input'); radio.type = 'radio'; radio.name = 'mtloopselect'; radio.checked = on;
       radio.onchange = () => { if (radio.checked) this.selectLoop(rec.id); };
-      pick.append(radio, el('span', 'mtloopname', rec.name));
-      pick.querySelector('.mtloopname').title = rec.name;
-      const meta = el('span', 'mtloopmeta', rec.duration ? `${rec.duration.toFixed(1)}s` : '');
+      const name = el('span', 'mtloopname', rec.name); name.title = rec.name;
+      pick.append(radio, name);
+      const meta = el('span', 'mtloopmeta', rec.duration ? rec.duration.toFixed(1) + 's' : '');
       const bpmLabel = el('label', 'mtloopbpm');
       const bpmInput = el('input'); bpmInput.type = 'number'; bpmInput.min = '30'; bpmInput.max = '300'; bpmInput.step = '1'; bpmInput.value = rec.bpm;
-      bpmInput.setAttribute('aria-label', `Tempo of ${rec.name} in BPM`);
+      bpmInput.setAttribute('aria-label', 'Tempo of ' + rec.name + ' in BPM');
       bpmInput.onchange = async () => {
         rec.bpm = clampLoopBpm(bpmInput.value); bpmInput.value = rec.bpm;
         try { await this._saveLoopIndex(); } catch { /* kept for this visit */ }
-        if (rec.id === this.selectedLoopId) await this._applySelectedLoop(); else this.renderLoopNote();
+        if (rec.id === this.selectedLoopId) this._onSelectedLoopChanged(); else this.renderLoopNote();
       };
       bpmLabel.append(el('span', 'ctllabel', 'BPM'), bpmInput);
       const remove = el('button', 'btn ghost small mtloopremove', 'Remove');
@@ -451,6 +904,96 @@ export class MetronomeView {
       return li;
     }));
     this.renderLoopNote();
-    this.renderLibrary();
+  }
+
+  // ---- loop playback on the same audio clock as the drum machine (aligned to bar 1) ----
+  _ensureLoopGain() {
+    const ctx = this.transport.ctx;
+    if (!ctx) return null;
+    if (!this.loopGain || this.loopGain.context !== ctx) {
+      this.loopGain = ctx.createGain();
+      this.loopGain.gain.value = this.loopVolume;
+      this.loopGain.connect(ctx.destination);
+      this._loopSources.clear();
+    }
+    return this.loopGain;
+  }
+  _engineSampleRate() { return this.transport.ctx?.sampleRate || 48000; }
+  _nextBarTime() {
+    const ctx = this.transport.ctx;
+    const st = this.engineState || this.transport.snapshot();
+    if (!ctx || !st || st.estado !== ESTADO.TOCANDO || !(st.compas > 0)) return null;
+    const sr = this._engineSampleRate();
+    const bar = st.compas / sr;
+    if (!(bar > 0)) return null;
+    const age = Math.max(0, Math.min(0.25, (performance.now() - this._engineStateAt) / 1000));
+    const left = Math.max(0, st.hastaCompas / sr - age);
+    let at = ctx.currentTime + left;
+    const minAt = ctx.currentTime + 0.035;
+    while (at < minAt) at += bar;
+    return at;
+  }
+  _startLoopTimer() {
+    if (this._loopTimer) return;
+    this._loopTimer = setInterval(() => this._scheduleLoop(), 100);
+  }
+  _stopLoopTimer() { if (this._loopTimer) { clearInterval(this._loopTimer); this._loopTimer = null; } }
+  _stopLoopSources() {
+    for (const entry of [...this._loopSources]) {
+      try { entry.src.stop(); } catch { /* already ended */ }
+      try { entry.src.disconnect(); } catch { /* ended */ }
+    }
+    this._loopSources.clear();
+  }
+  _stopLoopPlayback() {
+    this._stopLoopTimer();
+    this._stopLoopSources();
+    this._loopNextAt = 0;
+  }
+  _resetLoopAlignment() {
+    // Drop what was queued; the next engine state (or the loop timer) lays it out again on the next bar.
+    this._stopLoopSources();
+    this._loopNextAt = 0;
+  }
+  _startLoopSource(buffer, at, rate, gain) {
+    const ctx = this.transport.ctx;
+    let src;
+    try {
+      src = ctx.createBufferSource();
+      src.buffer = buffer;
+      if (src.playbackRate) src.playbackRate.value = rate;
+      src.connect(gain);
+    } catch { return; }
+    const entry = { src, at };
+    src.onended = () => { this._loopSources.delete(entry); try { src.disconnect(); } catch { /* ended */ } };
+    this._loopSources.add(entry);
+    try { src.start(at); } catch { this._loopSources.delete(entry); try { src.disconnect(); } catch { /* ended */ } }
+  }
+  _scheduleLoop() {
+    if (!this.transport.running || !this.transport.ctx) return;
+    const rec = this.selectedLoop();
+    const buf = rec ? this.loopBuffers.get(rec.id) : null;
+    if (!rec || !buf) return;
+    const ctx = this.transport.ctx;
+    const timing = effectiveLoopTiming({ mode: this.loopMode, metronomeBpm: this.settings.bpm, loopBpm: rec.bpm, durationSeconds: buf.duration });
+    const cycle = timing.cycleSeconds;
+    if (!(cycle > 0)) return;
+    const gain = this._ensureLoopGain();
+    if (!gain) return;
+    try { gain.gain.value = this.loopVolume; } catch { /* closed */ }
+    const now = ctx.currentTime;
+    if (this._loopNextAt && this._loopNextAt < now - 0.05) this._loopNextAt = 0;
+    if (!this._loopNextAt) {
+      const at = this._nextBarTime();
+      if (at === null) return;
+      this._loopNextAt = at;
+    }
+    const horizon = now + LOOKAHEAD_LOOP + cycle;
+    let guard = 0;
+    while (this._loopNextAt < horizon && guard++ < 64) {
+      const at = this._loopNextAt;
+      if (at >= now - 0.05) this._startLoopSource(buf, at, timing.rate, gain);
+      this._loopNextAt = at + cycle;
+    }
   }
 }

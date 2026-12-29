@@ -581,9 +581,9 @@
 .lptwo label { display: grid; gap: 4px; font-size: 11px; font-weight: 700; }
 .lptwo input[type="range"] { accent-color: var(--blue); height: auto; }
 .lpgridpages .btn[aria-pressed="true"] { border-color: var(--blue); color: var(--txt); }
-/* ---- Metronome page (metronome_view.js): the beat dots and the big tempo beside the settings panel ---- */
+/* ---- Drums page (metronome_view.js): the stage, presets, drum machine, click and your own loops ---- */
 .mt { display: grid; gap: 12px; }
-.mtstage { display: grid; gap: 14px; align-content: start; }
+.mtstage { display: grid; gap: 12px; align-content: start; min-width: 0; }
 .mttop { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 24px; }
 .mtbpm { display: flex; align-items: baseline; gap: 10px; font: 700 13px var(--head); letter-spacing: .08em; color: var(--muted); }
 .mtbpmbig { font: 800 clamp(56px, 10vw, 96px) / .95 var(--head); letter-spacing: -.04em; color: var(--txt); }
@@ -593,63 +593,151 @@
 .mtbeat.on { background: var(--blue); border-color: var(--blue); color: #fff; }
 .mtbeatlabel { min-height: 18px; font: 700 13px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .mtactions { display: flex; flex-wrap: wrap; gap: 8px; }
-.mtactions .btn { min-height: 38px; padding: 0 22px; }
-.mttap { min-width: 96px; font-weight: 800; letter-spacing: .08em; }
-.mtsettings label[hidden] { display: none; }
-.mtsettings > label:not(.lpcheck):not(.mtvol) { display: grid; gap: 4px; margin: 0 0 8px; font-size: 11px; font-weight: 700; }
-.mtsettings .mtvol { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 11px; font-weight: 700; }
-.mtsettings .mtvol input { flex: 1; }
-.mtsettings .mtvol output { min-width: 42px; font: 700 12px var(--head); }
+.mtactions .btn { min-height: 38px; padding: 0 18px; }
+.mttap { min-width: 88px; font-weight: 800; letter-spacing: .08em; }
+.mtbpmrow { margin: 0; }
 .mtbpmrange { flex: 1 1 180px; }
 .mtbpmrange input { width: 100%; }
-/* Drum loops on the Metronome page (metronome_view.js): the picker row, the mode switch, and one row per loop */
-.mtloopactions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 6px; }
-.mtloopcontrols { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; margin: 8px 0; }
+.mtnow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: 20px; }
+.mtnowstyle { font: 700 15px var(--head); color: var(--txt); }
+.mtnowmeta { font-size: 12px; color: var(--muted); }
+.mtprogress { height: 6px; border-radius: 999px; background: #ffffff14; overflow: hidden; }
+.mtprogress i { display: block; height: 100%; width: 0%; background: var(--blue); transition: width 60ms linear; }
+.mtmodes { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.mtpicker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+.mtpicker label, .mtfield, .mtpresetrow label { display: grid; gap: 4px; min-width: 0; font-size: 11px; font-weight: 700; color: var(--face-ink); }
+.mtpicker select, .mtfield select, .mtfield input, .mtpresetrow input { width: 100%; min-width: 0; box-sizing: border-box; }
+.mtpanel { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.mtpanel[hidden] { display: none; }
+.mtgrid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 12px; align-items: end; }
+.mtrow { display: grid; grid-template-columns: 94px minmax(0, 1fr) 48px; align-items: center; gap: 10px; margin: 0; font-size: 11px; font-weight: 700; color: var(--face-ink); }
+.mtrow .ctllabel { margin: 0; }
+.mtrow input[type="range"] { width: 100%; min-width: 0; }
+.mtrow output { font: 700 12px var(--head); text-align: right; font-variant-numeric: tabular-nums; }
+.mtmix { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--rig-line); border-radius: 10px; }
+.mtmixhead { display: flex; justify-content: space-between; align-items: baseline; font-size: 11px; font-weight: 700; }
+.mtmix .mtrow { grid-template-columns: 78px minmax(0, 1fr) 48px; }
+.mtpresetrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.mtpresetrow label { flex: 1 1 140px; }
+.mtpanel .ctlnote { margin: 2px 0 0; font-size: 11px; line-height: 1.35; }
+.mtloopcontrols { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 4px 0; }
 .mtloopmodes { display: flex; flex-wrap: wrap; gap: 6px 16px; }
-.mtdrumloops.dragging { outline: 2px dashed var(--blue); outline-offset: -6px; }
-.mtdrumloops label[hidden] { display: none; }
-.mtlooplist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; align-content: start; }   /* a short list (3/4) keeps its rows tight, not stretched to the tall one's height */
+.mtlooplist { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; align-content: start; }
 .mtloop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; border: 1px solid var(--rig-line); border-radius: 10px; }
 .mtloop.on { border-color: var(--blue); box-shadow: inset 4px 0 0 var(--blue); }
+.mtloop.playing .mtloopname { color: var(--txt); }
+.mtloop.playing .mtloopname::after { content: ' \25B6'; color: var(--blue); }
 .mtloopselect { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 220px; cursor: pointer; }
+.mtloopselect input { width: auto; height: auto; flex: none; margin: 0; }
 .mtloopname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
 .mtloopmeta { font-size: 12px; color: var(--muted); min-width: 40px; }
 .mtloopbpm { display: flex; align-items: center; gap: 6px; }
 .mtloopbpm input { width: 72px; }
-.mtloopvol { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 700; }
-.mtloopvol input { flex: 1; }
+.mtloopvol { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; margin: 0; font-size: 11px; font-weight: 700; }
+.mtloopvol input { flex: 1; min-width: 80px; }
 .mtloopvol output { min-width: 42px; font: 700 12px var(--head); }
-/* Built-in drum pattern library (the Drums page): rows like the preset list (a box, the number, the name in
-   capitals, its tempo), hairlines between them, an added pattern filled like the selected preset. */
-.mtlibrary { grid-column: 1 / -1; }
-.mtlibgroup { font: 700 12px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 12px 0 2px; }
-.mtliblist { max-height: 300px; overflow-y: auto; padding-right: 4px; margin-bottom: 34px; overscroll-behavior: contain; }   /* scrolling a list to its end must not drag the page (and its header) with it; the margin keeps its last rows clear of the footer title */
-.mtlibrow { display: grid; grid-template-columns: 20px 30px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 4px 8px; font-size: 13px; border-bottom: 1px solid var(--pp-line, var(--rig-line)); }
-/* an added row is marked by its filled box; the band highlight is for the playing row only */
-.mtlibcheck { width: 16px; height: 16px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px currentColor; opacity: .55; }
-.mtlibcheck.on { background: currentColor; opacity: 1; }
-.mtlibnum { font-size: 12px; color: var(--muted); }
-.mtlibrow .mtloopname { text-transform: uppercase; font-weight: 700; letter-spacing: .02em; }
+.mtloopdrop { position: relative; display: grid; justify-items: center; gap: 4px; padding: 14px 12px; border: 1px dashed var(--rig-line); border-radius: 12px; text-align: center; cursor: pointer; }
+.mtloopdrop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.mtloopdrop .symbol { font-size: 18px; line-height: 1; color: var(--blue); }
+.mtloopdrop small { color: var(--muted); font-size: 11px; }
+.mtdrumloops.dragging .mtloopdrop { outline: 2px dashed var(--blue); outline-offset: 2px; }
 #view-metronome .mtbpmbig { font-size: clamp(36px, 5vw, 54px); }
-#view-metronome .mtstage { gap: 8px; }
-.mtlibrow { cursor: pointer; }
-.mtlibrow.playing { background: var(--pp-cream2, #0000001f); box-shadow: inset 4px 0 0 currentColor; }
-#view-metronome .mtsettings > label:not(.lpcheck):not(.mtvol) { margin-bottom: 5px; }
-#view-metronome .mtsettings .ctlnote { font-size: 11px; line-height: 1.35; }
-#view-metronome .mt { gap: 8px 12px; }
-#view-metronome .mtdrumloops .ctlnote { font-size: 11px; line-height: 1.3; }
-#view-metronome .mtsettings > label:not(.lpcheck):not(.mtvol) { margin-bottom: 4px; }
-/* The whole page on one screen (wide): tempo and click on the left, your loops top right, the built-in
-   library filling the rest with its two lists scrolling inside it instead of the page scrolling. */
-@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) {
-  #view-metronome .mt { height: calc(100dvh - 284px); grid-template-columns: minmax(320px, 34%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-  .mtstage { grid-column: 1; grid-row: 1; }
-  .mtsettings { grid-column: 1; grid-row: 2; align-self: start; }
-  .mtlibrary { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; min-height: 0; }
-  .mtlibgroups { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 22px; flex: 1; min-height: 0; }
-  .mtlibgroupwrap { display: flex; flex-direction: column; min-height: 0; }
-  .mtliblist { flex: 1; min-height: 0; max-height: none; }
+#view-metronome .mtstage { gap: 9px; }
+@media (min-width: 701px) {
+  #view-metronome .mt { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  #view-metronome .mtstage, #view-metronome .mtloops { grid-column: 1 / -1; }
 }
+@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) {
+  #view-metronome .mt { grid-template-columns: minmax(290px, 32%) minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "stage drums click" "presets loops loops"; align-items: start; }
+  #view-metronome .mtstage { grid-area: stage; }
+  #view-metronome .mtpresets { grid-area: presets; }
+  #view-metronome .mtdrums { grid-area: drums; }
+  #view-metronome .mtclick { grid-area: click; }
+  #view-metronome .mtloops { grid-area: loops; }
+
+  /* Frost skin: the whole Drums page fits the window without scrolling, as on the poster skins. Three columns:
+     the stage over the presets, the drum machine in the middle, the click over your loops on the right. The long
+     help paragraphs are hidden here (they stay on the narrow layouts and in the guides). */
+  html:not([data-palette="poster"]) #view-metronome:not([hidden]) {
+    & > .heading:not(.editor-heading) { display: none !important; }
+    & .mt {
+      grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr) minmax(0, 1.02fr);
+      grid-template-areas: "stage drums click" "presets drums loops";
+      row-gap: 8px; column-gap: 16px; align-items: start;
+    }
+    & .mtstage { grid-area: stage; padding: 10px 12px 9px; gap: 5px; }
+    & .mtpresets { grid-area: presets; }
+    & .mtdrums { grid-area: drums; }
+    & .mtclick { grid-area: click; }
+    & .mtloops { grid-area: loops; margin-top: 0; }
+    & .mtpanel { padding: 7px 12px 6px; gap: 5px; display: grid; }
+    & legend { font-size: 10.5px; padding: 1px 7px; }
+    & :is(select, input[type="number"], input[type="text"]) { height: 28px; padding: 0 8px; font-size: 11px; border-radius: 14px; }
+    & select { padding-right: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    & .mtpanel :is(label, .ctllabel) { font-size: 10.5px; }
+    & :is(.mtpresets, .mtdrums, .mtclick) > .ctlnote { display: none !important; }
+    & .btn { height: 26px; min-height: 0; padding: 0 9px; font-size: 10.5px; }
+    & .mtbpmbig { font-size: 34px; line-height: 30px; }
+    & .mttop { align-items: center; gap: 4px 10px; }
+    & .mtbpm { align-items: baseline; }
+    & .mtbeats { align-self: center; gap: 5px; }
+    & .mtbeat { width: 24px; height: 24px; font-size: 11px; }
+    & .mtbpmrow { margin: 0; gap: 4px 10px; align-items: end; }
+    & .mtbpmrow label { gap: 2px; }
+    & .mtbpmrow input[type="number"] { width: 58px; }
+    & .mtbpmrange { flex: 1 1 0; min-width: 0; }
+    & .mtbeatlabel { min-height: 0; font-size: 11px; line-height: 1.2; }
+    & .mtactions { gap: 4px; }
+    & .mtactions .btn { min-height: 0; height: 26px; padding: 0 9px; }
+    & .mttap { min-width: 0; }
+    & .mtnow { min-height: 0; gap: 2px 8px; line-height: 1.15; }
+    & .mtnowstyle { font-size: 12px; }
+    & .mtnowmeta { font-size: 10.5px; }
+    & .mtprogress { height: 4px; }
+    & .mtmodes { gap: 2px 12px; }
+    & .lpcheck { margin: 0; font-size: 10.5px; line-height: 1.2; }
+    & .mtpicker { gap: 3px 10px; }
+    & .mtpicker label, & .mtfield { gap: 2px; }
+    & .mtpresetrow { gap: 4px; align-items: end; }
+    & .mtpresetrow label { flex: 1 1 84px; min-width: 0; }
+    & .mtpresetrow .btn { flex: none; }
+    & .mtdrums { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; row-gap: 4px; }
+    & .mtdrums > :is(.mtgrid2, .mtmix, .ctlnote) { grid-column: 1 / -1; }
+    & .mtgrid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+    & .mtdrums .mtgrid2 > label:last-child { grid-column: 1 / -1; }
+    & .mtrow { grid-template-columns: 60px minmax(0, 1fr) 32px; gap: 5px; font-size: 10.5px; }
+    & .mtrow .ctllabel { line-height: 1.15; }
+    & .mtrow output { font-size: 10.5px; }
+    & input[type="range"] { height: 16px; }
+    & .mtmix { grid-template-columns: minmax(0, 1fr); gap: 2px 10px; padding: 5px 8px; }
+    & .mtmix .mtrow { grid-template-columns: 78px minmax(0, 1fr) 32px; }
+    & .mtclick { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 4px; column-gap: 8px; }
+    & .mtclick > :is(.mtgrid2, .mtrow, .lpcheck, .ctlnote, [data-role="outrow"]) { grid-column: 1 / -1; }
+    & .mtclick .mtgrid2 > label:has(select[data-role="beats"]) { grid-column: 1 / -1; }
+    & .mtclick .mtrow { grid-template-columns: 104px minmax(0, 1fr) 32px; }
+    & .mtloops {
+      display: flex; flex-direction: column; gap: 4px;
+      max-height: max(240px, calc(100dvh - 610px));
+      & > :not(.mtlooplist) { flex: none; }
+      & .mtloopcontrols { padding-top: 4px; margin: 0; gap: 3px 10px; }
+      & .mtloopmodes { gap: 2px 10px; }
+      & .mtloopvol { flex: 1 1 100%; gap: 5px; }
+      & .mtloopdrop { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1px 6px; padding: 4px 8px; }
+      & .mtloopdrop .symbol, & .mtloopdrop small { display: none; }
+      & .mtloopdrop b { font-size: 11px; }
+      & .mtlooplist { flex: 1 1 auto; min-height: 0; margin: 0; gap: 4px; overflow-y: auto; scrollbar-width: thin; }
+      & .mtloop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "pick pick remove" "meta bpm bpm"; gap: 2px 6px; padding: 4px 7px; }
+      & .mtloopselect { grid-area: pick; gap: 6px; }
+      & .mtloopselect input { width: auto; height: auto; flex: none; margin: 0; }
+      & .mtloopmeta { grid-area: meta; align-self: center; font-size: 10.5px; min-width: 0; }
+      & .mtloopbpm { grid-area: bpm; gap: 4px; justify-self: start; }
+      & .mtloopbpm input { width: 54px; height: 24px; padding: 0 6px; }
+      & .mtloopremove { grid-area: remove; height: 22px; padding: 0 8px; font-size: 10px; }
+      & > .ctlnote { margin: 0; font-size: 10.5px; line-height: 1.2; }
+    }
+  }
+}
+
 /* Narrow screens (tablets, phones): the chain scrolls sideways instead of squeezing the pedals until their tags
    overlap or cutting the input and output off (live.js layoutChain keeps a minimum pedal size there), and the save
    bar and the inspector wrap onto more lines instead of running off the right edge. */
@@ -1175,9 +1263,8 @@ html[data-palette="poster"] #view-looper > .heading :is(.eyebrow, p) { display: 
 html[data-palette="poster"] .lp .frostonly, html:not([data-palette="poster"]) .lp .flatonly { display: none !important; }
 
 /* the drum pattern settings sit at the end of the Metronome panel (the patterns column keeps only the lists) */
-.mtsettings .mtloopcontrols { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--stroke, #0003); gap: 6px 18px; }
-.mtsettings .mtloopcontrols .mtloopvol { flex: 1 1 100%; margin: 0; }
-.mtsettings .mtloopcontrols ~ .ctlnote:empty { display: none; }
+.mtloops .mtloopcontrols { padding-top: 8px; border-top: 1px solid var(--stroke, #0003); }
+.mtloops .mtloopcontrols ~ .ctlnote:empty { display: none; }
 
 #view-live .rig .knobrow > .cabbreak { flex: 0 0 100%; height: 0; margin-top: -22px; }   /* 22px: the row's gap (studio.css) */
 #view-live .rig .knobrow > :is(.cabknob, .cabbreak)[hidden] { display: none; }   /* a NAM without a cab (live.js showCabKnobs) */

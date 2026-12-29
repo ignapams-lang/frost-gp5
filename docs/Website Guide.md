@@ -700,11 +700,18 @@ with how many cents it is off, so you can tune while looping without looking
 down at the pedal. It starts the audio if it is off and reads notes down to
 about 40 Hz (A1 on a 7-string in drop A, F#1 on an 8-string).
 
-**Drums** is a click and a drum loop player outside the Looper. Its library has
-26 patterns in 4/4 and 3/4 (rock, funk, shuffle, bossa, waltz and more), each
-with its own tempo and swing. They are written for Frost and played by the
-looper's synthesized kit, so adding one makes the loop in the browser and
-nothing is downloaded. You can also add your own loops.
+**Drums** is a live drum machine and a metronome outside the Looper. The drum
+machine has 93 rhythms in 13 styles (rock, blues, funk, R&B, reggae, metal,
+jazz, Latin, 3/4, electronic and more) grouped in a Style and Variation picker,
+five synthesized kits, fills, intro, ending, accent, verse/chorus part, groove
+with amount, intensity, humanize, drive, reverb, a four-group mix (kick, snare,
+toms, cymbals) and 20 factory presets plus up to 20 saved in this browser. The
+metronome mode clicks each beat with five click sounds, optional subdivisions,
+2 to 7 beats or 6/8, its own volume and a count-in. Set or tap the tempo (one
+tempo shared with the Looper and Editor), and add your own WAV or MP3 loops to
+play in time with the drum machine or click, either following the loop's tempo
+or following the BPM. Drums play on the browser's output or the GP-5 USB
+output, and the tempo can be sent to the pedal as two taps.
 
 ## Firmware
 

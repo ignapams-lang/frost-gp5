@@ -18,7 +18,7 @@ html[data-palette="poster"][data-tone="dark"] {
 /* Poster Dark also takes Color Dark's panels (color-dark.css) for the other pages; the board, the tags under the pedals and
    Save stay the poster's own */
 html[data-palette="poster"][data-tone="dark"][data-gear] {
-  & .rig .rigstage { background: url("gear/poster-board.webp?v=1.21.20") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; box-shadow: none; }
+  & .rig .rigstage { background: url("gear/poster-board.webp?v=1.21.21") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; box-shadow: none; }
   & .rig .signal, & .rig .signal.board { background: none; box-shadow: none; border-color: transparent; }
   & .savesplit { background: none; box-shadow: 0 0 0 1.5px var(--pp-ink); }
   & .savesplit .btn { background: var(--pp-ink); color: var(--pp-cream); box-shadow: none; }
@@ -189,7 +189,7 @@ html[data-palette="poster"] .rig { border-radius: 0; background: var(--pp-board)
 /* the photo of a real pedalboard (velcro rails) under the whole top, the logo and pills included */
 /* its size follows the pedals (live.js layoutChain sets --pp-board-h / -y): a pedal is 48.2 % of the photo's height, on the
    gap between two rails; the photo always covers the whole board (no bands) */
-html[data-palette="poster"] .rig .rigstage { border-radius: 0; box-shadow: none; background: url("gear/poster-board.webp?v=1.21.20") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; }
+html[data-palette="poster"] .rig .rigstage { border-radius: 0; box-shadow: none; background: url("gear/poster-board.webp?v=1.21.21") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; }
 html[data-palette="poster"] .rig .signal, html[data-palette="poster"] .rig .signal.board { border-radius: 0; box-shadow: none; background: none; }
 /* room over the tallest pedals: they start under the logo and the pills, not against them */
 html[data-palette="poster"] #view-live .rig .signal { padding-top: 40px; }
@@ -778,7 +778,10 @@ html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hi
 html[data-palette="poster"] { &:has(#view-metronome:not([hidden])) { --pp-band: #EFD98A; --pp-band2: #D7C37C; } }
 html[data-palette="poster"]:has(#view-metronome:not([hidden])) #view-live .editor-heading .studiotitle { & > .stname { display: none; } &::before { content: attr(data-p-metronome); } &::after { content: "®"; } }
 html[data-palette="poster"][data-gear] .main > .container > #view-metronome:not([hidden]) {
-  & :is(.mtbpm, .mtbpmbig, .mtbeatlabel, .mtsettings label, .mtdrumloops label, .mtloopname, .mtloopmeta, .mtvol output, .ctlnote, .mtlibnum, .mtlibgroup) { color: #0E0E0E !important; opacity: 1; }
+  & :is(.mtbpm, .mtbpmbig, .mtbeatlabel, .mtnowstyle, .mtnowmeta, .mtpanel label, .mtdrumloops label, .mtloopname, .mtloopdrop b, .mtloopmeta, .mtvol output, .ctlnote, .mtmixhead, .mtfield) { color: #0E0E0E !important; opacity: 1; }
+  & .mtprogress { background: #0E0E0E26; }
+  & .mtprogress i { background: #0E0E0E; }
+  & .mtloopdrop { border-color: #0E0E0E; }
   & .mtdrumloops.dragging { outline-color: #0E0E0E; }
   & .mtloop { border-color: #0E0E0E; }
   & .mtloop.on { box-shadow: inset 4px 0 0 #0E0E0E, inset 0 0 0 1.5px #0E0E0E; }
@@ -1031,14 +1034,98 @@ html[data-palette="poster"][data-gear] .main > .container > #view-looper:not([hi
   & > #di-player { flex: none; margin-top: 18px; }
 }
 
-/* Drums: the patterns fieldset draws its top rule through the middle of its legend pill; lift it so that rule lines up
-   with the rule over the tempo on the left */
-@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) { html[data-palette="poster"][data-gear] #view-metronome:not([hidden]) .mtlibrary { margin-top: -7.5px; } }
+/* Drums (wide windows): the whole page fits between the top bar and the docked headline without scrolling.
+   Three columns: the stage over the presets, the drum machine in the middle, the click over your loops on the right.
+   The long help paragraphs are hidden here (they stay on the narrow layouts and in the guides). */
+@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) {
+  html[data-palette="poster"][data-gear] .main > .container > #view-metronome:not([hidden]) {
+    padding-bottom: 8px;
+    & > .heading:not(.editor-heading) { display: none !important; }
+    & .mt {
+      grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr) minmax(0, 1.02fr);
+      grid-template-areas: "stage drums click" "presets drums loops";
+      row-gap: 8px; column-gap: 16px; align-items: start;
+    }
+    & .mtstage { grid-area: stage; }
+    & .mtpresets { grid-area: presets; }
+    & .mtdrums { grid-area: drums; }
+    & .mtclick { grid-area: click; }
+    & .mtloops { grid-area: loops; margin-top: 0; }
 
-/* Drums (wide windows): more room between the metronome column and the patterns, so the beat circles and the
-   percentages never touch the patterns' checkboxes */
-@media (min-width: 901px) and (min-height: 501px), (min-width: 1001px) { html[data-palette="poster"][data-gear] #view-metronome:not([hidden]) .mt { column-gap: clamp(28px, 3vw, 56px); } }
+    & :is(.mtstage, .mtpanel) { padding: 7px 0 5px; gap: 5px; }
+    & .mtpanel { display: grid; }
+    & legend { font-size: 11px; padding: 1px 7px; }
+    & :is(select, input[type="number"], input[type="text"]) { height: 28px; padding: 0 8px; font-size: 11px; border-radius: 14px; }
+    & select { padding-right: 22px; background-position: right 7px center, 0 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    & .mtpanel :is(label, .ctllabel) { font-size: 10.5px; }
+    & :is(.mtpresets, .mtdrums, .mtclick) > .ctlnote { display: none !important; }
+    & .btn { height: 26px; min-height: 0; padding: 0 9px; font-size: 10.5px; }
+
+    & .mtbpmbig { font-size: 34px; line-height: 30px; }
+    & .mttop { align-items: center; gap: 4px 10px; }
+    & .mtbpm { align-items: baseline; }
+    & .mtbeats { align-self: center; gap: 5px; }
+    & .mtbeat { width: 24px; height: 24px; font-size: 11px; }
+    & .mtbpmrow { margin: 0; gap: 4px 10px; align-items: end; }
+    & .mtbpmrow label { gap: 2px; }
+    & .mtbpmrow input[type="number"] { width: 58px; }
+    & .mtbpmrange { flex: 1 1 0; min-width: 0; }
+    & .mtbeatlabel { min-height: 0; font-size: 11px; line-height: 1.2; }
+    & .mtactions { gap: 4px; }
+    & .mtactions .btn { min-height: 0; height: 26px; padding: 0 9px; }
+    & .mttap { min-width: 0; }
+    & .mtnow { min-height: 0; gap: 2px 8px; line-height: 1.15; }
+    & .mtnowstyle { font-size: 12px; }
+    & .mtnowmeta { font-size: 10.5px; }
+    & .mtprogress { height: 4px; }
+    & .mtmodes { gap: 2px 12px; }
+    & .lpcheck { margin: 0; font-size: 10.5px; line-height: 1.2; }
+    & .mtpicker { gap: 3px 10px; }
+    & .mtpicker label, & .mtfield { gap: 2px; }
+
+    & .mtpresetrow { gap: 4px; align-items: end; }
+    & .mtpresetrow label { flex: 1 1 84px; min-width: 0; }
+    & .mtpresetrow .btn { flex: none; }
+
+    & .mtdrums { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; row-gap: 4px; }
+    & .mtdrums > :is(.mtgrid2, .mtmix, .ctlnote) { grid-column: 1 / -1; }
+    & .mtgrid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
+    & .mtdrums .mtgrid2 > label:last-child { grid-column: 1 / -1; }
+    & .mtrow { grid-template-columns: 60px minmax(0, 1fr) 32px; gap: 5px; font-size: 10.5px; }
+    & .mtrow .ctllabel { line-height: 1.15; }
+    & .mtrow output { font-size: 10.5px; }
+    & input[type="range"] { height: 16px; }
+    & .mtmix { grid-template-columns: minmax(0, 1fr); gap: 2px 10px; padding: 5px 8px; }
+    & .mtmix .mtrow { grid-template-columns: 78px minmax(0, 1fr) 32px; }
+
+    & .mtclick { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 4px; column-gap: 8px; }
+    & .mtclick > :is(.mtgrid2, .mtrow, .lpcheck, .ctlnote, [data-role="outrow"]) { grid-column: 1 / -1; }
+    & .mtclick .mtgrid2 > label:has(select[data-role="beats"]) { grid-column: 1 / -1; }
+    & .mtclick .mtrow { grid-template-columns: 104px minmax(0, 1fr) 32px; }
+
+    & .mtloops {
+      display: flex; flex-direction: column; gap: 4px;
+      max-height: max(240px, calc(100dvh - 610px));
+      & > :not(.mtlooplist) { flex: none; }
+      & .mtloopcontrols { padding-top: 4px; margin: 0; gap: 3px 10px; }
+      & .mtloopmodes { gap: 2px 10px; }
+      & .mtloopvol { flex: 1 1 100%; gap: 5px; }
+      & .mtloopdrop { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 1px 6px; padding: 4px 8px; }
+      & .mtloopdrop .symbol, & .mtloopdrop small { display: none; }
+      & .mtloopdrop b { font-size: 11px; }
+      & .mtlooplist { flex: 1 1 auto; min-height: 0; margin: 0; gap: 4px; overflow-y: auto; scrollbar-width: thin; }
+      & .mtloop { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "pick pick remove" "meta bpm bpm"; gap: 2px 6px; padding: 4px 7px; }
+      & .mtloopselect { grid-area: pick; gap: 6px; }
+      & .mtloopselect input { width: auto; height: auto; flex: none; margin: 0; }
+      & .mtloopmeta { grid-area: meta; align-self: center; font-size: 10.5px; min-width: 0; }
+      & .mtloopbpm { grid-area: bpm; gap: 4px; justify-self: start; }
+      & .mtloopbpm input { width: 54px; height: 24px; padding: 0 6px; }
+      & .mtloopremove { grid-area: remove; height: 22px; padding: 0 8px; font-size: 10px; }
+      & > .ctlnote { margin: 0; font-size: 10.5px; line-height: 1.2; }
+    }
+  }
+}
 /* Type, as on the Frost skin: balanced headings, no lone last word in paragraphs, steady figures. */
 html[data-palette="poster"] :is(h1, h2, h3, .paneltitle) { text-wrap: balance; }
 html[data-palette="poster"] :is(p, .hint, .micro) { text-wrap: pretty; }
-html[data-palette="poster"] :is(.knobvalue, .libtable, .presetnum, .mtlibnum, .mtloopbpm, .lpstage, input[type="number"], output) { font-variant-numeric: tabular-nums; }
+html[data-palette="poster"] :is(.knobvalue, .libtable, .presetnum, .mtloopbpm, .lpstage, input[type="number"], output) { font-variant-numeric: tabular-nums; }

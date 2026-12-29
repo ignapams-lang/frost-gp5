@@ -240,7 +240,9 @@
 
   /* ---------- Setlists, Drums, Looper ---------- */
   :root[data-skin="frost"] #view-setlists:not([data-section="songs"]) #setlist-editor > .grid2 > :nth-child(1), :root[data-skin="frost"] #view-setlists:not([data-section="setlist"]) #setlist-editor > .grid2 > :nth-child(2) { display: none; }
-  :root[data-skin="frost"] #view-metronome:not([data-section="play"]) .mtsettings, :root[data-skin="frost"] #view-metronome:not([data-section="patterns"]) .mtlibrary { display: none; }
+  :root[data-skin="frost"] #view-metronome .mt { display: flex; flex-direction: column; gap: 10px; }
+  :root[data-skin="frost"] #view-metronome .mt > * { flex: none; min-width: 0; }
+  :root[data-skin="frost"] #view-metronome:not([data-section="play"]) .mtstage, :root[data-skin="frost"] #view-metronome:not([data-section="presets"]) .mtpresets, :root[data-skin="frost"] #view-metronome:not([data-section="drums"]) .mtdrums, :root[data-skin="frost"] #view-metronome:not([data-section="click"]) .mtclick, :root[data-skin="frost"] #view-metronome:not([data-section="loops"]) .mtloops { display: none; }
   :root[data-skin="frost"] #view-looper:not([data-section="tracks"]) #looper > :is(.lpstage, .lpbar), :root[data-skin="frost"] #view-looper:not([data-section="feet"]) #looper > .lpfeet2, :root[data-skin="frost"] #view-looper:not([data-section="file"]) #di-player, :root[data-skin="frost"] #view-looper[data-section="file"] #looper { display: none; }
   :root[data-skin="frost"] #view-looper[data-section="tracks"] #looper > .lpside { display: none; }
   :root[data-skin="frost"] #view-looper[data-section="tempo"] .lpside > :not(.lptempo), :root[data-skin="frost"] #view-looper[data-section="drums"] .lpside > :not(.lpdrums), :root[data-skin="frost"] #view-looper[data-section="audio"] .lpside > :not(.lpaudio), :root[data-skin="frost"] #view-looper[data-section="feet"] .lpside > :not(.lpfeet) { display: none; }
