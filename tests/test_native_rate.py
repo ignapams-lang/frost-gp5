@@ -2,7 +2,8 @@
 (tests/fixtures/effect_levels_44k.json: three settings, four bands, dB) and run without a fault. Of an effect added
 later only the faults are checked.
 SPRING's settings 1 and 2 were measured again on 2026-12-28, when its MIX and DWELL levels were lowered on purpose and it
-got DECAY; with the earlier levels and DECAY 50 it still met the 44.1 kHz values within 0.5 dB."""
+got DECAY; with the earlier levels and DECAY 50 it still met the 44.1 kHz values within 0.5 dB.
+UK-800, CALI, BROWN and SL-100 have no levels there: their circuit of 2026-12-29 was made at 48 kHz."""
 import ctypes as ct,json,os,sys,unittest
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]

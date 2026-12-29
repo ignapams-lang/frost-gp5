@@ -274,7 +274,7 @@ costs measured for each effect while playing guitar. A chain estimated above
 about 83% of the DSP is refused with **DSP LIMIT**, so it does not overload,
 crackle or mute. The rest is kept for the work around the effects and for
 knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are
-HARMNY and WHAMMY (see below), OCTAVE (about 28%), the UK-800, CALI and BROWN heads (about 26%),
+HARMNY and WHAMMY (see below), OCTAVE (about 28%), the UK-800, CALI, BROWN and SL-100 heads (about 32%, an estimate),
 and REVERB in HQ (about 22%, against 15% in STD, the default).
 Some effects cost more or less by one of their settings: SPACE by MODE (ROOM and HALL about 10%, PLATE 11%, MOD 15%),
 WHAMMY by INTERVAL (OCT UP, the default, about 23%, 2OCT UP 31%, the others 19 to 23%), HARMNY by VOICE (3RD UP, the
@@ -1079,15 +1079,14 @@ SL-100 has three channels on its **MODE** control:
 
 - **CLEAN:** one gain stage, open and glassy; stays clean at moderate GAIN.
 - **CRUNCH:** two stages, mid-forward rock crunch.
-- **LEAD:** three cascaded stages with a tight low end, for singing leads.
+- **LEAD:** high gain that stays distorted when you pick softly, for singing leads.
 - **CLEAN BRT / CRUNCH BRT:** the same channels with the bright cap on, a
   treble lift that is strongest at low GAIN and fades as GAIN rises (as on
   the real amp; LEAD has none).
 
 At the default settings LEAD and CRUNCH play about as loud as UK-800 and
 CLEAN about 2 dB quieter, so switching channels in a preset needs little
-LEVEL change. The power amp's low-end resonance is set per channel: more
-thump on LEAD, less on CLEAN. Add an IR block after it, as with every head.
+LEVEL change. The power amp's low-end resonance is set per channel. Add an IR block after it, as with every head.
 
 ### Single coils and humbuckers
 

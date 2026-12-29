@@ -8,6 +8,8 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
       * IR and NAM (3 and 33: alone in an otherwise empty chain), SPLIT (84: nothing fed its second path here), 38 and 57
       * (never reach the DSP: old presets load them as HLPF and GAIN). SPRING (20): measured again on 2026-12-28 with
       * its ways back (image 44b6239a, 36,180), plus 2 %.
+      * UK-800, CALI, BROWN and SL-100 (49, 50, 51, 61) are ESTIMATES until measured: their new circuit (lead_circuit.h)
+      * takes 1.23 (SL-100 1.51) times the old one in tools/chain_arm_bench.py, times what the old one measured, plus 2 %.
       * The same chain settles at one of two totals about 6,200 apart, depending on what was loaded before; the budget
       * leaves room for that. */
      2900, 6300, 4900, 9100, 11700, 21900, 17200, 20200,
@@ -16,8 +18,8 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA={
      17100, 18300, 24800, 6800, 72700, 9500, 18500, 25300,
      7400, 13500, 39700, 26300, 21300, 12700, 7200, 20500,
      7300, 23100, 23500, 32300, 26600, 30900, 32200, 30900,
-     30900, 66500, 66600, 66600, 19200, 7500, 7200, 11600,
-     33600, 5100, 6500, 14000, 19600, 53600, 26100, 39300,
+     30900, 81800, 81900, 81900, 19200, 7500, 7200, 11600,
+     33600, 5100, 6500, 14000, 19600, 81000, 26100, 39300,
      36400, 37600, 14800, 9700, 33700, 23100, 45000, 18000,
      20800, 48300, 25500, 33800, 20100, 12100, 5000, 3200,
      14300, 19800, 6000, 12100, 46200, 23100, 13200, 6700,

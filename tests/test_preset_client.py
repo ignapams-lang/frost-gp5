@@ -136,7 +136,7 @@ class PresetClientTests(unittest.TestCase):
         for row in json.loads((ROOT/'presets/factory.json').read_text())['presets']:
             chain=[(b['type'],int(b['params'].get('MODE',1)) if b['type']==19 else 255) for b in row['chain']]
             self.assertLessEqual(est(chain),budget,row['name'])                         # SPACE costed by its MODE
-        room,hall,plate,mod=[est([9,49,3,17,(19,m),1,2]) for m in range(4)]             # a lead chain: only MOD is too much (2026-12-24 costs)
+        room,hall,plate,mod=[est([9,49,3,17,(19,m)]) for m in range(4)]             # a lead chain: only MOD is too much (the heads' estimate of 2026-12-29)
         self.assertLessEqual(max(room,hall,plate),budget);self.assertGreater(mod,budget)
         # nine-slot work: native NAM and eight effects
         live=[1,57,9,2,33,6,17,(19,1),255];self.assertLessEqual(est(live),budget)

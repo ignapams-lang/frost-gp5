@@ -16,9 +16,10 @@ API void ne_render_sl100_reference(const float *x,float *y,unsigned n)
 {unsigned i;for(i=0;i<n;++i)y[i]=sl100_reference_sample(&ne_instance.state.sl100,x[i],ne_instance.current);}
 API void ne_head_clip_pair(float *x,float bias)
 {frost_head_clip2b(x,x+1,bias,216.0f*bias/(27.0f+9.0f*bias*bias),frost_soft_clip(bias));}
-/* x = {previous input, u, v}: the lead ADAA pair (cb as in the head's block setup). */
-API void ne_head_adaa_pair(float *x,float bias)
-{float a=0.0f,b=0.0f,l=0.0f;frost_head_adaa2(&a,&b,&l,bias,0.0f);frost_head_adaa2(x+1,x+2,x,bias,a);}
+/* The mean one lead clip plays between inputs p and u (bias included), and its curve's ends and curvatures. */
+API float ne_lead_mean(unsigned voice,unsigned clip,float u,float p,float *ends)
+{const FrostLeadClip *c=&frost_lead_voice[voice].clip[clip];float f=frost_lead_curve(c,p);
+ ends[0]=c->top;ends[1]=c->curve;ends[2]=c->low;ends[3]=c->low_curve;return frost_lead_clip(c,u,&p,&f,1u)/6.0f;}
 API void ne_render_amphead_chunked(const float *x,float *y,unsigned n,unsigned chunk)
 {unsigned i;if(!chunk)return;for(i=0;i<n;i+=chunk){unsigned m=n-i<chunk?n-i:chunk;frost_amphead_block(&ne_instance.state.amphead,x+i,y+i,m,ne_instance.current,0);}}
 API void ne_stereo(unsigned output,unsigned route_ok){frost_stereo_output=output;frost_side_route_ok=route_ok;}

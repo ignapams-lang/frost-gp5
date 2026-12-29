@@ -7,9 +7,14 @@
  * circuit solver or capture. Parameters (human units): MODE 0..4 (CLEAN,
  * CLEAN BRT, CRUNCH, CRUNCH BRT, LEAD), GAIN, BASS, MID, TREBLE, PRESENCE,
  * MASTER, LEVEL. State fits FrostEffectState; no workspace. */
-typedef struct {
-    float hp_in,tight,hp[3],miller[3],low,mid,pres,bass,aa[2],dc,env,prev,bright,zero;
-    uint32_t channel;   /* 0 clean, 1 crunch, 2 lead; 3 = not set yet */
+#include "../common/lead_circuit.h"
+/* LEAD runs effects/common/lead_circuit.h over the same bytes; entering or leaving it starts the new one at rest. */
+typedef union {
+    struct {
+        float hp_in,hp[2],miller[2],low,mid,pres,bass,aa[2],dc,env,prev,bright,spare[11];
+        uint32_t channel;   /* 0 clean, 1 crunch, 2 lead; 3 = not set yet. Word 26, as FrostLead */
+    };
+    FrostLead lead;
 } FrostSl100;
 void frost_sl100_reset(FrostSl100 *s);
 float frost_sl100_sample(FrostSl100 *s,float x,const float *p);

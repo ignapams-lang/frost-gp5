@@ -64,21 +64,21 @@ import { validatePresetChain, chainCost, tailCap } from '../../web/dsp_cost.js?v
 import { storedValuesToHuman, GATE_KNOB } from '../../web/stored_units.js?v=1.21.22';
 import { FILES, PedalFiles } from '../../web/pedal.js?v=1.21.22';
 const nativeCatalog=JSON.parse(readFileSync(new URL('../../web/effects-48k.json',import.meta.url)));
-const legacyTypes=[80,51,8,3,22,255,255,255,255];
+const legacyTypes=[80,51,8,3,4,255,255,255,255];
 const legacyValues=legacyTypes.map(t=>(nativeCatalog.effects[t]?.params||[]).map(p=>p.initial/p.scale));
 legacyValues[0].pop(); // prior seven-parameter DUALECHO
 const identity=legacyTypes.map((_,k)=>k);
 const legacy=buildPresetRecord('OLD DUAL',{native:true,types:legacyTypes,enabled:legacyTypes.map(t=>t!==255),order:identity,values:legacyValues,cabs:Array(9).fill(0)});
 const gate=buildPresetRecord('GATE',{native:true,types:[1,...Array(8).fill(255)],enabled:[1,...Array(8).fill(0)],order:identity,values:[[GATE_KNOB[50]],...Array(8).fill([])]});
 function human(rec) { const d=readPresetRecord(rec,{floats:true});d.values=d.values.map((v,k)=>storedValuesToHuman(d.types[k],v));return d; }
-validatePresetChain(nativeCatalog,human(legacy)); // 207,600 fits
+validatePresetChain(nativeCatalog,human(legacy)); // fits
 const legacyCopy=copyPresetEffects(gate,legacy,[{from:0,to:5}]).record, beforeValidation=legacyCopy.slice();
 const oldD=human(legacyCopy), oldVals=oldD.values.map((values,k)=>({type:oldD.types[k],values}));
-assert.equal(chainCost(nativeCatalog,oldD.types,oldVals),205200);
+assert.equal(chainCost(nativeCatalog,oldD.types,oldVals),206400);
 assert.throws(()=>validatePresetChain(nativeCatalog,oldD),/DSP limit/);
 assert.equal(oldD.values[0].length,7,'validation must not pad originals');
 assert.deepEqual(legacyCopy,beforeValidation,'raw bytes remain unchanged');
-oldD.values[0].push(0);assert.equal(chainCost(nativeCatalog,oldD.types,oldVals),213900);
+oldD.values[0].push(0);assert.equal(chainCost(nativeCatalog,oldD.types,oldVals),215100);
 assert.throws(()=>validatePresetChain(nativeCatalog,oldD),/DSP limit/);
 oldD.values[0][7]=NaN;assert.throws(()=>validatePresetChain(nativeCatalog,oldD),/DSP limit/);
 

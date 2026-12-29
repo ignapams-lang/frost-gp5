@@ -79,7 +79,8 @@ class AmpHeadTests(unittest.TestCase):
         for t in HEADS:
             low=brightness(self.render(t,x,{4:0}));high=brightness(self.render(t,x,{4:100}))
             if t==47:self.assertLess(high,low*.8)
-            else:self.assertGreater(high,low*1.1)
+            elif t<49:self.assertGreater(high,low*1.1)
+            else:self.assertGreater(tone_amp(self.render(t,x,{4:100}),5000),tone_amp(self.render(t,x,{4:0}),5000)*1.4,t)   # high gain leaves brightness() near its ceiling
 
     def test_master_and_level_mute_and_silence_has_no_self_noise(self):
         x=ne.sine(440,n=4096)
@@ -140,10 +141,11 @@ class AmpHeadTests(unittest.TestCase):
     def test_lead_heads_keep_neck_pickup_bass_out_of_the_clipping(self):
         # Beta feedback: a Strat neck pickup made UK-800/CALI/BROWN flubby and
         # gritty. Neck-like 4:1 low E (82 Hz) + 700 Hz at GAIN 80: the 700 Hz
-        # carrier must stay well above its 82 Hz intermodulation sidebands.
+        # carrier must stay above its 82 Hz intermodulation sidebands. 2026-12-29: the captures of the real amps measure
+        # -5.5 (UK-800), -26 (CALI) and -26 dB (BROWN) here; UK-800's lets that much bass in, and so does the model.
         n=16384
         x=[.16*math.sin(2*math.pi*82.41*i/ne.FS)+.04*math.sin(2*math.pi*700*i/ne.FS) for i in range(n)]
-        for t,limit in ((49,-22),(50,-10),(51,-14)):
+        for t,limit in ((49,-3),(50,-20),(51,-20)):
             y=self.render(t,x,{0:80})[8192:]
             carrier=tone_amp(y,700)
             side=math.sqrt(sum(tone_amp(y,700+s*82.41*k)**2 for k in (1,2,3) for s in (-1,1)))
@@ -185,40 +187,42 @@ class AmpHeadTests(unittest.TestCase):
             self.assertAlmostEqual(x[0]/1e-10,derivative,delta=2e-6)
             self.assertAlmostEqual(x[1]/-1e-10,derivative,delta=2e-6)
 
-    def test_lead_adaa_clip_is_the_curve_mean_and_keeps_silence_exact(self):
-        # 2026-12-08: the lead voices' first, third and power clips play the
-        # mean of clip(b+e)-clip(b) between successive inputs (ADAA).
-        c=self.c;c.ne_head_adaa_pair.argtypes=[ct.POINTER(ct.c_float),ct.c_float]
-        def curve(x):return x*(27+x*x)/(27+9*x*x) if abs(x)<=3 else math.copysign(1.,x)
-        def mean(a,b,bias):
-            if abs(b-a)<1e-9:return curve(a+bias)-curve(bias)
-            k=2000;h=(b-a)/k
-            return sum(curve(a+bias+h*(i+.5)) for i in range(k))/k-curve(bias)
-        rng=random.Random(1208)
-        for bias in (0,.10,.16,.18):
-            bias=ct.c_float(bias).value
-            for _ in range(60):
-                e0=rng.uniform(-6,6);e1=e0+rng.choice((rng.uniform(-5,5),rng.uniform(-1e-3,1e-3)))
-                e2=e1+rng.uniform(-.5,.5)
-                x=(ct.c_float*3)(e0,e1,e2);c.ne_head_adaa_pair(x,bias)
-                self.assertAlmostEqual(x[1],mean(e0,e1,bias),delta=5e-5)
-                self.assertAlmostEqual(x[2],mean(e1,e2,bias),delta=5e-5)
-                self.assertEqual(x[0],ct.c_float(e2).value)          # the next pair's previous input
-            x=(ct.c_float*3)(0,0,0);c.ne_head_adaa_pair(x,bias)
-            self.assertEqual((x[1],x[2]),(0.0,0.0))                  # silence stays exactly zero
-            d=27+9*bias*bias
-            derivative=((27+3*bias*bias)*d-18*bias*bias*(27+bias*bias))/(d*d)
-            x=(ct.c_float*3)(1e-4,1e-4,1e-4);c.ne_head_adaa_pair(x,bias)
-            self.assertAlmostEqual(x[1]/1e-4,derivative,delta=2e-3)   # weak signals pass
+    def test_lead_clip_plays_the_mean_of_its_curve(self):
+        c=self.c;c.ne_lead_mean.restype=ct.c_float
+        c.ne_lead_mean.argtypes=[ct.c_uint,ct.c_uint,ct.c_float,ct.c_float,ct.POINTER(ct.c_float)]
+        def curve(x,v):
+            x=min(x,v[0]) if x>=0 else max(x,v[2])
+            return x-x*x*(v[1] if x>=0 else v[3])
+        rng=random.Random(1229);v=(ct.c_float*4)()
+        for voice in range(3):
+            for clip in range(3):
+                c.ne_lead_mean(voice,clip,0,0,v);top,low=v[0],v[2]
+                self.assertAlmostEqual(v[1]*2*top,1,delta=1e-5);self.assertAlmostEqual(v[3]*2*low,1,delta=1e-5)   # flat where it ends
+                for _ in range(60):
+                    # On one parabola Simpson's rule is the exact mean; beyond the rails the clip holds them.
+                    p,u=(rng.uniform(0,top) for _ in range(2)) if rng.random()<.5 else (rng.uniform(low,0) for _ in range(2))
+                    want=sum(curve(p+(u-p)*(i+.5)/1000,v) for i in range(1000))/1000
+                    self.assertAlmostEqual(c.ne_lead_mean(voice,clip,u,p,v),want,delta=1e-5,msg=(voice,clip,u,p))
+                self.assertAlmostEqual(c.ne_lead_mean(voice,clip,top+5,top+1,v),top/2,delta=1e-5)
+                self.assertAlmostEqual(c.ne_lead_mean(voice,clip,low-5,low-1,v),low/2,delta=1e-5)
+
+    def test_lead_heads_stay_distorted_with_soft_picking(self):
+        # A real high-gain amp keeps its distortion down to a soft touch: at the default knobs a -30 dBFS note must
+        # carry strong harmonics (the older voices were close to clean there).
+        x=ne.sine(220,n=24000,a=10**(-30/20))
+        for t in (49,50,51):
+            y=self.render(t,x)[12000:]
+            thd=math.sqrt(sum(tone_amp(y,220*k)**2 for k in range(2,12)))/tone_amp(y,220)
+            self.assertGreater(thd,.25,t)
 
     def test_lead_alias_energy_stays_below_limits(self):
         # Coherent notes, complete periods after settling. Remove DC and all
         # legitimate harmonics using Parseval; the residual also includes
         # numerical/settling noise, so this is a conservative alias bound.
-        # 2026-12-08 lead ADAA (host, GAIN 80/100): UK-800/CALI/BROWN -62.4/-58.3/
-        # -54.5 dB at 1 kHz (were -59.6/-49.4/-44.6), -62.2/-56.1/-52.7 at 4 kHz GAIN 100.
+        # 2026-12-29, lead_circuit.h: far more gain than the older voices, so more folds back (they measured about -60/-55/
+        # -52). With GAIN at 50 it is -46/-45/-42 dB at 1 kHz; the captures the amps were fitted to have -38/-34/-23.
         n=32768
-        for bin_,gain,limits in ((743,80,(-60,-56,-52)),(1489,80,(-61,-56,-54)),(2977,100,(-60,-54,-50))):
+        for bin_,gain,limits in ((743,80,(-37,-41,-37)),(1489,80,(-33,-34,-31)),(2977,100,(-29,-29,-26))):
             f=bin_*ne.FS/n;x=ne.sine(f,n=2*n,a=.2)
             for t,limit in zip((49,50,51),limits):
                 y=self.render(t,x,{0:gain})[n:]

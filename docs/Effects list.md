@@ -194,10 +194,10 @@ The amp heads are amps only: add an IR block after them for the cabinet. NAM
 plays the original A2 capture chosen by MODEL; captures and cabinets are
 added on the website. With single-coil pickups, see [Single coils and humbuckers](User%20Guide.md#single-coils-and-humbuckers).
 
-UK-800, CALI and BROWN use additional downsampling rejection and
-antiderivative anti-aliasing in their clipping stages to reduce digital
-fold-back at high gain; they cost more DSP than the clean heads. The clean
-heads retain their existing downsampling filter. Amp models remain compact
+UK-800, CALI, BROWN and SL-100's LEAD channel share one high-gain circuit with
+its own values for each amp. With the knobs at their defaults it was fitted to
+play like a capture of the real amp, and it keeps its distortion when you pick
+softly. These four cost more DSP than the clean heads. Amp models remain compact
 approximations, and high-gain aliasing is reduced rather than eliminated.
 
 SL-100 preserves very quiet signals through its clipping stages.
