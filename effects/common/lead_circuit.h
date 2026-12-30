@@ -29,6 +29,9 @@ typedef struct {
     FrostLeadClip clip[3];
     float band[FROST_LEAD_BANDS][5];
     float centre[4];                   /* 1/knob where GAIN, BASS, MID, TREBLE play the measured setting */
+    /* GAIN taper of a voice measured at two gains (gain_tab[10] > 0; else the law in frost_lead_run): clip 2's gain,
+     * the output correction and the bright shelf of the low setting, against GAIN in steps of ten. */
+    float gain_tab[11],level_tab[11],bright_lo[5];
 } FrostLeadVoice;
 FROST_FINLINE FROST_AMP_CLIP_OPT float frost_lead_curve(const FrostLeadClip *c,float x)
 {
@@ -67,9 +70,17 @@ FROST_FINLINE FROST_AMP_CLIP_OPT void frost_lead_run(FrostLead *s,const FrostLea
     static const float down[5]={FROST_LEAD_DOWN};
     float vb[64],g=k[0]*v->centre[0],master=k[5]*.02f,pre=.25f+.75f*master;
     float gain2=v->gain2*(g<1.0f?.02f+.98f*g*g*g:2.0f*g-1.0f),gain4=v->gain4*pre,level=v->trim*master*frost_level(k[6])/pre;
-    unsigned i,j;
+    unsigned i,j;float br[5];
+    for(j=0;j<5u;++j)br[j]=v->bright[j];
+    if(v->gain_tab[10]>0.0f){
+        float t=k[0]*.1f,w=(k[0]-20.0f)*(1.0f/60.0f);unsigned a;
+        t=t<0.0f?0.0f:t>10.0f?10.0f:t;a=(unsigned)t;if(a>9u)a=9u;t-=(float)a;
+        gain2=v->gain_tab[a]+t*(v->gain_tab[a+1u]-v->gain_tab[a]);level*=v->level_tab[a]+t*(v->level_tab[a+1u]-v->level_tab[a]);
+        w=w<0.0f?0.0f:w>1.0f?1.0f:w;
+        for(j=0;j<5u;++j)br[j]=v->bright_lo[j]+w*(v->bright[j]-v->bright_lo[j]);
+    }
     {float h=s->hp1,b[2]={s->bright[0],s->bright[1]},m[2]={s->mid[0],s->mid[1]};
-        for(i=0;i<n;++i){float y=x[i];h+=v->hp1*(y-h);y-=h;y=frost_lead_biquad(v->bright,b,y);out[i]=v->gain1*frost_lead_biquad(v->mid,m,y);}
+        for(i=0;i<n;++i){float y=x[i];h+=v->hp1*(y-h);y-=h;y=frost_lead_biquad(br,b,y);out[i]=v->gain1*frost_lead_biquad(v->mid,m,y);}
         s->hp1=h;s->bright[0]=b[0];s->bright[1]=b[1];s->mid[0]=m[0];s->mid[1]=m[1];}
     {   /* clip 1, GAIN and its coupling filters */
         const FrostLeadClip c=v->clip[0];
