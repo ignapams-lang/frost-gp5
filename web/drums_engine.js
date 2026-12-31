@@ -3,7 +3,7 @@
 // fills, groove, groove amount, intensity, humanize, drive and a small reverb, and the metronome click
 // with its sounds, subdivisions, beats and count-in. Pure: no DOM, no audio API, no timers. The worklet
 // that runs it is drums_worklet.js; the page is metronome_view.js; tests drive process() directly.
-import { RITMOS, NRITMOS, FRASES } from './drums_patterns.js?v=1.21.23';
+import { RITMOS, NRITMOS, FRASES } from './drums_patterns.js?v=1.21.22';
 
 export { RITMOS, NRITMOS };
 

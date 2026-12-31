@@ -7,12 +7,12 @@
 // machine or click. The tempo itself is the app-wide one (web/tempo.js).
 import {
   clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP,
-} from './metronome.js?v=1.21.23';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.23';
+} from './metronome.js?v=1.21.22';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.22';
 import {
   KITS, RITMOS, NRITMOS, GENEROS, variaciones, generoDe, SUBDIVISIONES, GRUPOS, RELLENOS, RELLENO_AUTO, ACENTOS, GROOVES, CLICS, BAJADA,
   PRESETS, NPRESETS, ESTADO, DrumsEngine, presetSettings, leerKit,
-} from './drums_engine.js?v=1.21.23';
+} from './drums_engine.js?v=1.21.22';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SETTINGS_KEY = 'frost.metronome';
@@ -60,7 +60,7 @@ class DrumsTransport {
     if (this.node) return this.node;
     if (ctx.audioWorklet && typeof globalThis.AudioWorkletNode === 'function') {
       try {
-        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.23', import.meta.url).href);
+        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.22', import.meta.url).href);
         const node = new AudioWorkletNode(ctx, 'frost-drums', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
         node.port.onmessage = ev => {
           const st = ev.data && ev.data.state;
