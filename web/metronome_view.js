@@ -1,30 +1,37 @@
 // Drums page: a live drum machine and a metronome, a port of the MX5 project's Bateria engine
-// (drums_engine.js) running in an AudioWorklet (drums_worklet.js), with its 93 rhythms in 13 styles that
-// vary in eight-bar phrases, five synthesized kits and four recorded ones (drumkits/, read when chosen),
+// (drums_engine.js) running in an AudioWorklet (drums_worklet.js), with its 109 written rhythms in 13 styles that
+// vary in eight-bar phrases, 28 played by drummers, five synthesized kits, four recorded ones (drumkits/, read when chosen) and
+// yours (drums_mine.js),
 // fills, groove, intensity, humanize, drive, reverb, group mix and 20 presets. The metronome mode plays a click with its own sounds, subdivisions, beats per bar (2-7 or 6/8) and
 // count-in. Your own WAV/MP3 loops live in the same IndexedDB loop library as before (mtloops keys,
 // beside the looper's session): drop or pick one, pick its tempo, and play it in time with the drum
 // machine or click. The tempo itself is the app-wide one (web/tempo.js).
 import {
   clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP,
-} from './metronome.js?v=1.21.24';
-import { clockEvent } from './midi_clock.js?v=1.21.24';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.24';
+} from './metronome.js?v=1.21.25';
+import { clockEvent } from './midi_clock.js?v=1.21.25';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.25';
 import {
   KITS, RITMOS, NRITMOS, GENEROS, variaciones, generoDe, kitDeGenero, SUBDIVISIONES, GRUPOS, RELLENOS, RELLENO_AUTO, ACENTOS, GROOVES, CLICS, BAJADA,
-  PRESETS, NPRESETS, ESTADO, DrumsEngine, presetSettings, leerKit,
-} from './drums_engine.js?v=1.21.24';
+  PRESETS, NPRESETS, ESTADO, DrumsEngine, presetSettings, leerKit, ponerPropio, PRIMER_PROPIO, NPROPIOS, PRIMER_KIT_PROPIO, NKITS_PROPIOS,
+} from './drums_engine.js?v=1.21.25';
+
+import { golpeMidi } from './drums_files.js?v=1.21.25';
+import { openMyDrums } from './drums_mine.js?v=1.21.25';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SETTINGS_KEY = 'frost.metronome';
 const USER_PRESETS_KEY = 'frost.drums.presets';
+const RHYTHMS_KEY = 'frost.drums.rhythms';
 const GP5 = /GP-5|Open FW|OpenGP5/i;
 // Drum loops in IndexedDB: the looper's own database and store (looper_view.js), our keys beside its session.
 const DB = 'frost', STORE = 'looper', LOOP_INDEX_KEY = 'mtloops:index';
 const loopKey = id => 'mtloop:' + id;
+const kitKey = k => 'mtkit:' + k;              // the user's kits, in the same store
 function idb() { return new Promise((ok, no) => { const r = indexedDB.open(DB, 1); r.onupgradeneeded = () => r.result.createObjectStore(STORE); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function idbPut(key, value) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(value, key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
 async function idbGet(key) { const db = await idb(); return new Promise((ok, no) => { const r = db.transaction(STORE).objectStore(STORE).get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
+async function idbKeys() { const db = await idb(); return new Promise((ok, no) => { const r = db.transaction(STORE).objectStore(STORE).getAllKeys(); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); }
 async function idbDel(key) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
 const AUDIO_FILE = /\.(wav|mp3|ogg|m4a|flac)$/i;
 const LOOKAHEAD_LOOP = 0.3;
@@ -48,7 +55,7 @@ class DrumsTransport {
     this.running = false; this.sinkId = '';
     this.state = null;
     this.clockOn = false; this._offset = null;
-    this.kit = null; this.kitName = ''; this._kitWanted = '';
+    this.kit = null; this.kitName = ''; this._kitWanted = ''; this.kitIndex = 0;
   }
   async ensureContext() {
     if (this.ctx) return this.ctx;
@@ -62,7 +69,7 @@ class DrumsTransport {
     if (this.node) return this.node;
     if (ctx.audioWorklet && typeof globalThis.AudioWorkletNode === 'function') {
       try {
-        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.24', import.meta.url).href);
+        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.25', import.meta.url).href);
         const node = new AudioWorkletNode(ctx, 'frost-drums', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
         node.port.onmessage = ev => {
           const st = ev.data && ev.data.state;
@@ -73,6 +80,7 @@ class DrumsTransport {
         node.connect(this.gain);
         this.gain.connect(ctx.destination);
         this.node = node; this.usingWorklet = true;
+        this.view.ownRhythms.forEach((rhythm, place) => { if (rhythm) node.port.postMessage({ cmd: 'style', place, rhythm }); });
         node.port.postMessage({ cmd: 'settings', settings: this.view.settings });
         if (this.kit) this._sendKit();
         this.setClock(this.clockOn);
@@ -97,8 +105,8 @@ class DrumsTransport {
     this.gain.gain.value = this.view.clickOn ? 1 : 0;
     node.connect(this.gain);
     this.gain.connect(ctx.destination);
-    if (this.kit) engine.setMuestras(this.kit);
     this.engine = engine; this.node = node; this.usingWorklet = false;
+    if (this.kit) this._sendKit();
     this.state = engine.snapshot();
     return node;
   }
@@ -128,16 +136,27 @@ class DrumsTransport {
   }
   _sendKit() {
     if (!this.node) return;
-    if (this.usingWorklet) this.node.port.postMessage({ cmd: 'kit', kit: this.kit });
-    else this.engine?.setMuestras(this.kit);
+    if (this.usingWorklet) this.node.port.postMessage({ cmd: 'kit', kit: this.kit, index: this.kitIndex }, [this.kit.audio.buffer]);     // moved, not copied
+    else this.engine?.setMuestras(this.kit, this.kitIndex);
+    this.kit = null;
   }
-  /** Have the recorded kit `name` in the engine ('' for a synthesized one). One at a time in memory; until it is read the kit
-   *  before it keeps playing. False if another was asked for meanwhile. */
-  async loadKit(name) {
+  /** One of the user's rhythms changed (null: removed). */
+  setRhythm(place, rhythm) { if (this.usingWorklet) this.node.port.postMessage({ cmd: 'style', place, rhythm }); }
+  /** A MIDI pad. */
+  hit({ piece, velocity }) {
+    if (!this.node || this.ctx.state !== 'running') return;
+    if (this.usingWorklet) this.node.port.postMessage({ cmd: 'hit', piece, velocity }); else this.engine?.tocarPieza(piece, velocity);
+  }
+  /** Have the recorded kit `name`, number `index`, in the engine ('' for a synthesized one). Until it is read the kit before it keeps
+   *  playing, and then it comes in with the next bar. False if another was asked for meanwhile. */
+  async loadKit(name, index) {
     this._kitWanted = name;
     if (name === this.kitName) return true;
     let kit = null;
-    if (name) {
+    if (name[0] === '@') {
+      kit = await this._ownKit(Number(name.slice(1)));
+      if (this._kitWanted !== name) return false;
+    } else if (name) {
       const ctx = await this.ensureContext();
       const get = async (ext) => {
         const r = await fetch(new URL('./drumkits/' + name + ext, import.meta.url).href);
@@ -156,9 +175,27 @@ class DrumsTransport {
       kit = leerKit(text, audio, buf.sampleRate);
       if (!kit) throw new Error('the kit file is damaged');
     }
-    this.kit = kit; this.kitName = name;
-    this._sendKit();
+    this.kit = kit; this.kitName = name; this.kitIndex = index;
+    if (kit) this._sendKit();
     return true;
+  }
+  /** One of the user's kits, kept at 48 kHz: brought to the rate that plays. */
+  async _ownKit(k) {
+    const saved = await idbGet(kitKey(k)), ctx = await this.ensureContext();
+    if (!saved) throw new Error('it is no longer in this browser');
+    let audio = saved.audio;
+    if (ctx.sampleRate !== 48000) {
+      const n = audio.length / 2, buf = new AudioBuffer({ numberOfChannels: 2, length: n, sampleRate: 48000 });
+      for (const c of [0, 1]) { const to = buf.getChannelData(c); for (let i = 0; i < n; i++) to[i] = audio[2 * i + c] / 32768; }
+      const off = new OfflineAudioContext(2, Math.ceil(n * ctx.sampleRate / 48000), ctx.sampleRate), src = off.createBufferSource();
+      src.buffer = buf; src.connect(off.destination); src.start();
+      const out = await off.startRendering(), l = out.getChannelData(0), r = out.getChannelData(1);
+      audio = new Int16Array(l.length * 2);
+      for (let i = 0; i < l.length; i++) { audio[2 * i] = Math.max(-32768, Math.min(32767, Math.round(l[i] * 32768))); audio[2 * i + 1] = Math.max(-32768, Math.min(32767, Math.round(r[i] * 32768))); }
+    }
+    const kit = leerKit(saved.texto, audio, ctx.sampleRate);
+    if (!kit) throw new Error('the kit is damaged');
+    return kit;
   }
   pushSettings() {
     if (!this.node) return;
@@ -207,6 +244,9 @@ export class MetronomeView {
     this.tempoStore = hooks.tempoStore || globalTempo;
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; } catch { saved = {}; }
+    this.ownRhythms = new Array(NPROPIOS).fill(null);      // before the settings, which may name one
+    this.ownKits = new Array(NKITS_PROPIOS).fill(false);
+    try { JSON.parse(localStorage.getItem(RHYTHMS_KEY) || '[]').forEach((r, k) => { if (r && ponerPropio(k, r)) this.ownRhythms[k] = r; }); } catch { /* none */ }
     this._clamp = new DrumsEngine(48000);
     this.settings = this._normalizeSettings(Object.assign({}, saved, { bpm: this.tempoStore.bpm }));
     this.sinkId = typeof saved.sinkId === 'string' ? saved.sinkId : '';
@@ -216,6 +256,7 @@ export class MetronomeView {
     this.stopMode = Object.hasOwn(STOP_MODES, saved.stopMode) ? saved.stopMode : 'now';
     this.stopLooper = saved.stopLooper !== false;
     this.followClock = !!saved.followClock;
+    this.midiPads = false;                 // asked for on each visit: it needs the audio on, which needs a click
     this._stopping = false;
     this.userPresets = loadUserPresets();
     this.selectedPreset = '';
@@ -243,6 +284,7 @@ export class MetronomeView {
     this.renderLoops();
     this.refreshDevices();
     this.loadLoops();
+    idbKeys().then(keys => { this.ownKits = this.ownKits.map((_, k) => keys.includes(kitKey(k))); this._listKits(); this.showSettings(); }).catch(() => {});
     // One global tempo: a change made on the Editor or the Looper lands here (and ours goes out in apply/tap).
     this.tempoStore.subscribe(bpm => this._onGlobalTempo(bpm));
     this.tempoStore.subscribeSend(on => { const c = this.q('sendpedal'); if (c) c.checked = on; });
@@ -282,6 +324,7 @@ export class MetronomeView {
         '<div class="mtmodes" role="group" aria-label="Drums or metronome">',
           '<label class="lpcheck mtcheck"><input type="radio" name="mtmode" value="drums" data-role="modedrums"> Drums</label>',
           '<label class="lpcheck mtcheck"><input type="radio" name="mtmode" value="click" data-role="modeclick"> Metronome</label>',
+          '<label class="lpcheck mtcheck" title="Start counts one bar before the drums come in"><input type="checkbox" data-role="withintro"> Start with the intro</label>',
         '</div>',
         '<div class="mtpicker">',
           '<label><span class="ctllabel">Style</span><select data-role="style"></select></label>',
@@ -290,7 +333,8 @@ export class MetronomeView {
       '</div>',
       '<fieldset class="ctlpanel mtpresets mtpanel">',
         '<legend>Presets</legend>',
-        '<label class="mtfield"><span class="ctllabel">Preset</span><select data-role="preset"></select></label>',
+        '<div class="mtpresetrow"><label><span class="ctllabel">Preset</span><select data-role="preset"></select></label>',
+          '<button class="btn ghost small" type="button" data-role="mydrums" title="Build a kit from your own sounds, or load a rhythm from a MIDI file">My drums</button></div>',
         '<div class="mtpresetrow">',
           '<label><span class="ctllabel">Save as</span><input type="text" maxlength="32" data-role="presetname" placeholder="Preset name" autocomplete="off"></label>',
           '<button class="btn primary small" type="button" data-role="presetsave">Save</button>',
@@ -323,7 +367,7 @@ export class MetronomeView {
           '<label class="mtrow"><span class="ctllabel">Cymbals</span><input type="range" min="0" max="150" step="1" data-role="mix3"><output data-role="mix3v"></output></label>',
         '</div>',
         '<label class="mtrow"><span class="ctllabel">Volume</span><input type="range" min="0" max="1" step="0.05" data-role="volume"><output data-role="volumev"></output></label>',
-        '<p class="ctlnote">Style and Variation pick from 93 rhythms in 13 styles. Intro counts in; Fill plays a half-bar fill; Part A/B switches verse and chorus; Bridge plays half time; Ending closes with a fill and a last hit. Vary changes the bar over eight-bar phrases. The Real kits are recordings: each is read (7-14 MB) when you choose it.</p>',
+        '<p class="ctlnote">Style and Variation pick from 137 rhythms in 13 styles; the ones that say played are real drummers, with their own fills. Intro counts in; Fill plays a half-bar fill; Part A/B switches verse and chorus; Bridge plays half time; Ending closes with a fill and a last hit. Vary changes the bar over eight-bar phrases. The Real kits are recordings: each is read (7-14 MB) when you choose it.</p>',
         '<p class="mtcredit micro" data-role="kitcredit" hidden></p>',
       '</fieldset>',
       '<fieldset class="ctlpanel mtclick mtpanel">',
@@ -337,6 +381,7 @@ export class MetronomeView {
         '<label class="mtrow"><span class="ctllabel">Click volume</span><input type="range" min="0" max="1" step="0.05" data-role="clickvolume"><output data-role="clickvolumev"></output></label>',
         '<label data-role="outrow" hidden class="mtfield"><span class="ctllabel">Audio output</span><select data-role="out"></select></label>',
         '<label class="lpcheck mtcheck" title="Tempo and beat from another device or program on this computer\'s MIDI inputs"><input type="checkbox" data-role="followclock"> Follow MIDI clock <span class="micro" data-role="clockstate"></span></label>',
+        '<label class="lpcheck mtcheck" title="A MIDI pad, keyboard or program plays the chosen kit (General MIDI notes, any channel)"><input type="checkbox" data-role="midipads"> Play the kit from MIDI</label>',
         '<label class="lpcheck mtcheck"><input type="checkbox" data-role="sendpedal"> Send tempo to pedal</label>',
         '<p class="ctlnote">On: a tempo change is tapped to the pedal (two taps), setting every delay and modulation rate to the tap note. Choose the GP-5 USB output above to hear the drums or click through the pedal. Metronome mode clicks each beat (the first beat higher), with optional subdivisions and count-in.</p>',
       '</fieldset>',
@@ -369,7 +414,7 @@ export class MetronomeView {
     const style = this.q('style');
     style.append(...GENEROS.map((g, i) => new Option(g, String(i))));
     const kit = this.q('kit');
-    kit.append(...KITS.map((k, i) => new Option(k.nombre, String(i))));
+    this._listKits();
     const groove = this.q('groove');
     groove.append(...GROOVES.map((g, i) => new Option(g, String(i))));
     const fillmode = this.q('fillmode');
@@ -400,6 +445,13 @@ export class MetronomeView {
     const followclock = this.q('followclock');
     followclock.checked = this.followClock;
     followclock.onchange = async e => { this.followClock = e.target.checked; this.save(); await this._listenClock(); };
+    this.q('midipads').onchange = async e => {
+      this.midiPads = e.target.checked;
+      await this._listenClock();
+      if (this.midiPads) { try { await this.transport.preview(); await this._loadKit(); } catch (err) { this.hooks.toast?.('Could not reach the drum machine: ' + (err.message || err), 'bad'); } }
+    };
+    this.q('withintro').onchange = e => this.apply({ conIntro: e.target.checked });
+    this.q('mydrums').onclick = () => openMyDrums(this);
     const clicksound = this.q('clicksound');
     clicksound.append(...CLICS.map((c, i) => new Option(c, String(i))));
     const subdivision = this.q('subdivision');
@@ -479,6 +531,38 @@ export class MetronomeView {
       zone.ondrop = async ev => { stop(ev); zone.classList.remove('dragging'); await this.addLoopFiles(ev.dataTransfer?.files); };
     }
   }
+  /** The Kit menu: ours, and the user's that exist. */
+  _listKits() {
+    const kit = this.q('kit');
+    kit.replaceChildren(...KITS.flatMap((k, i) => k.propio === undefined || this.ownKits[k.propio] ? [new Option(k.nombre, String(i))] : []));
+    kit.value = String(this.settings.kit);
+  }
+  /** Keep a kit built from the user's sounds, and choose it. */
+  async saveKit(k, kit) {
+    await idbPut(kitKey(k), { texto: kit.texto, audio: kit.audio });
+    this.ownKits[k] = true; this._listKits();
+    if (this.transport.kitName === '@' + k) this.transport.kitName = this.transport._kitWanted = null;       // the one playing changed: read it again
+    this.kitMemory.set(generoDe(this.settings.estilo), PRIMER_KIT_PROPIO + k);
+    this.apply({ kit: PRIMER_KIT_PROPIO + k, clic: false });
+  }
+  async removeKit(k) {
+    await idbDel(kitKey(k));
+    this.ownKits[k] = false;
+    for (const [g, i] of this.kitMemory) if (i === PRIMER_KIT_PROPIO + k) this.kitMemory.delete(g);
+    if (this.settings.kit === PRIMER_KIT_PROPIO + k) this.apply({ kit: 0 });
+    this._listKits();
+  }
+  /** Keep one of the user's rhythms and choose it; null removes it. */
+  saveRhythm(k, rhythm) {
+    if (!ponerPropio(k, rhythm)) throw new Error('That file has no usable drum part');
+    this.ownRhythms[k] = rhythm;
+    try { localStorage.setItem(RHYTHMS_KEY, JSON.stringify(this.ownRhythms)); } catch { this.hooks.toast?.('This browser did not keep the rhythm: it lasts for this visit.', 'bad'); }
+    this.transport.setRhythm(k, rhythm);
+    this.genreMemory.clear();
+    this.q('variation').dataset.genre = '';
+    const i = PRIMER_PROPIO + k;
+    if (rhythm) this.apply({ estilo: i, clic: false }); else if (this.settings.estilo === i) this.apply({ estilo: 1 }); else this.showSettings();
+  }
   save() {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign({}, this.settings, {
@@ -494,20 +578,23 @@ export class MetronomeView {
     return e.settings();
   }
   _mergeSettings(partial = {}) { return this._normalizeSettings(Object.assign({}, this.settings, partial)); }
-  /** Listen to the clock on every MIDI input while the option is on (asked when it is turned on, or with the first Start). */
+  /** Listen to every MIDI input while its clock is followed or its pads play the kit (asked when it is turned on, or with the first Start). */
   async _listenClock() {
     this.transport.setClock(this.followClock);
-    const wire = () => { for (const p of this.midi?.inputs.values() || []) p.onmidimessage = this.followClock ? e => { const c = clockEvent(e.data); if (c) this.transport.tick(c, e.timeStamp || performance.now(), p.id); } : null; };
-    if (this.followClock && !this.midi) {
+    const wire = () => { for (const p of this.midi?.inputs.values() || []) p.onmidimessage = this.followClock || this.midiPads ? e => {
+      const c = this.followClock && clockEvent(e.data), g = this.midiPads && golpeMidi(e.data);
+      if (c) this.transport.tick(c, e.timeStamp || performance.now(), p.id); else if (g) this.transport.hit(g);
+    } : null; };
+    if ((this.followClock || this.midiPads) && !this.midi) {
       try {
         if (!navigator.requestMIDIAccess) throw new Error('this browser has no Web MIDI. Use Chrome or Edge on a computer');
         this.midi = await navigator.requestMIDIAccess();
         this.midi.onstatechange = e => { if (e.port.type === 'input') wire(); };
       } catch (err) {
-        this.followClock = false; this.transport.setClock(false);
-        const c = this.q('followclock'); if (c) c.checked = false;
+        this.followClock = this.midiPads = false; this.transport.setClock(false);
+        for (const r of ['followclock', 'midipads']) this.q(r).checked = false;
         this.save();
-        this.hooks.toast?.('Could not follow a MIDI clock: ' + (err.message || err) + '.', 'bad');
+        this.hooks.toast?.('Could not listen to MIDI: ' + (err.message || err) + '.', 'bad');
       }
     }
     wire();
@@ -518,11 +605,11 @@ export class MetronomeView {
   _pushSettings() { this.transport.pushSettings(); this._loadKit(); }
   /** Bring the chosen kit if it is a recorded one. */
   async _loadKit() {
-    const name = this.settings.clic ? this.transport.kitName : KITS[this.settings.kit].muestras || '';
+    const name = this.settings.clic ? this.transport.kitName || '' : KITS[this.settings.kit].muestras || '';
     if (name === this.transport._kitWanted) return this._kitLoading;
     const kit = this.settings.kit;
     this._kitNote(name ? 'Reading ' + KITS[kit].nombre + '…' : '');
-    this._kitLoading = this.transport.loadKit(name).then(ok => { if (ok) this._kitNote(''); }, err => {
+    this._kitLoading = this.transport.loadKit(name, kit).then(ok => { if (ok) this._kitNote(''); }, err => {
       this.transport._kitWanted = this.transport.kitName;
       this._kitNote('');
       if (this.settings.kit !== kit) return;
@@ -731,6 +818,7 @@ export class MetronomeView {
     setVal('clicksound', String(s.sonidoClic));
     setVal('subdivision', String(s.subdivision));
     setVal('beats', String(s.golpes));
+    const withintro = this.q('withintro'); if (withintro) { withintro.checked = s.conIntro; withintro.disabled = s.clic; }
     const countin = this.q('countin'); if (countin) countin.checked = s.cuentaPrevia;
     setVal('clickvolume', s.volClic); setText('clickvolumev', Math.round(s.volClic * 100) + '%');
     const r = RITMOS[s.estilo] || RITMOS[0];

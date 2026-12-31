@@ -715,7 +715,7 @@ down at the pedal. It starts the audio if it is off and reads notes down to
 about 40 Hz (A1 on a 7-string in drop A, F#1 on an 8-string).
 
 **Drums** is a live drum machine and a metronome outside the Looper. The drum
-machine has 93 rhythms in 13 styles (rock, blues, funk, R&B, reggae, metal,
+machine has 109 written rhythms and 28 played by drummers in 13 styles (rock, blues, funk, R&B, reggae, metal,
 jazz, Latin, 3/4, electronic and more) grouped in a Style and Variation picker,
 five synthesized kits, four recorded ones (Real rock, natural, metal and jazz,
 7 to 14 MB each, read when you choose one), fills by hand or by themselves every
@@ -733,6 +733,18 @@ output, and the tempo can be sent to the pedal as two taps.
 (or the last one you chose for that style); the tempo stays. Turn it off to keep
 one kit throughout.
 
+The variations that say **played** are real drummers: verse, chorus and fills
+keep the time and the strength of each hit, so Vary and Groove leave them alone.
+**Humanize** places each hit of the written rhythms where a drummer of that style
+puts it; 30 is what was measured. **Start with the intro** counts one bar before
+the drums come in. A new kit comes in with the next bar.
+
+**My drums** builds up to four kits from your own sounds (several files for one
+piece are its layers, from soft to hard) and loads up to four rhythms from drum
+MIDI files: the verse first, then the chorus, fills and an ending. It also saves
+the chosen rhythm as a MIDI file for your DAW. They stay in this browser. With
+**Play the kit from MIDI**, a pad or a program plays the chosen kit (General MIDI).
+
 **Vary** changes a few hits of each bar over eight-bar phrases, in the manner of
 each style; at 0 the bar repeats as written. **Stop** can be immediate, at the
 end of the bar, or a three-second fade; it takes your loop with it, and pressing
@@ -744,7 +756,8 @@ on the computer's MIDI inputs (Chrome or Edge). Press Start here; a Start on the
 other side brings the drums back to beat one.
 
 The recorded kits are by Wilkinson Audio, DrumGizmo and Versilian Studios: see
-[their credits](../web/drumkits/README.md).
+[their credits](../web/drumkits/README.md). The played rhythms and the humanize
+timings come from Google's Groove MIDI Dataset (CC BY 4.0).
 
 ## Firmware
 

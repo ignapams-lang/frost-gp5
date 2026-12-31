@@ -27,6 +27,11 @@ class WebModuleTests(unittest.TestCase):
         """the external MIDI clock and the drums following it"""
         subprocess.run(['node',str(ROOT/'tests/js/midi_clock.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=120)
 
+    def test_drums_files(self):
+        """the user's own kits and MIDI rhythms"""
+        subprocess.run(['node',str(ROOT/'tests/js/drums_files.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=120)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_drums_engine(self):
         """MX5 drum machine engine: patterns, kits, presets, synthesis and orders"""
         subprocess.run(['node',str(ROOT/'tests/js/drums.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=120)

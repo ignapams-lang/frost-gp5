@@ -1,8 +1,8 @@
 // AudioWorklet for the Drums page: runs DrumsEngine (drums_engine.js) on the audio clock and posts
 // its state about 20 times a second for the beat dots and the transport. The page sends settings,
 // presets and orders; nothing is allocated or timed in the page's main thread while this runs.
-import { DrumsEngine } from './drums_engine.js?v=1.21.24';
-import { MidiClock } from './midi_clock.js?v=1.21.24';
+import { DrumsEngine, ponerPropio } from './drums_engine.js?v=1.21.25';
+import { MidiClock } from './midi_clock.js?v=1.21.25';
 
 class DrumsProcessor extends AudioWorkletProcessor {
   constructor() {
@@ -17,7 +17,9 @@ class DrumsProcessor extends AudioWorkletProcessor {
         case 'settings': this.engine.setSettings(m.settings ?? m); break;
         case 'setting': this.engine.setSettings({ [m.key]: m.value }); break;
         case 'preset': this.engine.applyPreset(m.preset); break;
-        case 'kit': this.engine.setMuestras(m.kit); break;                     // a recorded kit (leerKit), or null
+        case 'kit': this.engine.setMuestras(m.kit, m.index); break;            // a recorded kit (leerKit)
+        case 'style': ponerPropio(m.place, m.rhythm); break;                   // one of the user's rhythms, or null
+        case 'hit': this.engine.tocarPieza(m.piece, m.velocity); return;       // a MIDI pad
         case 'order': this.engine.order(m.order); break;
         case 'reset': this.engine.reset(); break;
         case 'state': break;

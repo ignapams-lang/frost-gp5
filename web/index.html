@@ -7,24 +7,24 @@
 <meta name="description" content="Install the Frost firmware on a Valeton GP-5, edit effects live, and load AMP models and cabinet IRs from your browser.">
 <meta name="theme-color" content="#080d16">
 <meta name="frost-build" content="">
-<link rel="manifest" href="manifest.webmanifest?v=1.21.24">
+<link rel="manifest" href="manifest.webmanifest?v=1.21.25">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="icon" href="frost_mark.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=1.21.24">
-<link rel="stylesheet" href="rig.css?v=1.21.24">
-<link rel="stylesheet" href="color-shell.css?v=1.21.24">
-<link rel="stylesheet" href="color-kit.css?v=1.21.24">
-<link rel="stylesheet" href="color.css?v=1.21.24">
-<link rel="stylesheet" href="color-ui.css?v=1.21.24">
-<link rel="stylesheet" href="color-dark.css?v=1.21.24">
-<link rel="stylesheet" href="color-poster.css?v=1.21.24">
-<link rel="stylesheet" href="studio.css?v=1.21.24">
-<link rel="stylesheet" href="usage.css?v=1.21.24">
-<link rel="stylesheet" href="mobile.css?v=1.21.24">
-<link rel="stylesheet" href="studio-phone.css?v=1.21.24">
+<link rel="stylesheet" href="style.css?v=1.21.25">
+<link rel="stylesheet" href="rig.css?v=1.21.25">
+<link rel="stylesheet" href="color-shell.css?v=1.21.25">
+<link rel="stylesheet" href="color-kit.css?v=1.21.25">
+<link rel="stylesheet" href="color.css?v=1.21.25">
+<link rel="stylesheet" href="color-ui.css?v=1.21.25">
+<link rel="stylesheet" href="color-dark.css?v=1.21.25">
+<link rel="stylesheet" href="color-poster.css?v=1.21.25">
+<link rel="stylesheet" href="studio.css?v=1.21.25">
+<link rel="stylesheet" href="usage.css?v=1.21.25">
+<link rel="stylesheet" href="mobile.css?v=1.21.25">
+<link rel="stylesheet" href="studio-phone.css?v=1.21.25">
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
@@ -199,7 +199,7 @@
       <section class="panel pad" id="di-player" aria-label="DI riff player"></section>
     </section>
     <section id="view-metronome" class="view" aria-labelledby="h-metronome" hidden>
-      <div class="heading"><div><div class="eyebrow">Tempo</div><h1 id="h-metronome">Drums.</h1><p>A live drum machine and metronome: 93 rhythms in 13 styles, five kits, fills, groove, intensity, humanize, drive, reverb and 20 presets, or a click with its own sounds and subdivisions. Set and tap the tempo, and add your own WAV or MP3 loops to play in time, on the browser's output or the GP-5's USB output.</p></div></div>
+      <div class="heading"><div><div class="eyebrow">Tempo</div><h1 id="h-metronome">Drums.</h1><p>A live drum machine and metronome: 137 rhythms in 13 styles, 28 of them played by drummers, nine kits and your own, fills, groove, intensity, humanize, drive, reverb and 20 presets, or a click with its own sounds and subdivisions. Set and tap the tempo, and add your own WAV or MP3 loops to play in time, on the browser's output or the GP-5's USB output.</p></div></div>
       <div class="mt" id="metronome"></div>
     </section>
 
@@ -430,7 +430,8 @@
             <li><a href="https://github.com/ignapams-lang" target="_blank" rel="noopener">ignapams-lang</a><span>Special thanks for the redesigned pedal screens, the website's skins and preset library, dozens of new effects, the A/B footswitch mode and lighter DSP code.</span></li>
             <li><a href="https://github.com/sdatkinson/NeuralAmpModelerCore" target="_blank" rel="noopener">Neural Amp Modeler</a><span>The A2 model format the converter reads (MIT).</span></li>
             <li><a href="https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums" target="_blank" rel="noopener">Wilkinson Audio</a><span>Naked Drums, the recordings of the Drums page's Real rock kit (CC BY 4.0, changed). SFZ version by kinwie.</span></li>
-            <li><a href="https://github.com/sfzinstruments" target="_blank" rel="noopener">DrumGizmo &amp; Versilian Studios</a><span>The other recorded kits: DRSKit and MuldjordKit by Lars Muldjord and the DrumGizmo team (CC BY 4.0, changed), Virtuosity Drums and VCSL by Versilian Studios (CC0). Drum accents from Groove MIDI, Google (CC BY 4.0).</span></li>
+            <li><a href="https://github.com/sfzinstruments" target="_blank" rel="noopener">DrumGizmo &amp; Versilian Studios</a><span>The other recorded kits: DRSKit and MuldjordKit by Lars Muldjord and the DrumGizmo team (CC BY 4.0, changed), Virtuosity Drums and VCSL by Versilian Studios (CC0). </span></li>
+            <li><a href="https://magenta.tensorflow.org/datasets/groove" target="_blank" rel="noopener">Groove MIDI Dataset</a><span>The Drums page's 28 played rhythms, accents and humanize timings, by Google Magenta (Gillick, Roberts, Engel, Eck and Bamman, 2019; CC BY 4.0, changed).</span></li>
             <li><b>Capture authors</b><span>Captures you convert belong to their authors: respect their terms.</span></li>
           </ul>
           <p class="hint">Frost's effects and amps are its own models with their own names. Product names mentioned in the User Guide, such as Boss, Fender, Marshall or Electro-Harmonix models, are trademarks of their respective owners and are used only to describe the sound a model was inspired by. Frost is not affiliated with or endorsed by them.</p>
@@ -465,6 +466,6 @@
   <div class="limithint">REMOVE AN EFFECT</div>
   <button class="btn small ghost" id="limit-close" type="button">OK</button>
 </div>
-<script type="module" src="app.js?v=1.21.24"></script>
+<script type="module" src="app.js?v=1.21.25"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Drums engine (web/drums_engine.js): the MX5 Bateria port - 93 patterns in 13 styles, 5 kits,
+// Drums engine (web/drums_engine.js): the MX5 Bateria port - 109 written patterns and 28 played ones in 13 styles, 9 kits,
 // 20 factory presets, synthesis, fills, groove, humanize, drive, reverb, click mode and orders.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,10 +9,10 @@ const {
   ESTADO, DrumsEngine, presetSettings, leerKit, kitDeGenero, generoDe, variaciones, otraVariacion, otroGenero,
 } = E;
 
-assert.equal(NRITMOS, 93);
-assert.equal(RITMOS.length, 93);
-assert.equal(KITS.length, 9);
-assert.deepEqual(KITS.map(k => !!k.muestras), [false, false, false, false, false, true, true, true, true]);
+assert.equal(NRITMOS, 141); assert.equal(E.NESCRITOS, 109); assert.equal(E.PRIMER_PROPIO, 137);
+assert.equal(RITMOS.length, NRITMOS);
+assert.equal(KITS.length, 13);
+assert.deepEqual(KITS.map(k => !!k.muestras), KITS.map((_, i) => i > 4));
 assert.equal(GENEROS.length, 13);
 assert.equal(PRESETS.length, 20);
 assert.equal(NPRESETS, 20);
@@ -24,12 +24,13 @@ assert.deepEqual(GRUPOS, ['Kick', 'Snare', 'Toms', 'Cymbals']);
 
 // Every rhythm has a valid name, steps per bar and one or more rows; every style has variations.
 const byGenre = GENEROS.map((_, g) => variaciones(g));
-assert.equal(byGenre.reduce((n, list) => n + list.length, 0), NRITMOS);
+assert.equal(byGenre.reduce((n, list) => n + list.length, 0), E.PRIMER_PROPIO);      // the user's four places are empty
 for (const [g, list] of byGenre.entries()) assert.ok(list.length > 0, `style ${GENEROS[g]} has rhythms`);
 for (const [i, r] of RITMOS.entries()) {
   assert.ok(typeof r.nombre === 'string' && r.nombre.trim(), `pattern ${i} has a name`);
   assert.ok([12, 16, 24, 32, 48].includes(r.pasosCompas) || r.pasosCompas % 12 === 0 || r.pasosCompas % 16 === 0, r.nombre);
   assert.ok(r.compases >= 1 && r.compases <= 4, r.nombre);
+  if (r.genero !== undefined) { assert.ok(r.propio !== undefined ? !r.tocado : r.tocado.rellenos.length >= 2, r.nombre); continue; }
   assert.ok(r.filas.some(f => typeof f === 'string' && /[xX]/.test(f)), `${r.nombre} has hits`);
   assert.ok(generoDe(i) >= 0 && generoDe(i) < GENEROS.length, r.nombre);
 }
@@ -69,7 +70,7 @@ for (const [i, p] of PRESETS.entries()) {
   assert.equal(d.clic, false); assert.equal(d.golpes, 4); assert.equal(d.subdivision, 1);
   assert.deepEqual(d.nivel, [100, 100, 100, 100]);
   const c = e.setSettings({ bpm: 5, kit: 99, intensidad: -4, nivel: [500, -2, 100, 151], golpes: 99, clave: 7 });
-  assert.equal(c.bpm, 30); assert.equal(c.kit, 8); assert.equal(c.intensidad, 0);
+  assert.equal(c.bpm, 30); assert.equal(c.kit, 12); assert.equal(c.intensidad, 0);
   assert.deepEqual(c.nivel, [150, 0, 100, 150]); assert.equal(c.golpes, 8); assert.equal(c.clave, undefined);
   e.setSettings({ bpm: 999 }); assert.equal(e.settings().bpm, 300);
   const snap = e.snapshot();
@@ -117,7 +118,7 @@ function finite(l, r) { for (let i = 0; i < l.length; i++) if (!Number.isFinite(
 }
 
 // Every rhythm is audible with at least one hit over its first bar, at any kit.
-for (let i = 0; i < NRITMOS; i++) {
+for (let i = 0; i < E.PRIMER_PROPIO; i++) {
   const rate = 16000, e = new DrumsEngine(rate);
   const r = RITMOS[i];
   e.setSettings({ estilo: i, bpm: 220, volumen: 1, humano: 0, reverb: 0, drive: 0 });

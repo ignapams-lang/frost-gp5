@@ -1,5 +1,5 @@
-// 93 drum patterns of the Drums page and the phrases that vary them, from the MX5 project's drum machine (ritmos.h,
-// ritmos_mas.inc, frases.h). Rows: kick, snare, hi-hat, open hat, clap, crash, low tom, high tom, rim; one character per
+// 109 drum patterns of the Drums page and the phrases that vary them, from the MX5 project's drum machine (ritmos.h,
+// ritmos_mas.inc, frases.h; MIT). Rows: kick, snare, hi-hat, open hat, clap, crash, low tom, high tom, rim; one character per
 // sixteenth: x a hit, X accented, g soft. swing: where the middle of a beat falls; swing16: of an eighth. Generated; do not hand-edit.
 export const RITMOS = [
   { nombre: "Metronome", pasosCompas: 16, bpm: 110, swing: 0.52, compases: 1, filas: ["", "", "", "", "", "", "", "", "x...x...x...x..."] },
@@ -95,6 +95,22 @@ export const RITMOS = [
   { nombre: "Syncopated", pasosCompas: 16, bpm: 98, swing: 0.5, swing16: 0.54, compases: 1, filas: ["x..x..x...x.....", "....x..g.g..x..g", "x.x.x.x.x.x.x.x.", "", "", "", "", "", ""] },
   { nombre: "Half funk", pasosCompas: 16, bpm: 85, swing: 0.5, swing16: 0.57, compases: 1, filas: ["x..x......x..x..", "..g....gX.....g.", "x.x.xxx.x.x.x.xx", "", "", "", "", "", ""] },
   { nombre: "Slow jam", pasosCompas: 16, bpm: 75, swing: 0.5, swing16: 0.58, compases: 1, filas: ["x......xx.x.....", "....x.......x...", "x.x.x.x.x.x.x.x.", "", "", "", "", "", ""] },
+  { nombre: "Driving", pasosCompas: 16, bpm: 130, swing: 0.5, compases: 1, filas: ["x.x...x.x.x...x.", "....X.......X...", "x.x.x.x.x.x.x.x.", "", "", "", "", "", ""] },
+  { nombre: "Floor tom", pasosCompas: 16, bpm: 105, swing: 0.5, compases: 1, filas: ["x.....x.x.......", "....x.......x...", "x...x...x...x...", "", "", "", "..x...x...x...x.", "", ""] },
+  { nombre: "Pop ballad", pasosCompas: 16, bpm: 72, swing: 0.5, compases: 1, filas: ["x.......x.x.....", "....x.......x...", "x.x.x.x.x.x.x.x.", "", "", "", "", "", ""] },
+  { nombre: "Four snare", pasosCompas: 16, bpm: 120, swing: 0.5, compases: 1, filas: ["x.x...x.x.x...x.", "x...x...x...x...", "x.x.x.x.x.x.x.x.", "", "....x.......x...", "", "", "", ""] },
+  { nombre: "Slow blues", pasosCompas: 16, bpm: 60, swing: 0.67, compases: 1, filas: ["x.......x.....x.", "....x.......x...", "xxx.xxx.xxx.xxx.", "", "", "", "", "", ""] },
+  { nombre: "Texas shuffle", pasosCompas: 16, bpm: 125, swing: 0.67, compases: 1, filas: ["x...x...x...x...", "....x.......x...", "x.x.x.x.x.x.x.x.", "", "", "", "", "", ""] },
+  { nombre: "Double kick", pasosCompas: 16, bpm: 150, swing: 0.5, compases: 1, filas: ["xxxxxxxxxxxxxxxx", "....X.......X...", "x...x...x...x...", "", "", "", "", "", ""] },
+  { nombre: "Thrash", pasosCompas: 16, bpm: 200, swing: 0.5, compases: 1, filas: ["x.x.x.x.x.x.x.x.", "..x...x...x...x.", "x.x.x.x.x.x.x.x.", "", "", "", "", "", ""] },
+  { nombre: "Gallop", pasosCompas: 16, bpm: 140, swing: 0.5, compases: 1, filas: ["x.xxx.xxx.xxx.xx", "....X.......X...", "x...x...x...x...", "", "", "", "", "", ""] },
+  { nombre: "Skate", pasosCompas: 16, bpm: 190, swing: 0.5, compases: 2, filas: ["x...x...x...x...x...x...x.x.x...", "..x...x...x...x...x...x...x...x.", "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.", "", "", "", "", "", ""] },
+  { nombre: "Rockers", pasosCompas: 16, bpm: 80, swing: 0.56, compases: 1, filas: ["x.......x.......", "", "x.x.x.x.x.x.x.x.", "", "", "", "", "", "....x.......x..."] },
+  { nombre: "Steppers", pasosCompas: 16, bpm: 85, swing: 0.56, compases: 1, filas: ["x...x...x...x...", "", "..x...x...x...x.", "", "", "", "", "", "........x......."] },
+  { nombre: "Baiao", pasosCompas: 16, bpm: 110, swing: 0.5, compases: 1, filas: ["x..x....x..x....", "", "x.x.x.x.x.x.x.x.", "", "", "", "", "", "....x.......x..."] },
+  { nombre: "Bolero", pasosCompas: 16, bpm: 80, swing: 0.5, compases: 1, filas: ["x.......x.......", "", "x.x.x.x.x.x.x.x.", "", "", "", "", "..........x.x...", "....x.x.....x..."] },
+  { nombre: "Jazz waltz (3/4)", pasosCompas: 12, bpm: 150, swing: 0.67, compases: 1, filas: ["x...........", "........g...", "x...x.x.x...", "", "", "", "", "", ""] },
+  { nombre: "Folk (3/4)", pasosCompas: 12, bpm: 100, swing: 0.5, compases: 1, filas: ["x...........", "....x...x...", "x.x.x.x.x.x.", "", "", "", "", "", ""] },
 ];
 export const NRITMOS = RITMOS.length;
 // What each school of playing changes in a bar of an eight-bar phrase: four changes, three closings (bar 4), four endings (bar 8).
@@ -113,3 +129,22 @@ export const FRASES = [
   { cambios: ['K14x', 'S15u', 'K7x', 'P15g K14x'], cierres: ['K14x P14x', 'S14g S15x', 'K11x K14x'], remates: ['S12X S14X S15X', 'O12~ S12X S13X S14X S15X', 'S10X S12X S14X', 'K12- S12X S14X S15X'] },
   { cambios: ['K10t', 'K6t', 'S10u', 'S6u K10t'], cierres: ['O10x', 'S10X', 'K6t O10x'], remates: ['H8~ S8X S10X', 'H8~ S8X L10X', 'S6X S8X S10X', 'H8~ T8X L10X'] },
 ];
+// Where in the beat a drummer puts each piece (rows: the nine pieces; columns: the four sixteenths of a beat), by style, in fractions of
+// a sixteenth against the kick on the beat: medians of 398 takes of the Groove MIDI Dataset (Google, CC BY 4.0), as measured by the MX5
+// project (humano.h). HUMANO_BASE is how late the whole style goes so that nothing falls before its time. Generated; do not hand-edit.
+export const HUMANO = [
+  [[0, 0.017, -0.017, -0.008], [0.017, 0.017, -0.008, -0.008], [0, 0.033, 0, -0.017], [0.025, 0.042, -0.004, -0.067], [0, 0, 0, 0], [0, -0.05, 0, -0.017], [0.042, -0.017, -0.008, -0.067], [0.042, -0.025, -0.008, -0.017], [0.008, 0.048, -0.062, -0.073]],     // Rock
+  [[-0.004, 0, -0.025, 0], [-0.008, 0, -0.079, 0.04], [0, 0.019, -0.012, 0.067], [0.046, 0, -0.05, 0], [0, 0, 0, 0], [0.033, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],     // Pop
+  [[0, 0, 0, 0], [0.042, 0, 0, 0], [0.025, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],     // Blues
+  [[0, 0.017, -0.017, -0.008], [0.017, 0.017, -0.008, -0.008], [0, 0.033, 0, -0.017], [0.025, 0.042, -0.004, -0.067], [0, 0, 0, 0], [0, -0.05, 0, -0.017], [0.042, -0.017, -0.008, -0.067], [0.042, -0.025, -0.008, -0.017], [0.008, 0.048, -0.062, -0.073]],     // Metal
+  [[0, 0.05, -0.004, 0.092], [0.017, 0.083, -0.017, 0.071], [0.025, 0.025, 0.008, 0.033], [0.042, 0.017, 0.017, 0.008], [0, 0, 0, 0], [-0.008, 0, 0, 0], [0, 0.073, -0.025, 0.008], [0.008, 0.025, -0.008, 0.017], [0.037, 0.058, -0.008, 0.008]],     // Funk & R&B
+  [[0, 0, 0.038, 0], [-0.033, -0.004, -0.042, -0.033], [0, 0.038, -0.042, -0.042], [-0.025, 0, -0.025, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [-0.017, 0, -0.092, -0.017]],     // Reggae
+  [[0, 0.075, 0, -0.008], [0.05, 0, -0.025, 0.067], [0.042, 0, 0.017, 0], [-0.017, 0, -0.075, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0.1, 0, 0.05, 0], [0, 0, 0, 0], [0, 0, -0.058, 0]],     // Punk
+  [[0, -0.008, -0.058, -0.033], [-0.05, -0.025, -0.067, -0.054], [-0.017, 0.008, -0.05, -0.067], [-0.013, -0.042, -0.073, -0.017], [0, 0, 0, 0], [-0.067, 0, -0.067, 0], [-0.042, -0.05, -0.1, -0.083], [-0.05, -0.042, -0.075, -0.079], [-0.017, -0.008, -0.083, -0.104]],     // Latin
+  [[0, 0, 0, 0], [0.008, 0.05, -0.017, 0.046], [-0.033, 0, -0.058, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]],     // Country
+  [[-0.008, -0.025, 0, -0.025], [-0.008, 0.017, -0.008, -0.042], [0, 0.05, -0.017, -0.008], [0.017, 0, 0, 0], [0, 0, 0, 0], [-0.008, 0, 0, 0], [0.025, 0, 0.004, 0], [0.017, 0.067, -0.017, -0.017], [-0.008, 0, 0, 0]],     // Jazz
+  [[0, -0.004, -0.004, 0], [-0.017, -0.008, -0.008, -0.017], [-0.017, 0.021, -0.033, 0.017], [0, 0, -0.071, 0.017], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [-0.058, 0, 0, 0]],     // Dance
+  [[0, 0, -0.029, -0.046], [0.017, -0.025, -0.008, 0], [0.025, 0.042, -0.012, -0.025], [0, 0, 0, 0], [0, 0, 0, 0], [0.017, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0.029, 0, 0.004, 0]],     // 3/4
+  [[0, 0.017, -0.017, -0.008], [0.017, 0.017, -0.008, -0.008], [0, 0.033, 0, -0.017], [0.025, 0.042, -0.004, -0.067], [0, 0, 0, 0], [0, -0.05, 0, -0.017], [0.042, -0.017, -0.008, -0.067], [0.042, -0.025, -0.008, -0.017], [0.008, 0.048, -0.062, -0.073]],     // Basics
+];
+export const HUMANO_BASE = [0.06, 0.06, 0, 0.06, 0.025, 0.06, 0.06, 0.06, 0.058, 0.042, 0.06, 0.046, 0.06];

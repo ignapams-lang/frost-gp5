@@ -23,7 +23,8 @@ does not provide a supported Web MIDI connection.
 | firmware.js, flasher/ | Image recognition and USB firmware installation |
 | sim.js | Demo pedal; no real device writes |
 | looper_*.js, metronome*.js, drums_*.js, tempo.js, tuner_view.js | Looper, Drums page (MX5 drum machine, click and loops), one shared tempo and the tuner |
-| drums_engine.js, drums_worklet.js, drums_patterns.js | The drum machine engine (a port of the MX5 Bateria), its AudioWorklet and its 93 rhythms |
+| drums_engine.js, drums_worklet.js, drums_patterns.js, drums_played.js | The drum machine engine (a port of the MX5 Bateria), its AudioWorklet, its 109 written rhythms and the 28 played by drummers |
+| drums_files.js, drums_mine.js | The user's own kits and MIDI rhythms: reading and building them, and their dialog |
 | midi_clock.js | The external MIDI clock the Drums page can follow |
 | drumkits/ | The four recorded kits, with their credits |
 | drum_patterns.js | Built-in drum patterns of the Looper, written for Frost and rendered with the looper's synthesized kit (no samples) |
