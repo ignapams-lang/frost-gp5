@@ -718,7 +718,8 @@ about 40 Hz (A1 on a 7-string in drop A, F#1 on an 8-string).
 machine has 109 written rhythms and 28 played by drummers in 13 styles (rock, blues, funk, R&B, reggae, metal,
 jazz, Latin, 3/4, electronic and more) grouped in a Style and Variation picker,
 five synthesized kits, four recorded ones (Real rock, natural, metal and jazz,
-7 to 14 MB each, read when you choose one), fills by hand or by themselves every
+7 to 14 MB each), two from the Hydrogen drum
+machine (Real GM rock and 808 style, up to 3 MB; kits are read when you choose one), fills by hand or by themselves every
 2 to 16 bars, intro, ending, bridge (half time), five accents, verse/chorus
 part, groove with amount, intensity, humanize, drive, reverb, a four-group mix (kick, snare,
 toms, cymbals) and 20 factory presets plus up to 20 saved in this browser. The
@@ -755,7 +756,9 @@ the same way.
 on the computer's MIDI inputs (Chrome or Edge). Press Start here; a Start on the
 other side brings the drums back to beat one.
 
-The recorded kits are by Wilkinson Audio, DrumGizmo and Versilian Studios: see
+The recorded kits are by Wilkinson Audio, DrumGizmo and Versilian Studios, and
+those from Hydrogen by Glen MacArthur, Sebastian Moors and ArtemioLabs (GPL-3.0 or
+later): see
 [their credits](../web/drumkits/README.md). The played rhythms and the humanize
 timings come from Google's Groove MIDI Dataset (CC BY 4.0).
 

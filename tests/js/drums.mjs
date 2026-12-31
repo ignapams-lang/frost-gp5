@@ -1,4 +1,4 @@
-// Drums engine (web/drums_engine.js): the MX5 Bateria port - 109 written patterns and 28 played ones in 13 styles, 9 kits,
+// Drums engine (web/drums_engine.js): the MX5 Bateria port - 109 written patterns and 28 played ones in 13 styles, 11 kits,
 // 20 factory presets, synthesis, fills, groove, humanize, drive, reverb, click mode and orders.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ const {
 
 assert.equal(NRITMOS, 141); assert.equal(E.NESCRITOS, 109); assert.equal(E.PRIMER_PROPIO, 137);
 assert.equal(RITMOS.length, NRITMOS);
-assert.equal(KITS.length, 13);
+assert.equal(KITS.length, 15);
 assert.deepEqual(KITS.map(k => !!k.muestras), KITS.map((_, i) => i > 4));
 assert.equal(GENEROS.length, 13);
 assert.equal(PRESETS.length, 20);
@@ -70,7 +70,7 @@ for (const [i, p] of PRESETS.entries()) {
   assert.equal(d.clic, false); assert.equal(d.golpes, 4); assert.equal(d.subdivision, 1);
   assert.deepEqual(d.nivel, [100, 100, 100, 100]);
   const c = e.setSettings({ bpm: 5, kit: 99, intensidad: -4, nivel: [500, -2, 100, 151], golpes: 99, clave: 7 });
-  assert.equal(c.bpm, 30); assert.equal(c.kit, 12); assert.equal(c.intensidad, 0);
+  assert.equal(c.bpm, 30); assert.equal(c.kit, 14); assert.equal(c.intensidad, 0);
   assert.deepEqual(c.nivel, [150, 0, 100, 150]); assert.equal(c.golpes, 8); assert.equal(c.clave, undefined);
   e.setSettings({ bpm: 999 }); assert.equal(e.settings().bpm, 300);
   const snap = e.snapshot();

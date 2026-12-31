@@ -1,5 +1,5 @@
 // The Drums page's drum machine and metronome: a port of the MX5 project's Bateria engine (bateria.h) to
-// JavaScript for an AudioWorklet. It synthesizes five kits (and plays four recorded ones, or yours), 109 written rhythms in
+// JavaScript for an AudioWorklet. It synthesizes five kits (and plays six made of samples, or yours), 109 written rhythms in
 // eight-bar phrases, 28 played by drummers and four places for yours, fills, groove, groove amount, intensity, humanize, drive and a small reverb, and the metronome click
 // with its sounds, subdivisions, beats and count-in. Pure: no DOM, no audio API, no timers. The worklet
 // that runs it is drums_worklet.js; the page is metronome_view.js; tests drive process() directly.
@@ -71,6 +71,8 @@ for (const [nombre, muestras, credito] of [
   ['Real natural', 'natural', 'DRSKit by Lars Muldjord, Bent Bisballe Nyeng and the DrumGizmo team with Jes Eiler, SFZ by kinwie' + CAMBIO + '.'],
   ['Real metal', 'metal', 'MuldjordKit by Lars Muldjord and the DrumGizmo team, SFZ by kinwie' + CAMBIO + '; rim from Virtuosity Drums (CC0).'],
   ['Real jazz', 'jazz', 'Virtuosity Drums by Versilian Studios with Austin McMahon, and VCSL claps (CC0).'],
+  ['Real GM rock', 'gmrock', 'GMRockKit by Glen MacArthur and Sebastian Moors, from Hydrogen. GPL-3.0 or later. Changed: levelled, equalized, trimmed and placed in stereo.'],
+  ['808 style', 'ochocho', 'Synthesized by ArtemioLabs, from Hydrogen. GPL-3.0 or later. Changed: levelled, equalized, trimmed, placed in stereo and layered.'],
 ]) KITS.push({ ...KITS[0], nombre, muestras, credito });
 // The user's, built in the page from their own sounds and kept in the browser
 export const PRIMER_KIT_PROPIO = KITS.length, NKITS_PROPIOS = 4;

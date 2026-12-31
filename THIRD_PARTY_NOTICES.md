@@ -233,12 +233,15 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 
 ## Recorded drum kits and played rhythms
 
-The website's Drums page plays four recorded kits (`web/drumkits/`). Sources, licenses and every change are listed in [web/drumkits/README.md](web/drumkits/README.md):
+The website's Drums page plays six kits made of samples (`web/drumkits/`). Sources, licenses and every change are listed in [web/drumkits/README.md](web/drumkits/README.md):
 
 - **Real rock**: Naked Drums by [Wilkinson Audio](https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums), SFZ version by kinwie, CC BY 4.0. Changed.
 - **Real natural**: DRSKit 1.0 by Lars Muldjord, Bent Bisballe Nyeng and the DrumGizmo team, with Jes Eiler (DRSDrums), SFZ version by kinwie, CC BY 4.0. Changed.
 - **Real metal**: MuldjordKit 1.0 by Lars Muldjord and the DrumGizmo team, SFZ version by kinwie, CC BY 4.0. Changed.
 - **Real jazz**: Virtuosity Drums by Versilian Studios with Austin McMahon, CC0 1.0. The claps of every kit: VCSL by Versilian Studios, CC0 1.0.
+- **Real GM rock** (`gmrock.*`): GMRockKit by Glen MacArthur and Sebastian Moors, from [Hydrogen](https://github.com/hydrogen-music/hydrogen), GPL-3.0 or later. Changed.
+- **808 style** (`ochocho.*`): TR808EmulationKit by ArtemioLabs, from [Hydrogen](https://github.com/hydrogen-music/hydrogen), GPL-3.0 or later. Changed.
+- Those two kits stay under the GPL, not under this repository's MIT license: the text is [web/drumkits/GPL-3.txt](web/drumkits/GPL-3.txt), and their sources are the commit named in the kits' README and [web/drumkits/build_hydrogen.py](web/drumkits/build_hydrogen.py). They are separate files the page reads when chosen: removing the four files and their two lines in `web/drums_engine.js` takes them out.
 - **Played rhythms, accents and humanize timings**: [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) by Google Magenta (Jon Gillick, Adam Roberts, Jesse Engel, Douglas Eck and David Bamman, 2019), CC BY 4.0. Changed: the 28 rhythms of `web/drums_played.js` are bars picked from its performances, with the notes mapped to nine pieces and short fills completed with the verse (the file lists the MIDI files of each); the accents and the timings in `web/drums_patterns.js` are medians.
 
 None of these authors endorses Frost.

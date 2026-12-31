@@ -1,6 +1,6 @@
 // Drums page: a live drum machine and a metronome, a port of the MX5 project's Bateria engine
 // (drums_engine.js) running in an AudioWorklet (drums_worklet.js), with its 109 written rhythms in 13 styles that
-// vary in eight-bar phrases, 28 played by drummers, five synthesized kits, four recorded ones (drumkits/, read when chosen) and
+// vary in eight-bar phrases, 28 played by drummers, five synthesized kits, six made of samples (drumkits/, read when chosen) and
 // yours (drums_mine.js),
 // fills, groove, intensity, humanize, drive, reverb, group mix and 20 presets. The metronome mode plays a click with its own sounds, subdivisions, beats per bar (2-7 or 6/8) and
 // count-in. Your own WAV/MP3 loops live in the same IndexedDB loop library as before (mtloops keys,
