@@ -1,18 +1,18 @@
 // Drums page: a live drum machine and a metronome, a port of the MX5 project's Bateria engine
-// (drums_engine.js) running in an AudioWorklet (drums_worklet.js), with its 93 rhythms in 13 styles,
-// five kits, fills, groove, intensity, humanize, drive, reverb, group mix and 20 presets. The
+// (drums_engine.js) running in an AudioWorklet (drums_worklet.js), with its 93 rhythms in 13 styles that
+// vary in eight-bar phrases, five synthesized kits and four recorded ones (drumkits/, read when chosen), fills, groove, intensity, humanize, drive, reverb, group mix and 20 presets. The
 // metronome mode plays a click with its own sounds, subdivisions, beats per bar (2-7 or 6/8) and
 // count-in. Your own WAV/MP3 loops live in the same IndexedDB loop library as before (mtloops keys,
 // beside the looper's session): drop or pick one, pick its tempo, and play it in time with the drum
 // machine or click. The tempo itself is the app-wide one (web/tempo.js).
 import {
   clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP,
-} from './metronome.js?v=1.21.21';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.21';
+} from './metronome.js?v=1.21.23';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.23';
 import {
-  KITS, RITMOS, NRITMOS, GENEROS, variaciones, generoDe, SUBDIVISIONES, GRUPOS, RELLENOS, GROOVES, CLICS,
-  PRESETS, NPRESETS, ESTADO, DrumsEngine, presetSettings,
-} from './drums_engine.js?v=1.21.21';
+  KITS, RITMOS, NRITMOS, GENEROS, variaciones, generoDe, SUBDIVISIONES, GRUPOS, RELLENOS, RELLENO_AUTO, ACENTOS, GROOVES, CLICS, BAJADA,
+  PRESETS, NPRESETS, ESTADO, DrumsEngine, presetSettings, leerKit,
+} from './drums_engine.js?v=1.21.23';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SETTINGS_KEY = 'frost.metronome';
@@ -27,6 +27,7 @@ async function idbGet(key) { const db = await idb(); return new Promise((ok, no)
 async function idbDel(key) { const db = await idb(); return new Promise((ok, no) => { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = () => ok(); tx.onerror = () => no(tx.error); }); }
 const AUDIO_FILE = /\.(wav|mp3|ogg|m4a|flac)$/i;
 const LOOKAHEAD_LOOP = 0.3;
+const STOP_MODES = { now: 'Now', bar: 'End of bar', fade: 'Fade out' };
 
 function loadUserPresets() {
   try {
@@ -45,6 +46,7 @@ class DrumsTransport {
     this.engine = null; this.usingWorklet = false;
     this.running = false; this.sinkId = '';
     this.state = null;
+    this.kit = null; this.kitName = ''; this._kitWanted = '';
   }
   async ensureContext() {
     if (this.ctx) return this.ctx;
@@ -58,7 +60,7 @@ class DrumsTransport {
     if (this.node) return this.node;
     if (ctx.audioWorklet && typeof globalThis.AudioWorkletNode === 'function') {
       try {
-        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.21', import.meta.url).href);
+        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.23', import.meta.url).href);
         const node = new AudioWorkletNode(ctx, 'frost-drums', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
         node.port.onmessage = ev => {
           const st = ev.data && ev.data.state;
@@ -70,6 +72,7 @@ class DrumsTransport {
         this.gain.connect(ctx.destination);
         this.node = node; this.usingWorklet = true;
         node.port.postMessage({ cmd: 'settings', settings: this.view.settings });
+        if (this.kit) this._sendKit();
         return node;
       } catch (err) {
         // The browser has AudioWorklet but could not load the module (old Safari, blocked file): fall back below.
@@ -91,6 +94,7 @@ class DrumsTransport {
     this.gain.gain.value = this.view.clickOn ? 1 : 0;
     node.connect(this.gain);
     this.gain.connect(ctx.destination);
+    if (this.kit) engine.setMuestras(this.kit);
     this.engine = engine; this.node = node; this.usingWorklet = false;
     this.state = engine.snapshot();
     return node;
@@ -104,6 +108,40 @@ class DrumsTransport {
   setEngineGain(on) {
     if (!this.gain) return;
     try { this.gain.gain.value = on ? 1 : 0; } catch { /* a closed context */ }
+  }
+  _sendKit() {
+    if (!this.node) return;
+    if (this.usingWorklet) this.node.port.postMessage({ cmd: 'kit', kit: this.kit });
+    else this.engine?.setMuestras(this.kit);
+  }
+  /** Have the recorded kit `name` in the engine ('' for a synthesized one). One at a time in memory; until it is read the kit
+   *  before it keeps playing. False if another was asked for meanwhile. */
+  async loadKit(name) {
+    this._kitWanted = name;
+    if (name === this.kitName) return true;
+    let kit = null;
+    if (name) {
+      const ctx = await this.ensureContext();
+      const get = async (ext) => {
+        const r = await fetch(new URL('./drumkits/' + name + ext, import.meta.url).href);
+        if (!r.ok) throw new Error('the kit is not on this site (' + r.status + ')');
+        return r;
+      };
+      const text = await (await get('.kit')).text();
+      if (this._kitWanted !== name) return false;
+      const buf = await ctx.decodeAudioData(await (await get('.flac')).arrayBuffer());
+      if (this._kitWanted !== name) return false;
+      const l = buf.getChannelData(0), r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l, audio = new Int16Array(l.length * 2);
+      for (let i = 0; i < l.length; i++) {
+        audio[2 * i] = Math.max(-32768, Math.min(32767, Math.round(l[i] * 32768)));
+        audio[2 * i + 1] = Math.max(-32768, Math.min(32767, Math.round(r[i] * 32768)));
+      }
+      kit = leerKit(text, audio, buf.sampleRate);
+      if (!kit) throw new Error('the kit file is damaged');
+    }
+    this.kit = kit; this.kitName = name;
+    this._sendKit();
+    return true;
   }
   pushSettings() {
     if (!this.node) return;
@@ -130,6 +168,8 @@ class DrumsTransport {
     if (this.node) this.order('PARAR');
     this.running = false;
   }
+  /** Stop at the end of the bar or fading: the engine goes quiet by itself and the page follows its state. */
+  stopSoon(mode) { this.order(mode === 'fade' ? 'PARAR_FADE' : 'PARAR_COMPAS'); }
   async preview() {
     await this.ensureNode();
     const ctx = this.ctx;
@@ -156,6 +196,8 @@ export class MetronomeView {
     this.loopMode = saved.loopMode === LOOP_MODE_FOLLOW_BPM ? LOOP_MODE_FOLLOW_BPM : LOOP_MODE_FOLLOW_LOOP;
     this.loopVolume = saved.loopVolume === undefined ? 0.8 : clampVolume(saved.loopVolume);
     this.clickOn = saved.clickOn === undefined ? true : !!saved.clickOn;
+    this.stopMode = Object.hasOwn(STOP_MODES, saved.stopMode) ? saved.stopMode : 'now';
+    this._stopping = false;
     this.userPresets = loadUserPresets();
     this.selectedPreset = '';
     this.genreMemory = new Map();
@@ -208,9 +250,11 @@ export class MetronomeView {
           '<button class="btn ghost small" type="button" data-role="intro" title="Count in for one bar, then play">Intro</button>',
           '<button class="btn ghost small" type="button" data-role="fill" title="Play a half-bar fill at the end of this bar">Fill</button>',
           '<button class="btn ghost small" type="button" data-role="part" aria-pressed="false" title="Switch verse A and chorus B at the next fill">Part A</button>',
-          '<button class="btn ghost small" type="button" data-role="accent" title="Hit the kick and crash now">Accent</button>',
+          '<button class="btn ghost small" type="button" data-role="bridge" aria-pressed="false" title="After a fill, half time over the same rhythm; press again to come back">Bridge</button>',
+          '<button class="btn ghost small" type="button" data-role="accent" title="Play the accent chosen under Drum machine">Accent</button>',
           '<button class="btn ghost small" type="button" data-role="final" title="Fill and finish with a last hit">Ending</button>',
         '</div>',
+        '<label class="mtstop"><span class="ctllabel">Stop</span><select data-role="stopmode"></select></label>',
         '<div class="mtnow"><span class="mtnowstyle" data-role="nowstyle"></span><span class="mtnowmeta" data-role="nowmeta"></span></div>',
         '<div class="mtprogress" aria-hidden="true"><i data-role="progress"></i></div>',
         '<div class="mtmodes" role="group" aria-label="Drums or metronome">',
@@ -237,9 +281,14 @@ export class MetronomeView {
         '<div class="mtgrid2">',
           '<label class="mtfield"><span class="ctllabel">Kit</span><select data-role="kit"></select></label>',
           '<label class="mtfield"><span class="ctllabel">Fill</span><select data-role="fillmode"></select></label>',
+          '<label class="mtfield"><span class="ctllabel">Auto fill</span><select data-role="autofill"></select></label>',
+          '<label class="mtfield"><span class="ctllabel">Accent</span><select data-role="accentkind"></select></label>',
           '<label class="mtfield"><span class="ctllabel">Groove</span><select data-role="groove"></select></label>',
+          '<label class="lpcheck mtcheck"><input type="checkbox" data-role="accentbeat"> Accent on the beat</label>',
         '</div>',
+        '<div class="mtfills" data-role="fillsin" role="group" aria-label="Fills in the rotation"><span class="ctllabel">Fills used</span></div>',
         '<label class="mtrow"><span class="ctllabel">Amount</span><input type="range" min="0" max="100" step="1" data-role="amount"><output data-role="amountv"></output></label>',
+        '<label class="mtrow" title="How much each bar changes over an eight-bar phrase. 0 repeats the bar as written"><span class="ctllabel">Vary</span><input type="range" min="0" max="100" step="1" data-role="vary"><output data-role="varyv"></output></label>',
         '<label class="mtrow"><span class="ctllabel">Intensity</span><input type="range" min="0" max="100" step="1" data-role="intensity"><output data-role="intensityv"></output></label>',
         '<label class="mtrow"><span class="ctllabel">Humanize</span><input type="range" min="0" max="100" step="1" data-role="humano"><output data-role="humanov"></output></label>',
         '<label class="mtrow"><span class="ctllabel">Drive</span><input type="range" min="0" max="100" step="1" data-role="drive"><output data-role="drivev"></output></label>',
@@ -252,7 +301,8 @@ export class MetronomeView {
           '<label class="mtrow"><span class="ctllabel">Cymbals</span><input type="range" min="0" max="150" step="1" data-role="mix3"><output data-role="mix3v"></output></label>',
         '</div>',
         '<label class="mtrow"><span class="ctllabel">Volume</span><input type="range" min="0" max="1" step="0.05" data-role="volume"><output data-role="volumev"></output></label>',
-        '<p class="ctlnote">Style and Variation pick from 93 rhythms in 13 styles. Intro counts in; Fill plays a half-bar fill; Part A/B switches verse and chorus; Ending closes with a fill and a last hit. Accent hits kick and crash.</p>',
+        '<p class="ctlnote">Style and Variation pick from 93 rhythms in 13 styles. Intro counts in; Fill plays a half-bar fill; Part A/B switches verse and chorus; Bridge plays half time; Ending closes with a fill and a last hit. Vary changes the bar over eight-bar phrases. The Real kits are recordings: each is read (7-14 MB) when you choose it.</p>',
+        '<p class="mtcredit micro" data-role="kitcredit" hidden></p>',
       '</fieldset>',
       '<fieldset class="ctlpanel mtclick mtpanel">',
         '<legend>Metronome</legend>',
@@ -303,6 +353,24 @@ export class MetronomeView {
     fillmode.add(new Option('Rotate through fills', '0'));
     fillmode.add(new Option('Random fill', '1'));
     RELLENOS.forEach((f, i) => fillmode.add(new Option('Fill ' + (i + 1) + ' · ' + f, String(i + 2))));
+    const fillsin = this.q('fillsin');
+    RELLENOS.forEach((f, i) => {
+      const b = el('button', 'btn ghost small', String(i + 1));
+      b.type = 'button'; b.dataset.fill = String(i); b.title = 'Fill ' + (i + 1) + ' · ' + f;
+      b.onclick = () => this.apply({ rellenosFuera: this.settings.rellenosFuera ^ (1 << i) });
+      fillsin.append(b);
+    });
+    const autofill = this.q('autofill');
+    autofill.append(...RELLENO_AUTO.map(n => new Option(n ? 'Every ' + n + ' bars' : 'Off', String(n))));
+    autofill.onchange = e => this.apply({ rellenoAuto: Number(e.target.value) });
+    const accentkind = this.q('accentkind');
+    accentkind.append(...ACENTOS.map((a, i) => new Option(a, String(i))));
+    accentkind.onchange = e => this.apply({ acento: Number(e.target.value) });
+    this.q('accentbeat').onchange = e => this.apply({ acentoCuantizado: e.target.checked });
+    const stopmode = this.q('stopmode');
+    stopmode.append(...Object.entries(STOP_MODES).map(([k, t]) => new Option(t, k)));
+    stopmode.value = this.stopMode;
+    stopmode.onchange = e => { this.stopMode = e.target.value; this.save(); };
     const clicksound = this.q('clicksound');
     clicksound.append(...CLICS.map((c, i) => new Option(c, String(i))));
     const subdivision = this.q('subdivision');
@@ -325,6 +393,7 @@ export class MetronomeView {
     fillmode.onchange = e => this.apply({ queRelleno: Number(e.target.value) });
     const range = (role, fn) => { const c = this.q(role); if (c) c.oninput = e => fn(Number(e.target.value)); };
     range('amount', v => this.apply({ cantidad: v }));
+    range('vary', v => this.apply({ variacion: v }));
     range('intensity', v => this.apply({ intensidad: v }));
     range('humano', v => this.apply({ humano: v }));
     range('drive', v => this.apply({ drive: v }));
@@ -346,6 +415,7 @@ export class MetronomeView {
     this.q('intro').onclick = () => this.intro();
     this.q('fill').onclick = () => this.fill();
     this.q('part').onclick = () => this.part();
+    this.q('bridge').onclick = () => this.bridge();
     this.q('accent').onclick = () => this.accent();
     this.q('final').onclick = () => this.final();
     this.q('preset').onchange = e => this.loadPresetById(e.target.value);
@@ -377,18 +447,34 @@ export class MetronomeView {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign({}, this.settings, {
         sinkId: this.sinkId, selectedLoopId: this.selectedLoopId,
-        loopMode: this.loopMode, loopVolume: this.loopVolume, clickOn: this.clickOn,
+        stopMode: this.stopMode, loopMode: this.loopMode, loopVolume: this.loopVolume, clickOn: this.clickOn,
       })));
     } catch { /* private mode */ }
   }
   _normalizeSettings(partial = {}) {
     const e = this._clamp;
     e.setDefaults();
-    e.setSettings(Object.assign({ humano: 30 }, partial));
+    e.setSettings(Object.assign({ humano: 30, variacion: 35 }, partial));
     return e.settings();
   }
   _mergeSettings(partial = {}) { return this._normalizeSettings(Object.assign({}, this.settings, partial)); }
-  _pushSettings() { this.transport.pushSettings(); }
+  _pushSettings() { this.transport.pushSettings(); this._loadKit(); }
+  /** Bring the chosen kit if it is a recorded one. */
+  async _loadKit() {
+    const name = this.settings.clic ? this.transport.kitName : KITS[this.settings.kit].muestras || '';
+    if (name === this.transport._kitWanted) return this._kitLoading;
+    const kit = this.settings.kit;
+    this._kitNote(name ? 'Reading ' + KITS[kit].nombre + '…' : '');
+    this._kitLoading = this.transport.loadKit(name).then(ok => { if (ok) this._kitNote(''); }, err => {
+      this.transport._kitWanted = this.transport.kitName;
+      this._kitNote('');
+      if (this.settings.kit !== kit) return;
+      this.hooks.toast?.('Could not read ' + KITS[kit].nombre + ': ' + (err.message || err) + '. Studio plays instead.', 'bad');
+      this.apply({ kit: 0 });
+    });
+    return this._kitLoading;
+  }
+  _kitNote(text) { this._kitText = text; this.showSettings(); }
   /** Our tempo change, out to the one global BPM (the subscriber below ignores our own echo). */
   _pushTempo() {
     this._settingTempo = true;
@@ -495,6 +581,8 @@ export class MetronomeView {
       nombre: name, estilo: this.settings.estilo, bpm: this.settings.bpm,
       volumen: Math.round(this.settings.volumen * 100), kit: this.settings.kit,
       intensidad: this.settings.intensidad, relleno: this.settings.queRelleno,
+      rellenoAuto: this.settings.rellenoAuto, rellenosFuera: this.settings.rellenosFuera,
+      acento: this.settings.acento, variacion: this.settings.variacion,
       nivel: this.settings.nivel.slice(), groove: this.settings.groove, cantidad: this.settings.cantidad,
       drive: this.settings.drive, reverb: this.settings.reverb, humano: this.settings.humano,
     };
@@ -559,6 +647,17 @@ export class MetronomeView {
     setVal('kit', String(s.kit));
     setVal('fillmode', String(s.queRelleno));
     setVal('groove', String(s.groove));
+    setVal('autofill', String(s.rellenoAuto));
+    setVal('accentkind', String(s.acento));
+    const accentbeat = this.q('accentbeat'); if (accentbeat) accentbeat.checked = s.acentoCuantizado;
+    const fillsin = this.q('fillsin');
+    if (fillsin) {
+      fillsin.hidden = s.queRelleno > 1;
+      for (const b of fillsin.querySelectorAll('[data-fill]')) b.setAttribute('aria-pressed', String(!(s.rellenosFuera >> Number(b.dataset.fill) & 1)));
+    }
+    const credit = this.q('kitcredit');
+    if (credit) { credit.hidden = !KITS[s.kit].credito; setText('kitcredit', KITS[s.kit].credito || ''); }
+    setVal('vary', s.variacion); setText('varyv', s.variacion + '%');
     setVal('amount', s.cantidad); setText('amountv', s.cantidad + '%');
     setVal('intensity', s.intensidad); setText('intensityv', s.intensidad + '%');
     setVal('humano', s.humano); setText('humanov', s.humano + '%');
@@ -580,7 +679,7 @@ export class MetronomeView {
       setLabel('nowmeta', CLICS[s.sonidoClic] + ' · ' + (s.golpes === 8 ? '6/8' : s.golpes + ' beats'));
     } else {
       setLabel('nowstyle', r.nombre);
-      setLabel('nowmeta', GENEROS[genre] + ' · ' + KITS[s.kit].nombre);
+      setLabel('nowmeta', GENEROS[genre] + ' · ' + (this._kitText || KITS[s.kit].nombre));
     }
     this.renderDots();
     this.showLoopControls();
@@ -619,7 +718,7 @@ export class MetronomeView {
   renderStart() {
     const b = this.q('start'), on = this.transport.running;
     if (!b) return;
-    const text = on ? 'Stop' : 'Start';
+    const text = on ? (this._stopping ? 'Stop now' : 'Stop') : 'Start';
     b.textContent = text;
     b.className = 'btn ' + (on ? 'ghost' : 'primary');
     b.setAttribute('aria-pressed', String(on));
@@ -638,7 +737,9 @@ export class MetronomeView {
       else if (st.estado === ESTADO.CALLADA) text = 'Starting…';
       else if (st.estado === ESTADO.TOCANDO) {
         const parts = [this.settings.clic ? 'Click' : 'Playing'];
+        if (this._stopping) parts[0] = this._stopping === 'fade' ? 'Fading out' : 'Stopping at the bar';
         if (!this.settings.clic && st.parte) parts.push('Part B');
+        if (!this.settings.clic && st.puente) parts.push('Bridge');
         if (!this.settings.clic && st.relleno) parts.push('Fill');
         text = parts.join(' · ');
       }
@@ -653,6 +754,7 @@ export class MetronomeView {
       if (part.dataset.en !== p) { part.dataset.en = p; part.textContent = p; }
       part.setAttribute('aria-pressed', String(!!(st && st.parte)));
     }
+    this.q('bridge')?.setAttribute('aria-pressed', String(!!(st && st.puente)));
   }
   _onEngineState(st) {
     if (!st) return;
@@ -671,6 +773,7 @@ export class MetronomeView {
   }
   _finishPlayback() {
     this.transport.running = false;
+    this._stopping = false;
     this._stopLoopPlayback();
     this._stopPump();
     this._wasPlaying = false;
@@ -690,8 +793,10 @@ export class MetronomeView {
   }
   async start(order = 'TOCAR') {
     if (this.transport.running) return;
+    this._stopping = false;
     try {
       await this.transport.ensureContext();
+      await Promise.race([this._loadKit(), new Promise(ok => setTimeout(ok, 1500))]);   // a slow download: Studio starts, the kit comes in when read
       const rec = this.selectedLoop();
       if (rec) {
         if (this.loopMode === LOOP_MODE_FOLLOW_LOOP && rec.bpm !== this.settings.bpm) {
@@ -716,8 +821,23 @@ export class MetronomeView {
       this.renderStart();
     }
   }
+  /** Stop as the Stop menu says; pressed again while it is on its way, at once. The loop stops with the drums. */
   stop() {
     if (!this.transport.running) return;
+    if (this.stopMode !== 'now' && !this._stopping && this._wasPlaying) {
+      this._stopping = this.stopMode;
+      const ctx = this.transport.ctx, at = this._nextBarTime(), g = this.loopGain?.gain;
+      this.transport.stopSoon(this.stopMode);
+      this._stopLoopTimer();
+      try {
+        if (g && this.stopMode === 'fade') { g.setValueAtTime(g.value, ctx.currentTime); g.linearRampToValueAtTime(0, ctx.currentTime + BAJADA); }
+        else if (g && at !== null) g.setValueAtTime(0, at);
+      } catch { /* closed */ }
+      this.renderStart();
+      this._showState(this.engineState);
+      return;
+    }
+    this._stopping = false;
     this.transport.stop();
     this._stopLoopPlayback();
     this._stopPump();
@@ -737,9 +857,14 @@ export class MetronomeView {
       if (st) { this.engineState = st; this._showState(st); }
     } catch (e) { this.hooks.toast?.('Could not reach the drum machine: ' + (e.message || e), 'bad'); }
   }
+  async bridge() {
+    if (!this.transport.running) { this.hooks.toast?.('Start the drums first: the bridge comes in after a fill.'); return; }
+    this.transport.order('PUENTE');
+  }
   async accent() {
     try {
       await this.transport.preview();
+      await Promise.race([this._loadKit(), new Promise(ok => setTimeout(ok, 1500))]);
       this.transport.order('ACENTO');
     } catch (e) { this.hooks.toast?.('Could not reach the drum machine: ' + (e.message || e), 'bad'); }
   }
@@ -856,7 +981,7 @@ export class MetronomeView {
   }
   setLoopVolume(value) {
     this.loopVolume = clampVolume(value);
-    if (this.loopGain) { try { this.loopGain.gain.value = this.loopVolume; } catch { /* closed */ } }
+    if (this.loopGain && !this._stopping) { try { this.loopGain.gain.value = this.loopVolume; } catch { /* closed */ } }
     this.save(); this.showLoopControls();
   }
   renderLoopNote() {
@@ -970,7 +1095,7 @@ export class MetronomeView {
     try { src.start(at); } catch { this._loopSources.delete(entry); try { src.disconnect(); } catch { /* ended */ } }
   }
   _scheduleLoop() {
-    if (!this.transport.running || !this.transport.ctx) return;
+    if (!this.transport.running || !this.transport.ctx || this._stopping) return;
     const rec = this.selectedLoop();
     const buf = rec ? this.loopBuffers.get(rec.id) : null;
     if (!rec || !buf) return;
@@ -980,7 +1105,7 @@ export class MetronomeView {
     if (!(cycle > 0)) return;
     const gain = this._ensureLoopGain();
     if (!gain) return;
-    try { gain.gain.value = this.loopVolume; } catch { /* closed */ }
+    try { if (!this._loopNextAt) gain.gain.cancelScheduledValues(0); gain.gain.value = this.loopVolume; } catch { /* closed */ }
     const now = ctx.currentTime;
     if (this._loopNextAt && this._loopNextAt < now - 0.05) this._loopNextAt = 0;
     if (!this._loopNextAt) {

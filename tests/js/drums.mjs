@@ -6,12 +6,13 @@ const version = readFileSync(new URL('../../web/app.js', import.meta.url), 'utf8
 const E = await import(`../../web/drums_engine.js?v=${version}`);
 const {
   RITMOS, NRITMOS, KITS, GENEROS, PRESETS, NPRESETS, SUBDIVISIONES, GRUPOS, RELLENOS, GROOVES, CLICS,
-  ESTADO, DrumsEngine, presetSettings, generoDe, variaciones, otraVariacion, otroGenero,
+  ESTADO, DrumsEngine, presetSettings, leerKit, generoDe, variaciones, otraVariacion, otroGenero,
 } = E;
 
 assert.equal(NRITMOS, 93);
 assert.equal(RITMOS.length, 93);
-assert.equal(KITS.length, 5);
+assert.equal(KITS.length, 9);
+assert.deepEqual(KITS.map(k => !!k.muestras), [false, false, false, false, false, true, true, true, true]);
 assert.equal(GENEROS.length, 13);
 assert.equal(PRESETS.length, 20);
 assert.equal(NPRESETS, 20);
@@ -29,7 +30,7 @@ for (const [i, r] of RITMOS.entries()) {
   assert.ok(typeof r.nombre === 'string' && r.nombre.trim(), `pattern ${i} has a name`);
   assert.ok([12, 16, 24, 32, 48].includes(r.pasosCompas) || r.pasosCompas % 12 === 0 || r.pasosCompas % 16 === 0, r.nombre);
   assert.ok(r.compases >= 1 && r.compases <= 4, r.nombre);
-  assert.ok(r.filas.some(f => typeof f === 'string' && f.includes('x')), `${r.nombre} has hits`);
+  assert.ok(r.filas.some(f => typeof f === 'string' && /[xX]/.test(f)), `${r.nombre} has hits`);
   assert.ok(generoDe(i) >= 0 && generoDe(i) < GENEROS.length, r.nombre);
 }
 assert.equal(GENEROS[generoDe(RITMOS.findIndex(r => r.nombre === 'Rock 1'))], 'Rock');
@@ -68,7 +69,7 @@ for (const [i, p] of PRESETS.entries()) {
   assert.equal(d.clic, false); assert.equal(d.golpes, 4); assert.equal(d.subdivision, 1);
   assert.deepEqual(d.nivel, [100, 100, 100, 100]);
   const c = e.setSettings({ bpm: 5, kit: 99, intensidad: -4, nivel: [500, -2, 100, 151], golpes: 99, clave: 7 });
-  assert.equal(c.bpm, 30); assert.equal(c.kit, 4); assert.equal(c.intensidad, 0);
+  assert.equal(c.bpm, 30); assert.equal(c.kit, 8); assert.equal(c.intensidad, 0);
   assert.deepEqual(c.nivel, [150, 0, 100, 150]); assert.equal(c.golpes, 8); assert.equal(c.clave, undefined);
   e.setSettings({ bpm: 999 }); assert.equal(e.settings().bpm, 300);
   const snap = e.snapshot();
@@ -126,10 +127,10 @@ for (let i = 0; i < NRITMOS; i++) {
   assert.ok(finite(l, rr), r.nombre);
   assert.ok(peakOf(l, rr) > 1e-4, `audible: ${r.nombre}`);
 }
-// The five kits sound different.
+// The five synthesized kits sound different (a recorded one plays as Studio until it is read).
 {
   const rate = 16000, sigs = new Set();
-  for (let k = 0; k < KITS.length; k++) {
+  for (let k = 0; k < 5; k++) {
     const e = new DrumsEngine(rate);
     e.setSettings({ estilo: 1, bpm: 120, kit: k, reverb: 0, drive: 0, humano: 0, intensidad: 50 });
     e.order('TOCAR');
@@ -137,7 +138,7 @@ for (let i = 0; i < NRITMOS; i++) {
     let sum = 0; for (let i = 0; i < l.length; i++) sum += Math.abs(l[i]) + Math.abs(r[i]);
     sigs.add(sum.toFixed(4));
   }
-  assert.equal(sigs.size, KITS.length);
+  assert.equal(sigs.size, 5);
 }
 // Fills: every fill and rotation mode triggers the half-bar fill, and Part A/B toggles with a fill.
 {
@@ -209,7 +210,7 @@ for (let i = 0; i < NRITMOS; i++) {
   const rate = 16000;
   const base = new DrumsEngine(rate);
   base.setSettings({ estilo: 1, bpm: 120, humano: 0, reverb: 0, drive: 0, cantidad: 50, groove: 0 });
-  assert.equal(base.atraso(2, 16), Math.trunc(base.largoPasos(1) * (base.ritmo().swing - 0.5) * 4));
+  assert.equal(base.atraso(2, 16), 0);
   base.setSettings({ groove: 1, cantidad: 100 });
   assert.ok(base.atraso(2, 16) > 0);
   base.setSettings({ groove: 2, cantidad: 100 }); assert.ok(base.atraso(1, 16) > 0);
@@ -239,5 +240,76 @@ for (let i = 0; i < NRITMOS; i++) {
   e.reset();
   assert.equal(e.snapshot().estado, ESTADO.CALLADA);
   assert.equal(e.settings().estilo, 5); assert.equal(e.settings().bpm, 95);
+}
+// Swing keeps the bar's length and gives every sixteenth its room; changing groove while playing does not move the beat.
+for (let i = 0; i < NRITMOS; i++) for (let groove = 0; groove < GROOVES.length; groove++) {
+  const e = new DrumsEngine(48000); e.setSettings({ estilo: i, groove, cantidad: 100 });
+  const por = RITMOS[i].pasosCompas, semi = e.largoPasos(1);
+  let antes = 0;
+  for (let k = 1; k <= por; k++) { const at = k * semi + e.atraso(k, por); assert.ok(at - antes > semi * 0.4, `${RITMOS[i].nombre} step ${k}`); antes = at; }
+  assert.equal(antes, por * semi);
+}
+const hits = (e, samples) => {
+  const list = [], b = new Float32Array(1); let t = 0;
+  e.testigo = (pieza, fuerza) => list.push({ t, pieza, fuerza });
+  for (; t < samples; t++) e.process(b, b, 1);
+  return list;
+};
+{
+  const e = new DrumsEngine(8000); e.setSettings({ estilo: 1, bpm: 120 }); e.order('TOCAR');
+  const bar = 16000; hits(e, bar * 1.6); e.setSettings({ groove: 1, cantidad: 100 }); hits(e, bar * 0.9); e.setSettings({ groove: 0 });
+  hits(e, bar * 0.5); assert.ok(e.hastaCompas() % bar <= 1, 'on the bar after groove changes');
+}
+// Vary 0 repeats the bar as written; with it, no two bars running are the same in most styles, and the kick on the one stays.
+{
+  const bars = variacion => {
+    const e = new DrumsEngine(8000); e.setSettings({ estilo: RITMOS.findIndex(r => r.nombre === 'Rock 1'), bpm: 120, variacion }); e.order('TOCAR');
+    const out = Array.from({ length: 8 }, () => '');
+    for (const h of hits(e, 8 * 16000)) out[Math.floor(h.t / 16000)] += h.pieza + '@' + h.t % 16000 + ' ';
+    return out;
+  };
+  const same = bars(0), vary = bars(35);
+  assert.equal(new Set(same).size, RITMOS.find(r => r.nombre === 'Rock 1').compases);
+  for (let i = 1; i < 8; i++) assert.notEqual(vary[i], vary[i - 1], 'bar ' + i);
+}
+// Stop at the bar and fading, automatic fills, the bridge and the accent on the beat.
+{
+  const make = s => { const e = new DrumsEngine(8000); e.setSettings(Object.assign({ estilo: 1, bpm: 120, queRelleno: 2 }, s)); e.order('TOCAR'); return e; };
+  let e = make(); hits(e, 5000); e.order('PARAR_COMPAS'); hits(e, 10000);
+  assert.equal(e.snapshot().estado, ESTADO.TOCANDO); assert.equal(e.snapshot().frenando, true);
+  hits(e, 1100); assert.equal(e.snapshot().estado, ESTADO.CALLADA); assert.equal(e.snapshot().frenando, false);
+  e = make(); hits(e, 5000); e.order('PARAR_FADE'); hits(e, 23900); assert.equal(e.snapshot().estado, ESTADO.TOCANDO);
+  hits(e, 200); assert.equal(e.snapshot().estado, ESTADO.CALLADA);
+  const [l] = render(e, 8000, 8000); assert.equal(peakOf(l, l), 0, 'nothing rings after the fade');
+  e = make({ rellenoAuto: 4 }); hits(e, 16000 * 3 + 100); assert.equal(e.snapshot().relleno, true); hits(e, 16000); assert.equal(e.snapshot().relleno, false);
+  e = make(); hits(e, 100); e.order('PUENTE'); hits(e, 16000); assert.equal(e.snapshot().puente, true);
+  e = make({ acentoCuantizado: true, acento: 4 }); hits(e, 2100); e.order('ACENTO');
+  assert.ok(hits(e, 1000).every(h => h.pieza < 6 || h.pieza > 7)); assert.ok(hits(e, 1000).some(h => h.pieza === 6 || h.pieza === 7));
+}
+// Random fills: each one once before any repeats, never twice running, and none of those left out.
+{
+  const e = new DrumsEngine(8000); e.setSettings({ queRelleno: 1, rellenosFuera: 0b101 });
+  const got = Array.from({ length: 60 }, () => e._elegirRelleno());
+  assert.ok(!got.includes(0) && !got.includes(2));
+  for (let i = 0; i < 60; i += 6) assert.equal(new Set(got.slice(i, i + 6)).size, 6);
+  for (let i = 1; i < 60; i++) assert.notEqual(got[i], got[i - 1]);
+}
+// Recorded kits: the .kit text, a bad one refused, the strength picks the layer, other rates, and coming in and out while playing.
+{
+  const audio = new Int16Array(48000 * 2).fill(8000);
+  const text = '# c\n0\t0.0\t1\t0\t9600\n0\t-20.0\t0.5\t9600\t9600\n1\t0.0\t1\t19200\t9600\n';
+  const kit = leerKit(text, audio);
+  assert.deepEqual(kit.primero, [0, 2, 3, 3, 3, 3, 3, 3, 3, 3]);
+  assert.equal(leerKit('0\t0\t1\t47000\t9600', audio), null); assert.equal(leerKit('', audio), null); assert.equal(leerKit('1 0 1 0 9\n0 0 1 0 9', audio), null);
+  assert.equal(leerKit(text, audio.slice(0, 44100 * 2), 44100).golpes[1].desde, 8820);
+  const e = new DrumsEngine(48000); e.setSettings({ estilo: 1, kit: 5 }); e.order('TOCAR'); render(e, 1000);
+  e.setMuestras(kit); const [l, r] = render(e, 96000); assert.ok(finite(l, r) && peakOf(l, r) > 0.05);
+  e.setMuestras(null); const [a, b] = render(e, 48000); assert.ok(finite(a, b) && peakOf(a, b) > 0.05);
+  assert.ok(e._vivas >= 0 && e._vivas === e._voces.filter(v => v.pieza >= 0).length);
+}
+// Presets saved before Vary, automatic fills and accents existed.
+{
+  const p = { ...PRESETS[0] }; const s = presetSettings(p);
+  assert.equal(s.variacion, 35); assert.equal(s.rellenoAuto, 0); assert.equal(s.acento, 0);
 }
 console.log('drums engine ok:', NRITMOS, 'patterns,', GENEROS.length, 'styles,', KITS.length, 'kits,', NPRESETS, 'presets');

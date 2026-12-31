@@ -1,9 +1,9 @@
 // The Drums page's drum machine and metronome: a port of the MX5 project's Bateria engine (bateria.h) to
-// JavaScript for an AudioWorklet. It synthesizes five kits, 93 rhythms (ritmos.h plus ritmos_mas.inc),
+// JavaScript for an AudioWorklet. It synthesizes five kits (and plays four recorded ones), 93 rhythms in eight-bar phrases,
 // fills, groove, groove amount, intensity, humanize, drive and a small reverb, and the metronome click
 // with its sounds, subdivisions, beats and count-in. Pure: no DOM, no audio API, no timers. The worklet
 // that runs it is drums_worklet.js; the page is metronome_view.js; tests drive process() directly.
-import { RITMOS, NRITMOS } from './drums_patterns.js?v=1.21.21';
+import { RITMOS, NRITMOS, FRASES } from './drums_patterns.js?v=1.21.23';
 
 export { RITMOS, NRITMOS };
 
@@ -15,6 +15,15 @@ export const KITS = [
   { nombre: 'Electro', bombo: 42, barrido: 70, cola: 0.42, cuerpo: 175, ruido: 0.45, parche: 0.60, redoble: 0.12, hihat: 0.030, abierto: 0.22, crash: 0.45, brillo: 0.9, tom: 0.75 },
   { nombre: 'Soft', bombo: 52, barrido: 60, cola: 0.12, cuerpo: 160, ruido: 0.35, parche: 0.25, redoble: 0.13, hihat: 0.030, abierto: 0.16, crash: 0.60, brillo: 0.5, tom: 0.95 },
 ];
+// Recorded kits, after the synthesized ones so a saved number keeps its kit: drumkits/<muestras>.kit and .flac. While one loads
+// (or if it is missing) Studio plays.
+const CAMBIO = ', CC BY 4.0. Changed: mixed, equalized, trimmed and picked down to fewer hits; claps from VCSL (CC0)';
+for (const [nombre, muestras, credito] of [
+  ['Real rock', 'rock', 'Naked Drums by Wilkinson Audio, SFZ by kinwie' + CAMBIO + '. Accents from Groove MIDI (Google, CC BY 4.0).'],
+  ['Real natural', 'natural', 'DRSKit by Lars Muldjord, Bent Bisballe Nyeng and the DrumGizmo team with Jes Eiler, SFZ by kinwie' + CAMBIO + '.'],
+  ['Real metal', 'metal', 'MuldjordKit by Lars Muldjord and the DrumGizmo team, SFZ by kinwie' + CAMBIO + '; rim from Virtuosity Drums (CC0).'],
+  ['Real jazz', 'jazz', 'Virtuosity Drums by Versilian Studios with Austin McMahon, and VCSL claps (CC0).'],
+]) KITS.push({ ...KITS[0], nombre, muestras, credito });
 export const NKITS = KITS.length;
 
 // ---- styles: genre and variation, derived from each rhythm's name, as in bateria.h ----
@@ -59,6 +68,39 @@ export function otroGenero(estilo, paso) {
   return v.length ? v[0] : Math.max(0, Math.min(NRITMOS - 1, estilo));
 }
 
+// ---- how each style is played: how the chorus opens the hi-hat, and whose phrases it uses (FRASES) ----
+export const FAMILIA = { ROCK: 0, SUELTA: 1, BAILE: 2, FIJA: 3 };
+const E_ROCK = 0, E_METAL = 1, E_PUNK = 2, E_SHUFFLE = 3, E_FUNK = 4, E_JAZZ = 5, E_REGGAE = 6, E_LATIN = 7, E_TREN = 8, E_BAILE = 9, E_VALS = 10, E_NADA = 11;
+const FAMILIAS = [0, 0, 0, 0, 1, 3, 0, 3, 3, 3, 2, 0, 3];
+const ESCUELAS = [E_ROCK, E_ROCK, E_SHUFFLE, E_METAL, E_FUNK, E_REGGAE, E_PUNK, E_LATIN, E_SHUFFLE, E_JAZZ, E_BAILE, E_VALS, E_NADA];
+const ESCUELA_PROPIA = { 'Country 2': E_TREN, Train: E_TREN, 'Two-step': E_ROCK, 'Dance 1': E_FUNK, Breakbeat: E_FUNK, Trap: E_FUNK };
+const FAMILIA_DE = RITMOS.map((_, i) => FAMILIAS[generoDe(i)]);
+const ESCUELA_DE = RITMOS.map((r, i) => ESCUELA_PROPIA[r.nombre] ?? ESCUELAS[generoDe(i)]);
+export const familiaDe = i => FAMILIA_DE[i];
+export const escuelaDe = i => ESCUELA_DE[i];
+// a phrase text ("K14t S7u") read once: what happens at each step of each piece
+function leerCapa(texto) {
+  const capa = Array.from({ length: 9 }, () => new Array(16).fill(''));
+  for (const [, letra, n, que] of texto.matchAll(/([KSHOPCLTA])(\d+)(\S)/g)) {
+    const p = 'KSHOPCLTA'.indexOf(letra), j = Number(n);
+    if (que === '~') for (let k = j; k < 16; k++) { capa[p][k] = '-'; if (letra === 'H') capa[3][k] = '-'; }
+    else capa[p][j] = que;
+  }
+  return capa;
+}
+const CAPAS = FRASES.map(f => ({ cambios: f.cambios.map(leerCapa), cierres: f.cierres.map(leerCapa), remates: f.remates.map(leerCapa) }));
+// The layer of bar c (0 to 7) of phrase f, or null for the bar as written: written, change, written, closing, written, change,
+// change, ending. With `cuanto` (Vary) at 10 or less only closings and endings. otra: the next ones, if the first changes nothing.
+export function capaDe(e, f, c, cuanto, otra = 0) {
+  if (e >= E_NADA || cuanto <= 0) return null;
+  const t = CAPAS[e];
+  if (c === 3) return t.cierres[(f + otra) % 3];
+  if (c === 7) return t.remates[(f + otra) % 4];
+  if (cuanto <= 10) return null;
+  if (c === 0 || c === 2 || c === 4) { if (!otra) return null; otra--; }
+  return t.cambios[(f * 3 + (c === 1 ? 0 : c === 5 ? 1 : 2) + otra) % 4];
+}
+
 // ---- metronome constants ----
 export const PASOS_NEGRA = 24, SEIS_OCHO = 8;
 export const SUBDIVISIONES = ['Off', '8ths', 'Triplets', '16ths'];
@@ -67,6 +109,8 @@ export const GRUPOS = ['Kick', 'Snare', 'Toms', 'Cymbals'];
 export const NGRUPOS = GRUPOS.length;
 export const RELLENOS = ['SSTTSLLL', 'SSSSSSSS', 'TTTTLLLL', 'S..S..S.', 'S.SST.LL', '..P.P.PP', 'K.SK.STL', 'STSTLLCC'];
 export const NRELLENOS = RELLENOS.length;
+export const RELLENO_AUTO = [0, 2, 4, 8, 16];       // a fill by itself every so many bars
+export const ACENTOS = ['Kick + crash', 'Crash', 'Open hat', 'Kick + open hat', 'Toms'];
 export const ELEGIR_RELLENO = NRELLENOS + 2;
 export const GROOVES = ['Original', '8ths', '16ths', 'Quarters', 'Loose'];
 export const NGROOVES = GROOVES.length;
@@ -75,9 +119,9 @@ export const NCLICS = CLICS.length;
 
 export const PIEZAS = { BOMBO: 0, REDOBLANTE: 1, HIHAT: 2, ABIERTO: 3, PALMAS: 4, CRASH: 5, TOM_BAJO: 6, TOM_ALTO: 7, ARO: 8, PITIDO: 9, CENCERRO: 10, PALITOS: 11 };
 export const PIEZAS_BATERIA = 9, SONIDOS = 12;
-export const ORDEN = { TOCAR: 0, PARAR: 1, RELLENO: 2, PARTE: 3, FINAL: 4, INTRO: 5, ACENTO: 6 };
+export const ORDEN = { TOCAR: 0, PARAR: 1, RELLENO: 2, PARTE: 3, FINAL: 4, INTRO: 5, ACENTO: 6, PUENTE: 7, PARAR_COMPAS: 8, PARAR_FADE: 9 };
+export const BAJADA = 3;                      // seconds of PARAR_FADE
 export const ESTADO = { CALLADA: 0, CUENTA: 1, TOCANDO: 2, TERMINANDO: 3 };
-const ORDEN_NOMBRE = Object.fromEntries(Object.entries(ORDEN).map(([k, v]) => [k, v]));
 const GRUPO_DE = [0, 1, 3, 3, 1, 3, 2, 2, 1, 1, 1, 1];
 const PAN = [0, -0.05, 0.3, 0.3, -0.15, -0.35, 0.35, -0.25, 0.2, 0, 0, 0];
 const CLIC_PIEZA = [PIEZAS.ARO, PIEZAS.PITIDO, PIEZAS.CENCERRO, PIEZAS.HIHAT, PIEZAS.PALITOS];
@@ -135,17 +179,50 @@ class Linea {
   }
 }
 
-const newVoice = () => ({ pieza: -1, n: 0, fase: 0, previo: 0, fuerza: 1, espera: 0, afina: 1 });
+const newVoice = () => ({ pieza: -1, n: 0, fase: 0, previo: 0, fuerza: 1, espera: 0, afina: 1, audio: null, desde: 0, largo: 0, apaga: 0, apagado: 0, color: 0, bajoL: 0, bajoR: 0 });
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const clampInt = (v, lo, hi) => clamp(Math.trunc(Number(v) || 0), lo, hi);
 const saturar = (x, d) => {
   const g = 1 + 9 * d, y = x * g;
   return y / (1 + Math.abs(y)) * (1 + 0.5 * g) / g;
 };
+// Recorded hits peak far above the synthesized ones: what passes 1.7 is rounded and never passes 2.4.
+const techo = x => {
+  const a = Math.abs(x);
+  if (a <= 1.7) return x;
+  const d = a - 1.7;
+  return Math.sign(x) * (1.7 + d / (1 + d / 0.7));
+};
+// How much softer than the beat each sixteenth is played (medians of Groove MIDI, Google, CC BY 4.0), for the kits that ask for it.
+const ACENTO_DE = { [PIEZAS.HIHAT]: [0.55, 0.44], [PIEZAS.REDOBLANTE]: [0.75, 0.45], [PIEZAS.BOMBO]: [0.88, 0.80], [PIEZAS.ABIERTO]: [0.78, 0.65], [PIEZAS.CRASH]: [0.78, 0.65] };
+const SIEMPRE = 3.7 / 32768;                 // recorded kits as loud as Studio
+const UMBRAL = 0.04, SUBE = 4, DEVUELVE = 1.48;
+const RECUERDA = 5;
+
+/** Read a recorded kit's .kit text: piece, level (dB under its loudest), gain, start and length in frames at 48 kHz.
+ *  audio: Int16Array, stereo interleaved, at `rate`. Null if the file is not right. */
+export function leerKit(texto, audio, rate = 48000) {
+  const escala = rate / 48000, cuadros = audio.length / 2, golpes = [], primero = new Array(PIEZAS_BATERIA + 1).fill(0);
+  let mezcla = false, smash = 0, ultima = 0;
+  for (const line of String(texto).split(/\r?\n/)) {
+    const m = /^#@ mezcla ([\d.]+)/.exec(line);
+    if (m) { mezcla = true; smash = clamp(Number(m[1]), 0, 1); }
+    if (!line.trim() || line[0] === '#') continue;
+    const [pieza, nivel, ganancia, d, l] = line.trim().split(/\s+/).map(Number);
+    const desde = Math.round(d * escala), largo = Math.min(Math.round(l * escala), cuadros - desde);
+    if (!Number.isInteger(pieza) || pieza < ultima || pieza >= PIEZAS_BATERIA || !Number.isFinite(nivel) || !(ganancia > 0 && ganancia < 100) || !(d >= 0) || !(l >= 1) || largo < l * escala - 64) return null;
+    for (; ultima < pieza; ultima++) primero[ultima + 1] = golpes.length;
+    golpes.push({ nivel, ganancia, desde, largo });
+  }
+  for (; ultima < PIEZAS_BATERIA; ultima++) primero[ultima + 1] = golpes.length;
+  return golpes.length ? { audio, golpes, primero, mezcla, smash } : null;
+}
 
 export class DrumsEngine {
   constructor(rate = 48000) {
     this.rate = Number(rate) > 0 ? Number(rate) : 48000;
+    this.testigo = null;                     // tests: called with every hit (piece, strength, frames it waits)
+    this._muestras = null;
     this.setDefaults();
     this._initAudio();
   }
@@ -153,43 +230,64 @@ export class DrumsEngine {
     this.estilo = 1; this.bpm = 110; this.volumen = 0.7; this.kit = 0;
     this.intensidad = 50; this.sonidoClic = 0;
     this.nivel = [100, 100, 100, 100];
-    this.queRelleno = 2; this.groove = 0; this.cantidad = 50;
-    this.drive = 0; this.reverb = 0; this.humano = 0;
+    this.queRelleno = 2; this.rellenoAuto = 0; this.rellenosFuera = 0; this.groove = 0; this.cantidad = 50;
+    this.acento = 0; this.acentoCuantizado = false;
+    this.drive = 0; this.reverb = 0; this.humano = 0; this.variacion = 0;
     this.clic = false; this.golpes = 4; this.subdivision = 1; this.cuentaPrevia = false; this.volClic = 0.7;
   }
   _initAudio() {
-    this.estado = ESTADO.CALLADA; this.parte = 0; this.pulso = 0; this.avance = 0; this.relleno = false;
+    this.estado = ESTADO.CALLADA; this.parte = 0; this.pulso = 0; this.avance = 0; this.relleno = false; this.puente = false; this.frenando = false;
     this._queue = [];
-    this._ruido = 22222;
-    this._crash = false; this._terminar = false; this._llenando = false;
-    this._relleno = 0; this._ronda = 0;
+    this._ruido = 22222; this._suerte = 0x9E3779B9; this._dado = 0x1234567;
+    this._crash = false; this._terminar = false; this._llenando = false; this._acentoPendiente = false; this._cambiarPuente = false;
+    this._alCompas = false; this._bajan = 0; this._bajaTotal = 1;
+    this._relleno = 0; this._ronda = 0; this._bolsa = []; this._bolsaFuera = 0; this._ultimo = -1;
+    this._compases = 0; this._suena = 1; this._parteSuena = 0; this._eraClic = this.clic; this._esperaRelleno = false;
+    this._frase = 0; this._enFrase = 0; this._corrido16 = 0; this._capa = null; this._compasDado = '';
     this._voces = Array.from({ length: VOCES }, newVoice);
     this._vivas = 0; this._paso = 0; this._falta = 0;
+    this._salio = Array.from({ length: PIEZAS_BATERIA }, () => new Array(RECUERDA).fill(-1));
+    this._pasoCorrido = -1; this._corrido = 0; this._enRitmo = false;
+    this._apBajo = 0; this._apEnv = 0; this._apQuiere = 1; this._apG = 1; this._apN = 0;
     this._c1 = new Linea(1687); this._c2 = new Linea(1759); this._c3 = new Linea(1601); this._c4 = new Linea(1471);
     this._izq = new Linea(601); this._der = new Linea(487);
     this._resto = 0;
   }
-  /** Clear sound, voices, reverb, orders and transport; the settings stay. */
+  /** Clear sound, voices, reverb, orders and transport; the settings and the recorded kit stay. */
   reset() {
     this._initAudio();
+  }
+  /** Put a recorded kit (leerKit) in, or null to take it out: what still sounds of the old one fades in 5 ms. */
+  setMuestras(k) {
+    if (k === this._muestras) return;
+    this._muestras = k || null;
+    for (const s of this._salio) s.fill(-1);
+    for (const v of this._voces) if (v.pieza >= 0 && v.audio) {
+      if (v.espera > 0) { v.pieza = -1; this._vivas--; } else this._callar(v, Math.trunc(this.rate * 0.005));
+    }
   }
   /** Set any subset of settings, clamped like the pedal's settings loader. */
   setSettings(partial = {}) {
     const o = partial && typeof partial === 'object' ? partial : {};
     if (o.estilo !== undefined) this.estilo = clampInt(o.estilo, 0, NRITMOS - 1);
     if (o.bpm !== undefined) this.bpm = clampInt(o.bpm, 30, 300);
-    if (o.volumen !== undefined) this.volumen = clamp(Number(o.volumen), 0, 1);
-    if (o.volClic !== undefined) this.volClic = clamp(Number(o.volClic), 0, 1);
+    if (o.volumen !== undefined) this.volumen = clamp(Number(o.volumen) || 0, 0, 1);
+    if (o.volClic !== undefined) this.volClic = clamp(Number(o.volClic) || 0, 0, 1);
     if (o.kit !== undefined) this.kit = clampInt(o.kit, 0, NKITS - 1);
     if (o.intensidad !== undefined) this.intensidad = clampInt(o.intensidad, 0, 100);
     if (o.sonidoClic !== undefined) this.sonidoClic = clampInt(o.sonidoClic, 0, NCLICS - 1);
     if (Array.isArray(o.nivel)) this.nivel = Array.from({ length: NGRUPOS }, (_, g) => clampInt(o.nivel[g] ?? this.nivel[g], 0, 150));
     if (o.queRelleno !== undefined) this.queRelleno = clampInt(o.queRelleno, 0, ELEGIR_RELLENO - 1);
+    if (o.rellenoAuto !== undefined) this.rellenoAuto = RELLENO_AUTO.includes(Number(o.rellenoAuto)) ? Number(o.rellenoAuto) : 0;
+    if (o.rellenosFuera !== undefined) this.rellenosFuera = clampInt(o.rellenosFuera, 0, (1 << NRELLENOS) - 1);
+    if (o.acento !== undefined) this.acento = clampInt(o.acento, 0, ACENTOS.length - 1);
+    if (o.acentoCuantizado !== undefined) this.acentoCuantizado = !!o.acentoCuantizado;
     if (o.groove !== undefined) this.groove = clampInt(o.groove, 0, NGROOVES - 1);
     if (o.cantidad !== undefined) this.cantidad = clampInt(o.cantidad, 0, 100);
     if (o.drive !== undefined) this.drive = clampInt(o.drive, 0, 100);
     if (o.reverb !== undefined) this.reverb = clampInt(o.reverb, 0, 100);
     if (o.humano !== undefined) this.humano = clampInt(o.humano, 0, 100);
+    if (o.variacion !== undefined) this.variacion = clampInt(o.variacion, 0, 100);
     if (o.clic !== undefined) this.clic = !!o.clic;
     if (o.golpes !== undefined) this.golpes = clampInt(o.golpes, 2, SEIS_OCHO);
     if (o.subdivision !== undefined) this.subdivision = clampInt(o.subdivision, 1, NSUBDIVISIONES);
@@ -199,23 +297,20 @@ export class DrumsEngine {
   settings() {
     return {
       estilo: this.estilo, bpm: this.bpm, volumen: this.volumen, kit: this.kit, intensidad: this.intensidad,
-      sonidoClic: this.sonidoClic, nivel: this.nivel.slice(), queRelleno: this.queRelleno, groove: this.groove,
-      cantidad: this.cantidad, drive: this.drive, reverb: this.reverb, humano: this.humano,
+      sonidoClic: this.sonidoClic, nivel: this.nivel.slice(), queRelleno: this.queRelleno, rellenoAuto: this.rellenoAuto,
+      rellenosFuera: this.rellenosFuera, acento: this.acento, acentoCuantizado: this.acentoCuantizado, groove: this.groove,
+      cantidad: this.cantidad, drive: this.drive, reverb: this.reverb, humano: this.humano, variacion: this.variacion,
       clic: this.clic, golpes: this.golpes, subdivision: this.subdivision, cuentaPrevia: this.cuentaPrevia, volClic: this.volClic,
     };
   }
   /** Load a preset (as the pedal's "preset" command does). */
   applyPreset(p) {
     if (!p) return this.settings();
-    return this.setSettings({
-      estilo: p.estilo, bpm: p.bpm, volumen: (p.volumen ?? 70) / 100, kit: p.kit, intensidad: p.intensidad,
-      queRelleno: p.relleno, nivel: p.nivel, groove: p.groove, cantidad: p.cantidad,
-      drive: p.drive, reverb: p.reverb, humano: p.humano,
-    });
+    return this.setSettings(presetSettings(p));
   }
   /** Push an order (number in ORDEN or its name) to the audio thread's short queue. */
   order(o) {
-    const n = typeof o === 'string' ? ORDEN_NOMBRE[o.toUpperCase()] : o;
+    const n = typeof o === 'string' ? ORDEN[o.toUpperCase()] : o;
     if (n === undefined || !Number.isFinite(n)) return false;
     if (this._queue.length < COLA) this._queue.push(n);
     return true;
@@ -223,46 +318,70 @@ export class DrumsEngine {
   /** For tests and the worklet: one line for the page. */
   snapshot() {
     return {
-      estado: this.estado, parte: this.parte, pulso: this.pulso, avance: this.avance, relleno: this.relleno,
+      estado: this.estado, parte: this.parte, puente: this.puente, frenando: this.frenando, pulso: this.pulso, avance: this.avance, relleno: this.relleno,
       compas: this.compas(), hastaCompas: this.hastaCompas(),
     };
   }
-  pasos() {
-    if (!this.clic) return this.ritmo().pasosCompas;
-    const g = this.golpes;
-    return g === SEIS_OCHO ? 3 * PASOS_NEGRA : clamp(g, 2, 7) * PASOS_NEGRA;
+  // in sixteenths; as a metronome, in PASOS_NEGRA a quarter note
+  pasos() { return this._pasosDe(this.clic); }
+  _pasosDe(metronomo) {
+    if (!metronomo) return this.ritmo().pasosCompas;
+    return this.golpes === SEIS_OCHO ? 3 * PASOS_NEGRA : clamp(this.golpes, 2, 7) * PASOS_NEGRA;
   }
-  compas() {
-    if (this.estado !== ESTADO.TOCANDO) return 0;
-    return Math.trunc(this.largoPasos(this.pasos()));
-  }
+  compas() { return this.estado === ESTADO.TOCANDO ? this.largoPasos(this.pasos()) : 0; }
   hastaCompas() {
     if (this.estado !== ESTADO.TOCANDO) return 0;
     const por = this.pasos(), quedan = (por - this._paso % por) % por;
-    return Math.max(0, this._falta) + Math.trunc(this.largoPasos(quedan)) - (this.clic ? 0 : this.atraso(this._paso % por, por));
+    return Math.max(0, this._falta + this.largoPasos(quedan) - (this.clic ? 0 : this._corrido16));
   }
   /** Add the drums/click to l and r (like the pedal's Bateria::process mixing into the output). */
   process(l, r, n) {
+    // from drums to metronome or back while it plays: they count differently, so the count is carried over and the beat stays
+    if (this.clic !== this._eraClic) { this._eraClic = this.clic; if (this.estado !== ESTADO.CALLADA) this._cambiarClic(); }
     while (this._queue.length) this._hacer(this._queue.shift());
-    const sucio = this.clic ? 0 : clamp(this.drive, 0, 100) * 0.01;
-    const sala = this.clic ? 0 : clamp(this.reverb, 0, 100) * 0.01;
+    const corte = 1 - Math.exp(-2 * Math.PI * 3000 / this.rate);
+    const sucio = this.clic ? 0 : this.drive * 0.01, sala = this.clic ? 0 : this.reverb * 0.01;
     if (!sala && this._resto) this._vaciarSala();
     if (this.estado === ESTADO.CALLADA && !this._vivas && !this._resto) return;
     const vol = this.clic ? this.volClic : this.volumen;
-    const grupo = new Array(NGRUPOS);
-    for (let g = 0; g < NGRUPOS; g++) grupo[g] = this.clic ? 1 : clamp(this.nivel[g], 0, 150) * 0.01;
+    const grupo = this.nivel.map(v => this.clic ? 1 : v * 0.01);
     for (let i = 0; i < n; i++) {
       if (this.estado !== ESTADO.CALLADA && --this._falta <= 0) this._paso_();
-      let x = 0, y = 0;
+      let x = 0, y = 0, baja = 1;            // baja: the fading stop, 1 to 0
+      if (this._bajan) {
+        baja = this._bajan / this._bajaTotal;
+        if (!--this._bajan) { this._hacer(ORDEN.PARAR); this._callarTodo(); }
+      }
       if (this._vivas) {
         for (const v of this._voces) {
           if (v.pieza < 0) continue;
+          if (v.audio) {                     // a recording, already in stereo
+            if (v.espera > 0) { v.espera--; continue; }
+            let g = v.fuerza * grupo[GRUPO_DE[v.pieza]];
+            if (v.apaga) g *= --v.apaga / v.apagado;
+            const at = (v.desde + v.n) * 2;
+            let a = v.audio[at], c = v.audio[at + 1];
+            if (v.color !== 0) {             // a bit brighter or duller, from 3 kHz: no two hits alike
+              v.bajoL += corte * (a - v.bajoL); v.bajoR += corte * (c - v.bajoR);
+              a += v.color * (a - v.bajoL); c += v.color * (c - v.bajoR);
+            }
+            x += a * g; y += c * g;
+            if (++v.n >= v.largo || (v.apagado && !v.apaga)) { v.pieza = -1; this._vivas--; }
+            continue;
+          }
+          const pieza = v.pieza;
           let s = this._sonido(v);
+          if (v.pieza >= 0 && v.apagado && v.espera <= 0) { if (v.apaga) s *= --v.apaga / v.apagado; if (!v.apaga) v.pieza = -1; }
           if (v.pieza < 0) { this._vivas--; continue; }
-          s *= grupo[GRUPO_DE[v.pieza]];
-          x += s * (1 - Math.max(0, PAN[v.pieza]));
-          y += s * (1 + Math.min(0, PAN[v.pieza]));
+          s *= grupo[GRUPO_DE[pieza]];
+          x += s * (1 - Math.max(0, PAN[pieza]));
+          y += s * (1 + Math.min(0, PAN[pieza]));
         }
+      }
+      if (this._muestras) {
+        const junta = this._muestras.mezcla && !this.clic, menos = junta ? 1.4 : 1;
+        if (junta) { const g = this._aplastar(x, y); x *= g; y *= g; }
+        x = techo(x * menos) / menos; y = techo(y * menos) / menos;
       }
       if (sucio) { x += sucio * (saturar(x, sucio) - x); y += sucio * (saturar(y, sucio) - y); }
       if (sala) {
@@ -275,25 +394,89 @@ export class DrumsEngine {
           y += this._der.pasa(s) * sala;
         }
       }
-      l[i] += x * vol * 0.6;
-      r[i] += y * vol * 0.6;
+      l[i] += x * vol * 0.6 * baja;
+      r[i] += y * vol * 0.6 * baja;
     }
   }
-  _golpe(pieza, fuerza = 1) {
-    let libre = this._voces[0];
-    for (const v of this._voces) {
-      if (v.pieza < 0) { libre = v; break; }
-      if (v.n > libre.n) libre = v;
+  // A parallel compressor for the whole kit: a squashed copy under it lifts the room and the tails between hits.
+  _aplastar(x, y) {
+    const m = (x + y) * 0.5;
+    this._apBajo += 0.0065 * (m - this._apBajo);
+    const d = Math.abs(m - this._apBajo), golpea = d > this._apEnv;
+    this._apEnv += (golpea ? 0.6 : 0.00016) * (d - this._apEnv);
+    if (golpea || --this._apN <= 0) {
+      this._apN = 16;
+      this._apQuiere = this._apEnv > UMBRAL ? Math.pow(UMBRAL / this._apEnv, 0.85) : 1;
     }
-    if (libre.pieza < 0) this._vivas++;
-    libre.pieza = pieza; libre.n = 0; libre.fase = 0; libre.previo = 0; libre.fuerza = fuerza; libre.espera = 0; libre.afina = 1;
-    const h = this.clic ? 0 : clamp(this.humano, 0, 100) * 0.01;
-    if (!h) return;
-    const uno = !(this._paso % Math.max(1, this.pasos()));
-    libre.fuerza *= 1 + h * 0.3 * this._azar();
-    if (pieza === PIEZAS.HIHAT && this._paso % 4) libre.fuerza *= 1 - h * (this._paso % 2 ? 0.45 : 0.25);
-    libre.espera = Math.trunc(this.rate * h * (uno ? 0.002 : 0.018) * (this._azar() + 1) / 2);
-    libre.afina = 1 + h * 0.025 * this._azar();
+    this._apG += (this._apQuiere < this._apG ? 0.3 : 0.02) * (this._apQuiere - this._apG);
+    const s = this._muestras.smash;
+    return (1 + s * SUBE * this._apG) * DEVUELVE / (1 + s);
+  }
+  _callar(v, en) { if (!v.apagado) v.apaga = v.apagado = en; }
+  _callarTodo() { for (const v of this._voces) v.pieza = -1; this._vivas = 0; this._vaciarSala(); }
+  _conReales() { return !!(this._muestras && KITS[this.kit].muestras); }
+  _golpe(pieza, fuerza = 1) {
+    let v = this._voces[0];
+    for (const o of this._voces) {
+      if (o.pieza < 0) { v = o; break; }
+      if (o.n > v.n) v = o;
+    }
+    if (v.pieza < 0) this._vivas++;
+    v.pieza = pieza; v.n = 0; v.fase = 0; v.previo = 0; v.fuerza = fuerza; v.espera = 0; v.afina = 1;
+    v.audio = null; v.desde = v.largo = v.apaga = v.apagado = 0; v.color = v.bajoL = v.bajoR = 0;
+    const h = this.clic ? 0 : this.humano * 0.01;
+    if (h) this._aMano(v, h);
+    if (this.testigo) this.testigo(pieza, v.fuerza, v.espera);
+    // the hi-hat is one cymbal: hitting it again chokes the open one
+    if (!this.clic && (pieza === PIEZAS.HIHAT || pieza === PIEZAS.ABIERTO)) {
+      for (const o of this._voces) if (o !== v && o.pieza === PIEZAS.ABIERTO) this._callar(o, v.espera + Math.trunc(this.rate * 0.03));
+    }
+    if (!this.clic && this._conReales()) this._conMuestra(v);
+  }
+  // By hand: another strength, a hair late, hardly another pitch. The first beat almost doesn't move and the bar keeps its length.
+  _aMano(v, h) {
+    const uno = this._paso % Math.max(1, this.pasos()) === 0;
+    if (this._conReales() && this._muestras.mezcla) {
+      const t = this._enRitmo ? Math.min(1, h / 0.3) : 0, a = ACENTO_DE[v.pieza];
+      if (a && this._paso % 4 && v.fuerza > 0.4) v.fuerza *= 1 + t * (a[this._paso % 2] - 1);
+      const uno1 = this._suerte11(), uno2 = this._suerte11();
+      v.fuerza *= 1 + h * (v.pieza === PIEZAS.HIHAT ? 0.9 : 0.6) * 0.5 * (uno1 + uno2);
+      if (this._paso !== this._pasoCorrido) { this._pasoCorrido = this._paso; this._corrido = this._suerte01(); }
+      v.espera = Math.trunc(this.rate * h * (uno ? 0.002 * this._suerte01() : 0.013 * this._corrido + 0.005 * this._suerte01()));
+      v.color = h * 0.7 * this._suerte11();
+      return;
+    }
+    v.fuerza *= 1 + h * 0.3 * this._suerte11();
+    if (v.pieza === PIEZAS.HIHAT && this._paso % 4 && this._enRitmo) v.fuerza *= 1 - h * (this._paso % 2 ? 0.45 : 0.25);
+    v.espera = Math.trunc(this.rate * h * (uno ? 0.002 : 0.018) * this._suerte01());
+    v.afina = 1 + h * 0.025 * this._suerte11();
+  }
+  // Recorded hits: the strength picks the layer as well as the volume. Among those alike one at random, never a recent one.
+  _conMuestra(v) {
+    const k = this._muestras, a = k.primero[v.pieza], b = k.primero[v.pieza + 1];
+    if (!(b > a)) return;                    // no such piece: the synthesized one stays
+    const pide = Math.min(1, 26 * Math.log10(Math.max(0.02, v.fuerza)) - 5), lejos = i => Math.abs(k.golpes[i].nivel - pide);
+    let i = a;
+    while (i + 1 < b && lejos(i + 1) < lejos(i)) i++;
+    const ventana = k.mezcla ? 12 : 8, evita = k.mezcla ? RECUERDA : 2;
+    let j = i + 1;
+    while (j - i < ventana && (i > a || j < b)) {
+      const antes = i > a ? lejos(i - 1) : 99, sigue = j < b ? lejos(j) : 99;
+      if (Math.min(antes, sigue) > 2 && j - i >= 4) break;
+      if (antes < sigue) i--; else j++;
+    }
+    const salio = this._salio[v.pieza];
+    let cual = i, libres = 0;
+    for (let g = i; g < j; g++) {
+      if (j - i > evita && salio.indexOf(g) >= 0 && salio.indexOf(g) < evita) continue;
+      let d = this._dado; d ^= d << 13; d ^= d >>> 17; d ^= d << 5; this._dado = d >>> 0;
+      if ((this._dado >>> 8) % ++libres === 0) cual = g;
+    }
+    salio.pop(); salio.unshift(cual);
+    const g = k.golpes[cual];
+    v.audio = k.audio; v.desde = g.desde; v.largo = g.largo;
+    v.fuerza = g.ganancia * Math.pow(10, pide / 20) * SIEMPRE;
+    if (k.mezcla && (v.pieza === PIEZAS.REDOBLANTE || v.pieza === PIEZAS.TOM_BAJO || v.pieza === PIEZAS.TOM_ALTO)) v.color += Math.max(-0.6, 0.03 * Math.min(0, pide + 5));
   }
   _vaciarSala() {
     this._c1.clear(); this._c2.clear(); this._c3.clear(); this._c4.clear(); this._izq.clear(); this._der.clear();
@@ -301,19 +484,23 @@ export class DrumsEngine {
   }
   _azar() {
     this._ruido = (Math.imul(this._ruido, 1103515245) + 12345) >>> 0;
-    return ((((this._ruido >>> 1) & 0x7fffffff) / 0x3fffffff)) - 1;
+    return (this._ruido >>> 1) / 0x3fffffff - 1;
   }
+  // The musical choices have their own dice (xorshift): the same seed varies a rhythm the same way
+  _tirar() { let x = this._suerte; x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return this._suerte = x >>> 0; }
+  _suerte01() { return (this._tirar() >>> 8) / 16777216; }
+  _suerte11() { return this._suerte01() * 2 - 1; }
+  _chance(p) { return p > 0 && this._suerte01() < p; }
   _sonido(v) {
     if (v.espera > 0) { v.espera--; return 0; }
     const t = v.n++ / this.rate;
-    const self = this;
     const tono = f => {
-      v.fase += 2 * Math.PI * f * v.afina / self.rate;
+      v.fase += 2 * Math.PI * f * v.afina / this.rate;
       if (v.fase > 2 * Math.PI) v.fase -= 2 * Math.PI;
       return Math.sin(v.fase);
     };
-    const siseo = () => { const x = self._azar(), y = x - v.previo; v.previo = x; return y; };
-    const k = KITS[clampInt(this.kit, 0, NKITS - 1)];
+    const siseo = () => { const x = this._azar(), y = x - v.previo; v.previo = x; return y; };
+    const k = KITS[this.kit];
     let dura = 0.05;
     switch (v.pieza) {
       case PIEZAS.BOMBO: dura = k.cola * 3.125; break;
@@ -341,8 +528,7 @@ export class DrumsEngine {
       case PIEZAS.TOM_ALTO: s = tono((160 + 60 * Math.exp(-t / 0.04)) * k.tom) * 0.7 * Math.exp(-t / 0.14); break;
       case PIEZAS.PITIDO: s = tono(v.fuerza > 1 ? 1760 : 880) * 0.5 * Math.min(1, t / 0.002) * Math.exp(-t / 0.018); break;
       case PIEZAS.CENCERRO: {
-        const f = v.fuerza > 1 ? 1.19 : 1;
-        const a = tono(540 * f);
+        const a = tono(540 * (v.fuerza > 1 ? 1.19 : 1));
         s = Math.tanh(3 * (a + Math.sin(v.fase * 1.48))) * 0.3 * Math.exp(-t / 0.05);
         break;
       }
@@ -352,116 +538,251 @@ export class DrumsEngine {
     return s * v.fuerza;
   }
   largoPasos(n) {
-    const semi = Math.trunc(this.rate * 60 / clamp(this.bpm, 30, 300) / 4);
+    const semi = Math.trunc(this.rate * 60 / this.bpm / 4);
     return this.clic ? Math.trunc(n * semi * 4 / PASOS_NEGRA) : n * semi;
   }
+  // where the middle of a beat falls: 0.5 straight, 0.67 triplets
+  _medioPulso() {
+    return this.groove === 1 ? 0.5 + this.cantidad / 600 : this.groove === 0 || this.groove === 4 ? this.ritmo().swing : 0.5;
+  }
+  // How many frames late sixteenth i of a bar falls; the first is always in place. Swing stretches the first half of a stretch and
+  // squeezes the second with everything in it, so no sixteenth is left glued to the next.
   atraso(i, porCompas) {
     if (i <= 0 || i >= porCompas) return 0;
-    const semi = this.largoPasos(1), cuanto = clamp(this.cantidad, 0, 100) * 0.01;
+    const semi = this.largoPasos(1), cuanto = this.cantidad * 0.01, r = this.ritmo();
+    const estira = (tramo, medio) => {
+      const k = i % tramo;
+      if (medio === 0.5 || i - k + tramo > porCompas) return 0;
+      return semi * (k <= tramo / 2 ? k : tramo - k) * (2 * medio - 1);
+    };
+    const propio = () => r.swing !== 0.5 ? estira(4, r.swing) : estira(2, r.swing16 ?? 0.5);
+    // a hair added: 0.67 - 0.5 and the like land on whole frames in one precision and just under them in another
+    const entero = v => Math.trunc(v + (v < 0 ? -1e-3 : 1e-3));
     switch (this.groove) {
-      case 1: return i % 4 === 2 ? Math.trunc(semi * cuanto * 2 / 3) : 0;
-      case 2: return i % 2 ? Math.trunc(semi * cuanto / 3) : 0;
-      case 3: return i % 8 === 4 ? Math.trunc(semi * cuanto * 4 / 3) : 0;
-      case 4: return Math.trunc(semi * cuanto * 0.25 * (((((Math.imul(i, 2654435761) >>> 0) >>> 13) & 15) / 7.5) - 1));
-      default: return i % 4 === 2 ? Math.trunc(semi * (this.ritmo().swing - 0.5) * 4) : 0;
+      case 1: return entero(estira(4, this._medioPulso()));
+      case 2: return entero(estira(2, 0.5 + cuanto / 6));
+      case 3: return entero(estira(8, 0.5 + cuanto / 6));
+      case 4: return entero(propio() + semi * cuanto * (i % 4 ? 0.15 : 0.075) * (((Math.imul(i, 2654435761) >>> 13) & 15) / 7.5 - 1));
+      default: return entero(propio());
     }
   }
-  ritmo() { return RITMOS[clampInt(this.estilo, 0, NRITMOS - 1)]; }
+  // the one that plays; silent, the chosen one
+  ritmo() { return RITMOS[this.estado === ESTADO.CALLADA ? this.estilo : this._suena]; }
+  _otraFrase() { this._enFrase = 0; this._frase++; }
+  _tomarRitmo() { if (this.estilo !== this._suena) { this._suena = this.estilo; this._paso = 0; this._otraFrase(); } }
   _empezar(nuevo) {
     this.estado = nuevo;
-    this._paso = 0;
-    this._falta = 0;
-    this._terminar = false;
-    this.relleno = false;
-    this._llenando = false;
+    this._paso = 0; this._falta = 1; this._corrido16 = 0; this._enFrase = 0; this._compasDado = '';
+    this._terminar = this._llenando = this._acentoPendiente = this._cambiarPuente = this._esperaRelleno = false;
+    this.relleno = this.puente = false; this._compases = 0;
+    this._parteSuena = this.parte;
+    this._tomarRitmo();
   }
-  _paso_() {
-    const r = this.ritmo();
-    const porCompas = this.pasos(), enCompas = this._paso % porCompas;
-    const largo = this.rate * 60 / clamp(this.bpm, 30, 300) / 4;
-    this.avance = Math.trunc((enCompas + 1) * 100 / porCompas);
-    if (!this.clic) {
-      this._falta = Math.trunc(this.largoPasos(1)) + this.atraso(enCompas + 1, porCompas) - this.atraso(enCompas, porCompas);
-      this.pulso = Math.trunc(enCompas / 4);
-    }
+  // From the rhythm's count (sixteenths) to the metronome's (24 a quarter) or back, without moving the beat
+  _cambiarClic() {
+    const u = PASOS_NEGRA / 4, semi = this.largoPasos(this.clic ? u : 1), por = this._pasosDe(!this.clic), va = this._paso % por;
     if (this.clic) {
-      const suena = CLIC_PIEZA[clampInt(this.sonidoClic, 0, NCLICS - 1)];
-      const seis = this.golpes === SEIS_OCHO;
-      const porPulso = seis ? PASOS_NEGRA / 2 : PASOS_NEGRA;
-      const sub = clampInt(this.subdivision, 1, NSUBDIVISIONES);
-      this._falta = Math.trunc(this.largoPasos(enCompas + 1) - this.largoPasos(enCompas));
-      this.pulso = Math.trunc(enCompas / porPulso);
-      const contando = this.estado === ESTADO.CUENTA;
-      if (enCompas % porPulso === 0) {
-        const fuerza = !enCompas ? 1.6 : (seis && enCompas === porCompas / 2 ? 1.0 : seis ? 0.6 : 0.8);
-        this._golpe(contando ? PIEZAS.PALITOS : suena, fuerza);
-      } else if (!contando && sub > 1 && enCompas % (porPulso / sub) === 0) this._golpe(suena, 0.35);
-      if (!contando) this.estado = ESTADO.TOCANDO;
-      this.relleno = false;
-      this._terminar = false;
-      if (++this._paso >= porCompas && contando) {
-        this._empezar(ESTADO.TOCANDO);
-        this._falta = Math.trunc(this.largoPasos(porCompas) - this.largoPasos(porCompas - 1));
-      }
+      const g = this._falta - this._corrido16;
+      let k = 0;
+      while (g + Math.trunc(semi * k / u) <= 0) k++;
+      this._paso = va * u + k;
+      this._falta = g + Math.trunc(semi * k / u);
+      this._corrido16 = 0;
+    } else {
+      const k = (u - va % u) % u;
+      this._falta += Math.trunc(semi * (va + k) / u) - Math.trunc(semi * va / u);
+      this._suena = this.estilo;
+      this._parteSuena = this.parte;
+      this._paso = (va + k) / u % this.pasos();
+      this._corrido16 = this.atraso(this._paso, this.pasos());
+      this._falta += this._corrido16;
+      this._otraFrase();
+    }
+    this.estado = ESTADO.TOCANDO;
+    this.relleno = this.puente = false;
+    this._esperaRelleno = this._llenando = this._terminar = this._cambiarPuente = this._crash = false;
+  }
+  // what is written at step j of a row: x a hit, X accented, g soft; '' nothing
+  _escrito(r, p, j) { const c = r.filas[p] && r.filas[p][j]; return !c || c === '.' ? '' : c; }
+  // the same, with what this bar of the phrase changes
+  _tocado(r, p, j, capa, enCompas) {
+    const c = this._escrito(r, p, j);
+    if (!capa) return c;
+    const q = capa[p][enCompas] || '';
+    if (p === PIEZAS.HIHAT && !q && capa[PIEZAS.ABIERTO][enCompas] === 'x') return '';
+    return !q ? c : q === '-' ? '' : q === 't' ? (c ? '' : 'x') : q === 'u' ? (c ? (c === 'g' ? '' : c) : 'g') : q;
+  }
+  // at the start of a bar: what changes in it. If it comes out like the bar before, the next variant is tried
+  _elegirCapa(r, j, cuanto) {
+    const e = escuelaDe(this._suena);
+    for (let i = 0; i <= 4; i++) {
+      const capa = capaDe(e, this._frase, this._enFrase, cuanto, i);
+      let queda = r.pasosCompas + ':';
+      for (let p = 0; p < PIEZAS_BATERIA; p++) for (let k = 0; k < r.pasosCompas; k++) queda += this._tocado(r, p, j + k, capa, k) || '.';
+      if (queda === this._compasDado && i < 4 && cuanto > 10 && e !== E_NADA) continue;
+      this._compasDado = queda;
+      this._capa = capa;
       return;
     }
+  }
+  _acentuar() {
+    switch (this.acento) {
+      case 0: this._golpe(PIEZAS.BOMBO); this._golpe(PIEZAS.CRASH); break;
+      case 1: this._golpe(PIEZAS.CRASH); break;
+      case 2: this._golpe(PIEZAS.ABIERTO, 1.2); break;
+      case 3: this._golpe(PIEZAS.BOMBO); this._golpe(PIEZAS.ABIERTO, 1.2); break;
+      default: this._golpe(PIEZAS.TOM_ALTO); this._golpe(PIEZAS.TOM_BAJO); break;
+    }
+  }
+  // in turn or at random the left-out fills are skipped (all left out: all play); at random, from a bag, never the same twice running
+  _elegirRelleno() {
+    if (this.queRelleno >= 2) return this.queRelleno - 2;
+    const todos = (1 << NRELLENOS) - 1, fuera = this.rellenosFuera === todos ? 0 : this.rellenosFuera;
+    if (this.queRelleno === 0) {
+      for (let i = 0; i < NRELLENOS; i++) { const r = this._ronda++ % NRELLENOS; if (!(fuera >> r & 1)) return r; }
+      return 0;
+    }
+    if (fuera !== this._bolsaFuera) { this._bolsa = []; this._bolsaFuera = fuera; }
+    const b = this._bolsa;
+    if (!b.length) {
+      for (let i = 0; i < NRELLENOS; i++) if (!(fuera >> i & 1)) b.push(i);
+      for (let i = b.length - 1; i > 0; i--) { const k = this._tirar() % (i + 1); [b[i], b[k]] = [b[k], b[i]]; }
+      if (b.length > 1 && b[b.length - 1] === this._ultimo) [b[0], b[b.length - 1]] = [b[b.length - 1], b[0]];
+    }
+    return this._ultimo = b.pop();
+  }
+  _pasoClic(porCompas, enCompas) {
+    const suena = CLIC_PIEZA[this.sonidoClic], seis = this.golpes === SEIS_OCHO, sub = this.subdivision;
+    const porPulso = seis ? PASOS_NEGRA / 2 : PASOS_NEGRA, contando = this.estado === ESTADO.CUENTA;
+    this._falta += this.largoPasos(enCompas + 1) - this.largoPasos(enCompas);
+    this.pulso = Math.trunc(enCompas / porPulso);
+    if (enCompas % porPulso === 0) {
+      const fuerza = !enCompas ? 1.6 : seis && enCompas === porCompas / 2 ? 1.0 : seis ? 0.6 : 0.8;
+      this._golpe(contando ? PIEZAS.PALITOS : suena, fuerza);
+    } else if (!contando && sub > 1 && enCompas % Math.trunc(porPulso / sub) === 0) this._golpe(suena, 0.35);
+    if (!contando) this.estado = ESTADO.TOCANDO;
+    this.relleno = false; this._terminar = false;
+    if (++this._paso >= porCompas && contando) { const queda = this._falta; this._empezar(ESTADO.TOCANDO); this._falta = queda; }
+  }
+  _pasoRelleno(porCompas, enCompas, mano, vari) {
+    const k = enCompas - (porCompas - 8), e = escuelaDe(this._suena);
+    if (!this._llenando) { this._relleno = this._elegirRelleno(); this._llenando = true; }
+    const f = RELLENOS[this._relleno];
+    let c = f[k];
+    // with triplet swing the fill goes in triplets: three hits a beat, and the fourth's moves to the third if it was free
+    if (this._medioPulso() >= 0.6) c = k % 4 === 3 ? '.' : k % 4 === 2 && c === '.' ? f[k + 1] : c;
+    const que = { S: PIEZAS.REDOBLANTE, T: PIEZAS.TOM_ALTO, L: PIEZAS.TOM_BAJO, K: PIEZAS.BOMBO, P: PIEZAS.PALMAS, C: PIEZAS.CRASH }[c] ?? -1;
+    const fuerza = (0.6 + 0.06 * k) * mano * (1 + 0.15 * vari * this._suerte11());
+    const solas = que === PIEZAS.PALMAS && this._conReales();     // claps alone are no drummer's fill
+    if (solas) this._golpe(PIEZAS.REDOBLANTE, fuerza);
+    if (que >= 0) this._golpe(que, solas ? fuerza * 0.5 : fuerza);
+    else if ((e === E_ROCK || e === E_FUNK) && this._chance(0.2 * vari)) this._golpe(PIEZAS.REDOBLANTE, 0.22 * mano);
+    if (enCompas % 4 === 0 && que !== PIEZAS.BOMBO) this._golpe(PIEZAS.BOMBO, mano);
+  }
+  // the bridge: half time over the same rhythm
+  _pasoPuente(r, porCompas, enCompas, ganas, mano, platillo) {
+    const j = this._paso % (porCompas * r.compases), medio = porCompas % 8 ? porCompas - 4 : porCompas / 2;
+    if (enCompas === 0 || (this._escrito(r, PIEZAS.BOMBO, j) && enCompas < medio && enCompas % 2 === 0)) this._golpe(PIEZAS.BOMBO, mano);
+    if (enCompas === medio) this._golpe(PIEZAS.REDOBLANTE, mano);
+    if (enCompas % 4 === 0 && !platillo) this._golpe(ganas < 25 ? PIEZAS.HIHAT : PIEZAS.ABIERTO, 0.7 * mano);
+  }
+  _pasoRitmo(r, porCompas, enCompas, ganas, mano, vari, platillo) {
+    const j = this._paso % (porCompas * r.compases), sub = enCompas % 4, familia = familiaDe(this._suena), e = escuelaDe(this._suena);
+    if (enCompas === 0) this._elegirCapa(r, j, this.variacion);
+    const capa = this.relleno && !this._esperaRelleno ? null : this._capa;       // with a fill there is no closing: the fill is it
+    if (vari && enCompas === 0 && this._enFrase === 0 && this._compases && this._frase % 2 === 0 && !platillo && ganas >= 25 && familia !== FAMILIA.FIJA) {
+      this._golpe(PIEZAS.CRASH, 0.75 * mano); platillo = true;                   // every other phrase
+    }
+    // how the chorus opens the hi-hat: rock on the beats, dance between them, the rest at the end of each half bar
+    const abre = familia === FAMILIA.ROCK ? (this._parteSuena && sub === 0) || (ganas > 75 && enCompas % 2 === 0)
+      : (this._parteSuena || ganas > 75) && (familia === FAMILIA.BAILE ? sub === 2 : enCompas % 8 === 6);
+    for (let p = 0; p < PIEZAS_BATERIA; p++) {
+      const c = this._tocado(r, p, j, capa, enCompas);
+      if (!c) continue;
+      let pieza = p, fuerza = mano;
+      if (c === 'g') fuerza *= p === PIEZAS.REDOBLANTE ? 0.3 : 0.5;
+      if (p === PIEZAS.HIHAT || p === PIEZAS.ABIERTO) {
+        if (platillo) continue;              // the hand is on the crash
+        if (ganas < 25) { if (enCompas % 2) continue; pieza = PIEZAS.HIHAT; }
+        else if (abre) pieza = PIEZAS.ABIERTO;
+        else if (p === PIEZAS.HIHAT && familia === FAMILIA.ROCK && (this._parteSuena || ganas > 75)) continue;
+      } else if (ganas < 25 && p === PIEZAS.REDOBLANTE) pieza = PIEZAS.ARO;
+      if (vari && c !== 'g') {
+        fuerza *= c === 'X' || sub === 0 ? 1 + 0.08 * vari : sub === 2 ? 1 - 0.12 * vari : 1 - 0.3 * vari;
+        fuerza *= 1 + 0.1 * vari * this._suerte11();
+      }
+      this._enRitmo = c === 'x';
+      if (pieza === PIEZAS.PALMAS && sub === 0 && this._conReales() && !this._tocado(r, PIEZAS.REDOBLANTE, j, capa, enCompas)) {
+        this._golpe(PIEZAS.REDOBLANTE, fuerza);
+        fuerza *= 0.5;
+      }
+      this._golpe(pieza, fuerza);
+    }
+    this._enRitmo = false;
+    if ((e === E_ROCK || e === E_FUNK) && ganas > 65 && enCompas % 8 === 7
+      && !this._tocado(r, PIEZAS.REDOBLANTE, j, capa, enCompas) && !this._tocado(r, PIEZAS.BOMBO, j, capa, enCompas)) this._golpe(PIEZAS.REDOBLANTE, 0.25);
+    if (ganas > 85 && enCompas === 0 && this._compases % 2 === 0 && !platillo && familia !== FAMILIA.FIJA) this._golpe(PIEZAS.CRASH, 0.7);
+  }
+  _paso_() {
+    if (!this.clic && this._paso % this.pasos() === 0 && this.estado === ESTADO.TOCANDO) this._tomarRitmo();
+    const r = this.ritmo(), porCompas = this.pasos(), enCompas = this._paso % porCompas;
+    if (this._alCompas && this._paso && enCompas === 0) { this._hacer(ORDEN.PARAR); return; }
+    this.avance = Math.trunc((enCompas + 1) * 100 / porCompas);
+    if (this.clic) { this._pasoClic(porCompas, enCompas); return; }
+    // what this step was really late is given back, not what it would be now: the swing may have changed in between
+    const sigue = this.atraso(enCompas + 1, porCompas);
+    this._falta += this.largoPasos(1) + sigue - this._corrido16;
+    this._corrido16 = sigue;
+    this.pulso = Math.trunc(enCompas / 4);
     if (this.estado === ESTADO.CUENTA) {
       if (enCompas % 4 === 0) this._golpe(PIEZAS.ARO, enCompas ? 0.8 : 1.2);
-      if (++this._paso >= porCompas) {
-        this._empezar(ESTADO.TOCANDO);
-        this._crash = true;
-        this._falta = Math.trunc(largo);
-      }
+      if (++this._paso >= porCompas) { const queda = this._falta; this._empezar(ESTADO.TOCANDO); this._crash = true; this._falta = queda; }
       return;
     }
     if (this.estado === ESTADO.TERMINANDO && enCompas === 0 && this._paso) {
-      this._golpe(PIEZAS.BOMBO);
-      this._golpe(PIEZAS.CRASH);
+      this._golpe(PIEZAS.BOMBO); this._golpe(PIEZAS.CRASH);
       this.estado = ESTADO.CALLADA;
       return;
     }
-    const llena = this.relleno && enCompas >= porCompas - 8;
-    const ganas = clampInt(this.intensidad, 0, 100);
-    const mano = 0.4 + 0.012 * ganas;
-    if (llena) {
-      const k = enCompas - (porCompas - 8);
-      if (!this._llenando) {
-        const como = clampInt(this.queRelleno, 0, ELEGIR_RELLENO - 1);
-        if (como === 0) this._relleno = this._ronda++ % NRELLENOS;
-        else if (como === 1) { this._azar(); this._relleno = (this._ruido >> 16) % NRELLENOS; }
-        else this._relleno = como - 2;
-        this._llenando = true;
+    const ganas = this.intensidad, mano = 0.4 + 0.012 * ganas, vari = this.variacion * 0.01;
+    let platillo = false;
+    if (this._crash && enCompas === 0) {     // out of a fill: a crash, with a kick even if none is written
+      if (ganas >= 25) {
+        const c = this._escrito(r, PIEZAS.BOMBO, this._paso % (porCompas * r.compases));
+        this._golpe(PIEZAS.CRASH, 0.9 * mano);
+        if (!this.puente && c !== 'x' && c !== 'X') this._golpe(PIEZAS.BOMBO, mano);
+        platillo = true;
       }
-      const c = RELLENOS[this._relleno][k] || '.';
-      const que = c === 'S' ? PIEZAS.REDOBLANTE : c === 'T' ? PIEZAS.TOM_ALTO : c === 'L' ? PIEZAS.TOM_BAJO : c === 'K' ? PIEZAS.BOMBO : c === 'P' ? PIEZAS.PALMAS : c === 'C' ? PIEZAS.CRASH : -1;
-      if (que >= 0) this._golpe(que, (0.6 + 0.06 * k) * mano);
-      if (enCompas % 4 === 0 && que !== PIEZAS.BOMBO) this._golpe(PIEZAS.BOMBO, mano);
-    } else {
-      const j = this._paso % (porCompas * r.compases);
-      for (let p = 0; p < PIEZAS_BATERIA; p++) {
-        const fila = r.filas[p];
-        if (!fila || fila.length <= j || fila[j] !== 'x') continue;
-        let pieza = p === PIEZAS.HIHAT && this.parte && enCompas % 4 === 0 ? PIEZAS.ABIERTO : p;
-        if (ganas < 25) {
-          if (pieza === PIEZAS.REDOBLANTE) pieza = PIEZAS.ARO;
-          if (pieza === PIEZAS.ABIERTO) pieza = PIEZAS.HIHAT;
-          if (pieza === PIEZAS.HIHAT && enCompas % 2) continue;
-        } else if (ganas > 75 && pieza === PIEZAS.HIHAT && enCompas % 4 === 2) pieza = PIEZAS.ABIERTO;
-        this._golpe(pieza, mano);
-      }
-      const filaRed = r.filas[PIEZAS.REDOBLANTE] || '';
-      const libre = filaRed.length <= j || filaRed[j] !== 'x';
-      if (ganas > 65 && libre && enCompas % 8 === 7) this._golpe(PIEZAS.REDOBLANTE, 0.25);
-      if (ganas > 85 && enCompas === 0 && this._paso % (porCompas * 2) === 0) this._golpe(PIEZAS.CRASH, 0.7);
-    }
-    if (this._crash && enCompas === 0) {
-      if (ganas >= 25) this._golpe(PIEZAS.CRASH, 0.9 * mano);
       this._crash = false;
     }
-    if (++this._paso % porCompas === 0) {
-      if (this.relleno) { this.relleno = false; this._llenando = false; this._crash = true; }
-      if (this._terminar) { this._terminar = false; this.estado = ESTADO.TERMINANDO; this._paso = porCompas; }
+    if (this.relleno && !this._esperaRelleno && enCompas >= porCompas - 8) this._pasoRelleno(porCompas, enCompas, mano, vari);
+    else if (this.puente) this._pasoPuente(r, porCompas, enCompas, ganas, mano, platillo);
+    else this._pasoRitmo(r, porCompas, enCompas, ganas, mano, vari, platillo);
+    if (this._acentoPendiente && enCompas % 2 === 0) { this._acentuar(); this._acentoPendiente = false; }
+    if (++this._paso % porCompas === 0) this._finCompas(porCompas);
+  }
+  _finCompas(porCompas) {
+    this._compases++;
+    if (++this._enFrase === 8) this._otraFrase();
+    const sigue = this._esperaRelleno, cada = this.rellenoAuto;                  // sigue: the fill's bar only starts now
+    this._esperaRelleno = false;
+    if (this.relleno && !sigue) {
+      this.relleno = false; this._llenando = false; this._crash = true;
+      this._parteSuena = this.parte;
+      this._paso = 0;                        // a fill closes what came before: another phrase starts
+      this._otraFrase();
+      if (this._cambiarPuente) { this.puente = !this.puente; this._cambiarPuente = false; }
     }
+    if (this._terminar && !sigue) { this._terminar = false; this.estado = ESTADO.TERMINANDO; this._paso = porCompas; }
+    if (cada > 1 && this.estado === ESTADO.TOCANDO && !this.relleno && this._compases % cada === cada - 1) this.relleno = true;
+    if (this.estado === ESTADO.TOCANDO) this._tomarRitmo();
+  }
+  // with less than a beat to go there is no time for a fill: it goes in the next bar
+  _pedirRelleno() {
+    if (this.relleno) return;
+    this.relleno = true;
+    const por = this.pasos();
+    this._esperaRelleno = !this.clic && this._paso % por > por - 4;
   }
   _hacer(o) {
     const st = this.estado;
@@ -470,35 +791,39 @@ export class DrumsEngine {
         if (st === ESTADO.CALLADA) { this._empezar(this.clic && this.cuentaPrevia ? ESTADO.CUENTA : ESTADO.TOCANDO); this._crash = false; }
         break;
       case ORDEN.PARAR:
-        this.estado = ESTADO.CALLADA; this.relleno = false; this._llenando = false; this._terminar = false;
+        this.estado = ESTADO.CALLADA; this._alCompas = false; this._bajan = 0; this.frenando = this.relleno = this.puente = false;
+        this._esperaRelleno = this._llenando = this._terminar = this._acentoPendiente = this._cambiarPuente = false;
         break;
-      case ORDEN.INTRO:
-        if (st === ESTADO.CALLADA) this._empezar(ESTADO.CUENTA);
-        break;
-      case ORDEN.RELLENO:
-        if (st === ESTADO.TOCANDO) this.relleno = true;
-        break;
+      case ORDEN.INTRO: if (st === ESTADO.CALLADA) this._empezar(ESTADO.CUENTA); break;
+      case ORDEN.RELLENO: if (st === ESTADO.TOCANDO) this._pedirRelleno(); break;
       case ORDEN.PARTE:
         this.parte = this.parte ? 0 : 1;
-        if (st === ESTADO.TOCANDO) this.relleno = true;
+        if (st === ESTADO.TOCANDO) this._pedirRelleno(); else this._parteSuena = this.parte;
         break;
       case ORDEN.FINAL:
-        if (st === ESTADO.TOCANDO) { this.relleno = true; this._terminar = true; }
+        if (st === ESTADO.TOCANDO) { this._pedirRelleno(); this._terminar = true; }
         else if (st === ESTADO.CUENTA) this.estado = ESTADO.CALLADA;
         break;
-      case ORDEN.ACENTO:
-        this._golpe(PIEZAS.BOMBO);
-        this._golpe(PIEZAS.CRASH);
+      case ORDEN.ACENTO: if (st === ESTADO.TOCANDO && this.acentoCuantizado) this._acentoPendiente = true; else this._acentuar(); break;
+      case ORDEN.PUENTE: if (st === ESTADO.TOCANDO) { this._pedirRelleno(); this._cambiarPuente = !this._cambiarPuente; } break;
+      case ORDEN.PARAR_COMPAS:
+        if (st === ESTADO.TOCANDO || st === ESTADO.TERMINANDO) this._alCompas = this.frenando = true;
+        else if (st === ESTADO.CUENTA) this._hacer(ORDEN.PARAR);
+        break;
+      case ORDEN.PARAR_FADE:
+        if (st !== ESTADO.CALLADA && !this._bajan) { this._bajan = this._bajaTotal = Math.max(1, Math.trunc(this.rate * BAJADA)); this.frenando = true; }
         break;
     }
   }
 }
 
-// The helper the page uses to translate a preset into the engine's settings shape (for saving/display).
+// The helper the page uses to translate a preset into the engine's settings shape (for saving/display). Presets saved before the
+// phrases, automatic fills and accents existed get the usual values.
 export function presetSettings(p) {
   return {
     estilo: p.estilo, bpm: p.bpm, volumen: (p.volumen ?? 70) / 100, kit: p.kit, intensidad: p.intensidad,
     queRelleno: p.relleno, nivel: (p.nivel || [100, 100, 100, 100]).slice(), groove: p.groove,
     cantidad: p.cantidad, drive: p.drive, reverb: p.reverb, humano: p.humano,
+    variacion: p.variacion ?? 35, rellenoAuto: p.rellenoAuto ?? 0, rellenosFuera: p.rellenosFuera ?? 0, acento: p.acento ?? 0,
   };
 }

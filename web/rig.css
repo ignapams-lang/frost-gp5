@@ -594,6 +594,15 @@
 .mtbeatlabel { min-height: 18px; font: 700 13px var(--head); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .mtactions { display: flex; flex-wrap: wrap; gap: 8px; }
 .mtactions .btn { min-height: 38px; padding: 0 18px; }
+.mtstop { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 11px; font-weight: 700; color: var(--face-ink); }
+.mtstop select { flex: 0 1 180px; min-width: 0; }
+.mtfills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.mtfills[hidden] { display: none; }
+.mtfills .ctllabel { margin-right: 6px; font-size: 11px; font-weight: 700; }
+.mtfills .btn { min-width: 30px; padding: 0 6px; justify-content: center; }
+.mtfills .btn[aria-pressed="false"] { opacity: .45; text-decoration: line-through; }
+.mtactions .btn[aria-pressed="true"]:not([data-role="start"]) { border-color: var(--blue); }
+.mtcredit { margin: 0; line-height: 1.35; }
 .mttap { min-width: 88px; font-weight: 800; letter-spacing: .08em; }
 .mtbpmrow { margin: 0; }
 .mtbpmrange { flex: 1 1 180px; }
@@ -607,6 +616,7 @@
 .mtpicker { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
 .mtpicker label, .mtfield, .mtpresetrow label { display: grid; gap: 4px; min-width: 0; font-size: 11px; font-weight: 700; color: var(--face-ink); }
 .mtpicker select, .mtfield select, .mtfield input, .mtpresetrow input { width: 100%; min-width: 0; box-sizing: border-box; }
+.mtpicker select, .mtfield select { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mtpanel { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .mtpanel[hidden] { display: none; }
 .mtgrid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 12px; align-items: end; }
@@ -702,9 +712,8 @@
     & .mtpresetrow label { flex: 1 1 84px; min-width: 0; }
     & .mtpresetrow .btn { flex: none; }
     & .mtdrums { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 10px; row-gap: 4px; }
-    & .mtdrums > :is(.mtgrid2, .mtmix, .ctlnote) { grid-column: 1 / -1; }
+    & .mtdrums > :is(.mtgrid2, .mtmix, .mtfills, .mtcredit, .ctlnote) { grid-column: 1 / -1; }
     & .mtgrid2 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; }
-    & .mtdrums .mtgrid2 > label:last-child { grid-column: 1 / -1; }
     & .mtrow { grid-template-columns: 60px minmax(0, 1fr) 32px; gap: 5px; font-size: 10.5px; }
     & .mtrow .ctllabel { line-height: 1.15; }
     & .mtrow output { font-size: 10.5px; }
