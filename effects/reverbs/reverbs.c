@@ -236,12 +236,13 @@ FROST_HOT FROST_CORE float frost_rv6_sample(FrostReverbModel *s,float x,const fl
 #endif
 #ifndef FROST_REVERB_FLOAT_REMOVED
 /* ---------------- 6G15-style spring ---------------------------------------
+ * (The tank of before 2026-12-28, without the ways back of reverbs16.c: the tests compare level and decay with it.)
  * DWELL drives a saturating, bright (pre-emphasized) tube driver into a
  * two-spring tank. Each spring is a ~35/41 ms delay loop containing a cascade
  * of 12 stretched first-order allpass sections A(z^5), the parametric
  * dispersion approach of Valimaki, Parker and Abel (JAES 2010) used to make
  * the chirped echoes ("drip") of real springs, plus a ~4.5 kHz loss filter,
- * 100 Hz high-pass and a fixed ~1.8 s nominal tank decay (legacy boot copy: ~2.7 s). Recovery: 150 Hz HP; TONE
+ * 100 Hz high-pass and the tank decay DECAY sets (50: ~1.8 s nominal). Recovery: 150 Hz HP; TONE
  * is the passive high cut after recovery (2..10 kHz, higher = brighter); MIX
  * (the 6G15 MIXER) adds the wet spring to the unity dry signal. */
 #define SPRING_A 1680u
@@ -263,7 +264,7 @@ FROST_HOT static float spring_chain(FrostReverb *w,unsigned spring,float x,float
 FROST_HOT FROST_NOINLINE float frost_spring_sample(FrostReverbModel *s,float x,const float *p)
 {
     FrostReverb *w=s->ws;FrostReverbModelState *m=&w->model;
-    float d=p[0]*0.01f,drive,in,ra,rb,ca,cb,wet,a=frost_onepole(4500.0f);
+    float d=p[0]*0.01f,drive,in,ra,rb,ca,cb,wet,a=frost_onepole(4500.0f);const float k=frost_exp2(1.5f-0.03f*p[4]);
     if(m->mode!=254u){
         /* Allpass memory has no validity counters: clear it once (120 floats). */
         unsigned i;model_clear(m);m->mode=254u;
@@ -271,17 +272,17 @@ FROST_HOT FROST_NOINLINE float frost_spring_sample(FrostReverbModel *s,float x,c
     }
     drive=0.4f+6.0f*d*d;
     in=x+0.8f*frost_hp(&m->z[0],x,frost_onepole(1000.0f));
-    in=0.5f*frost_soft_clip(in*drive)/(0.4f+0.6f*d);
+    in=0.5f*frost_soft_clip(in*drive)/(0.4f+3.6f*d*d);
     if(FROST_REVERB_VOICING){in=frost_hp(&m->z[7],in,frost_onepole(180.0f));in=frost_hp(&m->z[10],in,frost_onepole(180.0f));}
     ra=line_read(w,0,0,SPRING_A,SPRING_A);rb=line_read(w,1,SPRING_A,SPRING_B,SPRING_B);
     ca=frost_hp(&m->z[3],frost_lp(&m->z[1],spring_chain(w,0,ra,0.62f),a),frost_onepole(100.0f));
     cb=frost_hp(&m->z[4],frost_lp(&m->z[2],spring_chain(w,1,rb,0.66f),a),frost_onepole(100.0f));
     if(++m->index==FROST_SPRING_STRETCH)m->index=0;
-    line_write(w,0,0,SPRING_A,in+(FROST_REVERB_VOICING?0.8905f:0.9256f)*ca);
-    line_write(w,1,SPRING_A,SPRING_B,in+(FROST_REVERB_VOICING?0.8725f:0.9131f)*cb);
+    line_write(w,0,0,SPRING_A,in+frost_exp2(k*(FROST_REVERB_VOICING?-0.16731252f:-0.1115394f))*ca);
+    line_write(w,1,SPRING_A,SPRING_B,in+frost_exp2(k*(FROST_REVERB_VOICING?-0.19677296f:-0.1311552f))*cb);
     wet=frost_hp(&m->z[5],ca+cb,frost_onepole(150.0f));
     wet=frost_lp(&m->z[6],wet,frost_onepole(2000.0f*frost_exp2(2.32f*p[2]*0.01f)));
-    return frost_rail(x+1.4f*p[1]*0.01f*wet,8.0f);
+    return frost_rail(x+0.625f*p[1]*0.01f*wet,8.0f);
 }
 #else
 /* Four small helpers of the removed code sit in the boot-sensitive region (tools/audit_gp5_layout.py):

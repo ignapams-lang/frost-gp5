@@ -43,6 +43,66 @@ class Reverb16Tests(unittest.TestCase):
     def test_all_rv6_modes_block_match_reference_and_wraps(self):
         for mode in range(4):
             with self.subTest(mode=mode):self.assertEqual(self.lib.rv16_block_sample(1,mode,20000),-1)
+    def space(self,x,stereo=1,mode=1,pre=0.,pre2=None,at=0,ping=0):
+        x=x+[0.]*(-len(x)%64);a=(ct.c_float*len(x))(*x);l=(ct.c_float*len(x))();r=(ct.c_float*len(x))()
+        self.lib.rv16_space.argtypes=[ct.c_uint]*2+[ct.c_float]*2+[ct.c_uint]*2+[ct.POINTER(ct.c_float)]*3+[ct.c_uint]
+        self.assertEqual(self.lib.rv16_space(stereo,mode,pre,pre if pre2 is None else pre2,at,ping,a,l,r,len(x)),stereo)
+        return list(l),list(r)
+    @staticmethod
+    def burst(n):
+        v,x=7,[]
+        for i in range(n):v=(v*1103515245+12345)&0x7fffffff;x.append(.3*((v>>12)/262144.-1.) if i<3000 else 0.)
+        return x
+    def test_space_predelay_moves_the_whole_reverb(self):
+        x=self.burst(32000);power=lambda v:sum(e*e for e in v)
+        for mode in range(4):
+            for ms in (1,30,60):
+                with self.subTest(mode=mode,ms=ms):
+                    # The lines move meanwhile, so the same input played later is the reference, not the same output moved.
+                    d=48*ms;late=([0.]*d+x)[:len(x)];a=self.space(late,0,mode,0.)[0];b=self.space(x,0,mode,float(ms))[0]
+                    a=[v-u for v,u in zip(a,late)];b=[v-u for v,u in zip(b,x)]
+                    self.assertGreater(power(a),1e-2);self.assertLess(power(b[:d]),1e-9*power(a))
+                    self.assertLess(power([v-u for v,u in zip(b,a)]),1e-5*power(a))
+    def test_space_and_spring_tails_do_not_ring_on_single_notes(self):
+        """After a click, no frequency may hold on far above its neighbours from 0.3 s on: with fixed, short lines
+        (until 2026-12-28) the strongest of each third-octave stood 27 to 53 dB over its median (noise: about 8).
+        ROOM, whose lines are the shortest, rings a little more; at TIME 100 its tail fills the window.
+        SPRING (DECAY 100): until 2026-12-28 two fixed loops, 41 dB."""
+        import cmath
+        def fft(a):
+            if len(a)==1:return a
+            e=fft(a[0::2]);o=fft(a[1::2]);h=len(a)//2;t=[cmath.exp(-2j*math.pi*k/len(a))*o[k] for k in range(h)]
+            return [e[k]+t[k] for k in range(h)]+[e[k]-t[k] for k in range(h)]
+        N=32768;x=[0.]*(N*3);x[0]=.5
+        for kind,mode,p,limit in ((1,0,(100,50,100),26.),(1,1,(100,50,60),23.),(1,2,(100,50,60),23.),(1,3,(100,50,60),23.),(2,100,(40,100,60),16.)):
+            with self.subTest(kind=kind,mode=mode):
+                y=[u-v for u,v in zip(self.render(1,kind,mode,x,p),x)][14400:14400+2*N:2]
+                # level the decay, so the window sees the whole stretch
+                k=2048;env=[math.sqrt(sum(v*v for v in y[i:i+k])/k)+1e-9 for i in range(0,N,k)];env.append(env[-1])
+                y=[v/(env[i//k]*(env[i//k+1]/env[i//k])**(i%k/k))*(.5-.5*math.cos(2*math.pi*i/N)) for i,v in enumerate(y)]
+                p=[abs(v)**2 for v in fft(y)[:N//2]];out=[];f=300.
+                while f<2400:
+                    b=sorted(p[int(f*N/24000):int(f*1.26*N/24000)]);out.append(10*math.log10(b[int(.99*len(b))]/b[len(b)//2]));f*=1.26
+                self.assertLess(sum(out)/len(out),limit)
+    def test_space_predelay_turned_while_playing_does_not_click(self):
+        x=[.3*math.sin(2*math.pi*220*i/48000) for i in range(48000)];step=lambda v:max(abs(v[i]-v[i-1]) for i in range(20000,48000))
+        still=max(step(self.space(x,0,1,p)[0]) for p in (0.,45.))
+        for p,q in ((0.,45.),(45.,0.),(60.,5.)):
+            with self.subTest(p=p,q=q):self.assertLess(step(self.space(x,0,1,p,q,25600)[0]),1.25*still)
+    def test_space_stereo_is_wide_and_sums_to_the_mono_output(self):
+        x=self.burst(48000)
+        for mode in range(4):
+            with self.subTest(mode=mode):
+                mono=self.space(x,0,mode,20.)[0];l,r=self.space(x,1,mode,20.)
+                self.assertLess(max(abs(.5*(a+b)-c) for a,b,c in zip(l,r,mono)),1e-6)
+                a=[v-u for v,u in zip(l,x)];b=[v-u for v,u in zip(r,x)];ea,eb=(sum(v*v for v in w) for w in (a,b))
+                self.assertLess(abs(10*math.log10(ea/eb)),1.5)                                  # as loud left as right
+                self.assertLess(abs(sum(u*v for u,v in zip(a,b)))/math.sqrt(ea*eb),.15)        # and not the same
+    def test_space_keeps_the_bounce_of_a_ping_before_it(self):
+        x=self.burst(48000);dry=self.space(x,1,1,ping=2);both=self.space(x,1,1,ping=1)
+        side=lambda y:[.5*(a-b) for a,b in zip(*y)]
+        p,s=side(dry),side(both);self.assertGreater(sum(v*v for v in p),1e-3)
+        self.assertGreater(sum(u*v for u,v in zip(p,s)),.8*sum(v*v for v in p))
     def test_poisoned_reset_is_silent_for_every_network(self):
         for kind,mode,p in [(0,0,(.95,.5,1)),(0,1,(.95,.5,1)),*[(1,m,(100,50,100)) for m in range(4)],(2,0,(100,100,50))]:
             with self.subTest(kind=kind,mode=mode):self.assertEqual(self.render(1,kind,mode,[0.]*14000,p),[0.]*14000)
@@ -121,13 +181,17 @@ class Reverb16Tests(unittest.TestCase):
                 self.assertGreaterEqual(checked,2)
     def test_half_rate_modes_track_the_full_rate_tail(self):
         """2026-12-01, nine slots: ROOM, HALL, PLATE and MOD run their wet network at 22,050 Hz.
-        After a guitar-band noise burst their tail stays within about 2.5 dB of the full-rate
+        After guitar-band noise bursts (the mean of four: one alone differs by up to 7 dB, also before the
+        lines moved) their tail stays within about 2.5 dB of the full-rate
         float network for 2.5 s at every TONE (same decay time), and interpolation images above
         11 kHz stay at the full-rate level (PLATE a little brighter: 5-11 kHz content ~50 dB
         under its tail)."""
         import cmath,random
-        r=random.Random(5);n=48000*3;x=[0.]*n;l1=l2=0.
-        for i in range(24000):v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
+        n=48000*3;bursts=[]
+        for seed in range(5,9):
+            r=random.Random(seed);x=[0.]*n;l1=l2=0.
+            for i in range(24000):v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
+            bursts.append(x)
         def fft(a):
             if len(a)==1:return a
             e=fft(a[0::2]);o=fft(a[1::2]);h=len(a)//2;t=[cmath.exp(-2j*math.pi*k/len(a))*o[k] for k in range(h)]
@@ -138,13 +202,35 @@ class Reverb16Tests(unittest.TestCase):
         for mode in range(4):
             for tone in (20,50,100):
                 with self.subTest(mode=mode,tone=tone):
-                    a=[v-d for v,d in zip(self.render(0,1,mode,x,(100,tone,70)),x)]
-                    b=[v-d for v,d in zip(self.render(1,1,mode,x,(100,tone,70)),x)]
+                    full,half=([[v-d for v,d in zip(self.render(c,1,mode,x,(100,tone,70)),x)] for x in bursts] for c in (0,1))
+                    a,b=full[0],half[0]
                     for s in range(24000,n-12000,12000):
-                        ea=sum(v*v for v in a[s:s+12000]);eb=sum(v*v for v in b[s:s+12000])
+                        ea,eb=(sum(v*v for y in w for v in y[s:s+12000])/len(bursts) for w in (full,half))
                         if ea<1e-9:continue
                         self.assertLess(abs(10*math.log10(eb/ea)),2.5,(s/48000))
                     if tone==50:self.assertLess(above(b[24000:24000+4096],12000),above(a[24000:24000+4096],12000)+(10 if mode==2 else 3))
+    def test_spring_levels_and_decay(self):
+        """2026-12-28: MIX is a level like SPACE's (until then MIX 20 was 14 dB louder and everything above 25 drowned the
+        guitar), DWELL changes the drive with little loudness, DECAY the tail (50: as before the knob)."""
+        import random
+        r=random.Random(3);n=48000*4;x=[0.]*n;l1=l2=0.
+        for i in range(24000):v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
+        power=lambda v:10*math.log10(sum(e*e for e in v)+1e-30);dry=power(x)
+        wet=lambda dwell,mix,decay=0:[v-d for v,d in zip(self.render(1,2,decay,x,(dwell,mix,60)),x)]
+        level=power(wet(40,20))-dry;self.assertGreater(level,-18.);self.assertLess(level,-9.)
+        self.assertLess(power(wet(40,100))-dry,4.)
+        by=[power(wet(d,20)) for d in (0,40,70,100)];self.assertLess(max(by)-min(by),5.)
+        def rt(y):   # from -5 to -25 dB of the energy left
+            e=0.;s=[]
+            for v in reversed(y[24000:]):e+=v*v;s.append(e)
+            s.reverse();a=next(i for i,v in enumerate(s) if v<s[0]*10**-.5);b=next(i for i,v in enumerate(s) if v<s[0]*10**-2.5)
+            return 3*(b-a)/48000
+        t=[rt(wet(40,100,d)) for d in (1,50,100)]
+        self.assertLess(t[0],.8);self.assertGreater(t[1],1.);self.assertLess(t[1],1.9);self.assertGreater(t[2],1.6*t[1])
+        self.assertEqual(wet(40,50,0),wet(40,50,50))
+        loud=[.9*(1. if i//109&1 else -1.) for i in range(96000)]+[0.]*96000   # everything at 100: bounded, and it dies away
+        y=self.render(1,2,100,loud,(100,100,100));self.assertLess(max(abs(a-b) for a,b in zip(y,loud)),4.)
+        self.assertLess(max(map(abs,y[-4800:])),.05)
     def test_half_rate_spring_keeps_the_drip_the_decay_and_the_knobs(self):
         """2026-12-12: the SPRING tank at 22,050 Hz against the full-rate float tank: the same tail level for
         2.5 s at every DWELL and TONE, and the same chirp as the original 44.1 kHz tank: in the first echo of
@@ -152,12 +238,12 @@ class Reverb16Tests(unittest.TestCase):
         import cmath,random
         r=random.Random(5);n=48000*3;x=[0.]*n;l1=l2=0.
         for i in range(24000):v=r.uniform(-1,1);l1+=.35*(v-l1);l2+=.35*(l1-l2);x[i]=.3*l2
-        for p in ((20,100,50),(60,100,0),(60,100,100),(100,100,50)):
-            a=[v-d for v,d in zip(self.render(0,2,0,x,p),x)];b=[v-d for v,d in zip(self.render(1,2,0,x,p),x)]
+        for decay,p in ((0,(20,100,50)),(0,(60,100,0)),(0,(60,100,100)),(0,(100,100,50)),(10,(60,100,50)),(90,(60,100,50))):
+            a=[v-d for v,d in zip(self.render(0,2,decay,x,p),x)];b=[v-d for v,d in zip(self.render(1,2,decay,x,p),x)]
             for s in range(12000,n-12000,12000):
                 ea=sum(v*v for v in a[s:s+12000]);eb=sum(v*v for v in b[s:s+12000])
                 if ea<1e-9:continue
-                with self.subTest(p=p,t=s/48000):self.assertLess(abs(10*math.log10(eb/ea)),2.)
+                with self.subTest(p=p,decay=decay,t=s/48000):self.assertLess(abs(10*math.log10(eb/ea)),2.)
         click=[0.]*8000;click[100]=.2
         def arrival(y,hz):   # energy centroid of the band in the first echo, samples
             z=0j;w=cmath.exp(2j*math.pi*hz/48000);e=t=0.

@@ -37,7 +37,7 @@ class FactoryBankTests(unittest.TestCase):
                         self.assertEqual(block['params']['VOL'],80)
                         vol,lo,hi=struct.unpack_from('<3f',record,36+44*slot)
                         self.assertAlmostEqual(vol,1.6,places=6);self.assertEqual((lo,hi),(0.,20000.))
-                    if block['type'] in (19,20):self.assertLessEqual(block['params']['MIX'],25)
+                    if block['type'] in (19,20):self.assertLessEqual(block['params']['MIX'],{19:25,20:40}[block['type']])   # SPRING's MIX has another scale since 2026-12-28
             self.assertEqual(catalog['3']['params'][0]['initial'],80)
             for type_id in ('45','47'):
                 defaults={p['name']:p['initial'] for p in catalog[type_id]['params']}

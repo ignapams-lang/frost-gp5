@@ -121,6 +121,8 @@ static inline const char *frost_library_hint(unsigned type,unsigned p)
     if(type==FROST_MISTRESS && p==2)return "FEEDBACK / RESONANCE";
     if(type==FROST_M117 && p==3)return "FEEDBACK / RESONANCE";
     if(type==FROST_RV6 && p==3)return "MODE CHANGE RESTARTS TAIL";
+    if(type==FROST_RV6 && p==5)return "GAP BEFORE THE REVERB";
+    if(type==FROST_SPRING && p==4)return "HIGHER = LONGER TAIL";
     if(type==FROST_OCD && p==3)return "HP: MORE GAIN AND MIDS";
     if(type==FROST_TS && p==3)return "TS9: HOTTER BRIGHTER OUT";
     if(type==FROST_PHASE90 && p==1)return "BLOCK ADDS FEEDBACK";

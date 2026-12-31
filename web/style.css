@@ -1196,6 +1196,10 @@ dialog h2 {
 .confirm-selects select {
   width: 100%;
 }
+#confirm-selects .copy-effect-choice { display: flex; align-items: center; gap: 10px; min-height: 32px; }
+#confirm-selects .copy-effect-choice input { width: auto; flex: none; accent-color: #55a8ff; }
+dialog .confirm-pick-error { color: #ffb4b4; margin: 0; }
+.copy-effects-btn { width: 100%; margin: 8px 0; }
 dialog p {
   color: #a9bdd4;
   line-height: 1.6;

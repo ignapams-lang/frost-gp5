@@ -73,7 +73,7 @@ class LibraryTests(unittest.TestCase):
         c=self.c;self.assertEqual(c.lib_effect_count(),117)
         self.assertEqual([c.lib_parameter_count(t) for t in range(9)],[2,1,3,3,3,3,4,3,4])   # GAIN: merged Gain/Boost now has GAIN dB + BRIGHT; CHORUS INSTR
         counts={TS:5,BD2:4,KLON:4,BB:5,OCD:5,DS1:3,RAT:5,DISTPLUS:3,   # drives +INSTR (BASS mode)
-                DD3:6,DM2:4,RV6:5,SPRING:4,   # beta.10: +TAIL on delays/reverbs
+                DD3:6,DM2:4,RV6:6,SPRING:5,   # beta.10: +TAIL on delays/reverbs; SPACE +PREDELAY, SPRING +DECAY
                 PH90:3,CE2:4,   # CE2 +MIX (2026-12-11), +INSTR; PH90 +INSTR
                 MISTRESS:5,M117:5,VIBE:5,VB2:5,   # +INSTR (BASS mode)
                 TR2:3,POG:3,DYNA:3,COMPPLUS:5,   # DYNA +INSTR

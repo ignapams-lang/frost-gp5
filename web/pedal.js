@@ -115,13 +115,14 @@ export class PedalFiles {
    *  never touches flash, so it is retried with growing pauses (~2.8 s total). */
   constructor(ask, tries = 3, { piece = 64, writeTries = 8, writeDelay = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
     this.piece = piece;   // bytes per read question: more than 64 only where the transport parts them (ble.js)
-    this.ask = async p => {
+    this.ask = async (p, beforeWriteAttempt = null) => {
       const writing = p[0] === 0x7e && (p[1] === 0x07 || p[1] === 0x08), limit = writing ? writeTries : tries;
       for (let i = 0; i < limit; i++) {
         // A write can be refused before touching flash when the DSP pause
         // handshake times out. Retry the SAME sector/chunk, never the whole
         // upload. Repeating erase/program is also safe after a lost reply.
         if (writing && i) await writeDelay(100 * i);
+        if (writing && beforeWriteAttempt) await beforeWriteAttempt();
         const r = await ask(p);
         const refused = writing && r?.length === 3 && r[0] === p[0] && r[1] === p[1] && r[2] === 0;
         if (r && (!refused || i === limit - 1)) return r;
@@ -145,15 +146,18 @@ export class PedalFiles {
     }
     return out;
   }
-  async erase(addr) { const r = await this.ask([0x7e, 0x07, ...le32(addr)]); if (!r || r[2] !== 1) throw new Error(`erase failed at 0x${addr.toString(16)}`); }
-  async program(addr, data) {
+  async erase(addr, beforeWriteAttempt = null) { const r = await this.ask([0x7e, 0x07, ...le32(addr)], beforeWriteAttempt); if (!r || r[2] !== 1) throw new Error(`erase failed at 0x${addr.toString(16)}`); }
+  async program(addr, data, beforeWriteAttempt = null) {
     for (let o = 0; o < data.length; o += 56) {
       const piece = data.subarray(o, o + 56); if (piece.every(b => b === 255)) continue;
-      const r = await this.ask([0x7e, 0x08, ...le32(addr + o), ...piece]);
+      const r = await this.ask([0x7e, 0x08, ...le32(addr + o), ...piece], beforeWriteAttempt);
       if (!r || r[2] !== 1) throw new Error(`program failed at 0x${(addr + o).toString(16)}`);
     }
   }
-  async changed() { await this.ask([0x7e, 0x0e, ...le32(FILES.FIRM)]); }
+  async changed(requireAck = false) {
+    const r = await this.ask([0x7e, 0x0e, ...le32(FILES.FIRM)]);
+    if (requireAck && (!r || r.length !== 3 || r[0] !== 0x7e || r[1] !== 0x0e || r[2] !== 1)) throw new Error('Could not establish the pedal storage guard. Refresh the preset list before retrying.');
+  }
   async files(onProgress) {
     const out = [];
     for (let s = 0; s < FILES.SECTORS; s++) {

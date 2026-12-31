@@ -16,6 +16,9 @@
  * decided at a route commit, engine/chain.c). The chain also scales the side
  * signal by the stereo block's on/off fade (TAIL OFF) and by route fades.
  *
+ * SPACE adds its side to that of a stereo block before it (a PING keeps its bounce); beside another stereo block
+ * that other one decides the fold rule.
+ *
  * Kernels write one side sample per rendered sample, in order; the chain
  * resets the position at the start of every block (FROST_SIDE_BLOCK samples
  * at most on the pedal). */
@@ -29,7 +32,7 @@ extern unsigned frost_side_pos,frost_side_used;
 extern unsigned frost_stereo_output;     /* OUTPUT MODE: 1 stereo (global setting bit 0) */
 extern unsigned frost_side_route_ok;     /* 0: a block after the stereo effect needs mono */
 extern unsigned frost_side_slot;         /* slot index of the stereo block, >= FROST_SLOTS if none */
-static inline unsigned frost_type_is_stereo(unsigned type){return type==FROST_PINGPONG || type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_PAD || type==FROST_LOFI || type==FROST_VERBITY2 || type==FROST_DUCKVERB || type==FROST_CLEARCOAT || type==FROST_DOUBLER || type==FROST_DUALECHO || type==FROST_SLICER || type==FROST_AUTOPAN;}
+static inline unsigned frost_type_is_stereo(unsigned type){return type==FROST_PINGPONG || type==FROST_SHIMMER || type==FROST_FREEZE || type==FROST_PAD || type==FROST_LOFI || type==FROST_VERBITY2 || type==FROST_DUCKVERB || type==FROST_CLEARCOAT || type==FROST_DOUBLER || type==FROST_DUALECHO || type==FROST_SLICER || type==FROST_AUTOPAN || type==FROST_RV6;}
 static inline unsigned frost_side_on(void){return frost_stereo_output && frost_side_route_ok;}
 static inline void frost_side_begin(void){frost_side_pos=0;frost_side_used=0;}
 static inline void frost_side_write(float v)

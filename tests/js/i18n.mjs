@@ -126,4 +126,15 @@ assert.equal(es('DUCKING REVERB added in block 3'), 'DUCKING REVERB agregado en 
 assert.equal(es('TUBE SCREAMER replaced by RAT'), 'TUBE SCREAMER reemplazado por RAT');
 assert.equal(pt('DUCKING REVERB moved to block 4'), 'DUCKING REVERB movido para o bloco 4');
 assert.equal(es('More controls'), 'Más controles');assert.equal(es('Kick 3'), 'Bombo 3');
+for (const tr of [es, pt]) {
+  for (const line of ['Copy effects…','Copy effects from 08 · Language','Destination 03 · Language',
+    'Block 2 · DIGI','Block 2 · Empty','Block 2 · DIGI (replace)','Block 2: DIGI replaces SHIMMER',
+    'Block 3: GAIN → empty','Choose a different destination block for each effect.',
+    'Apply or discard the pending preset order before copying effects.',
+    'The resulting chain would shorten a delay. Choose another block or effect combination.',
+    'Only these blocks in preset 03 will change. Its name and other effects stay unchanged. Songs using this preset will play its updated chain.',
+    'Copied 1 effect to preset 03.','Copied 2 effects to preset 03.']) assert.notEqual(tr(line),null,line);
+  assert.ok(tr('Copy effects from 08 · Language').endsWith('08 · Language'));
+  assert.ok(tr('Block 2: DIGI replaces SHIMMER').includes('DIGI'));
+}
 console.log(`Version ${version}: ${Object.keys(PT.text).length} texts and ${Object.keys(PT.patterns).length} patterns checked; ${names.size} pedal and preset names left untouched`);

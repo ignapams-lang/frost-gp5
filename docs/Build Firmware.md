@@ -17,7 +17,7 @@ The website's JavaScript cache version is independent of firmware releases.
 A fork or test build can say which image it is on the pedal: set
 `FROST_BUILD_TAG` (1 to 6 uppercase letters or digits) before staging, for
 example `FROST_BUILD_TAG=F1216` for a 16 December image. GLOBAL SETTINGS >
-SYSTEM > VERSION then shows `0.5.0-F1216`; `FROST_VERSION`, the filenames and
+SYSTEM > VERSION then shows `0.5.1-F1216`; `FROST_VERSION`, the filenames and
 the manifest keep the base version. A tagged display must fit 12 characters.
 
 After installing the Linux/WSL prerequisites in section 1 and Node.js 22+ on

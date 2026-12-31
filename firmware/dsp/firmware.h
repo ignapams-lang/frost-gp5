@@ -777,16 +777,19 @@ FROST_HOT FROST_CORE __attribute__((noinline)) FROST_AUDIO_RAM static void fw_pr
         if(frost_side_used)FROST_FAR(frost_output_side)();
 #if defined(__arm__) && defined(GP5_FIRMWARE)
         /* Keeps fw_process at its 0x538 bytes (later LARGE code must not move); jumped over. */
-        __asm__ volatile("b 1f\n\t.rept 43\n\tnop\n\t.endr\n1:");   /* 87 before the expression volume ramp call (+88 B) */
+        __asm__ volatile("b 1f\n\t.rept 39\n\tnop\n\t.endr\n1:");   /* 87 before the expression volume ramp call (+88 B), 43 before side_used */
 #endif
     }
 #ifdef FROST_IR_LINK
     frost_irl_block_end();
 #endif
     if(recall)frost_recall_gate(wet,side,GP5_BLOCK,phase,position,frost_side_used);
+#ifdef FROST_LINE_TEST
+    const unsigned side_used=frost_side_used;
+#endif
     for(i=0;i<GP5_BLOCK;++i){
 #ifdef FROST_LINE_TEST
-        if(frost_side_used){left[i]=frost_output_pack(wet[i]+frost_side[i]);right[i]=frost_output_pack(wet[i]-frost_side[i]);}
+        if(side_used){left[i]=frost_output_pack(wet[i]+side[i]);right[i]=frost_output_pack(wet[i]-side[i]);}
         else if(frost_global_mode&FROST_GLOBAL_BALANCED){left[i]=frost_output_pack(wet[i]);right[i]=frost_output_pack(-wet[i]);}
         else left[i]=right[i]=frost_output_pack(wet[i]);
 #else

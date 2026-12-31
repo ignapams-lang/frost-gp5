@@ -6,6 +6,8 @@ const root = new URL('../../web/', import.meta.url);
 const app = await fs.readFile(new URL('app.js', root), 'utf8');
 const version = app.match(/export const VERSION = '([^']+)'/)[1];
 const catalog = JSON.parse(await fs.readFile(new URL('effects.json', root), 'utf8'));
+// What a pedal with today's firmware shows (live.js useCatalog): it has controls the regular catalog does not, such as SPACE's PREDELAY.
+const native = JSON.parse(await fs.readFile(new URL('effects-48k.json', root), 'utf8'));
 const { INFO, NOTE, LIKE, effectInfo, likeText, infoButton, likeBlock } = await import(new URL(`effect_info.js?v=${version}`, root));
 const { COMMON, CONTROLS, TIPS, controlNotes } = await import(new URL(`effect_controls.js?v=${version}`, root));
 const { LANGUAGES } = await import(new URL(`lang/index.js?v=${version}`, root));
@@ -25,7 +27,7 @@ assert.equal(effectInfo(9999), null);
 // What the controls do: only real controls of that effect, a tip for every effect, whole sentences.
 assert.deepEqual(Object.keys(TIPS).map(Number).sort((a, b) => a - b), ids, 'every effect has a tip');
 for (const [id, notes] of Object.entries(CONTROLS)) {
-  const names = catalog.effects[id]?.params.map(p => p.name);
+  const names = catalog.effects[id] && [catalog, native].flatMap(c => c.effects[id].params.map(p => p.name));
   assert.ok(names, `controls for unknown effect ${id}`);
   for (const [n, t] of Object.entries(notes)) {
     assert.ok(names.includes(n), `effect ${id}: ${n} is not one of its controls`);

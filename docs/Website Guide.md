@@ -526,6 +526,20 @@ value, and these actions:
   keeping single sounds. The file also contains the AMP models (NAM) and
   cabinet IRs the preset plays, so it is complete on another pedal.
 - **Duplicate to…:** copy it to another slot (asks before replacing one).
+- **Copy effects…:** select one or more saved ordinary effect blocks, pick an
+  existing destination preset, and choose each destination block (the same
+  chain positions are reserved first, then empty blocks, then replacements).
+  Choose distinct destinations; the dialog keeps your choices if two effects
+  target the same block. Review the exact replacements before confirming.
+  Copies parameters, power/bypass and CTL settings; leaves the source and all
+  other destination blocks, order and name unchanged. The destination cannot
+  be the preset currently playing; load another first. Save unsaved source
+  edits first. NAM captures and cab blocks are excluded; use the full preset
+  tools for them. A preset that uses an incompatible record format should be
+  saved again with the current firmware. Incompatible chains are refused,
+  including a copy that would newly shorten a delay's actual playback time.
+  An existing, unchanged delay memory cap does not prevent other effects from
+  being copied. Apply or discard a pending preset reorder before copying.
 - **↑ / ↓:** swap it with the slot above or below.
 - The bin deletes it after confirmation.
 
@@ -718,7 +732,15 @@ output, and the tempo can be sent to the pedal as two taps.
 **Vary** changes a few hits of each bar over eight-bar phrases, in the manner of
 each style; at 0 the bar repeats as written. **Stop** can be immediate, at the
 end of the bar, or a three-second fade; it takes your loop with it, and pressing
-Stop again stops at once.
+Stop again stops at once. With **Stop the Looper too**, the Looper's tracks stop
+the same way.
+
+**Follow MIDI clock** takes the tempo and the beat from another device or program
+on the computer's MIDI inputs (Chrome or Edge). Press Start here; a Start on the
+other side brings the drums back to beat one.
+
+The recorded kits are by Wilkinson Audio, DrumGizmo and Versilian Studios: see
+[their credits](../web/drumkits/README.md).
 
 ## Firmware
 

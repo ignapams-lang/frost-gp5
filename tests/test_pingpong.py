@@ -106,6 +106,9 @@ class ChainStereo(unittest.TestCase):
         self.chain([TS,PING,RV6,CE2,EMPTY,EMPTY]);self.assertEqual(self.side_state(),(1,1))    # reverb/modulation after it: stereo
         self.chain([PING,TS,EMPTY,EMPTY,EMPTY,EMPTY]);self.assertEqual(self.side_state(),(0,0))  # a drive after it: mono
         self.chain([PING,EQ,EMPTY,EMPTY,EMPTY,EMPTY]);self.assertEqual(self.side_state(),(0,0))  # utility after it: mono
+        self.chain([RV6,TS,PING,EMPTY,EMPTY,EMPTY]);self.assertEqual(self.side_state(),(2,1))    # SPACE takes no other block's stereo
+        self.chain([TS,RV6,CE2,EMPTY,EMPTY,EMPTY]);self.assertEqual(self.side_state(),(1,1))     # alone it is the stereo block
+        self.chain([RV6,EQ,EMPTY,EMPTY,EMPTY,EMPTY]);self.assertEqual(self.side_state(),(0,0))
         self.chain([TS,DD3,EMPTY,EMPTY,EMPTY,EMPTY]);self.assertEqual(self.side_state()[0],L.N)     # no stereo block (the slot count)
     def test_chain_output_is_stereo_only_in_stereo_mode(self):
         params={1:{0:100,1:40,2:60}}

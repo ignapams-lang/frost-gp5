@@ -3,7 +3,8 @@
 // fills, groove, groove amount, intensity, humanize, drive and a small reverb, and the metronome click
 // with its sounds, subdivisions, beats and count-in. Pure: no DOM, no audio API, no timers. The worklet
 // that runs it is drums_worklet.js; the page is metronome_view.js; tests drive process() directly.
-import { RITMOS, NRITMOS, FRASES } from './drums_patterns.js?v=1.21.22';
+import { RITMOS, NRITMOS, FRASES } from './drums_patterns.js?v=1.21.23';
+import { TICKS } from './midi_clock.js?v=1.21.23';
 
 export { RITMOS, NRITMOS };
 
@@ -221,6 +222,7 @@ export function leerKit(texto, audio, rate = 48000) {
 export class DrumsEngine {
   constructor(rate = 48000) {
     this.rate = Number(rate) > 0 ? Number(rate) : 48000;
+    this.fino = 0;                           // the exact tempo while an external MIDI clock sets it; 0: bpm
     this.testigo = null;                     // tests: called with every hit (piece, strength, frames it waits)
     this._muestras = null;
     this.setDefaults();
@@ -238,6 +240,7 @@ export class DrumsEngine {
   _initAudio() {
     this.estado = ESTADO.CALLADA; this.parte = 0; this.pulso = 0; this.avance = 0; this.relleno = false; this.puente = false; this.frenando = false;
     this._queue = [];
+    this.sigueReloj = false; this._corrige = 0; this._alPulso = -1; this._ref = null;
     this._ruido = 22222; this._suerte = 0x9E3779B9; this._dado = 0x1234567;
     this._crash = false; this._terminar = false; this._llenando = false; this._acentoPendiente = false; this._cambiarPuente = false;
     this._alCompas = false; this._bajan = 0; this._bajaTotal = 1;
@@ -270,7 +273,7 @@ export class DrumsEngine {
   setSettings(partial = {}) {
     const o = partial && typeof partial === 'object' ? partial : {};
     if (o.estilo !== undefined) this.estilo = clampInt(o.estilo, 0, NRITMOS - 1);
-    if (o.bpm !== undefined) this.bpm = clampInt(o.bpm, 30, 300);
+    if (o.bpm !== undefined && !this.sigueReloj) { const b = clampInt(o.bpm, 30, 300); if (b !== this.bpm) this.fino = 0; this.bpm = b; }
     if (o.volumen !== undefined) this.volumen = clamp(Number(o.volumen) || 0, 0, 1);
     if (o.volClic !== undefined) this.volClic = clamp(Number(o.volClic) || 0, 0, 1);
     if (o.kit !== undefined) this.kit = clampInt(o.kit, 0, NKITS - 1);
@@ -319,7 +322,7 @@ export class DrumsEngine {
   snapshot() {
     return {
       estado: this.estado, parte: this.parte, puente: this.puente, frenando: this.frenando, pulso: this.pulso, avance: this.avance, relleno: this.relleno,
-      compas: this.compas(), hastaCompas: this.hastaCompas(),
+      compas: this.compas(), hastaCompas: this.hastaCompas(), reloj: this.sigueReloj, tempo: this.fino || this.bpm,
     };
   }
   // in sixteenths; as a metronome, in PASOS_NEGRA a quarter note
@@ -334,6 +337,29 @@ export class DrumsEngine {
     const por = this.pasos(), quedan = (por - this._paso % por) % por;
     return Math.max(0, this._falta + this.largoPasos(quedan) - (this.clic ? 0 : this._corrido16));
   }
+  /** With an external clock (MidiClock), before process(): take its tempo and settle little by little so the beats fall together.
+   *  Without a Start its beat is unknown: then only stay where it is. */
+  seguir(reloj, ahora) {
+    this._corrige = 0; this._alPulso = -1; this.sigueReloj = reloj.active;
+    if (!reloj.active) { this._ref = null; return; }
+    if (reloj.bpm > 0 && reloj.bpm !== this.fino) { this.fino = reloj.bpm; this.bpm = Math.round(reloj.bpm); }
+    if (reloj.hasBeat) this._alPulso = reloj.until(ahora, TICKS);
+    if (this.estado !== ESTADO.TOCANDO) { this._ref = null; return; }
+    const negra = this.clic ? PASOS_NEGRA : 4, media = this.pasos() % negra ? 2 : 1;       // 7/8 is measured in eighths
+    const unidad = this.largoPasos(negra / media);
+    let e = this.hastaCompas() % unidad - reloj.until(ahora, TICKS / media);
+    if (reloj.hasBeat) this._ref = null; else if (this._ref === null) this._ref = e;
+    if (this._ref !== null) e -= this._ref;
+    e -= unidad * Math.round(e / unidad);
+    if (Math.abs(e) > 0.0004 * this.rate) this._corrige = e;                                // above zero: the drums are late
+  }
+  /** The external clock started again: if the drums play, back to the one with it. */
+  alUno() { if (this.estado === ESTADO.TOCANDO) { this._empezar(ESTADO.TOCANDO); this._enPulso(); } }
+  // with a clock that marked its Start, enter on its next beat; if it has just gone by, right now
+  _enPulso() {
+    const pulso = this.largoPasos(this.clic ? PASOS_NEGRA : 4);
+    if (this._alPulso > 0 && pulso - this._alPulso > 0.07 * this.rate) this._falta = Math.trunc(this._alPulso) + 1;
+  }
   /** Add the drums/click to l and r (like the pedal's Bateria::process mixing into the output). */
   process(l, r, n) {
     // from drums to metronome or back while it plays: they count differently, so the count is carried over and the beat stays
@@ -346,7 +372,13 @@ export class DrumsEngine {
     const vol = this.clic ? this.volClic : this.volumen;
     const grupo = this.nivel.map(v => this.clic ? 1 : v * 0.01);
     for (let i = 0; i < n; i++) {
-      if (this.estado !== ESTADO.CALLADA && --this._falta <= 0) this._paso_();
+      if (this.estado !== ESTADO.CALLADA && --this._falta <= 0) {
+        this._paso_();
+        if (this._corrige) {                 // a little at every step: it isn't noticed
+          const tope = 0.04 * this._falta, d = Math.max(-tope, Math.min(tope, 0.3 * this._corrige));
+          this._falta -= Math.trunc(d); this._corrige -= d;
+        }
+      }
       let x = 0, y = 0, baja = 1;            // baja: the fading stop, 1 to 0
       if (this._bajan) {
         baja = this._bajan / this._bajaTotal;
@@ -538,6 +570,7 @@ export class DrumsEngine {
     return s * v.fuerza;
   }
   largoPasos(n) {
+    if (this.fino > 0) return Math.round((this.clic ? n * 4 / PASOS_NEGRA : n) * (this.rate * 15 / this.fino));
     const semi = Math.trunc(this.rate * 60 / this.bpm / 4);
     return this.clic ? Math.trunc(n * semi * 4 / PASOS_NEGRA) : n * semi;
   }
@@ -788,13 +821,13 @@ export class DrumsEngine {
     const st = this.estado;
     switch (o) {
       case ORDEN.TOCAR:
-        if (st === ESTADO.CALLADA) { this._empezar(this.clic && this.cuentaPrevia ? ESTADO.CUENTA : ESTADO.TOCANDO); this._crash = false; }
+        if (st === ESTADO.CALLADA) { this._empezar(this.clic && this.cuentaPrevia ? ESTADO.CUENTA : ESTADO.TOCANDO); this._enPulso(); this._crash = false; }
         break;
       case ORDEN.PARAR:
         this.estado = ESTADO.CALLADA; this._alCompas = false; this._bajan = 0; this.frenando = this.relleno = this.puente = false;
         this._esperaRelleno = this._llenando = this._terminar = this._acentoPendiente = this._cambiarPuente = false;
         break;
-      case ORDEN.INTRO: if (st === ESTADO.CALLADA) this._empezar(ESTADO.CUENTA); break;
+      case ORDEN.INTRO: if (st === ESTADO.CALLADA) { this._empezar(ESTADO.CUENTA); this._enPulso(); } break;
       case ORDEN.RELLENO: if (st === ESTADO.TOCANDO) this._pedirRelleno(); break;
       case ORDEN.PARTE:
         this.parte = this.parte ? 0 : 1;

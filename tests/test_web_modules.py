@@ -7,6 +7,10 @@ ROOT=Path(__file__).resolve().parents[1]
 
 class WebModuleTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_copy_saved_preset_effects(self):
+        subprocess.run(['node',str(ROOT/'tests/js/preset_effect_copy.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
+
+    @unittest.skipUnless(shutil.which('node'),'Node.js needed')
     def test_ten_parameter_addresses_and_storage(self):
         subprocess.run(['node',str(ROOT/'tests/js/ten_parameters.mjs')],cwd=ROOT,check=True,capture_output=True,text=True)
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
@@ -19,6 +23,10 @@ class WebModuleTests(unittest.TestCase):
         subprocess.run(['node',str(ROOT/'tests/js/drum_patterns.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=60)
 
     @unittest.skipUnless(shutil.which('node'),'Node.js needed')
+    def test_midi_clock(self):
+        """the external MIDI clock and the drums following it"""
+        subprocess.run(['node',str(ROOT/'tests/js/midi_clock.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=120)
+
     def test_drums_engine(self):
         """MX5 drum machine engine: patterns, kits, presets, synthesis and orders"""
         subprocess.run(['node',str(ROOT/'tests/js/drums.mjs')],cwd=ROOT,check=True,capture_output=True,text=True,timeout=120)

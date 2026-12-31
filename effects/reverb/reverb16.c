@@ -3,6 +3,46 @@
 #include "reverb16.h"
 #include "../../engine/hot_code.h"
 #include "voicing.h"
+#include "../reverbs/reverbs16.h"
+/* PREDELAY of SPACE (../reverbs/reverbs16.c) on n half-rate samples of its network's input. The words are always
+ * written, so a turn of the knob finds the playing before it; a new delay fades in over 256 samples (11 ms): no click
+ * and no pitch bend. At 0 the input is left as it is, bit for bit.
+ * It takes the LARGE room of the three linear-storage helpers below, which the pedal never calls, so the code after it
+ * keeps its addresses. */
+#if defined(__arm__) && defined(GP5_FIRMWARE) && defined(__GNUC__)
+#define R16_PRE_PLACE FROST_LARGE_ONLY __attribute__((optimize("Os","no-tree-loop-distribute-patterns","fp-contract=off")))
+#else
+#define R16_PRE_PLACE
+#endif
+/* The word d before the one written last (w: that one + 1). */
+static inline __attribute__((always_inline)) float rv6_back(const int16_t *b,unsigned w,unsigned d)
+{return frost_rv16f_get(b[(w>d?w:w+RV6_PRE_WORDS)-d-1u]);}
+R16_PRE_PLACE FROST_NOINLINE void r16_rv6_predelay(FrostReverb16 *s,float *u,unsigned n)
+{
+    Rv6Pre *c=(Rv6Pre *)(void *)(s->error+RV6_PRE);int16_t *b=s->samples;
+    unsigned w=c->pos,now=c->now,fade=c->fade,want=(unsigned)(24.0f*s->error[RV6_KNOB]+0.5f),dry;
+    if(want>RV6_PRE_MAX)want=RV6_PRE_MAX;
+    if(!w){w=1u;now=want;}   /* after a reset: the stored PREDELAY from the first note on */
+    dry=now|want|fade;
+    for(;n;--n,++u){
+        b[w-1u]=frost_rv16f_put(*u,0);
+        if(dry){
+            float x=rv6_back(b,w,now);
+            if(!fade && want!=now){c->next=want;fade=1u;}
+            if(fade){
+                x+=(float)fade*(1.0f/256.0f)*(rv6_back(b,w,c->next)-x);
+                if(++fade==256u){fade=0;now=c->next;}
+            }
+            *u=x;
+        }
+        if(++w>RV6_PRE_WORDS)w=1u;
+    }
+    c->pos=w;c->now=now;c->fade=fade;
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    __asm__ volatile("nop.w");   /* the helpers' 304 bytes: the code after it must not move */
+#endif
+}
+#if !(defined(__arm__) && defined(GP5_FIRMWARE))
 /* Saturate before the C float-to-int conversion; NaN is never converted.
  * The truncating quantizer prevents rounded fixed-point DC limit cycles. */
 FROST_LARGE_ONLY float frost_reverb16_load(int16_t v,float inverse_scale)
@@ -20,7 +60,7 @@ FROST_LARGE_ONLY int16_t frost_reverb16_quantize(float v,float scale,float *erro
     n=frost_reverb16_store(q+(q>=0.0f?0.5f:-0.5f),1.0f);
     *error=q-(float)n;return n;
 }
-
+#endif
 
 FROST_HOT FROST_LARGE_ONLY FROST_NOFMA FROST_NOINLINE float reverb16_limit(float x)
 {

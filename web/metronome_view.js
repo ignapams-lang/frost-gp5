@@ -1,18 +1,19 @@
 // Drums page: a live drum machine and a metronome, a port of the MX5 project's Bateria engine
 // (drums_engine.js) running in an AudioWorklet (drums_worklet.js), with its 93 rhythms in 13 styles that
-// vary in eight-bar phrases, five synthesized kits and four recorded ones (drumkits/, read when chosen), fills, groove, intensity, humanize, drive, reverb, group mix and 20 presets. The
-// metronome mode plays a click with its own sounds, subdivisions, beats per bar (2-7 or 6/8) and
+// vary in eight-bar phrases, five synthesized kits and four recorded ones (drumkits/, read when chosen),
+// fills, groove, intensity, humanize, drive, reverb, group mix and 20 presets. The metronome mode plays a click with its own sounds, subdivisions, beats per bar (2-7 or 6/8) and
 // count-in. Your own WAV/MP3 loops live in the same IndexedDB loop library as before (mtloops keys,
 // beside the looper's session): drop or pick one, pick its tempo, and play it in time with the drum
 // machine or click. The tempo itself is the app-wide one (web/tempo.js).
 import {
   clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP,
-} from './metronome.js?v=1.21.22';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.22';
+} from './metronome.js?v=1.21.23';
+import { clockEvent } from './midi_clock.js?v=1.21.23';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.23';
 import {
   KITS, RITMOS, NRITMOS, GENEROS, variaciones, generoDe, SUBDIVISIONES, GRUPOS, RELLENOS, RELLENO_AUTO, ACENTOS, GROOVES, CLICS, BAJADA,
   PRESETS, NPRESETS, ESTADO, DrumsEngine, presetSettings, leerKit,
-} from './drums_engine.js?v=1.21.22';
+} from './drums_engine.js?v=1.21.23';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SETTINGS_KEY = 'frost.metronome';
@@ -46,6 +47,7 @@ class DrumsTransport {
     this.engine = null; this.usingWorklet = false;
     this.running = false; this.sinkId = '';
     this.state = null;
+    this.clockOn = false; this._offset = null;
     this.kit = null; this.kitName = ''; this._kitWanted = '';
   }
   async ensureContext() {
@@ -60,7 +62,7 @@ class DrumsTransport {
     if (this.node) return this.node;
     if (ctx.audioWorklet && typeof globalThis.AudioWorkletNode === 'function') {
       try {
-        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.22', import.meta.url).href);
+        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.23', import.meta.url).href);
         const node = new AudioWorkletNode(ctx, 'frost-drums', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
         node.port.onmessage = ev => {
           const st = ev.data && ev.data.state;
@@ -73,6 +75,7 @@ class DrumsTransport {
         this.node = node; this.usingWorklet = true;
         node.port.postMessage({ cmd: 'settings', settings: this.view.settings });
         if (this.kit) this._sendKit();
+        this.setClock(this.clockOn);
         return node;
       } catch (err) {
         // The browser has AudioWorklet but could not load the module (old Safari, blocked file): fall back below.
@@ -108,6 +111,20 @@ class DrumsTransport {
   setEngineGain(on) {
     if (!this.gain) return;
     try { this.gain.gain.value = on ? 1 : 0; } catch { /* a closed context */ }
+  }
+  setClock(on) {
+    this.clockOn = on; this._offset = null;
+    if (this.usingWorklet) this.node.port.postMessage({ cmd: 'clock', on });
+  }
+  /** A clock message at `ms` (performance time), as the audio frame heard at that moment, so the drums sound with the other device. */
+  tick(e, ms, source) {
+    const ctx = this.ctx;
+    if (!this.clockOn || !this.usingWorklet || ctx?.state !== 'running') return;
+    const o = ctx.getOutputTimestamp?.(), now = performance.now();
+    const at = o && o.performanceTime > 0 && now - o.performanceTime < 1000 ? o.contextTime - o.performanceTime / 1000
+      : ctx.currentTime - (ctx.outputLatency || ctx.baseLatency || 0) - now / 1000;
+    if (this._offset === null || Math.abs(at - this._offset) > 0.03) this._offset = at; else this._offset += 0.02 * (at - this._offset);
+    this.node.port.postMessage({ cmd: 'tick', type: e.type, data: e.data, source, frame: (this._offset + ms / 1000) * ctx.sampleRate });
   }
   _sendKit() {
     if (!this.node) return;
@@ -197,6 +214,8 @@ export class MetronomeView {
     this.loopVolume = saved.loopVolume === undefined ? 0.8 : clampVolume(saved.loopVolume);
     this.clickOn = saved.clickOn === undefined ? true : !!saved.clickOn;
     this.stopMode = Object.hasOwn(STOP_MODES, saved.stopMode) ? saved.stopMode : 'now';
+    this.stopLooper = saved.stopLooper !== false;
+    this.followClock = !!saved.followClock;
     this._stopping = false;
     this.userPresets = loadUserPresets();
     this.selectedPreset = '';
@@ -254,7 +273,8 @@ export class MetronomeView {
           '<button class="btn ghost small" type="button" data-role="accent" title="Play the accent chosen under Drum machine">Accent</button>',
           '<button class="btn ghost small" type="button" data-role="final" title="Fill and finish with a last hit">Ending</button>',
         '</div>',
-        '<label class="mtstop"><span class="ctllabel">Stop</span><select data-role="stopmode"></select></label>',
+        '<div class="mtstoprow"><label class="mtstop"><span class="ctllabel">Stop</span><select data-role="stopmode"></select></label>',
+        '<label class="lpcheck mtcheck"><input type="checkbox" data-role="stoplooper"> Stop the Looper too</label></div>',
         '<div class="mtnow"><span class="mtnowstyle" data-role="nowstyle"></span><span class="mtnowmeta" data-role="nowmeta"></span></div>',
         '<div class="mtprogress" aria-hidden="true"><i data-role="progress"></i></div>',
         '<div class="mtmodes" role="group" aria-label="Drums or metronome">',
@@ -314,6 +334,7 @@ export class MetronomeView {
         '<label class="lpcheck mtcheck"><input type="checkbox" data-role="countin"> Count-in before playing</label>',
         '<label class="mtrow"><span class="ctllabel">Click volume</span><input type="range" min="0" max="1" step="0.05" data-role="clickvolume"><output data-role="clickvolumev"></output></label>',
         '<label data-role="outrow" hidden class="mtfield"><span class="ctllabel">Audio output</span><select data-role="out"></select></label>',
+        '<label class="lpcheck mtcheck" title="Tempo and beat from another device or program on this computer\'s MIDI inputs"><input type="checkbox" data-role="followclock"> Follow MIDI clock <span class="micro" data-role="clockstate"></span></label>',
         '<label class="lpcheck mtcheck"><input type="checkbox" data-role="sendpedal"> Send tempo to pedal</label>',
         '<p class="ctlnote">On: a tempo change is tapped to the pedal (two taps), setting every delay and modulation rate to the tap note. Choose the GP-5 USB output above to hear the drums or click through the pedal. Metronome mode clicks each beat (the first beat higher), with optional subdivisions and count-in.</p>',
       '</fieldset>',
@@ -371,6 +392,12 @@ export class MetronomeView {
     stopmode.append(...Object.entries(STOP_MODES).map(([k, t]) => new Option(t, k)));
     stopmode.value = this.stopMode;
     stopmode.onchange = e => { this.stopMode = e.target.value; this.save(); };
+    const stoplooper = this.q('stoplooper');
+    stoplooper.checked = this.stopLooper;
+    stoplooper.onchange = e => { this.stopLooper = e.target.checked; this.save(); };
+    const followclock = this.q('followclock');
+    followclock.checked = this.followClock;
+    followclock.onchange = async e => { this.followClock = e.target.checked; this.save(); await this._listenClock(); };
     const clicksound = this.q('clicksound');
     clicksound.append(...CLICS.map((c, i) => new Option(c, String(i))));
     const subdivision = this.q('subdivision');
@@ -447,7 +474,7 @@ export class MetronomeView {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign({}, this.settings, {
         sinkId: this.sinkId, selectedLoopId: this.selectedLoopId,
-        stopMode: this.stopMode, loopMode: this.loopMode, loopVolume: this.loopVolume, clickOn: this.clickOn,
+        stopMode: this.stopMode, stopLooper: this.stopLooper, followClock: this.followClock, loopMode: this.loopMode, loopVolume: this.loopVolume, clickOn: this.clickOn,
       })));
     } catch { /* private mode */ }
   }
@@ -458,6 +485,27 @@ export class MetronomeView {
     return e.settings();
   }
   _mergeSettings(partial = {}) { return this._normalizeSettings(Object.assign({}, this.settings, partial)); }
+  /** Listen to the clock on every MIDI input while the option is on (asked when it is turned on, or with the first Start). */
+  async _listenClock() {
+    this.transport.setClock(this.followClock);
+    const wire = () => { for (const p of this.midi?.inputs.values() || []) p.onmidimessage = this.followClock ? e => { const c = clockEvent(e.data); if (c) this.transport.tick(c, e.timeStamp || performance.now(), p.id); } : null; };
+    if (this.followClock && !this.midi) {
+      try {
+        if (!navigator.requestMIDIAccess) throw new Error('this browser has no Web MIDI. Use Chrome or Edge on a computer');
+        this.midi = await navigator.requestMIDIAccess();
+        this.midi.onstatechange = e => { if (e.port.type === 'input') wire(); };
+      } catch (err) {
+        this.followClock = false; this.transport.setClock(false);
+        const c = this.q('followclock'); if (c) c.checked = false;
+        this.save();
+        this.hooks.toast?.('Could not follow a MIDI clock: ' + (err.message || err) + '.', 'bad');
+      }
+    }
+    wire();
+  }
+  get _clocked() { return !!(this.transport.running && this.engineState?.reloj); }
+  /** The loop sets the tempo, unless a MIDI clock does. */
+  get _loopLeads() { return this.loopMode === LOOP_MODE_FOLLOW_LOOP && !this._clocked; }
   _pushSettings() { this.transport.pushSettings(); this._loadKit(); }
   /** Bring the chosen kit if it is a recorded one. */
   async _loadKit() {
@@ -484,7 +532,7 @@ export class MetronomeView {
   _onGlobalTempo(bpm) {
     if (this._settingTempo) return;
     const rec = this.selectedLoop();
-    if (rec && this.loopMode === LOOP_MODE_FOLLOW_LOOP) {
+    if (rec && this._loopLeads) {
       if (this.settings.bpm !== rec.bpm) {
         this.settings = this._mergeSettings({ bpm: rec.bpm });
         this.save(); this.showSettings(); this._pushSettings();
@@ -503,9 +551,10 @@ export class MetronomeView {
   apply(partial) {
     partial = partial || {};
     const rec = this.selectedLoop();
-    if (partial.bpm !== undefined && rec && this.loopMode === LOOP_MODE_FOLLOW_LOOP) {
+    if (partial.bpm !== undefined && rec && this._loopLeads) {
       partial = Object.assign({}, partial, { bpm: rec.bpm });
     }
+    if (this._clocked) partial = Object.assign({}, partial, { bpm: this.settings.bpm });      // the clock's tempo
     const prev = this.settings;
     const next = this._mergeSettings(partial);
     const estiloChanged = partial.estilo !== undefined && next.estilo !== prev.estilo;
@@ -564,7 +613,8 @@ export class MetronomeView {
     const rec = this.selectedLoop();
     // A preset is a drum machine sound: loading one returns to Drums mode.
     let next = this._mergeSettings(Object.assign({ clic: false }, presetSettings(p)));
-    if (rec && this.loopMode === LOOP_MODE_FOLLOW_LOOP) next = this._mergeSettings(Object.assign({}, next, { bpm: rec.bpm }));
+    if (this._clocked) next = this._mergeSettings(Object.assign({}, next, { bpm: this.settings.bpm }));
+    else if (rec && this._loopLeads) next = this._mergeSettings(Object.assign({}, next, { bpm: rec.bpm }));
     this.settings = next;
     this.selectedPreset = id;
     this._pushTempo();
@@ -758,7 +808,15 @@ export class MetronomeView {
   }
   _onEngineState(st) {
     if (!st) return;
+    const was = this.engineState;
     this.engineState = st;
+    const cs = this.q('clockstate'), said = !this.followClock || !this.transport.running ? '' : st.reloj ? st.tempo.toFixed(1) + ' BPM' : 'waiting';
+    if (cs && cs.textContent !== said) cs.textContent = said;
+    if (st.reloj && this.transport.running) {
+      const bpm = Math.round(st.tempo);
+      if (bpm !== this.settings.bpm) { this.settings = this._mergeSettings({ bpm }); this.save(); this.showSettings(); this._pushTempo(); }
+      if (!was?.reloj || Math.abs(was.tempo - st.tempo) > 0.01) this._resetLoopAlignment();
+    }
     this._engineStateAt = performance.now();
     if (this.transport.running) {
       if (st.estado !== ESTADO.CALLADA) this._wasPlaying = true;
@@ -796,6 +854,7 @@ export class MetronomeView {
     this._stopping = false;
     try {
       await this.transport.ensureContext();
+      if (this.followClock) await this._listenClock();
       await Promise.race([this._loadKit(), new Promise(ok => setTimeout(ok, 1500))]);   // a slow download: Studio starts, the kit comes in when read
       const rec = this.selectedLoop();
       if (rec) {
@@ -828,6 +887,7 @@ export class MetronomeView {
       this._stopping = this.stopMode;
       const ctx = this.transport.ctx, at = this._nextBarTime(), g = this.loopGain?.gain;
       this.transport.stopSoon(this.stopMode);
+      if (this.stopLooper) this.hooks.stopLooper?.(this.stopMode, this.stopMode === 'fade' ? BAJADA : at === null ? 0 : at - ctx.currentTime);
       this._stopLoopTimer();
       try {
         if (g && this.stopMode === 'fade') { g.setValueAtTime(g.value, ctx.currentTime); g.linearRampToValueAtTime(0, ctx.currentTime + BAJADA); }
@@ -838,6 +898,7 @@ export class MetronomeView {
       return;
     }
     this._stopping = false;
+    if (this.stopLooper) this.hooks.stopLooper?.('now');
     this.transport.stop();
     this._stopLoopPlayback();
     this._stopPump();
@@ -1100,7 +1161,7 @@ export class MetronomeView {
     const buf = rec ? this.loopBuffers.get(rec.id) : null;
     if (!rec || !buf) return;
     const ctx = this.transport.ctx;
-    const timing = effectiveLoopTiming({ mode: this.loopMode, metronomeBpm: this.settings.bpm, loopBpm: rec.bpm, durationSeconds: buf.duration });
+    const timing = effectiveLoopTiming({ mode: this._clocked ? LOOP_MODE_FOLLOW_BPM : this.loopMode, metronomeBpm: this._clocked ? this.engineState.tempo : this.settings.bpm, loopBpm: rec.bpm, durationSeconds: buf.duration });
     const cycle = timing.cycleSeconds;
     if (!(cycle > 0)) return;
     const gain = this._ensureLoopGain();

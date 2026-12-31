@@ -2,8 +2,8 @@
 // preset list, Save and Compare can be tried without a pedal. Presets are real nine-slot (version 3) records
 // (the layout store.js describes), kept in this page's memory only: nothing here reaches a pedal
 // or any storage, and a reload starts again from the seed below.
-import { crc32 } from './pedal.js?v=1.21.22';
-import { PRESETS, checkPreset, isNativePreset, nativeNam, presetName, renamePreset, recordSlots, recordStride } from './store.js?v=1.21.22';
+import { crc32 } from './pedal.js?v=1.21.23';
+import { PRESETS, checkPreset, isNativePreset, nativeNam, presetName, renamePreset, recordSlots, recordStride, samePresetRecord } from './store.js?v=1.21.23';
 
 const EMPTY = 255, IR = 3, SLOTS = 9;   // the demo is a nine-slot pedal (sim.js): blocks 7 to 9 start empty
 const b64enc = b => { let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s); };
@@ -99,6 +99,10 @@ export class DemoStore {
   async presets() { const out = {}; for (const [i, r] of this.records) out[i] = { name: presetName(r) }; return out; }
   async presetGet(i) { return this.record(i); }
   async presetPut(i, rec) { this.put(i, rec); }
+  async presetReplaceChecked(i, expected, rec) {
+    if (!samePresetRecord(expected, this.record(i))) throw new Error('Destination changed since preview. Nothing was copied.');
+    this.put(i, rec);
+  }
   async presetRename(i, name) { const r = this.record(i); if (!r) throw new Error('empty preset'); this.put(i, renamePreset(r, name)); }
   async presetDelete(i) { this.put(i, null); }
   async presetReorder(order) {

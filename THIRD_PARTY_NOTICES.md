@@ -230,3 +230,15 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING WITHOUT LIMITATION THE IMPLIED WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE AND OTHER DEALINGS IN THE SOFTWARE.
+
+## Recorded drum kits and drum accents
+
+The website's Drums page plays four recorded kits (`web/drumkits/`). Sources, licenses and every change are listed in [web/drumkits/README.md](web/drumkits/README.md):
+
+- **Real rock**: Naked Drums by [Wilkinson Audio](https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums), SFZ version by kinwie, CC BY 4.0. Changed.
+- **Real natural**: DRSKit 1.0 by Lars Muldjord, Bent Bisballe Nyeng and the DrumGizmo team, with Jes Eiler (DRSDrums), SFZ version by kinwie, CC BY 4.0. Changed.
+- **Real metal**: MuldjordKit 1.0 by Lars Muldjord and the DrumGizmo team, SFZ version by kinwie, CC BY 4.0. Changed.
+- **Real jazz**: Virtuosity Drums by Versilian Studios with Austin McMahon, CC0 1.0. The claps of every kit: VCSL by Versilian Studios, CC0 1.0.
+- The accents of the drum hits are medians from the [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove) by Google LLC, CC BY 4.0. No file of it is included.
+
+None of these authors endorses Frost.

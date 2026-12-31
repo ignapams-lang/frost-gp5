@@ -56,7 +56,7 @@ API int rv16_limit_random(unsigned count)
 }
 API int rv16_render(unsigned compact,unsigned kind,unsigned mode,const float *x,float *out,unsigned n,float level,float tone,float time)
 {
-    unsigned k,base;float p[4]={level,tone,time,(float)mode};
+    unsigned k,base;float p[FROST_PARAMETERS+1]={level,tone,time,(float)mode};
     FrostReverbModel a={&rv16_float.w};FrostReverbModel16 b={&rv16_compact.w};
     memset(&rv16_float,0xa5,sizeof rv16_float);memset(&rv16_compact,0xa5,sizeof rv16_compact);
     rv16_float.before=rv16_float.after=rv16_compact.before=rv16_compact.after=0x12345678u;
@@ -68,15 +68,34 @@ API int rv16_render(unsigned compact,unsigned kind,unsigned mode,const float *x,
         for(base=0;base<n;base+=64){unsigned m=n-base;if(m>64)m=64;
             if(compact)frost_16_rv6_block(&b,x+base,out+base,m,p);else frost_rv6_block(&a,x+base,out+base,m,p);}
     }else{
+        p[3]=0.0f;p[4]=mode?(float)mode:50.0f;   /* SPRING: mode is DECAY, 0 its default */
         frost_spring_reset(&a);frost_16_spring_reset(&b);
         for(k=0;k<n;++k)out[k]=compact?frost_16_spring_sample(&b,x[k],p):frost_spring_sample(&a,x[k],p);
     }
     return rv16_float.before!=0x12345678u || rv16_float.after!=0x12345678u || rv16_compact.before!=0x12345678u || rv16_compact.after!=0x12345678u;
 }
+/* SPACE through the chain with its stereo side: MIX 50, TONE 50, TIME 50; PREDELAY pre, then pre2 from sample at on. */
+API int rv16_space(unsigned stereo,unsigned mode,float pre,float pre2,unsigned at,unsigned ping,const float *x,float *l,float *r,unsigned count)
+{
+    static FrostChain chain;static FrostReverbWorkspace w;static FrostDelay ring;unsigned types[2]={FROST_PINGPONG,FROST_RV6},i,k,slot=ping?1u:0u;
+    memset(&w,0x5a,sizeof w);frost_stereo_output=stereo;frost_chain_init(&chain);
+    if(!frost_chain_bind_reverb(&chain,&w) || !frost_chain_bind_delay(&chain,&ring) || !frost_chain_configure(&chain,types+!ping,ping?2u:1u))return -1;
+    frost_chain_set(&chain,slot,0,ping>1u?0.0f:50.0f);frost_chain_set(&chain,slot,2,50.0f);frost_chain_set(&chain,slot,3,(float)mode);
+    if(!frost_chain_set(&chain,slot,5,pre))return -2;
+    for(i=0;i<=slot;++i)frost_chain_enable(&chain,i,1);
+    for(i=0;i<9600u;i+=64u){float z[64]={0};if(!frost_chain_process_guarded(&chain,z,z,64,0))return -3;}
+    for(i=0;i+64u<=count;i+=64u){
+        float y[64];
+        if(i==at)frost_chain_set(&chain,slot,5,pre2);
+        if(!frost_chain_process_guarded(&chain,x+i,y,64,0))return -4;
+        for(k=0;k<64u;++k){const float s=frost_side_used?frost_side[k]:0.0f;l[i+k]=y[k]+s;r[i+k]=y[k]-s;}
+    }
+    i=(unsigned)frost_side_used;frost_stereo_output=0;return (int)i;
+}
 API int rv16_block_sample(unsigned kind,unsigned mode,unsigned count)
 {
     static FrostReverb16 a,b;FrostReverbModel16 am={&a},bm={&b};
-    unsigned k,base;uint32_t rng=1979;float p[4]={50,50,85,(float)mode};
+    unsigned k,base;uint32_t rng=1979;float p[FROST_PARAMETERS+1]={50,50,85,(float)mode,0,mode?20.0f*(float)mode:0.0f};
     if(!kind){p[0]=.95f;p[1]=.7f;p[2]=.7f;p[3]=1.0f;frost_reverb16_reset(&a);frost_reverb16_reset(&b);}
     else{frost_16_rv6_reset(&am);frost_16_rv6_reset(&bm);}
     for(base=0;base<count;){
@@ -98,13 +117,14 @@ API int rv16_block_sample(unsigned kind,unsigned mode,unsigned count)
 API int rv16_spring_block_matches(unsigned total,unsigned seed)
 {
     static FrostReverb16 a,b;FrostReverbModel16 am={&a},bm={&b};
-    unsigned i=0,k,n;uint32_t r=seed*2654435761u+1u;float x[64],y[64],z[64],p[3]={40,20,60};
+    unsigned i=0,k,n;uint32_t r=seed*2654435761u+1u;float x[64],y[64],z[64],p[5]={40,20,60,0,50};
     memset(&a,0x5a,sizeof a);memset(&b,0x5a,sizeof b);frost_16_spring_reset(&am);frost_16_spring_reset(&bm);
     while(i<total){
         r=r*1664525u+1013904223u;n=1u+(r>>26)%64u;if(n>total-i)n=total-i;
         if(((r>>8)&15u)==0)p[0]=(float)((r>>12)%101u);
         if(((r>>9)&15u)==0)p[1]=(float)((r>>14)%101u);
         if(((r>>10)&15u)==0)p[2]=(float)((r>>16)%101u)+0.5f;
+        if(((r>>11)&15u)==0)p[4]=(float)((r>>15)%101u);
         for(k=0;k<n;++k){r=r*1664525u+1013904223u;x[k]=(i+k)%6000u<300u?((int)(r>>16)-32768)*(1.2f/32768.0f):0.0f;}
         for(k=0;k<n;++k)y[k]=frost_16_spring_sample(&am,x[k],p);
         frost_16_spring_block(&bm,x,z,n,p);

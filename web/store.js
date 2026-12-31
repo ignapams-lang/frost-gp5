@@ -8,8 +8,8 @@
 // Legacy single amp-NN files (Frost 31s/31t3) are migrated into the groups.
 //   storage 5, the experimental 48 kHz firmware with native NAM: the files of storage 4, presets saved there as record
 //   version 4, and NAM captures in a store of their own (native/files.js). It has no use for the amp-* files.
-import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.22';
-import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.22';
+import { FILES, crc32, fileHeader, parseHeader, recordLabel, checkRecord } from './pedal.js?v=1.21.23';
+import { CaptureFiles, CAPTURES, KINDS, cleanName } from './native/files.js?v=1.21.23';
 
 export const GROUPS = {
   amp: { firm: 0x4d434646, prefix: 'amp-', files: 7, slots: 10, size: 400 },
@@ -55,6 +55,53 @@ const isPreset = r => r[0] === 0x46 && r[1] === 0x50 && (r[2] === 1 || ((r[2] >=
 export const isNativePreset = r => r[2] === 4;
 export function presetName(rec) { let e = 4; while (e < 20 && rec[e]) e++; return new TextDecoder().decode(rec.subarray(4, e)); }
 export function checkPreset(rec) { if (!(rec instanceof Uint8Array) || !isPreset(rec)) throw new Error('not a Frost preset'); }
+// Copy ordinary effect records by visible chain position, not their stable
+// storage slot. The two asset reference fields belong to the entire preset;
+// leave capture and cabinet blocks to the existing complete-preset tools.
+export const samePresetRecord = (a, b) => !!a && !!b && a.length === b.length && a.every((x, i) => x === b[i]);
+export function presetEffectPositions(rec) {
+  checkPreset(rec);
+  const n = recordSlots(rec), stride = recordStride(rec), order = [...rec.subarray(21, 21 + n)];
+  if (new Set(order).size !== n || order.some(s => s >= n)) throw new Error('Invalid preset block order.');
+  return order.map((slot, position) => ({ position, slot, type: rec[32 + stride * slot] }));
+}
+/** Reserve all exact positions first, then allocate empty blocks, then occupied
+ * ones. The list contains only eligible destination positions. */
+export function defaultCopyPositions(selected, options) {
+  if (options.length < selected.length) throw new Error('Not enough destination blocks. Choose fewer effects or another preset.');
+  const reserved = new Set(selected.filter(a => options.some(b => b.position === a)));
+  return selected.map(a => {
+    if (reserved.has(a) && options.some(b => b.position === a)) return a;
+    const available = options.filter(b => !reserved.has(b.position));
+    const pos = (available.find(b => b.type === 255) || available[0]).position;
+    reserved.add(pos); return pos;
+  });
+}
+export function copyPresetEffects(source, destination, mappings) {
+  const from = presetEffectPositions(source), to = presetEffectPositions(destination);
+  if (source[2] !== destination[2] || recordStride(source) !== recordStride(destination)) throw new Error('These presets use different record formats. Save both in the current firmware before copying effects.');
+  if (!Array.isArray(mappings) || !mappings.length) throw new Error('Select at least one effect.');
+  const srcs = new Set(), dsts = new Set(), stride = recordStride(destination), out = Uint8Array.from(destination);
+  let ctl = recordCtl(destination);
+  // Older native NAM records can generate an implicit cabinet in an empty
+  // slot at recall. Require an explicit, current-format cab before modifying.
+  if (isNativePreset(destination) && nativeNam(destination) && !to.some(b => b.type === 3) && new DataView(destination.buffer, destination.byteOffset, destination.length).getUint16(recordRefs(destination), true)) throw new Error('Save the destination preset in the current firmware first to preserve its cabinet.');
+  const changes = mappings.map(({ from: a, to: b }) => {
+    const src = from[a], dst = to[b];
+    if (!Number.isInteger(a) || !Number.isInteger(b) || !src || !dst || srcs.has(a) || dsts.has(b)) throw new Error('Choose a different valid destination block for each effect.');
+    if (src.type === 255) throw new Error('An empty block cannot be copied.');
+    if ([3, 33].includes(src.type) || [3, 33].includes(dst.type)) throw new Error('Capture and cabinet blocks cannot be copied or replaced here. Use the complete preset tools.');
+    srcs.add(a); dsts.add(b);
+    const o = 32 + stride * src.slot;
+    if (source[o + 3] > (stride - 4) / 4) throw new Error('Invalid effect parameter count.');
+    out.set(source.subarray(o, o + stride), 32 + stride * dst.slot);
+    ctl = (ctl & ~(1 << dst.slot)) | (((recordCtl(source) >>> src.slot) & 1) << dst.slot);
+    return { from: a, to: b, type: src.type, replaced: dst.type === 255 ? null : dst.type };
+  });
+  const ctlAt = destination[2] >= 2 ? 30 : 27;
+  out[ctlAt] = ctl & 255; if (destination[2] >= 2) out[ctlAt + 1] = ctl >>> 8;
+  return { record: sealPreset(out), changes };
+}
 export function renamePreset(rec, name) {
   checkPreset(rec);
   const r = Uint8Array.from(rec), n = new TextEncoder().encode(name.replace(/[^\x20-\x7e]/g, '?')).subarray(0, 16);
@@ -218,7 +265,7 @@ export class Store {
   /** For lists and backups: a damaged group is left out and named in `damaged`, the others are still shown. */
   async listGroup(kind, g, files) { try { return await this.readGroup(kind, g, files); } catch (e) { if (e.damaged) return null; throw e; } }
   /** Write data as the new copy of kind/g; null or all-zero data removes the group file. */
-  async writeGroup(kind, g, data, say = () => {}, expected) {
+  async writeGroup(kind, g, data, say = () => {}, expected, beforeWrite = null) {
     const G = this.group(kind);
     if (kind === 'glb') {
       const r = await this.f.ask([0x7e, 0x1b]);
@@ -236,10 +283,13 @@ export class Store {
       if (free === undefined) throw new Error('Storage full: all 33 places are used.');
       const seq = Math.max(0, ...files.map(h => h.seq)) + 1, addr = FILES.BASE + free * FILES.SECTOR;
       say(`writing ${name}`);
-      await this.f.erase(addr); await this.f.program(addr + FILES.HEADER, data);
+      await this.f.erase(addr, beforeWrite); await this.f.program(addr + FILES.HEADER, data);
       const back = await this.f.read(addr + FILES.HEADER, data.length);
       if (back.some((b, i) => b !== data[i])) throw new Error('read-back failed; the old copy is untouched');
-      await this.f.program(addr, fileHeader(seq, G.firm, name, data).subarray(0, 60));
+      // A long read-back (notably over BLE) can outlast the timed guard.
+      // Check again before publishing the new header, while the old copy
+      // remains intact. The callback can refuse with no committed change.
+      await this.f.program(addr, fileHeader(seq, G.firm, name, data).subarray(0, 60), beforeWrite);
       if (!parseHeader(await this.f.read(addr, 64), free)) throw new Error('header read-back failed');
     }
     for (const h of others) await this.f.erase(FILES.BASE + h.sector * FILES.SECTOR);
@@ -375,6 +425,28 @@ export class Store {
   plays(r) { return isPreset(r) && (this.native || !isNativePreset(r)); }
   presetGet(i) { return this.slot('pst', i); }
   async presetPut(i, rec) { if (!(i >= 0 && i < PRESETS)) throw new Error('preset must be 1..60'); await this.putSlot('pst', i, rec ? convertPreset(rec, this.slots, this.layout.storage >= 4 ? 10 : 8, this.native) : null); }
+  /** Compare the preview against the same group that will be written, then
+   * use its sequence as a compare-and-swap guard. Never recreate a missing slot. */
+  async presetReplaceChecked(i, expected, rec) {
+    if (!Number.isInteger(i) || i < 0 || i >= PRESETS) throw new Error('preset must be 1..60');
+    checkPreset(expected); checkPreset(rec);
+    const G = this.group('pst'), g = Math.floor(i / G.slots), o = (i % G.slots) * G.size;
+    const files = await this.scan(), h = this.newest(files, G.firm, G.prefix + String(g).padStart(G.digits || 1, '0'));
+    const data = await this.readGroup('pst', g, files);
+    if (!h || !data || !samePresetRecord(expected, data.subarray(o, o + G.size))) throw new Error('Destination changed since preview. Nothing was copied.');
+    if (rec.length !== G.size || !this.plays(rec)) throw new Error('Preset format does not match the pedal.');
+    const updated = Uint8Array.from(data); updated.set(rec, o);
+    await this.writeGroup('pst', g, updated, undefined, h.seq, async () => {
+      // Controller host-write guard is 2000 ms. Refresh after the slow
+      // scan/group read, and reject missing/delayed acknowledgements.
+      const started = performance.now();
+      await this.f.changed(true);
+      const status = await this.f.ask([0x7e, 0x1c]);
+      if (performance.now() - started >= 1500 || !status || status.length !== 10 || status[0] !== 0x7e || status[1] !== 0x1c || status[2] !== 1 || status[4] !== 255 || status[5] || status[3] === i)
+        throw new Error('The destination may now be playing or loading. Refresh the preset list, load a different preset and retry.');
+    });
+    if (!samePresetRecord(rec, await this.presetGet(i))) throw new Error('Could not verify the copied preset. Refresh the preset list before retrying.');
+  }
   async presetRename(i, name) { const r = await this.presetGet(i); if (!r) throw new Error('empty preset'); await this.presetPut(i, renamePreset(r, name)); }
   presetDelete(i) { return this.presetPut(i, null); }
   /** Preset i as a .frostpreset object, with the AMP models and cabinets it uses. */

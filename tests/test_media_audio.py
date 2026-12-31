@@ -25,6 +25,9 @@ class MediaOutputTests(unittest.TestCase):
     def setUp(self):self.c.line_init()
     def render(self,l=.25,r=-.5,play=0,off=0,valid=1,volume=65536,n=1):
         for _ in range(n):self.c.media_render(l,r,play,off,valid,volume)
+    def test_one_pass_equals_the_two_it_replaced(self):
+        for seed in range(1,9):
+            self.c.line_init();self.assertEqual(self.c.media_same_as_two_passes(seed,6000),-1,seed)
     def test_recording_does_not_modify_an_inflight_dma_frame(self):
         self.c.media_dma_sentinel();self.render()
         self.assertEqual(self.c.media_dma_untouched(),1)

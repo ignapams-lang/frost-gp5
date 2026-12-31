@@ -274,12 +274,12 @@ costs measured for each effect while playing guitar. A chain estimated above
 about 83% of the DSP is refused with **DSP LIMIT**, so it does not overload,
 crackle or mute. The rest is kept for the work around the effects and for
 knob edits: on a fuller chain, turning a knob could make the cabinet IR drop out. The heaviest effects are
-REVERB (about 23% in STD, the default, or 38% in HQ), OCTAVE (about 38%), WHAMMY and HARMNY (see below),
-the UK-800, CALI and BROWN heads (about 28%).
-Some effects cost more or less by one of their settings: SPACE by MODE (ROOM and HALL about 17%, PLATE 19%, MOD 23%),
-WHAMMY by INTERVAL (OCT UP, the default, about 36%, 2OCT UP 47%, the others 23 to 27%), HARMNY by VOICE (3RD UP, the
-default, about 37%, 5TH UP 42%, 6TH UP and OCT UP 46 to 47%, the lower voices 34%) and others by QUALITY (REVERSE STD, the
-default, about 6% against HQ's 11%; TAPE HQ, the default, about 10% against STD's 7%). Changing such a setting to a
+HARMNY and WHAMMY (see below), OCTAVE (about 28%), the UK-800, CALI and BROWN heads (about 26%),
+and REVERB in HQ (about 22%, against 15% in STD, the default).
+Some effects cost more or less by one of their settings: SPACE by MODE (ROOM and HALL about 10%, PLATE 11%, MOD 15%),
+WHAMMY by INTERVAL (OCT UP, the default, about 23%, 2OCT UP 31%, the others 19 to 23%), HARMNY by VOICE (3RD UP, the
+default, about 28%, OCT UP 33%, the others 29 to 31%) and others by QUALITY (REVERSE STD, the
+default, about 7% against HQ's 12%; TAPE HQ, the default, about 9% against STD's 7%). Changing such a setting to a
 costlier one on a full chain is refused with DSP LIMIT and the old setting keeps
 playing. Both refusals appear as a popup for about 2.5 seconds.
 
@@ -299,6 +299,26 @@ empty.
 
 TAIL is saved with the preset. The generic DELAY and REVERB behave as TAIL OFF.
 On a preset change, tails are cut and the output fades through a silent gap.
+
+### SPACE: pre-delay and stereo
+
+**PREDELAY** (0 to 60 ms, 0 by default) sets the gap between your note and the
+start of the reverb. Around 20 to 40 ms keeps the notes clear and makes the
+room sound bigger. Presets saved before it existed load with 0.
+
+With OUTPUT MODE on **STEREO** SPACE spreads left and right, at some more DSP.
+A PING before it keeps its bounce. An amp, drive,
+cab, pitch or dynamics block after SPACE makes it mono, as with PING.
+
+### SPRING: level, drive and decay
+
+**MIX** is the level of the springs: 20 (the default) is a light splash, 50 a wet
+surf sound, and at 100 the springs are about as loud as the guitar.
+**DWELL** drives the springs harder: more drip and grit, only a little louder.
+**DECAY** sets how long they ring: 0 for a short splash, 100 for a long tail.
+
+Presets with SPRING saved before DECAY existed keep their decay (50), but their
+springs are quieter now: turn MIX up to about three times its old value.
 
 ### A delay beside a reverb that uses the delay memory
 

@@ -99,11 +99,12 @@ FROST_XCODE_TAIL_APPEND FROST_NOINLINE __attribute__((flatten)) void frost_split
         if(!joined){if(t==FROST_RAINSEL){joined=1u;if(q<s->pre_count && amp && amp->sample)wide=0u;}continue;}
         if(t==FROST_RAINSEL)continue;
         c=frost_type_category(t);
-        if(frost_type_is_stereo(t) || (c!=FROST_CATEGORY_DELAY && c!=FROST_CATEGORY_REVERB && c!=FROST_CATEGORY_MODULATION))wide=0u;
+        if((frost_type_is_stereo(t) && t!=FROST_RV6) || (c!=FROST_CATEGORY_DELAY && c!=FROST_CATEGORY_REVERB && c!=FROST_CATEGORY_MODULATION))wide=0u;
     }
     frost_split.wide=wide;
 }
 /* beta.14 stereo fold rule (engine/stereo.h): the first stereo block keeps
+ * (SPACE only if there is no other: it adds to theirs) keeps
  * its side signal only when every non-empty block after it is a delay,
  * reverb or modulation and no amp stage follows it; otherwise it plays mono.
  * Decided when a route is configured or committed (the silent commit), so
@@ -113,7 +114,10 @@ FROST_COLD void frost_side_route(FrostChain *s,const FrostAmpStage *amp)
 {
     unsigned p,q,slot=FROST_SLOTS,ok=1u;
     FROST_FAR(frost_split_route)(s,amp);   /* effects/split, effects/rainsel */
-    for(p=0;p<FROST_SLOTS;++p)if(frost_type_is_stereo(s->slots[s->order[p]].type)){slot=s->order[p];break;}
+    for(p=q=0;q<FROST_SLOTS;++q){
+        const unsigned t=s->slots[s->order[q]].type;
+        if(frost_type_is_stereo(t) && (t!=FROST_RV6 || slot==FROST_SLOTS)){slot=s->order[q];p=q;if(t!=FROST_RV6)break;}
+    }
     if(slot<FROST_SLOTS){
         if(p<s->pre_count && amp && amp->sample)ok=0u;
         for(q=p+1u;q<FROST_SLOTS && ok;++q){
@@ -126,7 +130,7 @@ FROST_COLD void frost_side_route(FrostChain *s,const FrostAmpStage *amp)
     frost_side_slot=slot;frost_side_route_ok=ok;
 #if defined(__arm__) && defined(GP5_FIRMWARE)
     /* Keeps this function at its 0xf0 bytes: audio_poll, later in .text, must not move. */
-    __asm__ volatile(".rept 16\n\tnop\n\t.endr");
+    __asm__ volatile(".rept 8\n\tnop\n\t.endr");
 #endif
 }
 FROST_CTL_RAM unsigned frost_chain_transition(const FrostChain *s){return s->transition;}
@@ -437,11 +441,16 @@ FROST_XCODE void frost_side_follow(const FrostInstance *s,float w0,unsigned coun
 {
     const FrostEffect *d=frost_effect_find(s->type);unsigned n;float w1=s->wet,step;
     if(!d)return;
-    /* TAIL ON (TAPE and VERBITY2 carry QUALITY after TAIL, so read TAIL by index) */
-    if(s->type==FROST_TAPE?s->target[6]>=0.5f:s->type==FROST_VERBITY2?s->target[4]>=0.5f:(d->parameter_count && s->target[d->parameter_count-1u]>=0.5f))return;
+    /* TAIL ON (TAPE and VERBITY2 carry QUALITY after TAIL, SPACE PREDELAY, SPRING DECAY, so read TAIL by index) */
+    n=s->type==FROST_TAPE?6u:s->type==FROST_VERBITY2 || s->type==FROST_RV6?4u:s->type==FROST_SPRING?3u:d->parameter_count-1u;
+    if(d->parameter_count && s->target[n]>=0.5f)return;
     if(count>FROST_SIDE_BLOCK)count=FROST_SIDE_BLOCK;
     step=count?(w1-w0)/(float)count:0.0f;
     for(n=0;n<count;++n){w0+=step;frost_side[n]*=w0;}
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+    /* Keeps this function at its 0xac bytes: the audio code after it must not move. */
+    __asm__ volatile("nop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop\n\tnop");   /* spelled out: GCC counts .rept as one instruction */
+#endif
 }
 unsigned frost_chain_commit_alone;
 /* Incremental route commit (B3). An adapter may defer the expensive part of its

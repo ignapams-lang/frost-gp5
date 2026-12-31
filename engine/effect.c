@@ -1618,15 +1618,21 @@ FROST_XCODE_TAIL_APPEND FROST_NOINLINE unsigned frost_selector_process(FrostInst
 /* 1 when this block's TAIL switch is ON. */
 FROST_AUDIO_RAM static unsigned frost_tail_on(const FrostInstance *s,const FrostEffect *d)
 {
+    unsigned n;
     switch(s->type){
-    case FROST_TAPE:case FROST_DUALECHO:return s->target[6]>=0.5f;   /* TAIL, then QUALITY */
-    case FROST_VERBITY2:return s->target[4]>=0.5f;   /* TAIL, then QUALITY */
-    case FROST_LOFI:return s->target[5]>=0.5f;       /* TAIL, then QUALITY */
-    case FROST_CLEARCOAT:return s->target[2]>=0.5f;   /* SELECT, MIX, TAIL */
-    case FROST_DD3:case FROST_DM2:case FROST_RV6:case FROST_SPRING:case FROST_PINGPONG:case FROST_DUCKVERB:
-        return d->parameter_count && s->target[d->parameter_count-1u]>=0.5f;
-    default:return 0;
+    case FROST_TAPE:case FROST_DUALECHO:n=6;break;   /* TAIL, then QUALITY */
+    case FROST_VERBITY2:case FROST_RV6:n=4;break;    /* TAIL, then QUALITY / PREDELAY */
+    case FROST_LOFI:n=5;break;                       /* TAIL, then QUALITY */
+    case FROST_CLEARCOAT:n=2;break;                  /* SELECT, MIX, TAIL */
+    case FROST_SPRING:n=3;break;                     /* TAIL, then DECAY */
+    case FROST_DD3:case FROST_DM2:case FROST_PINGPONG:case FROST_DUCKVERB:n=d->parameter_count-1u;break;
+    default:
+#if defined(__arm__) && defined(GP5_FIRMWARE)
+        __asm__ volatile("nop\n\tnop\n\tnop\n\tnop\n\tnop");   /* keeps this function at its 142 bytes: later LARGE code must not move */
+#endif
+        return 0;
     }
+    return s->target[n]>=0.5f;
 }
 /* Rest: clear the state, then run one silent sample so a reverb does its
  * deferred memory clear now (the block does no other work) rather than in the
@@ -1657,7 +1663,7 @@ FROST_AUDIO_RAM unsigned frost_tail_process(FrostInstance *s,float *x,unsigned c
 #if defined(__arm__) && defined(GP5_FIRMWARE)
         /* Keeps this function at its 0x254 bytes: later LARGE code must not move (frost_instance_process). */
         #define FROST_NOPS4 "nop\n\tnop\n\tnop\n\tnop\n\t"   /* spelled out: GCC counts .rept as one instruction and then jumps too far */
-        __asm__ volatile(FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 "nop");
+        __asm__ volatile(FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 FROST_NOPS4 "nop\n\tnop\n\tnop");
 #endif
         return FROST_TAIL_PASS;
     }

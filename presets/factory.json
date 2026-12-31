@@ -76,7 +76,7 @@
           "type": 20,
           "params": {
             "DWELL": 28,
-            "MIX": 10,
+            "MIX": 27,
             "TONE": 46
           }
         }
@@ -192,7 +192,7 @@
           "type": 20,
           "params": {
             "DWELL": 24,
-            "MIX": 9,
+            "MIX": 23,
             "TONE": 46
           }
         }
@@ -321,7 +321,7 @@
           "type": 20,
           "params": {
             "DWELL": 31,
-            "MIX": 11,
+            "MIX": 31,
             "TONE": 46
           }
         }
@@ -363,7 +363,7 @@
           "type": 20,
           "params": {
             "DWELL": 32,
-            "MIX": 12,
+            "MIX": 35,
             "TONE": 46
           }
         }
@@ -404,7 +404,7 @@
           "type": 20,
           "params": {
             "DWELL": 31,
-            "MIX": 12,
+            "MIX": 34,
             "TONE": 46
           }
         }

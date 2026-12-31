@@ -5,11 +5,11 @@
 // play the looper); holding D in Loop mode enters drum mode, where A, B and C play drums. Loops keep running in Effects
 // mode, so you can change presets and come back to overdub. Sections (A, B, C), a drum machine, track effects, WAV
 // export and a saved session complete it. The GP-5 shows the looper on its light and screen (CC 42-44 on channel 16).
-import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.21.22';
-import { detectPitch, noteOf } from './tuner.js?v=1.21.22';
-import { DRUM_PATTERNS } from './drum_patterns.js?v=1.21.22';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.22';
-import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.21.22';
+import { TRACKS, FOOT_MAP, DRUM_MAP, PIECES, DRUM_PAGES, footMapNow } from './looper_engine.js?v=1.21.23';
+import { detectPitch, noteOf } from './tuner.js?v=1.21.23';
+import { DRUM_PATTERNS } from './drum_patterns.js?v=1.21.23';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.23';
+import { GP5_AUDIO, RAW_AUDIO, audioError, fillDeviceSelect, listAudioDevices, probeAudioInput } from './audio_input.js?v=1.21.23';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const STATE_LABEL = { empty: 'Empty', count: 'Count-in', arm: 'Waiting for the bar', rec: 'Recording', dub: 'Overdubbing', play: 'Playing', stop: 'Stopped' };
@@ -332,10 +332,11 @@ export class LooperView {
       let ctx;
       try { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate, sinkId: outId || '' }); }
       catch { ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: rate }); if (outId && ctx.setSinkId) await ctx.setSinkId(outId); }
-      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.21.22', import.meta.url));
+      await ctx.audioWorklet.addModule(new URL('./looper_worklet.js?v=1.21.23', import.meta.url));
       const node = new AudioWorkletNode(ctx, 'frost-looper', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit' });
       node.port.onmessage = ({ data }) => this.receive(data);
-      ctx.createMediaStreamSource(this.stream).connect(node); node.connect(ctx.destination);
+      ctx.createMediaStreamSource(this.stream).connect(node); 
+      this.outGain = ctx.createGain(); node.connect(this.outGain); this.outGain.connect(ctx.destination);
       await ctx.resume();
       this.ctx = ctx; this.node = node;
       const inLabel = this.q('in').selectedOptions[0]?.textContent || '', outLabel = this.q('out').selectedOptions[0]?.textContent || '';
@@ -379,7 +380,25 @@ export class LooperView {
       download(wav(out, x.rate), `${name}-mix.wav`);
     });
   }
+  /** The Drums page's Stop takes the loops with it: at once, after `delay` seconds (the end of its bar) or fading over them. */
+  drumsStop(mode, delay = 0) {
+    this.cancelDrumsStop();
+    if (!this.node || !this.state?.tracks?.some(t => t.state === 'play' || t.state === 'rec' || t.state === 'dub') && !this.state?.drum?.play) return;
+    if (mode === 'now') { this.send({ cmd: 'stopAll' }); return; }
+    const g = this.outGain?.gain, ctx = this.ctx;
+    if (mode === 'fade' && g) { g.setValueAtTime(1, ctx.currentTime); g.linearRampToValueAtTime(0, ctx.currentTime + delay); }
+    this.drumsStopTimer = setTimeout(() => {
+      this.send({ cmd: 'stopAll' });
+      this.drumsStopTimer = setTimeout(() => this.cancelDrumsStop(), 150);                  // the volume returns once they are quiet
+    }, delay * 1000);
+  }
+  cancelDrumsStop() {
+    clearTimeout(this.drumsStopTimer); this.drumsStopTimer = null;
+    const g = this.outGain?.gain;
+    if (g && this.ctx) { g.cancelScheduledValues(0); g.setValueAtTime(1, this.ctx.currentTime); }
+  }
   async stopAudio(quiet) {
+    clearTimeout(this.drumsStopTimer); this.drumsStopTimer = null;
     this.toggleTuner(false);
     const ctx = this.ctx; this.ctx = null; this.node = null; this.state = null;
     this.stream?.getTracks().forEach(t => t.stop()); this.stream = null;

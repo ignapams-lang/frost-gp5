@@ -13,7 +13,8 @@
 #include "effects/reverbs/reverbs16.c"
 static FrostReverb16 bench_ws;
 static FrostReverbModel16 bench_rv;
-float bench_x[64],bench_y[64],bench_p[8];
+float bench_x[64],bench_y[64],bench_p[11],bench_side[64];
+float *frost_side=bench_side;unsigned frost_side_pos,frost_side_used,frost_stereo_output,frost_side_route_ok=1u,frost_side_slot;
 uint32_t bench_rng=1u;unsigned bench_t;
 void *memset(void *d,int c,unsigned n){unsigned char *p=d;while(n--)*p++=(unsigned char)c;return d;}
 void *memcpy(void *d,const void *s,unsigned n){unsigned char *p=d;const unsigned char *q=s;while(n--)*p++=*q++;return d;}
@@ -36,5 +37,5 @@ void bench_fill(unsigned kind)
         bench_x[i]=v;
     }
 }
-void bench_block(unsigned k){(void)k;frost_16_rv6_block(&bench_rv,bench_x,bench_y,64u,bench_p);}
+void bench_block(unsigned k){(void)k;frost_side_pos=frost_side_used=0;frost_16_rv6_block(&bench_rv,bench_x,bench_y,64u,bench_p);}
 void _start(void){for(;;);}

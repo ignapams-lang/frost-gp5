@@ -24,6 +24,8 @@ does not provide a supported Web MIDI connection.
 | sim.js | Demo pedal; no real device writes |
 | looper_*.js, metronome*.js, drums_*.js, tempo.js, tuner_view.js | Looper, Drums page (MX5 drum machine, click and loops), one shared tempo and the tuner |
 | drums_engine.js, drums_worklet.js, drums_patterns.js | The drum machine engine (a port of the MX5 Bateria), its AudioWorklet and its 93 rhythms |
+| midi_clock.js | The external MIDI clock the Drums page can follow |
+| drumkits/ | The four recorded kits, with their credits |
 | drum_patterns.js | Built-in drum patterns of the Looper, written for Frost and rendered with the looper's synthesized kit (no samples) |
 | dsp_cost.js, effect_usage.js, usage_view.js | DSP load estimate and effect usage counts kept in this browser only |
 | effects.json, effects-48k.json | Generated effect/control catalogs: regular Frost and the experimental 48 kHz build |
