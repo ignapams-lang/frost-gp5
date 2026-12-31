@@ -729,6 +729,10 @@ play in time with the drum machine or click, either following the loop's tempo
 or following the BPM. Drums play on the browser's output or the GP-5 USB
 output, and the tempo can be sent to the pedal as two taps.
 
+**Kit follows the style** brings the kit that suits each style when you choose it
+(or the last one you chose for that style); the tempo stays. Turn it off to keep
+one kit throughout.
+
 **Vary** changes a few hits of each bar over eight-bar phrases, in the manner of
 each style; at 0 the bar repeats as written. **Stop** can be immediate, at the
 end of the bar, or a three-second fade; it takes your loop with it, and pressing

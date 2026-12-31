@@ -18,7 +18,7 @@ html[data-palette="poster"][data-tone="dark"] {
 /* Poster Dark also takes Color Dark's panels (color-dark.css) for the other pages; the board, the tags under the pedals and
    Save stay the poster's own */
 html[data-palette="poster"][data-tone="dark"][data-gear] {
-  & .rig .rigstage { background: url("gear/poster-board.webp?v=1.21.23") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; box-shadow: none; }
+  & .rig .rigstage { background: url("gear/poster-board.webp?v=1.21.24") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; box-shadow: none; }
   & .rig .signal, & .rig .signal.board { background: none; box-shadow: none; border-color: transparent; }
   & .savesplit { background: none; box-shadow: 0 0 0 1.5px var(--pp-ink); }
   & .savesplit .btn { background: var(--pp-ink); color: var(--pp-cream); box-shadow: none; }
@@ -189,7 +189,7 @@ html[data-palette="poster"] .rig { border-radius: 0; background: var(--pp-board)
 /* the photo of a real pedalboard (velcro rails) under the whole top, the logo and pills included */
 /* its size follows the pedals (live.js layoutChain sets --pp-board-h / -y): a pedal is 48.2 % of the photo's height, on the
    gap between two rails; the photo always covers the whole board (no bands) */
-html[data-palette="poster"] .rig .rigstage { border-radius: 0; box-shadow: none; background: url("gear/poster-board.webp?v=1.21.23") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; }
+html[data-palette="poster"] .rig .rigstage { border-radius: 0; box-shadow: none; background: url("gear/poster-board.webp?v=1.21.24") center var(--pp-board-y, 0px) / auto var(--pp-board-h, 100%) no-repeat, #0a0a0b; }
 html[data-palette="poster"] .rig .signal, html[data-palette="poster"] .rig .signal.board { border-radius: 0; box-shadow: none; background: none; }
 /* room over the tallest pedals: they start under the logo and the pills, not against them */
 html[data-palette="poster"] #view-live .rig .signal { padding-top: 40px; }

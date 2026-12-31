@@ -6,7 +6,7 @@ const version = readFileSync(new URL('../../web/app.js', import.meta.url), 'utf8
 const E = await import(`../../web/drums_engine.js?v=${version}`);
 const {
   RITMOS, NRITMOS, KITS, GENEROS, PRESETS, NPRESETS, SUBDIVISIONES, GRUPOS, RELLENOS, GROOVES, CLICS,
-  ESTADO, DrumsEngine, presetSettings, leerKit, generoDe, variaciones, otraVariacion, otroGenero,
+  ESTADO, DrumsEngine, presetSettings, leerKit, kitDeGenero, generoDe, variaciones, otraVariacion, otroGenero,
 } = E;
 
 assert.equal(NRITMOS, 93);
@@ -306,6 +306,11 @@ const hits = (e, samples) => {
   e.setMuestras(kit); const [l, r] = render(e, 96000); assert.ok(finite(l, r) && peakOf(l, r) > 0.05);
   e.setMuestras(null); const [a, b] = render(e, 48000); assert.ok(finite(a, b) && peakOf(a, b) > 0.05);
   assert.ok(e._vivas >= 0 && e._vivas === e._voces.filter(v => v.pieza >= 0).length);
+}
+// Every style but Basics has its kit, and one that needs no download.
+for (const [g, n] of GENEROS.entries()) {
+  if (n === 'Basics') { assert.equal(kitDeGenero(g), -1); continue; }
+  assert.ok(kitDeGenero(g) >= 0, n); assert.ok(kitDeGenero(g, true) >= 0 && !KITS[kitDeGenero(g, true)].muestras, n);
 }
 // Presets saved before Vary, automatic fills and accents existed.
 {

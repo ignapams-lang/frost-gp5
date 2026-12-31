@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { crc32 } from '../../web/pedal.js?v=1.21.23';
-import { Store, checkPreset, copyPresetEffects, defaultCopyPositions, presetEffectPositions, recordStride, samePresetRecord } from '../../web/store.js?v=1.21.23';
-import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.21.23';
+import { crc32 } from '../../web/pedal.js?v=1.21.24';
+import { Store, checkPreset, copyPresetEffects, defaultCopyPositions, presetEffectPositions, recordStride, samePresetRecord } from '../../web/store.js?v=1.21.24';
+import { DemoStore, buildPresetRecord, readPresetRecord } from '../../web/demo_store.js?v=1.21.24';
 const seal = r => { new DataView(r.buffer).setUint32(r.length - 4, crc32(r.subarray(0, -4)), true); return r; };
 function fixture(name, n, native, source) {
   const types = source ? [29, 42, 3, 255, 1, 19] : [1, 3, 8, 255, 29, 255];
@@ -60,9 +60,9 @@ console.log('Preset effect copy: exact slot data, CTL, untouched blocks, stale w
 
 // Review regression: DUALECHO's appended QUALITY is absent in an older
 // version-4 record. The controller recalls its default (STD), not eff.load.
-import { validatePresetChain, chainCost, tailCap } from '../../web/dsp_cost.js?v=1.21.23';
-import { storedValuesToHuman, GATE_KNOB } from '../../web/stored_units.js?v=1.21.23';
-import { FILES, PedalFiles } from '../../web/pedal.js?v=1.21.23';
+import { validatePresetChain, chainCost, tailCap } from '../../web/dsp_cost.js?v=1.21.24';
+import { storedValuesToHuman, GATE_KNOB } from '../../web/stored_units.js?v=1.21.24';
+import { FILES, PedalFiles } from '../../web/pedal.js?v=1.21.24';
 const nativeCatalog=JSON.parse(readFileSync(new URL('../../web/effects-48k.json',import.meta.url)));
 const legacyTypes=[80,51,8,3,22,255,255,255,255];
 const legacyValues=legacyTypes.map(t=>(nativeCatalog.effects[t]?.params||[]).map(p=>p.initial/p.scale));

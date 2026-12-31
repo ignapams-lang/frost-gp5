@@ -40,6 +40,8 @@ export default {
     "Variation": "Variación",
     "Auto fill": "Relleno automático",
     "Fills used": "Rellenos usados",
+    "Kit follows the style": "El kit sigue al estilo",
+    "Choosing a style brings the kit that suits it, or the one you last chose for it. The tempo stays": "Al elegir un estilo se pone el kit que le queda bien, o el último que elegiste para ese estilo. El tempo no cambia",
     "Accent on the beat": "Acento a tiempo",
     "Amount": "Cantidad",
     "Vary": "Variar",

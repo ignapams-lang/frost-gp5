@@ -3,11 +3,11 @@
 // enclosure in the category's colour, always the same knob, white labels, a small red LED, a pictogram in the middle
 // (color_icons.js) and the name at the bottom left. live.js lays the working controls over them (colorKit, cabKit).
 // Units are millimetres: an enclosure is 48, 66 or 99 mm wide and 117.5 mm tall.
-import { ICONS } from './color_icons.js?v=1.21.23';
+import { ICONS } from './color_icons.js?v=1.21.24';
 
 const dark = () => typeof document !== 'undefined' && document.documentElement?.dataset?.palette === 'dark';   // Skin · Color Dark
 // Keep the pictures on the same version as the editor; Pages staging fingerprints this literal along with module and CSS URLs.
-const IMGV = '?v=1.21.23', pic = n => `gear/color/${n}.webp${IMGV}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp${IMGV}`;
+const IMGV = '?v=1.21.24', pic = n => `gear/color/${n}.webp${IMGV}`, boxPic = n => `gear/color/${dark() ? 'dark/' : ''}${n}.webp${IMGV}`;
 /** The pedals of the Color skins (data-gear="color"). */
 export const isColor = () => typeof document !== 'undefined' && document.documentElement?.dataset?.gear === 'color';
 // widths: S one knob, N most effects, W many controls, XS a free place

@@ -3,8 +3,8 @@
 // fills, groove, groove amount, intensity, humanize, drive and a small reverb, and the metronome click
 // with its sounds, subdivisions, beats and count-in. Pure: no DOM, no audio API, no timers. The worklet
 // that runs it is drums_worklet.js; the page is metronome_view.js; tests drive process() directly.
-import { RITMOS, NRITMOS, FRASES } from './drums_patterns.js?v=1.21.23';
-import { TICKS } from './midi_clock.js?v=1.21.23';
+import { RITMOS, NRITMOS, FRASES } from './drums_patterns.js?v=1.21.24';
+import { TICKS } from './midi_clock.js?v=1.21.24';
 
 export { RITMOS, NRITMOS };
 
@@ -30,6 +30,17 @@ export const NKITS = KITS.length;
 // ---- styles: genre and variation, derived from each rhythm's name, as in bateria.h ----
 export const GENEROS = ['Rock', 'Pop', 'Blues', 'Metal', 'Funk & R&B', 'Reggae', 'Punk', 'Latin', 'Country', 'Jazz', 'Dance', '3/4', 'Basics'];
 export const NGENEROS = GENEROS.length;
+// The kit that suits each style, by name, and the synthesized one for when nothing should be downloaded. Basics keeps the kit in use.
+const KIT_ESTILO = {
+  Rock: ['Real rock', 'Big room'], Pop: ['Studio'], Blues: ['Real natural', 'Studio'], Metal: ['Real metal', 'Tight'], 'Funk & R&B': ['Tight'],
+  Reggae: ['Real natural', 'Studio'], Punk: ['Real rock', 'Tight'], Latin: ['Real jazz', 'Soft'], Country: ['Real natural', 'Studio'],
+  Jazz: ['Real jazz', 'Soft'], Dance: ['Electro'], '3/4': ['Real natural', 'Soft'],
+};
+/** The kit number for style g, or -1 to leave the one in use. sinBajar: only synthesized kits. */
+export function kitDeGenero(g, sinBajar = false) {
+  const k = KIT_ESTILO[GENEROS[g]];
+  return k ? KITS.findIndex(x => x.nombre === (sinBajar && k[1] || k[0])) : -1;
+}
 const PROPIOS = new Map([
   ['Bossa', 'Latin'], ['Samba', 'Latin'], ['Dembow', 'Latin'], ['Cha-cha', 'Latin'], ['Songo', 'Latin'],
   ['Swing', 'Jazz'], ['Ballad', 'Jazz'], ['Bop', 'Jazz'], ['Brushes', 'Jazz'], ['Second line', 'Jazz'],

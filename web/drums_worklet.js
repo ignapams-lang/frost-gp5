@@ -1,8 +1,8 @@
 // AudioWorklet for the Drums page: runs DrumsEngine (drums_engine.js) on the audio clock and posts
 // its state about 20 times a second for the beat dots and the transport. The page sends settings,
 // presets and orders; nothing is allocated or timed in the page's main thread while this runs.
-import { DrumsEngine } from './drums_engine.js?v=1.21.23';
-import { MidiClock } from './midi_clock.js?v=1.21.23';
+import { DrumsEngine } from './drums_engine.js?v=1.21.24';
+import { MidiClock } from './midi_clock.js?v=1.21.24';
 
 class DrumsProcessor extends AudioWorkletProcessor {
   constructor() {

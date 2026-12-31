@@ -7,13 +7,13 @@
 // machine or click. The tempo itself is the app-wide one (web/tempo.js).
 import {
   clampLoopBpm, clampVolume, guessLoopBpm, effectiveLoopTiming, supportsSinkId, LOOP_MODE_FOLLOW_BPM, LOOP_MODE_FOLLOW_LOOP,
-} from './metronome.js?v=1.21.23';
-import { clockEvent } from './midi_clock.js?v=1.21.23';
-import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.23';
+} from './metronome.js?v=1.21.24';
+import { clockEvent } from './midi_clock.js?v=1.21.24';
+import { tempo as globalTempo, clampTempoBpm } from './tempo.js?v=1.21.24';
 import {
-  KITS, RITMOS, NRITMOS, GENEROS, variaciones, generoDe, SUBDIVISIONES, GRUPOS, RELLENOS, RELLENO_AUTO, ACENTOS, GROOVES, CLICS, BAJADA,
+  KITS, RITMOS, NRITMOS, GENEROS, variaciones, generoDe, kitDeGenero, SUBDIVISIONES, GRUPOS, RELLENOS, RELLENO_AUTO, ACENTOS, GROOVES, CLICS, BAJADA,
   PRESETS, NPRESETS, ESTADO, DrumsEngine, presetSettings, leerKit,
-} from './drums_engine.js?v=1.21.23';
+} from './drums_engine.js?v=1.21.24';
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const SETTINGS_KEY = 'frost.metronome';
@@ -62,7 +62,7 @@ class DrumsTransport {
     if (this.node) return this.node;
     if (ctx.audioWorklet && typeof globalThis.AudioWorkletNode === 'function') {
       try {
-        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.23', import.meta.url).href);
+        await ctx.audioWorklet.addModule(new URL('./drums_worklet.js?v=1.21.24', import.meta.url).href);
         const node = new AudioWorkletNode(ctx, 'frost-drums', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
         node.port.onmessage = ev => {
           const st = ev.data && ev.data.state;
@@ -220,6 +220,8 @@ export class MetronomeView {
     this.userPresets = loadUserPresets();
     this.selectedPreset = '';
     this.genreMemory = new Map();
+    this.kitFollows = saved.kitFollows !== false;
+    this.kitMemory = new Map();            // style -> the kit chosen by hand while it was playing
     this.loops = [];
     this.selectedLoopId = typeof saved.selectedLoopId === 'string' ? saved.selectedLoopId : null;
     this.loopBuffers = new Map();
@@ -304,7 +306,7 @@ export class MetronomeView {
           '<label class="mtfield"><span class="ctllabel">Auto fill</span><select data-role="autofill"></select></label>',
           '<label class="mtfield"><span class="ctllabel">Accent</span><select data-role="accentkind"></select></label>',
           '<label class="mtfield"><span class="ctllabel">Groove</span><select data-role="groove"></select></label>',
-          '<label class="lpcheck mtcheck"><input type="checkbox" data-role="accentbeat"> Accent on the beat</label>',
+          '<div class="mtchecks"><label class="lpcheck mtcheck" title="Choosing a style brings the kit that suits it, or the one you last chose for it. The tempo stays"><input type="checkbox" data-role="kitfollows"> Kit follows the style</label><label class="lpcheck mtcheck"><input type="checkbox" data-role="accentbeat"> Accent on the beat</label></div>',
         '</div>',
         '<div class="mtfills" data-role="fillsin" role="group" aria-label="Fills in the rotation"><span class="ctllabel">Fills used</span></div>',
         '<label class="mtrow"><span class="ctllabel">Amount</span><input type="range" min="0" max="100" step="1" data-role="amount"><output data-role="amountv"></output></label>',
@@ -415,7 +417,14 @@ export class MetronomeView {
     this.q('bpmrange').oninput = e => this.apply({ bpm: Number(e.target.value) });
     style.onchange = e => this.selectGenre(Number(e.target.value));
     this.q('variation').onchange = e => this.apply({ estilo: Number(e.target.value) });
-    kit.onchange = e => this.apply({ kit: Number(e.target.value) });
+    kit.onchange = e => {
+      const k = Number(e.target.value);
+      this.kitMemory.set(generoDe(this.settings.estilo), k);
+      this.apply({ kit: k });
+    };
+    const kitfollows = this.q('kitfollows');
+    kitfollows.checked = this.kitFollows;
+    kitfollows.onchange = e => { this.kitFollows = e.target.checked; this.save(); };
     groove.onchange = e => this.apply({ groove: Number(e.target.value) });
     fillmode.onchange = e => this.apply({ queRelleno: Number(e.target.value) });
     const range = (role, fn) => { const c = this.q(role); if (c) c.oninput = e => fn(Number(e.target.value)); };
@@ -474,7 +483,7 @@ export class MetronomeView {
     try {
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign({}, this.settings, {
         sinkId: this.sinkId, selectedLoopId: this.selectedLoopId,
-        stopMode: this.stopMode, stopLooper: this.stopLooper, followClock: this.followClock, loopMode: this.loopMode, loopVolume: this.loopVolume, clickOn: this.clickOn,
+        stopMode: this.stopMode, stopLooper: this.stopLooper, followClock: this.followClock, kitFollows: this.kitFollows, loopMode: this.loopMode, loopVolume: this.loopVolume, clickOn: this.clickOn,
       })));
     } catch { /* private mode */ }
   }
@@ -579,7 +588,8 @@ export class MetronomeView {
     if (!list.length) { this.showSettings(); return; }
     const remembered = this.genreMemory.get(genre);
     const estilo = remembered !== undefined && generoDe(remembered) === genre ? remembered : list[0];
-    this.apply({ estilo });
+    const kit = this.kitFollows ? this.kitMemory.get(genre) ?? kitDeGenero(genre, !!navigator.connection?.saveData) : -1;
+    this.apply(kit >= 0 ? { estilo, kit } : { estilo });
   }
 
   // ---- presets (20 factory ones from drums_engine.js plus up to 20 saved in this browser) ----
